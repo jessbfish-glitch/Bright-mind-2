@@ -1,26 +1,26 @@
 [
   {
     "content": "Audio upload + Whisper transcription (free, local faster-whisper, no API costs)",
-    "status": "in_progress"
+    "status": "completed"
   },
   {
     "content": "Analyze: context fields (participants + relationship) for tailored output",
-    "status": "pending"
+    "status": "completed"
   },
   {
     "content": "Search across past conversations (sidebar filter)",
-    "status": "pending"
+    "status": "completed"
   },
   {
     "content": "Export analysis/conversation as Markdown + PDF",
-    "status": "pending"
+    "status": "completed"
   },
   {
     "content": "Conversation tags (add/remove/filter)",
-    "status": "pending"
+    "status": "completed"
   },
   {
-    "content": "End-to-end testing of all new features with testing_agent_v3",
-    "status": "pending"
+    "content": "End-to-end testing of all new features with testing_agent_v3 (100% backend, 100% frontend)",
+    "status": "completed"
   }
 ]
