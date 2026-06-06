@@ -152,7 +152,8 @@ class ConversationCreate(BaseModel):
 
 
 class ConversationUpdate(BaseModel):
-    title: str
+    title: Optional[str] = None
+    tags: Optional[List[str]] = None
 
 
 class ChatReq(BaseModel):
@@ -165,9 +166,19 @@ class ImageGenReq(BaseModel):
     provider: str = 'openai'
 
 
+class AnalyzeParticipant(BaseModel):
+    label: str  # e.g. "Person A"
+    name: Optional[str] = None
+    description: Optional[str] = None  # e.g. "my older sister, 35"
+
+
 class AnalyzeReq(BaseModel):
     text: str
     model: Optional[str] = 'gpt-5.1'
+    participants: Optional[List[AnalyzeParticipant]] = None
+    relationship: Optional[str] = None
+    user_role: Optional[str] = None  # "Person A" - label indicating which one is the user
+    extra_context: Optional[str] = None
 
 
 # -------- Health --------
@@ -232,12 +243,22 @@ async def create_conversation(body: ConversationCreate, user=Depends(get_current
 
 
 @api.patch('/conversations/{conv_id}')
-async def rename_conversation(conv_id: str, body: ConversationUpdate, user=Depends(get_current_user)):
+async def update_conversation(conv_id: str, body: ConversationUpdate, user=Depends(get_current_user)):
     await _user_owns_conv(user['id'], conv_id)
-    await convs_col.update_one(
-        {'id': conv_id, 'user_id': user['id']},
-        {'$set': {'title': body.title[:120], 'updated_at': now_iso()}},
-    )
+    updates = {'updated_at': now_iso()}
+    if body.title is not None:
+        updates['title'] = body.title[:120]
+    if body.tags is not None:
+        # Normalize & dedupe tags
+        tags = [t.strip().lower()[:32] for t in body.tags if t and t.strip()]
+        seen = set()
+        clean = []
+        for t in tags:
+            if t and t not in seen:
+                seen.add(t)
+                clean.append(t)
+        updates['tags'] = clean[:12]
+    await convs_col.update_one({'id': conv_id, 'user_id': user['id']}, {'$set': updates})
     conv = await convs_col.find_one({'id': conv_id}, {'_id': 0})
     return conv
 
@@ -372,9 +393,34 @@ async def post_analyze(conv_id: str, body: AnalyzeReq, user=Depends(get_current_
     if len(body.text) > 50000:
         raise HTTPException(400, 'Content too long (max ~50k characters)')
     history = await _load_history(conv_id)
-    user_msg = await _save_message(conv_id, 'user', body.text, mode='analyze', model=body.model)
+
+    # Build a user-facing display block for the saved user message
+    display_lines = []
+    if body.participants:
+        for p in body.participants:
+            row = f"• {p.label}"
+            if p.name: row += f" ({p.name})"
+            if p.description: row += f" — {p.description}"
+            display_lines.append(row)
+    if body.relationship:
+        display_lines.append(f"Relationship: {body.relationship}")
+    if body.user_role:
+        display_lines.append(f"You are: {body.user_role}")
+    if body.extra_context:
+        display_lines.append(f"Context: {body.extra_context}")
+    header = ('\n'.join(display_lines) + '\n\n---\n\n') if display_lines else ''
+    saved_user_text = header + body.text
+
+    user_msg = await _save_message(conv_id, 'user', saved_user_text, mode='analyze', model=body.model)
     try:
-        reply = await analyze_conversation(conv_id, history, body.text, model_key=body.model)
+        participants_payload = [p.dict() for p in body.participants] if body.participants else None
+        reply = await analyze_conversation(
+            conv_id, history, body.text, model_key=body.model,
+            participants=participants_payload,
+            relationship=body.relationship,
+            user_role=body.user_role,
+            extra_context=body.extra_context,
+        )
     except Exception as e:
         logger.exception('analyze failed')
         raise HTTPException(500, f'Analyze error: {e}')
@@ -382,6 +428,74 @@ async def post_analyze(conv_id: str, body: AnalyzeReq, user=Depends(get_current_
     snippet = (body.text or '').strip().split('\n')[0][:60]
     await _autotitle_if_needed(conv, f'Analyze: {snippet}' if snippet else 'Conversation analysis')
     return {'user': _serialize_msg(user_msg), 'assistant': _serialize_msg(assistant_msg)}
+
+
+# -------- Audio transcription --------
+@api.post('/transcribe')
+async def post_transcribe(audio: UploadFile = File(...), user=Depends(get_current_user)):
+    """Transcribe an uploaded audio file via local faster-whisper (free).
+
+    Accepts mp3/m4a/wav/ogg/webm/flac up to 25MB.
+    """
+    raw = await audio.read()
+    if not raw:
+        raise HTTPException(400, 'Empty audio file')
+    if len(raw) > 25 * 1024 * 1024:
+        raise HTTPException(400, 'Audio too large (max 25MB)')
+    from stt_service import transcribe_audio
+    # Pick a sensible suffix
+    name = audio.filename or 'audio.wav'
+    suffix = '.' + name.rsplit('.', 1)[-1].lower() if '.' in name else '.wav'
+    if suffix not in ('.wav', '.mp3', '.m4a', '.ogg', '.webm', '.flac', '.aac', '.mp4'):
+        suffix = '.wav'
+    try:
+        result = await transcribe_audio(raw, suffix=suffix)
+    except Exception as e:
+        logger.exception('transcribe failed')
+        raise HTTPException(500, f'Transcription error: {e}')
+    return result
+
+
+# -------- Export --------
+@api.get('/conversations/{conv_id}/export.md')
+async def export_markdown(conv_id: str, user=Depends(get_current_user)):
+    from fastapi.responses import PlainTextResponse
+    conv = await _user_owns_conv(user['id'], conv_id)
+    cur = msgs_col.find({'conversation_id': conv_id}, {'_id': 0}).sort('created_at', 1)
+    msgs = [m async for m in cur]
+    lines = [f"# {conv.get('title') or 'Conversation'}", '']
+    if conv.get('tags'):
+        lines.append('Tags: ' + ', '.join(f'`{t}`' for t in conv['tags']))
+        lines.append('')
+    lines.append(f"_Exported {now_iso()}_")
+    lines.append('')
+    lines.append('---')
+    lines.append('')
+    for m in msgs:
+        who = 'You' if m['role'] == 'user' else 'BrightMind'
+        meta = []
+        if m.get('mode'): meta.append(m['mode'])
+        if m.get('model'): meta.append(m['model'])
+        meta_str = f" _({', '.join(meta)})_" if meta else ''
+        lines.append(f"## {who}{meta_str}")
+        lines.append('')
+        if m.get('text'):
+            lines.append(m['text'])
+            lines.append('')
+        for att in (m.get('attachments') or []):
+            if att.get('kind') == 'image':
+                lines.append(f"![image]({att.get('name', 'image')})")
+            elif att.get('kind') == 'pdf':
+                lines.append(f"📎 PDF attachment: {att.get('name', 'document.pdf')}")
+            lines.append('')
+        lines.append('---')
+        lines.append('')
+    safe_title = (conv.get('title') or 'conversation').strip().replace('/', '-')[:60] or 'conversation'
+    return PlainTextResponse(
+        '\n'.join(lines),
+        media_type='text/markdown; charset=utf-8',
+        headers={'Content-Disposition': f'attachment; filename="{safe_title}.md"'},
+    )
 
 
 # -------- Mount --------

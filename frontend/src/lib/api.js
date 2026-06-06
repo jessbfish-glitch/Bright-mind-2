@@ -35,6 +35,7 @@ export const ConvAPI = {
   list: () => api.get('/conversations'),
   create: (title) => api.post('/conversations', { title }),
   rename: (id, title) => api.patch(`/conversations/${id}`, { title }),
+  setTags: (id, tags) => api.patch(`/conversations/${id}`, { tags }),
   remove: (id) => api.delete(`/conversations/${id}`),
   messages: (id) => api.get(`/conversations/${id}/messages`),
   chat: (id, text, model) => api.post(`/conversations/${id}/chat`, { text, model }),
@@ -53,5 +54,18 @@ export const ConvAPI = {
     return api.post(`/conversations/${id}/pdf`, fd, { headers: { 'Content-Type': 'multipart/form-data' } });
   },
   imageGen: (id, prompt, provider) => api.post(`/conversations/${id}/image`, { prompt, provider }),
-  analyze: (id, text, model) => api.post(`/conversations/${id}/analyze`, { text, model }),
+  analyze: (id, payload) => api.post(`/conversations/${id}/analyze`, payload),
+  exportUrl: (id) => `${API_BASE}/conversations/${id}/export.md`,
+};
+
+export const AudioAPI = {
+  transcribe: (file, onProgress) => {
+    const fd = new FormData();
+    fd.append('audio', file);
+    return api.post('/transcribe', fd, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+      timeout: 300000,
+      onUploadProgress: onProgress,
+    });
+  },
 };

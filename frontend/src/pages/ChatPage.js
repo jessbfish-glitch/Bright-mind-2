@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useCallback } from 'react';
+import { useEffect, useRef, useState, useCallback, useMemo } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import { ConvAPI } from '@/lib/api';
@@ -10,6 +10,8 @@ import MessageList from '@/components/MessageList';
 import Composer from '@/components/Composer';
 import EmptyState from '@/components/EmptyState';
 import SettingsDrawer from '@/components/SettingsDrawer';
+import AnalyzeContextDialog from '@/components/AnalyzeContextDialog';
+import AudioRecorderDialog from '@/components/AudioRecorderDialog';
 import { Sheet, SheetContent } from '@/components/ui/sheet';
 
 const MODELS = [
@@ -36,6 +38,10 @@ export default function ChatPage() {
   const [imageProvider, setImageProvider] = useState('openai');
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [contextDialogOpen, setContextDialogOpen] = useState(false);
+  const [audioDialogOpen, setAudioDialogOpen] = useState(false);
+  const [pendingAnalyze, setPendingAnalyze] = useState(null); // {text} once user opens context dialog
+  const [analyzeContext, setAnalyzeContext] = useState(null);
   const listRef = useRef(null);
   const skipNextFetchRef = useRef(false);
 
@@ -114,6 +120,20 @@ export default function ChatPage() {
     } catch { toast.error('Could not rename'); }
   };
 
+  const handleChangeTags = async (tags) => {
+    if (!activeId) return;
+    try {
+      const { data } = await ConvAPI.setTags(activeId, tags);
+      setConversations((prev) => prev.map((c) => (c.id === activeId ? data : c)));
+    } catch { toast.error('Could not update tags'); }
+  };
+
+  const handleExportPdf = () => {
+    if (!activeId) return;
+    // Use the browser's native print-to-PDF on the current chat thread.
+    window.print();
+  };
+
   const handleDelete = async (id) => {
     try {
       await ConvAPI.remove(id);
@@ -121,6 +141,55 @@ export default function ChatPage() {
       if (activeId === id) handleNewChat();
       toast.success('Conversation deleted');
     } catch { toast.error('Could not delete'); }
+  };
+
+  const allTags = useMemo(() => {
+    const s = new Set();
+    conversations.forEach((c) => (c.tags || []).forEach((t) => s.add(t)));
+    return Array.from(s).sort();
+  }, [conversations]);
+
+  const performAnalyze = async (text, ctx) => {
+    if (sending) return;
+    if (!text?.trim()) { toast.error('Paste a conversation to analyze'); return; }
+    setSending(true);
+    try {
+      const id = await ensureConv();
+      const optimistic = {
+        id: `tmp-${Date.now()}`,
+        role: 'user',
+        text: (ctx ? _buildContextHeader(ctx) : '') + text,
+        attachments: [],
+        mode: 'analyze',
+        created_at: new Date().toISOString(),
+        optimistic: true,
+      };
+      setMessages((prev) => [...prev, optimistic]);
+      const payload = { text, model };
+      if (ctx) {
+        if (ctx.participants?.length) payload.participants = ctx.participants;
+        if (ctx.relationship) payload.relationship = ctx.relationship;
+        if (ctx.userRole) payload.user_role = ctx.userRole;
+        if (ctx.extraContext) payload.extra_context = ctx.extraContext;
+      }
+      const res = await ConvAPI.analyze(id, payload);
+      const { user: userMsg, assistant } = res.data;
+      setMessages((prev) => {
+        const noTmp = prev.filter((m) => !m.optimistic);
+        const ids = new Set(noTmp.map((m) => m.id));
+        const next = [...noTmp];
+        if (!ids.has(userMsg.id)) next.push(userMsg);
+        if (!ids.has(assistant.id)) next.push(assistant);
+        return next;
+      });
+      refreshConvs();
+    } catch (e) {
+      const msg = e?.response?.data?.detail || e?.message || 'Failed to analyze';
+      toast.error(String(msg));
+      setMessages((prev) => prev.filter((m) => !m.optimistic));
+    } finally {
+      setSending(false);
+    }
   };
 
   const sendMessage = async ({ text, file }) => {
@@ -131,11 +200,16 @@ export default function ChatPage() {
     if (mode === 'image' && !text?.trim()) { toast.error('Enter a prompt'); return; }
     if (mode === 'analyze' && !text?.trim()) { toast.error('Paste a conversation to analyze'); return; }
 
+    if (mode === 'analyze') {
+      setPendingAnalyze({ text });
+      setContextDialogOpen(true);
+      return;
+    }
+
     setSending(true);
     let id;
     try {
       id = await ensureConv();
-      // Optimistic user msg
       const optimistic = {
         id: `tmp-${Date.now()}`,
         role: 'user',
@@ -158,13 +232,10 @@ export default function ChatPage() {
         res = await ConvAPI.pdf(id, file, text, model);
       } else if (mode === 'image') {
         res = await ConvAPI.imageGen(id, text, imageProvider);
-      } else if (mode === 'analyze') {
-        res = await ConvAPI.analyze(id, text, model);
       }
       const { user: userMsg, assistant } = res.data;
       setMessages((prev) => {
         const noTmp = prev.filter((m) => !m.optimistic);
-        // Avoid duplicates if a refetch already inserted these.
         const ids = new Set(noTmp.map((m) => m.id));
         const next = [...noTmp];
         if (!ids.has(userMsg.id)) next.push(userMsg);
@@ -229,6 +300,9 @@ export default function ChatPage() {
           onToggleFocus={() => setFocusMode(!focusMode)}
           onOpenMobileSidebar={() => setMobileSidebarOpen(true)}
           onRename={(t) => activeConv && handleRename(activeConv.id, t)}
+          onChangeTags={activeConv ? handleChangeTags : null}
+          allTags={allTags}
+          onExportPdf={handleExportPdf}
         />
 
         <div ref={listRef} className="flex-1 overflow-y-auto bm-scroll" data-testid="message-thread">
@@ -255,6 +329,7 @@ export default function ChatPage() {
           onSend={sendMessage}
           imageProvider={imageProvider}
           onChangeImageProvider={setImageProvider}
+          onOpenAudio={() => setAudioDialogOpen(true)}
         />
       </main>
 
@@ -263,6 +338,55 @@ export default function ChatPage() {
         onOpenChange={setSettingsOpen}
         onLogout={() => { logout(); nav('/auth'); }}
       />
+
+      <AnalyzeContextDialog
+        open={contextDialogOpen}
+        onOpenChange={setContextDialogOpen}
+        initial={analyzeContext}
+        onConfirm={(ctx) => {
+          setAnalyzeContext(ctx);
+          if (pendingAnalyze) {
+            performAnalyze(pendingAnalyze.text, ctx);
+            setPendingAnalyze(null);
+          }
+        }}
+      />
+
+      <AudioRecorderDialog
+        open={audioDialogOpen}
+        onOpenChange={setAudioDialogOpen}
+        onTranscribed={(text) => {
+          // Append transcribed text to composer textarea
+          const el = document.querySelector('[data-testid="composer-textarea"]');
+          if (el) {
+            const current = el.value || '';
+            const next = current ? `${current}\n\n${text}` : text;
+            el.value = next;
+            el.focus();
+            // Trigger React update
+            const nativeSetter = Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, 'value').set;
+            nativeSetter.call(el, next);
+            el.dispatchEvent(new Event('input', { bubbles: true }));
+          }
+        }}
+      />
     </div>
   );
+}
+
+function _buildContextHeader(ctx) {
+  if (!ctx) return '';
+  const lines = [];
+  if (ctx.participants?.length) {
+    for (const p of ctx.participants) {
+      let row = `• ${p.label}`;
+      if (p.name) row += ` (${p.name})`;
+      if (p.description) row += ` — ${p.description}`;
+      lines.push(row);
+    }
+  }
+  if (ctx.relationship) lines.push(`Relationship: ${ctx.relationship}`);
+  if (ctx.userRole) lines.push(`You are: ${ctx.userRole}`);
+  if (ctx.extraContext) lines.push(`Context: ${ctx.extraContext}`);
+  return lines.length ? lines.join('\n') + '\n\n---\n\n' : '';
 }

@@ -1,7 +1,7 @@
 import { useRef, useState, useEffect } from 'react';
 import {
   MessageSquare, Image as ImageIcon, FileText, Sparkles, Send, Mic, MicOff, Paperclip, X,
-  HeartHandshake,
+  HeartHandshake, AudioLines,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -21,7 +21,7 @@ const PLACEHOLDERS = {
 const ANALYZE_ACCEPT = '.txt,.eml,.md,text/plain,message/rfc822';
 
 export default function Composer({
-  mode, onChangeMode, sending, onSend, imageProvider, onChangeImageProvider,
+  mode, onChangeMode, sending, onSend, imageProvider, onChangeImageProvider, onOpenAudio,
 }) {
   const [text, setText] = useState('');
   const [file, setFile] = useState(null);
@@ -240,6 +240,18 @@ export default function Composer({
           >
             {listening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
           </Button>
+          {mode === 'analyze' && onOpenAudio && (
+            <Button
+              variant="ghost" size="icon"
+              className="h-10 w-10 shrink-0"
+              onClick={onOpenAudio}
+              aria-label="Add audio clip"
+              title="Record or upload an audio clip"
+              data-testid="composer-audio-clip-button"
+            >
+              <AudioLines className="h-4 w-4" />
+            </Button>
+          )}
           <Button
             onClick={handleSend}
             disabled={sending}

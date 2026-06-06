@@ -104,3 +104,36 @@ code, pre, kbd, samp {
 @media (prefers-reduced-motion: reduce) {
     .bm-mic-listening { animation: none; }
 }
+
+/* Print styles for PDF export */
+@media print {
+    aside,
+    [data-testid="open-mobile-sidebar-button"],
+    [data-testid="model-picker"],
+    [data-testid="focus-mode-toggle"],
+    [data-testid="topbar-more-button"],
+    [data-testid="conversation-title-input"],
+    [data-testid="composer-mode-tabs"],
+    .sticky.bottom-0,
+    #emergent-badge {
+        display: none !important;
+    }
+    .sticky.top-0 {
+        position: static !important;
+        border-bottom: 1px solid #e2e8f0 !important;
+    }
+    html, body, #root {
+        height: auto !important;
+        background: #fff !important;
+        color: #000 !important;
+    }
+    [data-testid="message-thread"] {
+        overflow: visible !important;
+        height: auto !important;
+    }
+    main, .h-screen {
+        height: auto !important;
+        overflow: visible !important;
+    }
+    .bm-md a { color: #000 !important; }
+}

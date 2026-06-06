@@ -193,11 +193,20 @@ async def generate_image_gemini(prompt: str, reference_image_b64: Optional[str] 
 
 
 async def analyze_conversation(session_id: str, history: List[Dict], content: str,
-                                model_key: Optional[str] = None) -> str:
+                                model_key: Optional[str] = None,
+                                participants: Optional[List[dict]] = None,
+                                relationship: Optional[str] = None,
+                                user_role: Optional[str] = None,
+                                extra_context: Optional[str] = None) -> str:
     """Analyze a pasted conversation / email / message and return structured markdown.
 
-    Conversation memory is preserved so the user can ask follow-up questions
-    (e.g. "What if they double down?") and the analyzer keeps context.
+    Context fields make output more specific to the user's actual situation:
+      - participants: list of {label, name, description}
+      - relationship: e.g. "romantic partners (2 years, living together)"
+      - user_role: which participant is the user themselves
+      - extra_context: any additional background
+
+    Conversation memory is preserved so follow-up questions keep context.
     """
     provider, model = _resolve_model(model_key, 'gpt-5.1')
     chat = LlmChat(
@@ -208,9 +217,38 @@ async def analyze_conversation(session_id: str, history: List[Dict], content: st
     for msg in history:
         if msg.get('role') in ('user', 'assistant') and msg.get('content'):
             chat.messages.append({'role': msg['role'], 'content': msg['content']})
+
+    ctx_lines = []
+    if participants:
+        ctx_lines.append('Participants:')
+        for p in participants:
+            label = (p.get('label') or '').strip()
+            name = (p.get('name') or '').strip()
+            desc = (p.get('description') or '').strip()
+            row = f"  - {label or '?'}"
+            if name:
+                row += f" ({name})"
+            if desc:
+                row += f": {desc}"
+            ctx_lines.append(row)
+    if relationship:
+        ctx_lines.append(f'Relationship between them: {relationship.strip()}')
+    if user_role:
+        ctx_lines.append(
+            f'The person asking for this analysis is: {user_role.strip()}. '
+            f'When suggesting responses, write them in this person\'s voice.'
+        )
+    if extra_context:
+        ctx_lines.append(f'Extra context from the user: {extra_context.strip()}')
+
+    ctx_block = ('\n'.join(ctx_lines) + '\n\n') if ctx_lines else ''
+
     wrapped = (
+        f"{ctx_block}"
         "Please analyze the following conversation / email / message and respond "
-        "in the structured format. Quote brief evidence using > blockquotes.\n\n"
+        "in the structured format. Use the participant labels and relationship context "
+        "above (if provided) to make your analysis specific. Quote brief evidence using "
+        "> blockquotes.\n\n"
         "---BEGIN CONTENT---\n"
         f"{content.strip()}\n"
         "---END CONTENT---"

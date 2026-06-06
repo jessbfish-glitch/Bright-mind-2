@@ -1,22 +1,26 @@
 [
   {
-    "content": "Phase 1: POC (all 5 integrations passing)",
-    "status": "completed"
+    "content": "Audio upload + Whisper transcription (free, local faster-whisper, no API costs)",
+    "status": "in_progress"
   },
   {
-    "content": "Phase 2: Backend + Frontend core app (auth, chat, vision, PDF, image gen, voice, settings)",
-    "status": "completed"
+    "content": "Analyze: context fields (participants + relationship) for tailored output",
+    "status": "pending"
   },
   {
-    "content": "Phase 3: Add 'Analyze' mode - psychological/behavior analysis of pasted conversations/emails/voice",
-    "status": "completed"
+    "content": "Search across past conversations (sidebar filter)",
+    "status": "pending"
   },
   {
-    "content": "Phase 3: Fix optimistic-message render race causing duplicate bubbles on first message of a new conversation",
-    "status": "completed"
+    "content": "Export analysis/conversation as Markdown + PDF",
+    "status": "pending"
   },
   {
-    "content": "Phase 3: End-to-end testing with testing_agent_v3 (Backend 100%, Frontend 95%; 2 LOW issues fixed: visible-by-default rename menu, distinct mobile new-chat testid)",
-    "status": "completed"
+    "content": "Conversation tags (add/remove/filter)",
+    "status": "pending"
+  },
+  {
+    "content": "End-to-end testing of all new features with testing_agent_v3",
+    "status": "pending"
   }
 ]

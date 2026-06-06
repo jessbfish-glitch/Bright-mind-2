@@ -1,11 +1,16 @@
 import { useState, useEffect } from 'react';
-import { Menu, Eye, EyeOff, ChevronDown } from 'lucide-react';
+import { Menu, Eye, EyeOff, MoreVertical, Download, FileDown, Printer } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select';
+import {
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator,
+} from '@/components/ui/dropdown-menu';
+import TagsEditor from '@/components/TagsEditor';
+import { ConvAPI } from '@/lib/api';
 
 const MODE_LABEL = {
   chat: 'Chat',
@@ -26,6 +31,7 @@ const MODE_COLOR = {
 export default function TopBar({
   conv, model, onChangeModel, models, mode,
   focusMode, onToggleFocus, onOpenMobileSidebar, onRename,
+  onChangeTags, allTags, onExportPdf,
 }) {
   const [editing, setEditing] = useState(false);
   const [title, setTitle] = useState(conv?.title || '');
@@ -34,6 +40,25 @@ export default function TopBar({
   const commit = () => {
     setEditing(false);
     if (title && title !== conv?.title) onRename(title);
+  };
+
+  const downloadMarkdown = () => {
+    if (!conv) return;
+    const url = ConvAPI.exportUrl(conv.id);
+    // Use a hidden form with bearer token via fetch + blob
+    const token = localStorage.getItem('bm_token');
+    fetch(url, { headers: { Authorization: `Bearer ${token}` } })
+      .then((r) => r.blob())
+      .then((blob) => {
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        const safe = (conv.title || 'conversation').replace(/[^\w-]+/g, '_').slice(0, 60) || 'conversation';
+        a.download = `${safe}.md`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+      });
   };
 
   return (
@@ -81,7 +106,7 @@ export default function TopBar({
 
         <Select value={model} onValueChange={onChangeModel}>
           <SelectTrigger
-            className="h-9 rounded-xl w-[160px] sm:w-[200px] text-sm"
+            className="h-9 rounded-xl w-[150px] sm:w-[200px] text-sm"
             data-testid="model-picker"
           >
             <SelectValue />
@@ -107,7 +132,30 @@ export default function TopBar({
         >
           {focusMode ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
         </Button>
+
+        {conv && (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="ghost" size="icon" aria-label="More" data-testid="topbar-more-button">
+                <MoreVertical className="h-4 w-4" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem onClick={downloadMarkdown} data-testid="export-markdown-button">
+                <FileDown className="h-4 w-4 mr-2" /> Export as Markdown
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={onExportPdf} data-testid="export-pdf-button">
+                <Printer className="h-4 w-4 mr-2" /> Print / Save as PDF
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        )}
       </div>
+      {conv && onChangeTags && (
+        <div className="px-3 sm:px-4 pb-2 -mt-1">
+          <TagsEditor tags={conv.tags || []} onChange={onChangeTags} allTags={allTags} compact={false} />
+        </div>
+      )}
     </div>
   );
 }
