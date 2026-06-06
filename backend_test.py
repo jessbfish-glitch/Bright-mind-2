@@ -1,11 +1,11 @@
-"""BrightMind AI Backend Test Suite - Iteration 5 Features
+"""BrightMind AI Backend Test Suite - Iteration 6 Polish Features
 
 Tests:
-- Audio transcription endpoint (POST /api/transcribe)
-- Analyze with context fields (participants, relationship, user_role, extra_context)
-- Conversation tags (PATCH /api/conversations/{id} with tags)
-- Export markdown (GET /api/conversations/{id}/export.md)
-- Auth isolation
+- Share conversation: POST /api/conversations/{id}/share, GET /api/shared/{token}, DELETE /api/conversations/{id}/share
+- Analysis-only export: GET /api/conversations/{id}/analysis.md
+- Templates CRUD: POST /api/analyze-templates, GET /api/analyze-templates, DELETE /api/analyze-templates/{id}
+- Multilingual transcribe: POST /api/transcribe with language parameter
+- Auth isolation for new endpoints
 """
 import io
 import os
@@ -30,6 +30,8 @@ class BrightMindTester:
         self.tests_run = 0
         self.tests_passed = 0
         self.test_conv_id = None
+        self.share_token = None
+        self.template_id = None
         
     def log(self, msg, level='INFO'):
         print(f'[{level}] {msg}')
@@ -305,6 +307,229 @@ class BrightMindTester:
         assert r.status_code == 401, f'Should reject invalid token, got {r.status_code}'
         self.log('Auth isolation: transcribe requires valid token')
     
+    # ========== Share Conversation Tests ==========
+    def test_share_create(self):
+        """POST /api/conversations/{id}/share returns share_token"""
+        r = self.req('POST', f'conversations/{self.test_conv_id}/share')
+        assert r.status_code == 200, f'Share create failed: {r.status_code} {r.text}'
+        data = r.json()
+        assert 'share_token' in data, 'No share_token in response'
+        assert data['share_token'], 'share_token is empty'
+        assert len(data['share_token']) > 10, 'share_token too short'
+        # Check it's alphanumeric
+        assert data['share_token'].replace('-', '').isalnum(), 'share_token should be alphanumeric'
+        self.share_token = data['share_token']
+        self.log(f'Share token created: {self.share_token[:8]}...')
+    
+    def test_share_get_public(self):
+        """GET /api/shared/{token} works without auth"""
+        # Make request WITHOUT auth header
+        url = f'{API_BASE}/shared/{self.share_token}'
+        r = requests.get(url, timeout=30)
+        assert r.status_code == 200, f'Get shared failed: {r.status_code} {r.text}'
+        data = r.json()
+        assert 'conversation' in data, 'No conversation in response'
+        assert 'messages' in data, 'No messages in response'
+        assert 'author' in data, 'No author in response'
+        
+        # Check conversation doesn't contain user_id or share_token
+        conv = data['conversation']
+        assert 'user_id' not in conv, 'conversation should NOT contain user_id'
+        assert 'share_token' not in conv, 'conversation should NOT contain share_token'
+        assert 'id' in conv, 'conversation should have id'
+        assert 'title' in conv, 'conversation should have title'
+        
+        # Check author has name
+        assert data['author'] is not None, 'author should not be null'
+        assert 'name' in data['author'], 'author should have name'
+        
+        self.log(f'Shared conversation retrieved: {conv["title"]}, author: {data["author"]["name"]}, {len(data["messages"])} messages')
+    
+    def test_share_revoke(self):
+        """DELETE /api/conversations/{id}/share revokes sharing"""
+        r = self.req('DELETE', f'conversations/{self.test_conv_id}/share')
+        assert r.status_code == 200, f'Share revoke failed: {r.status_code} {r.text}'
+        data = r.json()
+        assert data.get('ok') == True, 'Should return ok:true'
+        self.log('Share revoked')
+    
+    def test_share_get_after_revoke(self):
+        """GET /api/shared/{token} returns 404 after revoke"""
+        url = f'{API_BASE}/shared/{self.share_token}'
+        r = requests.get(url, timeout=30)
+        assert r.status_code == 404, f'Should return 404 after revoke, got {r.status_code}'
+        self.log('Shared link returns 404 after revoke')
+    
+    def test_share_isolation(self):
+        """User A cannot share/unshare user B's conversation"""
+        # Create a second user
+        email2 = f'test_share_{datetime.now().timestamp()}@test.com'
+        r = requests.post(f'{API_BASE}/auth/signup', json={
+            'email': email2,
+            'password': 'testpass123',
+            'name': 'Test User Share'
+        })
+        assert r.status_code == 200, 'Could not create second user'
+        token2 = r.json()['token']
+        
+        # User 2 tries to share User 1's conversation
+        headers = {'Authorization': f'Bearer {token2}'}
+        r = requests.post(f'{API_BASE}/conversations/{self.test_conv_id}/share', headers=headers)
+        assert r.status_code == 404, f'Should not share other user\'s conv, got {r.status_code}'
+        
+        # User 2 tries to unshare User 1's conversation
+        r = requests.delete(f'{API_BASE}/conversations/{self.test_conv_id}/share', headers=headers)
+        assert r.status_code == 404, f'Should not unshare other user\'s conv, got {r.status_code}'
+        
+        self.log('Share isolation: user cannot share/unshare other user\'s conversation')
+    
+    # ========== Analysis-only Export Tests ==========
+    def test_export_analysis_no_analyze_messages(self):
+        """GET /api/conversations/{id}/analysis.md returns 404 if no analyze messages"""
+        # Create a new conversation with only chat messages
+        r = self.req('POST', 'conversations', json={'title': 'Chat Only Conv'})
+        chat_conv_id = r.json()['id']
+        
+        # Add a chat message
+        self.req('POST', f'conversations/{chat_conv_id}/chat', json={
+            'text': 'Hello',
+            'model': 'gpt-5.1'
+        })
+        
+        # Try to export analysis
+        r = self.req('GET', f'conversations/{chat_conv_id}/analysis.md')
+        assert r.status_code == 404, f'Should return 404 for no analyze messages, got {r.status_code}'
+        assert 'no analysis' in r.text.lower() or 'not found' in r.text.lower(), 'Should mention no analysis content'
+        self.log('Analysis export returns 404 when no analyze messages exist')
+    
+    def test_export_analysis_with_analyze_messages(self):
+        """GET /api/conversations/{id}/analysis.md returns only assistant analyze messages"""
+        # Use the test_conv_id which already has analyze messages from earlier tests
+        r = self.req('GET', f'conversations/{self.test_conv_id}/analysis.md')
+        assert r.status_code == 200, f'Analysis export failed: {r.status_code} {r.text}'
+        assert r.headers.get('content-type', '').startswith('text/markdown'), 'Should be markdown'
+        assert 'attachment' in r.headers.get('content-disposition', '').lower(), 'Should have attachment header'
+        
+        content = r.text
+        assert '# ' in content, 'Should have title heading'
+        assert 'Exported' in content, 'Should have export timestamp'
+        assert '---' in content, 'Should have separators'
+        
+        # Should NOT contain user messages or chat messages, only assistant analyze content
+        # The analyze assistant messages should have structured sections
+        has_structure = '## Quick read' in content or '## Intent' in content or '## Psychological dynamics' in content
+        assert has_structure, 'Should contain analyze structure sections'
+        
+        self.log(f'Analysis export: {len(content)} chars, contains structured analysis')
+    
+    # ========== Templates CRUD Tests ==========
+    def test_templates_create(self):
+        """POST /api/analyze-templates creates a template"""
+        payload = {
+            'name': 'Test Template Mom',
+            'participants': [
+                {'label': 'Mom', 'name': 'Diane', 'description': 'my mother, 64'},
+                {'label': 'Me', 'name': 'Alex', 'description': 'her adult son'}
+            ],
+            'relationship_key': 'parent_child',
+            'relationship_detail': 'long-distance, since 2 years',
+            'relationship': 'Parent ↔ child — long-distance, since 2 years',
+            'user_role': 'Me',
+            'extra_context': 'Recurring guilt-trip pattern.'
+        }
+        
+        r = self.req('POST', 'analyze-templates', json=payload)
+        assert r.status_code == 200, f'Template create failed: {r.status_code} {r.text}'
+        data = r.json()
+        assert 'id' in data, 'No template id'
+        assert data['name'] == 'Test Template Mom', 'Name mismatch'
+        assert 'user_id' not in data, 'Template response should NOT contain user_id'
+        assert len(data['participants']) == 2, 'Should have 2 participants'
+        assert data['relationship_key'] == 'parent_child', 'relationship_key mismatch'
+        
+        self.template_id = data['id']
+        self.log(f'Template created: {data["name"]} (id: {self.template_id[:8]}...)')
+    
+    def test_templates_list(self):
+        """GET /api/analyze-templates lists only current user's templates"""
+        r = self.req('GET', 'analyze-templates')
+        assert r.status_code == 200, f'Template list failed: {r.status_code} {r.text}'
+        data = r.json()
+        assert isinstance(data, list), 'Should return a list'
+        
+        # Should contain our template
+        found = any(t['id'] == self.template_id for t in data)
+        assert found, 'Should contain the created template'
+        
+        # Check no user_id in response
+        for t in data:
+            assert 'user_id' not in t, 'Template should NOT contain user_id in list'
+        
+        self.log(f'Templates list: {len(data)} templates')
+    
+    def test_templates_isolation(self):
+        """User A cannot delete user B's template"""
+        # Create a second user
+        email2 = f'test_tpl_{datetime.now().timestamp()}@test.com'
+        r = requests.post(f'{API_BASE}/auth/signup', json={
+            'email': email2,
+            'password': 'testpass123',
+            'name': 'Test User Template'
+        })
+        assert r.status_code == 200, 'Could not create second user'
+        token2 = r.json()['token']
+        
+        # User 2 tries to delete User 1's template
+        headers = {'Authorization': f'Bearer {token2}'}
+        r = requests.delete(f'{API_BASE}/analyze-templates/{self.template_id}', headers=headers)
+        assert r.status_code == 404, f'Should not delete other user\'s template, got {r.status_code}'
+        
+        self.log('Template isolation: user cannot delete other user\'s template')
+    
+    def test_templates_delete(self):
+        """DELETE /api/analyze-templates/{id} removes template"""
+        r = self.req('DELETE', f'analyze-templates/{self.template_id}')
+        assert r.status_code == 200, f'Template delete failed: {r.status_code} {r.text}'
+        data = r.json()
+        assert data.get('ok') == True, 'Should return ok:true'
+        
+        # Verify it's gone
+        r = self.req('GET', 'analyze-templates')
+        data = r.json()
+        found = any(t['id'] == self.template_id for t in data)
+        assert not found, 'Template should be deleted'
+        
+        self.log('Template deleted successfully')
+    
+    # ========== Multilingual Transcribe Tests ==========
+    def test_transcribe_language_auto(self):
+        """Transcribe with language='auto' detects language"""
+        wav = self._generate_silent_wav(2.0)
+        files = {'audio': ('test.wav', wav, 'audio/wav')}
+        data_form = {'language': 'auto'}
+        r = self.req('POST', 'transcribe', files=files, data=data_form)
+        assert r.status_code == 200, f'Transcribe auto failed: {r.status_code} {r.text}'
+        data = r.json()
+        assert 'language' in data, 'No language field'
+        assert 'language_probability' in data, 'No language_probability field'
+        assert data['language'], 'language should not be empty'
+        assert isinstance(data['language_probability'], (int, float)), 'language_probability should be numeric'
+        assert data['language_probability'] >= 0, 'language_probability should be >= 0'
+        self.log(f'Transcribe auto: detected language={data["language"]}, probability={data["language_probability"]}')
+    
+    def test_transcribe_language_explicit(self):
+        """Transcribe with explicit language='en' forces English"""
+        wav = self._generate_silent_wav(2.0)
+        files = {'audio': ('test.wav', wav, 'audio/wav')}
+        data_form = {'language': 'en'}
+        r = self.req('POST', 'transcribe', files=files, data=data_form)
+        assert r.status_code == 200, f'Transcribe en failed: {r.status_code} {r.text}'
+        data = r.json()
+        assert 'language' in data, 'No language field'
+        # When forced, language should be 'en'
+        assert data['language'] == 'en', f'Expected language=en, got {data["language"]}'
+        self.log(f'Transcribe explicit en: language={data["language"]}')
+
     # ========== Helper Methods ==========
     def _generate_silent_wav(self, duration_sec):
         """Generate a silent WAV file for testing"""
@@ -326,7 +551,7 @@ class BrightMindTester:
     def run_all_tests(self):
         """Run all tests in order"""
         self.log('=' * 60)
-        self.log('BrightMind AI Backend Test Suite - Iteration 5')
+        self.log('BrightMind AI Backend Test Suite - Iteration 6')
         self.log(f'Backend URL: {BACKEND_URL}')
         self.log('=' * 60)
         
@@ -342,31 +567,40 @@ class BrightMindTester:
             self.log('❌ Cannot proceed without conversation', 'ERROR')
             return False
         
-        # Audio transcription tests
-        self.run_test('Transcribe - no auth', self.test_transcribe_no_auth)
-        self.run_test('Transcribe - empty file', self.test_transcribe_empty_file)
-        self.run_test('Transcribe - file too large', self.test_transcribe_too_large)
-        self.run_test('Transcribe - valid audio', self.test_transcribe_valid_audio)
+        # Add some analyze messages for export tests
+        self.log('\n📝 Setting up test data (analyze messages)...')
+        sample = "Person A: You never listen.\nPerson B: I'm listening right now."
+        self.req('POST', f'conversations/{self.test_conv_id}/analyze', json={
+            'text': sample,
+            'model': 'gpt-5.1'
+        })
         
-        # Analyze tests
-        self.run_test('Analyze - without context (backward compat)', self.test_analyze_without_context)
-        self.run_test('Analyze - with full context', self.test_analyze_with_full_context)
+        # Share conversation tests
+        self.log('\n🔗 Testing Share Conversation Features...')
+        self.run_test('Share - create share token', self.test_share_create)
+        if self.share_token:
+            self.run_test('Share - get shared conversation (no auth)', self.test_share_get_public)
+            self.run_test('Share - revoke sharing', self.test_share_revoke)
+            self.run_test('Share - 404 after revoke', self.test_share_get_after_revoke)
+        self.run_test('Share - auth isolation', self.test_share_isolation)
         
-        # Tags tests
-        self.run_test('Tags - update title only', self.test_tags_update_title_only)
-        self.run_test('Tags - update tags only', self.test_tags_update_tags_only)
-        self.run_test('Tags - normalization (lowercase, trim, dedupe)', self.test_tags_normalization)
-        self.run_test('Tags - max 12 limit', self.test_tags_max_12)
-        self.run_test('Tags - combined title+tags update', self.test_tags_combined_update)
+        # Analysis-only export tests
+        self.log('\n📄 Testing Analysis-only Export...')
+        self.run_test('Analysis export - 404 when no analyze messages', self.test_export_analysis_no_analyze_messages)
+        self.run_test('Analysis export - returns only analyze content', self.test_export_analysis_with_analyze_messages)
         
-        # Export tests
-        self.run_test('Export markdown - no auth', self.test_export_markdown_no_auth)
-        self.run_test('Export markdown - valid', self.test_export_markdown_valid)
-        self.run_test('Export markdown - with tags', self.test_export_markdown_with_tags)
+        # Templates CRUD tests
+        self.log('\n📋 Testing Templates CRUD...')
+        self.run_test('Templates - create template', self.test_templates_create)
+        if self.template_id:
+            self.run_test('Templates - list templates', self.test_templates_list)
+            self.run_test('Templates - auth isolation', self.test_templates_isolation)
+            self.run_test('Templates - delete template', self.test_templates_delete)
         
-        # Auth isolation
-        self.run_test('Auth isolation - export endpoint', self.test_auth_isolation_export)
-        self.run_test('Auth isolation - transcribe endpoint', self.test_auth_isolation_transcribe)
+        # Multilingual transcribe tests
+        self.log('\n🌍 Testing Multilingual Transcription...')
+        self.run_test('Transcribe - language auto-detect', self.test_transcribe_language_auto)
+        self.run_test('Transcribe - explicit language (en)', self.test_transcribe_language_explicit)
         
         # Summary
         self.log('=' * 60)

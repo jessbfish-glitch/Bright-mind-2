@@ -12,6 +12,7 @@ import EmptyState from '@/components/EmptyState';
 import SettingsDrawer from '@/components/SettingsDrawer';
 import AnalyzeContextDialog from '@/components/AnalyzeContextDialog';
 import AudioRecorderDialog from '@/components/AudioRecorderDialog';
+import ShareDialog from '@/components/ShareDialog';
 import { Sheet, SheetContent } from '@/components/ui/sheet';
 
 const MODELS = [
@@ -40,7 +41,8 @@ export default function ChatPage() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [contextDialogOpen, setContextDialogOpen] = useState(false);
   const [audioDialogOpen, setAudioDialogOpen] = useState(false);
-  const [pendingAnalyze, setPendingAnalyze] = useState(null); // {text} once user opens context dialog
+  const [shareDialogOpen, setShareDialogOpen] = useState(false);
+  const [pendingAnalyze, setPendingAnalyze] = useState(null);
   const [analyzeContext, setAnalyzeContext] = useState(null);
   const listRef = useRef(null);
   const skipNextFetchRef = useRef(false);
@@ -130,8 +132,17 @@ export default function ChatPage() {
 
   const handleExportPdf = () => {
     if (!activeId) return;
-    // Use the browser's native print-to-PDF on the current chat thread.
+    document.body.classList.remove('bm-print-analysis-only');
     window.print();
+  };
+
+  const handleExportAnalysisPdf = () => {
+    if (!activeId) return;
+    document.body.classList.add('bm-print-analysis-only');
+    setTimeout(() => {
+      window.print();
+      setTimeout(() => document.body.classList.remove('bm-print-analysis-only'), 500);
+    }, 50);
   };
 
   const handleDelete = async (id) => {
@@ -148,6 +159,11 @@ export default function ChatPage() {
     conversations.forEach((c) => (c.tags || []).forEach((t) => s.add(t)));
     return Array.from(s).sort();
   }, [conversations]);
+
+  const hasAnalysis = useMemo(
+    () => messages.some((m) => m.mode === 'analyze' && m.role === 'assistant'),
+    [messages]
+  );
 
   const performAnalyze = async (text, ctx) => {
     if (sending) return;
@@ -303,6 +319,9 @@ export default function ChatPage() {
           onChangeTags={activeConv ? handleChangeTags : null}
           allTags={allTags}
           onExportPdf={handleExportPdf}
+          onExportAnalysisPdf={handleExportAnalysisPdf}
+          onOpenShare={() => activeConv && setShareDialogOpen(true)}
+          hasAnalysis={hasAnalysis}
         />
 
         <div ref={listRef} className="flex-1 overflow-y-auto bm-scroll" data-testid="message-thread">
@@ -356,18 +375,25 @@ export default function ChatPage() {
         open={audioDialogOpen}
         onOpenChange={setAudioDialogOpen}
         onTranscribed={(text) => {
-          // Append transcribed text to composer textarea
           const el = document.querySelector('[data-testid="composer-textarea"]');
           if (el) {
             const current = el.value || '';
             const next = current ? `${current}\n\n${text}` : text;
             el.value = next;
             el.focus();
-            // Trigger React update
             const nativeSetter = Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, 'value').set;
             nativeSetter.call(el, next);
             el.dispatchEvent(new Event('input', { bubbles: true }));
           }
+        }}
+      />
+
+      <ShareDialog
+        open={shareDialogOpen}
+        onOpenChange={setShareDialogOpen}
+        conv={activeConv}
+        onConvUpdated={(updated) => {
+          setConversations((prev) => prev.map((c) => (c.id === updated.id ? updated : c)));
         }}
       />
     </div>

@@ -59,6 +59,7 @@ db = client[os.environ['DB_NAME']]
 users_col = db.users
 convs_col = db.conversations
 msgs_col = db.messages
+templates_col = db.analyze_templates
 
 # -------- App --------
 app = FastAPI(title='BrightMind AI')
@@ -177,7 +178,17 @@ class AnalyzeReq(BaseModel):
     model: Optional[str] = 'gpt-5.1'
     participants: Optional[List[AnalyzeParticipant]] = None
     relationship: Optional[str] = None
-    user_role: Optional[str] = None  # "Person A" - label indicating which one is the user
+    user_role: Optional[str] = None
+    extra_context: Optional[str] = None
+
+
+class TemplateBody(BaseModel):
+    name: str = Field(min_length=1, max_length=80)
+    participants: Optional[List[AnalyzeParticipant]] = None
+    relationship_key: Optional[str] = None
+    relationship_detail: Optional[str] = None
+    relationship: Optional[str] = None
+    user_role: Optional[str] = None
     extra_context: Optional[str] = None
 
 
@@ -432,10 +443,15 @@ async def post_analyze(conv_id: str, body: AnalyzeReq, user=Depends(get_current_
 
 # -------- Audio transcription --------
 @api.post('/transcribe')
-async def post_transcribe(audio: UploadFile = File(...), user=Depends(get_current_user)):
-    """Transcribe an uploaded audio file via local faster-whisper (free).
+async def post_transcribe(
+    audio: UploadFile = File(...),
+    language: str = Form('auto'),
+    user=Depends(get_current_user),
+):
+    """Transcribe an uploaded audio file via local faster-whisper (free, multilingual).
 
     Accepts mp3/m4a/wav/ogg/webm/flac up to 25MB.
+    language: 'auto' (detect) or ISO 639-1 like 'en','es','fr','de','pt','it','hi','ja','zh','ar','ru','nl','tr','pl','sv','ko'.
     """
     raw = await audio.read()
     if not raw:
@@ -443,13 +459,12 @@ async def post_transcribe(audio: UploadFile = File(...), user=Depends(get_curren
     if len(raw) > 25 * 1024 * 1024:
         raise HTTPException(400, 'Audio too large (max 25MB)')
     from stt_service import transcribe_audio
-    # Pick a sensible suffix
     name = audio.filename or 'audio.wav'
     suffix = '.' + name.rsplit('.', 1)[-1].lower() if '.' in name else '.wav'
     if suffix not in ('.wav', '.mp3', '.m4a', '.ogg', '.webm', '.flac', '.aac', '.mp4'):
         suffix = '.wav'
     try:
-        result = await transcribe_audio(raw, suffix=suffix)
+        result = await transcribe_audio(raw, suffix=suffix, language=language)
     except Exception as e:
         logger.exception('transcribe failed')
         raise HTTPException(500, f'Transcription error: {e}')
@@ -495,6 +510,107 @@ async def export_markdown(conv_id: str, user=Depends(get_current_user)):
         '\n'.join(lines),
         media_type='text/markdown; charset=utf-8',
         headers={'Content-Disposition': f'attachment; filename="{safe_title}.md"'},
+    )
+
+
+# -------- Sharing (public read-only) --------
+@api.post('/conversations/{conv_id}/share')
+async def create_share(conv_id: str, user=Depends(get_current_user)):
+    await _user_owns_conv(user['id'], conv_id)
+    token = make_id().replace('-', '')[:24]
+    await convs_col.update_one(
+        {'id': conv_id, 'user_id': user['id']},
+        {'$set': {'share_token': token, 'shared_at': now_iso()}},
+    )
+    return {'share_token': token}
+
+
+@api.delete('/conversations/{conv_id}/share')
+async def revoke_share(conv_id: str, user=Depends(get_current_user)):
+    await _user_owns_conv(user['id'], conv_id)
+    await convs_col.update_one(
+        {'id': conv_id, 'user_id': user['id']},
+        {'$unset': {'share_token': '', 'shared_at': ''}},
+    )
+    return {'ok': True}
+
+
+@api.get('/shared/{share_token}')
+async def get_shared(share_token: str):
+    """Public read-only endpoint — no auth required."""
+    conv = await convs_col.find_one({'share_token': share_token}, {'_id': 0, 'user_id': 0, 'share_token': 0})
+    if not conv:
+        raise HTTPException(404, 'Shared conversation not found')
+    cur = msgs_col.find({'conversation_id': conv['id']}, {'_id': 0}).sort('created_at', 1)
+    msgs = [_serialize_msg(m) async for m in cur]
+    # Look up author display name (just first letter / first name)
+    user_doc = None
+    # Try by user_id implied via private lookup — but we already stripped it. We need to do another query separately.
+    # Re-find with user_id for display purposes (still public-safe info)
+    raw = await convs_col.find_one({'share_token': share_token}, {'_id': 0, 'user_id': 1})
+    if raw and raw.get('user_id'):
+        u = await users_col.find_one({'id': raw['user_id']}, {'_id': 0, 'name': 1})
+        if u:
+            user_doc = {'name': u.get('name') or 'Anonymous'}
+    return {'conversation': conv, 'messages': msgs, 'author': user_doc}
+
+
+# -------- Analyze templates --------
+@api.get('/analyze-templates')
+async def list_templates(user=Depends(get_current_user)):
+    cur = templates_col.find({'user_id': user['id']}, {'_id': 0, 'user_id': 0}).sort('updated_at', -1)
+    return [t async for t in cur]
+
+
+@api.post('/analyze-templates')
+async def create_template(body: TemplateBody, user=Depends(get_current_user)):
+    tpl = {
+        'id': make_id(),
+        'user_id': user['id'],
+        'name': body.name[:80],
+        'participants': [p.dict() for p in (body.participants or [])],
+        'relationship_key': body.relationship_key,
+        'relationship_detail': body.relationship_detail,
+        'relationship': body.relationship,
+        'user_role': body.user_role,
+        'extra_context': body.extra_context,
+        'created_at': now_iso(),
+        'updated_at': now_iso(),
+    }
+    await templates_col.insert_one(dict(tpl))
+    tpl.pop('user_id', None)
+    return tpl
+
+
+@api.delete('/analyze-templates/{tpl_id}')
+async def delete_template(tpl_id: str, user=Depends(get_current_user)):
+    res = await templates_col.delete_one({'id': tpl_id, 'user_id': user['id']})
+    if res.deleted_count == 0:
+        raise HTTPException(404, 'Template not found')
+    return {'ok': True}
+
+
+# -------- Analysis-only export (markdown) --------
+@api.get('/conversations/{conv_id}/analysis.md')
+async def export_analysis(conv_id: str, user=Depends(get_current_user)):
+    from fastapi.responses import PlainTextResponse
+    conv = await _user_owns_conv(user['id'], conv_id)
+    cur = msgs_col.find({'conversation_id': conv_id, 'mode': 'analyze'}, {'_id': 0}).sort('created_at', 1)
+    msgs = [m async for m in cur]
+    if not msgs:
+        raise HTTPException(404, 'No analysis content in this conversation')
+    lines = [f"# {conv.get('title') or 'Analysis'}", '', f"_Exported {now_iso()}_", '', '---', '']
+    for m in msgs:
+        if m['role'] == 'assistant' and m.get('text'):
+            lines.append(m['text'])
+            lines.append('')
+            lines.append('---')
+            lines.append('')
+    safe_title = (conv.get('title') or 'analysis').strip().replace('/', '-')[:60] or 'analysis'
+    return PlainTextResponse(
+        '\n'.join(lines),
+        media_type='text/markdown; charset=utf-8',
+        headers={'Content-Disposition': f'attachment; filename="{safe_title}-analysis.md"'},
     )
 
 

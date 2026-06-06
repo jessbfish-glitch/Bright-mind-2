@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
 } from '@/components/ui/dialog';
@@ -9,7 +9,9 @@ import { Textarea } from '@/components/ui/textarea';
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select';
-import { Plus, X, Users, HeartHandshake, Briefcase, Baby, GraduationCap, Building2, MoreHorizontal } from 'lucide-react';
+import { Plus, X, Users, HeartHandshake, Briefcase, Baby, GraduationCap, Building2, MoreHorizontal, BookmarkPlus, Bookmark, Trash2 } from 'lucide-react';
+import { TemplatesAPI } from '@/lib/api';
+import { toast } from 'sonner';
 
 const RELATIONSHIP_PRESETS = [
   { value: 'romantic_partner', label: 'Romantic partner', icon: HeartHandshake },
@@ -41,6 +43,61 @@ export default function AnalyzeContextDialog({ open, onOpenChange, initial, onCo
   const [relationshipDetail, setRelationshipDetail] = useState(initial?.relationshipDetail || '');
   const [userRole, setUserRole] = useState(initial?.userRole || 'Person A');
   const [extraContext, setExtraContext] = useState(initial?.extraContext || '');
+  const [templates, setTemplates] = useState([]);
+  const [saving, setSaving] = useState(false);
+  const [showSaveRow, setShowSaveRow] = useState(false);
+  const [tplName, setTplName] = useState('');
+
+  // Load templates whenever dialog opens
+  useEffect(() => {
+    if (!open) return;
+    TemplatesAPI.list().then(({ data }) => setTemplates(data || [])).catch(() => {});
+  }, [open]);
+
+  const applyTemplate = (tplId) => {
+    const t = templates.find((x) => x.id === tplId);
+    if (!t) return;
+    if (t.participants?.length) setParticipants(t.participants);
+    if (t.relationship_key) setRelationship(t.relationship_key);
+    if (t.relationship_detail != null) setRelationshipDetail(t.relationship_detail);
+    if (t.user_role) setUserRole(t.user_role);
+    if (t.extra_context != null) setExtraContext(t.extra_context);
+    toast.success(`Applied template "${t.name}"`);
+  };
+
+  const saveAsTemplate = async () => {
+    if (!tplName.trim()) { toast.error('Give the template a name'); return; }
+    setSaving(true);
+    try {
+      const relationshipText =
+        relationship === 'other'
+          ? relationshipDetail
+          : (RELATIONSHIP_LABELS[relationship] + (relationshipDetail ? ` — ${relationshipDetail}` : ''));
+      const { data } = await TemplatesAPI.create({
+        name: tplName.trim(),
+        participants,
+        relationship_key: relationship,
+        relationship_detail: relationshipDetail,
+        relationship: relationshipText,
+        user_role: userRole,
+        extra_context: extraContext.trim(),
+      });
+      setTemplates((prev) => [data, ...prev]);
+      setTplName('');
+      setShowSaveRow(false);
+      toast.success('Template saved');
+    } catch {
+      toast.error('Could not save template');
+    } finally { setSaving(false); }
+  };
+
+  const deleteTemplate = async (id) => {
+    try {
+      await TemplatesAPI.remove(id);
+      setTemplates((prev) => prev.filter((t) => t.id !== id));
+      toast.success('Template deleted');
+    } catch { toast.error('Could not delete template'); }
+  };
 
   const addParticipant = () => {
     if (participants.length >= 6) return;
@@ -89,6 +146,55 @@ export default function AnalyzeContextDialog({ open, onOpenChange, initial, onCo
         </DialogHeader>
 
         <div className="space-y-5 mt-2">
+          {/* Templates */}
+          {(templates.length > 0 || showSaveRow) && (
+            <div className="rounded-xl border border-border bg-card p-3 space-y-2" data-testid="analyze-templates-section">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2 text-sm font-medium">
+                  <Bookmark className="h-3.5 w-3.5" /> Templates
+                </div>
+                {templates.length > 0 && (
+                  <span className="text-[10px] text-muted-foreground">{templates.length} saved</span>
+                )}
+              </div>
+              {templates.length > 0 && (
+                <div className="flex flex-wrap gap-1.5">
+                  {templates.map((t) => (
+                    <span key={t.id} className="inline-flex items-center gap-1 rounded-full border border-border bg-background pl-2 pr-1 py-0.5 text-[12px]" data-testid={`template-chip-${t.id}`}>
+                      <button onClick={() => applyTemplate(t.id)} className="hover:text-primary" data-testid={`template-apply-${t.id}`}>
+                        {t.name}
+                      </button>
+                      <button
+                        onClick={() => deleteTemplate(t.id)}
+                        className="opacity-60 hover:opacity-100 rounded-full"
+                        aria-label={`Delete template ${t.name}`}
+                        data-testid={`template-delete-${t.id}`}
+                      >
+                        <X className="h-3 w-3" />
+                      </button>
+                    </span>
+                  ))}
+                </div>
+              )}
+              {showSaveRow && (
+                <div className="flex items-center gap-2">
+                  <Input
+                    autoFocus
+                    value={tplName}
+                    onChange={(e) => setTplName(e.target.value)}
+                    placeholder="Template name (e.g. Mom, Coworker Pat)"
+                    className="h-9 text-sm flex-1"
+                    onKeyDown={(e) => { if (e.key === 'Enter') saveAsTemplate(); if (e.key === 'Escape') setShowSaveRow(false); }}
+                    data-testid="template-name-input"
+                  />
+                  <Button size="sm" onClick={saveAsTemplate} disabled={saving} className="rounded-lg" data-testid="template-save-confirm">
+                    Save
+                  </Button>
+                </div>
+              )}
+            </div>
+          )}
+
           {/* Participants */}
           <div>
             <Label className="text-sm font-medium">Participants</Label>
@@ -210,7 +316,15 @@ export default function AnalyzeContextDialog({ open, onOpenChange, initial, onCo
           </div>
         </div>
 
-        <DialogFooter className="gap-2 sm:gap-2 mt-2">
+        <DialogFooter className="gap-2 sm:gap-2 mt-2 flex-wrap sm:flex-nowrap">
+          <Button
+            variant="outline"
+            onClick={() => setShowSaveRow((v) => !v)}
+            className="gap-1.5 rounded-xl mr-auto"
+            data-testid="template-save-toggle"
+          >
+            <BookmarkPlus className="h-4 w-4" /> Save as template
+          </Button>
           <Button variant="ghost" onClick={skip} data-testid="analyze-context-skip">
             Skip
           </Button>

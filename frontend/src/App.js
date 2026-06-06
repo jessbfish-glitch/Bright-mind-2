@@ -5,6 +5,7 @@ import { AuthProvider, useAuth } from '@/contexts/AuthContext';
 import { PrefsProvider } from '@/contexts/PrefsContext';
 import AuthPage from '@/pages/AuthPage';
 import ChatPage from '@/pages/ChatPage';
+import SharedView from '@/pages/SharedView';
 import '@/App.css';
 
 const RequireAuth = ({ children }) => {
@@ -25,6 +26,7 @@ function App() {
       <AuthProvider>
         <BrowserRouter>
           <Routes>
+            <Route path="/share/:token" element={<SharedView />} />
             <Route path="/auth" element={<RedirectIfAuthed><AuthPage /></RedirectIfAuthed>} />
             <Route path="/" element={<RequireAuth><ChatPage /></RequireAuth>} />
             <Route path="/c/:convId" element={<RequireAuth><ChatPage /></RequireAuth>} />

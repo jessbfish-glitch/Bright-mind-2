@@ -1,26 +1,22 @@
 [
   {
-    "content": "Audio upload + Whisper transcription (free, local faster-whisper, no API costs)",
-    "status": "completed"
+    "content": "Multi-language Whisper (swap to multilingual model + language selector)",
+    "status": "in_progress"
   },
   {
-    "content": "Analyze: context fields (participants + relationship) for tailored output",
-    "status": "completed"
+    "content": "Shareable read-only public link for a conversation",
+    "status": "in_progress"
   },
   {
-    "content": "Search across past conversations (sidebar filter)",
-    "status": "completed"
+    "content": "Export analysis-only as PDF",
+    "status": "in_progress"
   },
   {
-    "content": "Export analysis/conversation as Markdown + PDF",
-    "status": "completed"
+    "content": "Save as template (reusable Analyze context)",
+    "status": "in_progress"
   },
   {
-    "content": "Conversation tags (add/remove/filter)",
-    "status": "completed"
-  },
-  {
-    "content": "End-to-end testing of all new features with testing_agent_v3 (100% backend, 100% frontend)",
-    "status": "completed"
+    "content": "End-to-end testing",
+    "status": "pending"
   }
 ]

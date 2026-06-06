@@ -137,3 +137,11 @@ code, pre, kbd, samp {
     }
     .bm-md a { color: #000 !important; }
 }
+
+/* Analysis-only print: hide non-analyze messages and hide user messages */
+@media print {
+    body.bm-print-analysis-only [data-testid="chat-message"]:not([data-mode="analyze"]),
+    body.bm-print-analysis-only [data-testid="chat-message"][data-role="user"] {
+        display: none !important;
+    }
+}

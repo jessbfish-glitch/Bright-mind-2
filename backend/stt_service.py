@@ -1,9 +1,4 @@
-"""Local speech-to-text using faster-whisper (free, no API key required).
-
-We lazy-load a small English model on first request and cache it.
-For longer recordings we use the small.en model for better accuracy when
-available; otherwise fall back to tiny.en for speed.
-"""
+"""Local speech-to-text using faster-whisper (free, multilingual)."""
 import asyncio
 import logging
 import os
@@ -15,7 +10,7 @@ from faster_whisper import WhisperModel
 logger = logging.getLogger('brightmind.stt')
 
 _model: Optional[WhisperModel] = None
-_model_size: str = os.environ.get('WHISPER_MODEL', 'tiny.en')
+_model_size: str = os.environ.get('WHISPER_MODEL', 'tiny')  # 'tiny' multilingual by default
 
 
 def _get_model() -> WhisperModel:
@@ -27,15 +22,16 @@ def _get_model() -> WhisperModel:
     return _model
 
 
-def _transcribe_sync(file_path: str) -> dict:
+def _transcribe_sync(file_path: str, language: Optional[str]) -> dict:
     model = _get_model()
-    segments, info = model.transcribe(
-        file_path,
-        language='en',
-        beam_size=1,
-        vad_filter=True,
-        vad_parameters={'min_silence_duration_ms': 500},
-    )
+    kwargs = {
+        'beam_size': 1,
+        'vad_filter': True,
+        'vad_parameters': {'min_silence_duration_ms': 500},
+    }
+    if language and language != 'auto':
+        kwargs['language'] = language
+    segments, info = model.transcribe(file_path, **kwargs)
     text_parts = []
     seg_list = []
     for seg in segments:
@@ -49,23 +45,22 @@ def _transcribe_sync(file_path: str) -> dict:
     return {
         'text': text,
         'language': info.language,
+        'language_probability': round(getattr(info, 'language_probability', 0.0) or 0.0, 3),
         'duration': round(info.duration, 2),
         'segments': seg_list,
     }
 
 
-async def transcribe_audio(file_bytes: bytes, suffix: str = '.wav') -> dict:
-    """Transcribe an audio file (any format ffmpeg/av can read).
-
-    Returns: {text, language, duration, segments}
-    """
+async def transcribe_audio(file_bytes: bytes, suffix: str = '.wav',
+                            language: Optional[str] = None) -> dict:
+    """Transcribe an audio file. Pass language=None or 'auto' to auto-detect."""
     tmp = tempfile.NamedTemporaryFile(delete=False, suffix=suffix)
     try:
         tmp.write(file_bytes)
         tmp.flush()
         tmp.close()
         loop = asyncio.get_event_loop()
-        return await loop.run_in_executor(None, _transcribe_sync, tmp.name)
+        return await loop.run_in_executor(None, _transcribe_sync, tmp.name, language)
     finally:
         try:
             os.unlink(tmp.name)

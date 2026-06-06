@@ -1,11 +1,39 @@
 import { useEffect, useRef, useState } from 'react';
-import { Mic, Square, Upload, Loader2, X } from 'lucide-react';
+import { Mic, Square, Upload, Loader2, X, Languages } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
 } from '@/components/ui/dialog';
+import {
+  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
+} from '@/components/ui/select';
 import { toast } from 'sonner';
 import { AudioAPI } from '@/lib/api';
+
+const LANGUAGES = [
+  { code: 'auto', label: 'Auto-detect' },
+  { code: 'en', label: 'English' },
+  { code: 'es', label: 'Español (Spanish)' },
+  { code: 'fr', label: 'Français (French)' },
+  { code: 'de', label: 'Deutsch (German)' },
+  { code: 'it', label: 'Italiano (Italian)' },
+  { code: 'pt', label: 'Português (Portuguese)' },
+  { code: 'nl', label: 'Nederlands (Dutch)' },
+  { code: 'sv', label: 'Svenska (Swedish)' },
+  { code: 'pl', label: 'Polski (Polish)' },
+  { code: 'tr', label: 'Türkçe (Turkish)' },
+  { code: 'ru', label: 'Русский (Russian)' },
+  { code: 'uk', label: 'Українська (Ukrainian)' },
+  { code: 'ar', label: 'العربية (Arabic)' },
+  { code: 'he', label: 'עברית (Hebrew)' },
+  { code: 'hi', label: 'हिन्दी (Hindi)' },
+  { code: 'ja', label: '日本語 (Japanese)' },
+  { code: 'ko', label: '한국어 (Korean)' },
+  { code: 'zh', label: '中文 (Chinese)' },
+  { code: 'vi', label: 'Tiếng Việt (Vietnamese)' },
+  { code: 'th', label: 'ไทย (Thai)' },
+  { code: 'id', label: 'Bahasa Indonesia' },
+];
 
 const fmtTime = (ms) => {
   const total = Math.floor(ms / 1000);
@@ -20,6 +48,7 @@ export default function AudioRecorderDialog({ open, onOpenChange, onTranscribed 
   const [audioBlob, setAudioBlob] = useState(null);
   const [audioUrl, setAudioUrl] = useState('');
   const [fileSize, setFileSize] = useState(0);
+  const [language, setLanguage] = useState(() => localStorage.getItem('bm_stt_lang') || 'auto');
   const mediaRef = useRef(null);
   const chunksRef = useRef([]);
   const streamRef = useRef(null);
@@ -137,17 +166,23 @@ export default function AudioRecorderDialog({ open, onOpenChange, onTranscribed 
     if (!audioBlob) return;
     setPhase('uploading');
     try {
-      // Convert blob to File so backend gets a filename
+      localStorage.setItem('bm_stt_lang', language);
       const filename = audioBlob.name || `recording.${(audioBlob.type || 'webm').split('/')[1] || 'webm'}`;
       const file = new File([audioBlob], filename, { type: audioBlob.type || 'audio/webm' });
-      const { data } = await AudioAPI.transcribe(file);
+      const { data } = await AudioAPI.transcribe(file, language);
       if (!data.text || !data.text.trim()) {
         toast.warning('No speech detected in the audio');
         setPhase('recorded');
         return;
       }
       onTranscribed(data.text, data);
-      toast.success(`Transcribed ${Math.round((data.duration || 0))}s of audio`);
+      const detected = (data.language || '').toUpperCase();
+      const detectedLabel = LANGUAGES.find((l) => l.code === data.language)?.label || detected;
+      toast.success(
+        language === 'auto'
+          ? `Transcribed ${Math.round(data.duration || 0)}s · detected ${detectedLabel}`
+          : `Transcribed ${Math.round(data.duration || 0)}s`
+      );
       onOpenChange(false);
     } catch (e) {
       const msg = e?.response?.data?.detail || e?.message || 'Failed to transcribe';
@@ -167,6 +202,21 @@ export default function AudioRecorderDialog({ open, onOpenChange, onTranscribed 
         </DialogHeader>
 
         <div className="space-y-4 mt-2">
+          {/* Language */}
+          <div className="flex items-center gap-2">
+            <Languages className="h-4 w-4 text-muted-foreground" />
+            <Select value={language} onValueChange={setLanguage}>
+              <SelectTrigger className="h-9 rounded-xl text-sm" data-testid="audio-language-select">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent className="max-h-72">
+                {LANGUAGES.map((l) => (
+                  <SelectItem key={l.code} value={l.code} data-testid={`audio-lang-${l.code}`}>{l.label}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
           {/* Recording controls */}
           {phase === 'idle' && (
             <div className="flex flex-col items-center gap-3 py-2">

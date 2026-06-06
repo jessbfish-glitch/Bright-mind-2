@@ -56,12 +56,27 @@ export const ConvAPI = {
   imageGen: (id, prompt, provider) => api.post(`/conversations/${id}/image`, { prompt, provider }),
   analyze: (id, payload) => api.post(`/conversations/${id}/analyze`, payload),
   exportUrl: (id) => `${API_BASE}/conversations/${id}/export.md`,
+  exportAnalysisUrl: (id) => `${API_BASE}/conversations/${id}/analysis.md`,
+  share: (id) => api.post(`/conversations/${id}/share`),
+  unshare: (id) => api.delete(`/conversations/${id}/share`),
+};
+
+export const SharedAPI = {
+  // Public endpoint — no auth header needed; we use a fresh axios instance.
+  get: (token) => axios.get(`${API_BASE}/shared/${token}`, { timeout: 30000 }),
+};
+
+export const TemplatesAPI = {
+  list: () => api.get('/analyze-templates'),
+  create: (payload) => api.post('/analyze-templates', payload),
+  remove: (id) => api.delete(`/analyze-templates/${id}`),
 };
 
 export const AudioAPI = {
-  transcribe: (file, onProgress) => {
+  transcribe: (file, language = 'auto', onProgress) => {
     const fd = new FormData();
     fd.append('audio', file);
+    fd.append('language', language || 'auto');
     return api.post('/transcribe', fd, {
       headers: { 'Content-Type': 'multipart/form-data' },
       timeout: 300000,

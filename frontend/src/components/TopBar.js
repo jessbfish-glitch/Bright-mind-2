@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Menu, Eye, EyeOff, MoreVertical, Download, FileDown, Printer } from 'lucide-react';
+import { Menu, Eye, EyeOff, MoreVertical, Download, FileDown, Printer, Link2, FileText } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
@@ -31,7 +31,8 @@ const MODE_COLOR = {
 export default function TopBar({
   conv, model, onChangeModel, models, mode,
   focusMode, onToggleFocus, onOpenMobileSidebar, onRename,
-  onChangeTags, allTags, onExportPdf,
+  onChangeTags, allTags, onExportPdf, onExportAnalysisPdf, onOpenShare,
+  hasAnalysis,
 }) {
   const [editing, setEditing] = useState(false);
   const [title, setTitle] = useState(conv?.title || '');
@@ -44,21 +45,12 @@ export default function TopBar({
 
   const downloadMarkdown = () => {
     if (!conv) return;
-    const url = ConvAPI.exportUrl(conv.id);
-    // Use a hidden form with bearer token via fetch + blob
-    const token = localStorage.getItem('bm_token');
-    fetch(url, { headers: { Authorization: `Bearer ${token}` } })
-      .then((r) => r.blob())
-      .then((blob) => {
-        const a = document.createElement('a');
-        a.href = URL.createObjectURL(blob);
-        const safe = (conv.title || 'conversation').replace(/[^\w-]+/g, '_').slice(0, 60) || 'conversation';
-        a.download = `${safe}.md`;
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-      });
+    _downloadAuthed(ConvAPI.exportUrl(conv.id), `${_safe(conv.title)}.md`);
+  };
+
+  const downloadAnalysisMarkdown = () => {
+    if (!conv) return;
+    _downloadAuthed(ConvAPI.exportAnalysisUrl(conv.id), `${_safe(conv.title)}-analysis.md`);
   };
 
   return (
@@ -140,13 +132,29 @@ export default function TopBar({
                 <MoreVertical className="h-4 w-4" />
               </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
+            <DropdownMenuContent align="end" className="w-56">
+              <DropdownMenuItem onClick={onOpenShare} data-testid="topbar-share-button">
+                <Link2 className="h-4 w-4 mr-2" /> Share public link
+                {conv.share_token && <span className="ml-auto text-[10px] text-emerald-600 font-medium">ON</span>}
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
               <DropdownMenuItem onClick={downloadMarkdown} data-testid="export-markdown-button">
                 <FileDown className="h-4 w-4 mr-2" /> Export as Markdown
               </DropdownMenuItem>
               <DropdownMenuItem onClick={onExportPdf} data-testid="export-pdf-button">
                 <Printer className="h-4 w-4 mr-2" /> Print / Save as PDF
               </DropdownMenuItem>
+              {hasAnalysis && (
+                <>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem onClick={downloadAnalysisMarkdown} data-testid="export-analysis-md-button">
+                    <FileText className="h-4 w-4 mr-2" /> Export analysis only (.md)
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={onExportAnalysisPdf} data-testid="export-analysis-pdf-button">
+                    <Printer className="h-4 w-4 mr-2" /> Print analysis as PDF
+                  </DropdownMenuItem>
+                </>
+              )}
             </DropdownMenuContent>
           </DropdownMenu>
         )}
@@ -159,3 +167,33 @@ export default function TopBar({
     </div>
   );
 }
+
+function _safe(s) {
+  return (s || 'conversation').replace(/[^\w-]+/g, '_').slice(0, 60) || 'conversation';
+}
+
+function _downloadAuthed(url, filename) {
+  const token = localStorage.getItem('bm_token');
+  fetch(url, { headers: { Authorization: `Bearer ${token}` } })
+    .then(async (r) => {
+      if (!r.ok) {
+        const t = await r.text().catch(() => '');
+        throw new Error(t || `Download failed (${r.status})`);
+      }
+      return r.blob();
+    })
+    .then((blob) => {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    })
+    .catch((e) => {
+      // eslint-disable-next-line no-undef
+      import('sonner').then(({ toast }) => toast.error(e.message || 'Download failed'));
+    });
+}
+

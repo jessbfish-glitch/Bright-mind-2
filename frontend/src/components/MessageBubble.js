@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 export function MessageBubble({ msg }) {
   const isUser = msg.role === 'user';
   return (
-    <div className={`flex gap-3 ${isUser ? 'flex-row-reverse' : 'flex-row'}`} data-testid="chat-message" data-role={msg.role}>
+    <div className={`flex gap-3 ${isUser ? 'flex-row-reverse' : 'flex-row'}`} data-testid="chat-message" data-role={msg.role} data-mode={msg.mode || ''}>
       <div className={`h-9 w-9 shrink-0 rounded-xl flex items-center justify-center border border-border ${
         isUser ? 'bg-secondary' : 'bg-primary text-primary-foreground'
       }`}>
