@@ -4,51 +4,103 @@
 
 @layer base {
     :root {
-        --background: 210 40% 98%;
-        --foreground: 222 47% 11%;
-        --card: 0 0% 100%;
-        --card-foreground: 222 47% 11%;
+        /* --- Light mode: ivory white + gold + near-black --- */
+        --background: 40 30% 98%;          /* #FAFAF6 warm ivory */
+        --foreground: 0 0% 8%;             /* near-black */
+        --card: 0 0% 100%;                 /* pure white */
+        --card-foreground: 0 0% 8%;
         --popover: 0 0% 100%;
-        --popover-foreground: 222 47% 11%;
-        --primary: 180 84% 35%;
-        --primary-foreground: 210 40% 98%;
-        --secondary: 210 40% 96%;
-        --secondary-foreground: 222 47% 11%;
-        --muted: 210 40% 96%;
-        --muted-foreground: 215 16% 35%;
-        --accent: 210 40% 96%;
-        --accent-foreground: 222 47% 11%;
-        --destructive: 0 84% 60%;
-        --destructive-foreground: 210 40% 98%;
-        --border: 214 32% 91%;
-        --input: 214 32% 91%;
-        --ring: 180 84% 35%;
+        --popover-foreground: 0 0% 8%;
+
+        /* Primary = classic gold */
+        --primary: 43 74% 47%;             /* #D4AF37 */
+        --primary-foreground: 0 0% 8%;     /* black text on gold */
+
+        --secondary: 45 30% 95%;           /* champagne tint */
+        --secondary-foreground: 0 0% 10%;
+        --muted: 45 20% 94%;
+        --muted-foreground: 0 0% 38%;
+        --accent: 45 60% 90%;
+        --accent-foreground: 0 0% 8%;
+
+        --destructive: 0 70% 42%;
+        --destructive-foreground: 0 0% 98%;
+        --border: 43 30% 86%;              /* gold-tinted border */
+        --input: 43 30% 88%;
+        --ring: 43 74% 47%;
         --radius: 0.75rem;
-        --accent-peach: 24 95% 53%;
-        --accent-sky: 199 89% 60%;
+
+        /* Gold palette (HSL fragments, opacity applied at site) */
+        --gold:        43 74% 47%;         /* #D4AF37 classic */
+        --gold-bright: 45 92% 56%;         /* #F0C44B */
+        --gold-light:  45 85% 70%;         /* #EAD27E */
+        --gold-dark:   38 70% 32%;         /* #8B6B14 */
+        --champagne:   40 50% 80%;         /* #E2D2A9 */
+        --bronze:      30 50% 42%;         /* #A06A2B */
+
+        /* Tag tones (light) */
+        --t1: 43 74% 47%;
+        --t1-fg: 38 70% 28%;
+        --t2: 40 50% 70%;
+        --t2-fg: 38 65% 28%;
+        --t3: 30 50% 42%;
+        --t3-fg: 30 60% 26%;
+        --t4: 45 60% 60%;
+        --t4-fg: 38 70% 28%;
+        --t5: 0 0% 18%;
+        --t5-fg: 0 0% 12%;
+        --t6: 38 70% 32%;
+        --t6-fg: 38 70% 22%;
+        --t7: 45 92% 56%;
+        --t7-fg: 38 70% 28%;
     }
+
     .dark {
-        --background: 222 47% 5%;
-        --foreground: 210 40% 98%;
-        --card: 222 47% 9%;
-        --card-foreground: 210 40% 98%;
-        --popover: 222 47% 9%;
-        --popover-foreground: 210 40% 98%;
-        --primary: 158 64% 52%;
-        --primary-foreground: 222 47% 11%;
-        --secondary: 215 28% 14%;
-        --secondary-foreground: 210 40% 98%;
-        --muted: 215 28% 14%;
-        --muted-foreground: 215 20% 70%;
-        --accent: 215 28% 14%;
-        --accent-foreground: 210 40% 98%;
-        --destructive: 0 62% 35%;
-        --destructive-foreground: 210 40% 98%;
-        --border: 215 28% 18%;
-        --input: 215 28% 18%;
-        --ring: 158 64% 52%;
-        --accent-peach: 27 96% 67%;
-        --accent-sky: 199 95% 74%;
+        /* --- Dark mode: rich black + gold + ivory --- */
+        --background: 0 0% 5%;             /* #0D0D0D */
+        --foreground: 45 25% 92%;          /* ivory */
+        --card: 0 0% 8%;                   /* #141414 */
+        --card-foreground: 45 25% 92%;
+        --popover: 0 0% 7%;
+        --popover-foreground: 45 25% 92%;
+
+        --primary: 45 88% 58%;             /* brighter gold for contrast on black */
+        --primary-foreground: 0 0% 6%;
+
+        --secondary: 0 0% 13%;
+        --secondary-foreground: 45 25% 92%;
+        --muted: 0 0% 13%;
+        --muted-foreground: 45 15% 68%;
+        --accent: 0 0% 14%;
+        --accent-foreground: 45 25% 92%;
+
+        --destructive: 0 60% 50%;
+        --destructive-foreground: 45 25% 96%;
+        --border: 43 35% 22%;
+        --input: 43 35% 20%;
+        --ring: 45 88% 58%;
+
+        --gold:        45 88% 58%;
+        --gold-bright: 45 100% 68%;
+        --gold-light:  45 90% 75%;
+        --gold-dark:   38 70% 42%;
+        --champagne:   40 50% 65%;
+        --bronze:      30 60% 55%;
+
+        --t1: 45 88% 58%;
+        --t1-fg: 45 90% 78%;
+        --t2: 40 50% 70%;
+        --t2-fg: 40 60% 82%;
+        --t3: 30 60% 55%;
+        --t3-fg: 30 70% 78%;
+        --t4: 45 70% 65%;
+        --t4-fg: 45 85% 82%;
+        --t5: 0 0% 75%;
+        --t5-fg: 0 0% 90%;
+        --t6: 38 70% 50%;
+        --t6-fg: 38 80% 78%;
+        --t7: 45 100% 68%;
+        --t7-fg: 45 90% 85%;
     }
 }
 
@@ -61,19 +113,19 @@
     }
 }
 
-/* highlight.js theme - github dark for code blocks */
+/* highlight.js theme - github dark, tweaked with gold accents for keywords/strings */
 .hljs {
     background: transparent !important;
-    color: #e6edf3 !important;
+    color: #EAEAEA !important;
 }
-.hljs-comment, .hljs-quote { color: #8b949e; }
-.hljs-keyword, .hljs-selector-tag, .hljs-tag { color: #ff7b72; }
-.hljs-string, .hljs-doctag { color: #a5d6ff; }
-.hljs-number, .hljs-literal { color: #79c0ff; }
-.hljs-title, .hljs-section, .hljs-name { color: #d2a8ff; }
-.hljs-function, .hljs-attr { color: #7ee787; }
-.hljs-variable, .hljs-attribute { color: #ffa657; }
-.hljs-type, .hljs-class { color: #ff7b72; }
-.hljs-built_in, .hljs-builtin-name { color: #d2a8ff; }
-.hljs-deletion { color: #ffdcd7; background: #67060c; }
-.hljs-addition { color: #aff5b4; background: #033a16; }
+.hljs-comment, .hljs-quote { color: #777; font-style: italic; }
+.hljs-keyword, .hljs-selector-tag, .hljs-tag { color: #F0C44B; }       /* gold keywords */
+.hljs-string, .hljs-doctag { color: #EAD27E; }                          /* light gold strings */
+.hljs-number, .hljs-literal { color: #D4AF37; }                         /* gold numbers */
+.hljs-title, .hljs-section, .hljs-name { color: #FFFFFF; font-weight: 600; }
+.hljs-function, .hljs-attr { color: #E2D2A9; }                          /* champagne */
+.hljs-variable, .hljs-attribute { color: #B8860B; }
+.hljs-type, .hljs-class { color: #F0C44B; }
+.hljs-built_in, .hljs-builtin-name { color: #EAD27E; }
+.hljs-deletion { color: #FFB; background: #2a1f00; }
+.hljs-addition { color: #FFE; background: #1f2a00; }

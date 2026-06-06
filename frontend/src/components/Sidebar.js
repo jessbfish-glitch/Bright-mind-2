@@ -53,12 +53,12 @@ export default function Sidebar({
     <div className="flex flex-col h-full">
       <div className="p-4 border-b border-border">
         <div className="flex items-center gap-2.5 mb-4">
-          <div className="h-9 w-9 rounded-xl bg-primary flex items-center justify-center">
-            <Sparkles className="h-4 w-4 text-primary-foreground" />
+          <div className="h-9 w-9 rounded-xl bm-gold-shimmer-bg flex items-center justify-center ring-1 ring-black/10 shadow-md">
+            <Sparkles className="h-4 w-4 text-black" />
           </div>
           <div>
             <div className="font-display text-base font-semibold leading-tight">BrightMind</div>
-            <div className="text-xs text-muted-foreground">Calm AI for busy minds</div>
+            <div className="text-[10px] text-muted-foreground tracking-[0.14em] uppercase">Luxury AI</div>
           </div>
         </div>
         <Button

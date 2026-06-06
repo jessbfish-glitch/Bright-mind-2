@@ -8,13 +8,13 @@ import {
 } from '@/components/ui/popover';
 
 const COLORS = [
-  'bg-rose-500/15 text-rose-600 border-rose-500/30',
-  'bg-amber-500/15 text-amber-600 border-amber-500/30',
-  'bg-emerald-500/15 text-emerald-600 border-emerald-500/30',
-  'bg-sky-500/15 text-sky-600 border-sky-500/30',
-  'bg-indigo-500/15 text-indigo-600 border-indigo-500/30',
-  'bg-fuchsia-500/15 text-fuchsia-600 border-fuchsia-500/30',
-  'bg-teal-500/15 text-teal-600 border-teal-500/30',
+  'bm-tag-1',
+  'bm-tag-2',
+  'bm-tag-3',
+  'bm-tag-4',
+  'bm-tag-5',
+  'bm-tag-6',
+  'bm-tag-7',
 ];
 
 export const tagColor = (tag) => {

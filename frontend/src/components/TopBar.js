@@ -21,11 +21,11 @@ const MODE_LABEL = {
 };
 
 const MODE_COLOR = {
-  chat: 'bg-primary/10 text-primary border-primary/20',
-  vision: 'bg-[hsl(var(--accent-sky))]/15 text-[hsl(var(--accent-sky))] border-[hsl(var(--accent-sky))]/30',
-  pdf: 'bg-[hsl(var(--accent-peach))]/15 text-[hsl(var(--accent-peach))] border-[hsl(var(--accent-peach))]/30',
-  image: 'bg-fuchsia-500/10 text-fuchsia-600 border-fuchsia-500/30',
-  analyze: 'bg-rose-500/10 text-rose-600 border-rose-500/30',
+  chat:    'bg-[hsl(var(--gold))]/12 text-[hsl(var(--gold-dark))] dark:text-[hsl(var(--gold-bright))] border-[hsl(var(--gold))]/40',
+  analyze: 'bg-[hsl(var(--champagne))]/40 text-[hsl(var(--gold-dark))] dark:text-[hsl(var(--champagne))] border-[hsl(var(--gold-dark))]/30',
+  vision:  'bg-[hsl(var(--bronze))]/15 text-[hsl(var(--bronze))] border-[hsl(var(--bronze))]/40',
+  pdf:     'bg-[hsl(var(--gold-light))]/25 text-[hsl(var(--gold-dark))] dark:text-[hsl(var(--gold-light))] border-[hsl(var(--gold-light))]/50',
+  image:   'bg-[hsl(var(--gold-bright))]/15 text-[hsl(var(--gold-dark))] dark:text-[hsl(var(--gold-bright))] border-[hsl(var(--gold-bright))]/40',
 };
 
 export default function TopBar({
@@ -135,7 +135,7 @@ export default function TopBar({
             <DropdownMenuContent align="end" className="w-56">
               <DropdownMenuItem onClick={onOpenShare} data-testid="topbar-share-button">
                 <Link2 className="h-4 w-4 mr-2" /> Share public link
-                {conv.share_token && <span className="ml-auto text-[10px] text-emerald-600 font-medium">ON</span>}
+                {conv.share_token && <span className="ml-auto text-[10px] text-[hsl(var(--gold-dark))] dark:text-[hsl(var(--gold-bright))] font-medium">ON</span>}
               </DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuItem onClick={downloadMarkdown} data-testid="export-markdown-button">

@@ -7,9 +7,9 @@ export function MessageBubble({ msg }) {
   return (
     <div className={`flex gap-3 ${isUser ? 'flex-row-reverse' : 'flex-row'}`} data-testid="chat-message" data-role={msg.role} data-mode={msg.mode || ''}>
       <div className={`h-9 w-9 shrink-0 rounded-xl flex items-center justify-center border border-border ${
-        isUser ? 'bg-secondary' : 'bg-primary text-primary-foreground'
+        isUser ? 'bg-secondary' : 'bm-gold-shimmer-bg ring-1 ring-black/10 border-transparent'
       }`}>
-        {isUser ? <UserIcon className="h-4 w-4" /> : <Bot className="h-4 w-4" />}
+        {isUser ? <UserIcon className="h-4 w-4" /> : <Bot className="h-4 w-4 text-black" />}
       </div>
       <div className={`max-w-[85%] sm:max-w-[78%] ${isUser ? 'items-end' : 'items-start'} flex flex-col gap-2`}>
         {msg.text ? (

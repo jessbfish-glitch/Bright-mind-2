@@ -29,12 +29,12 @@ export default function SharedView() {
       <header className="sticky top-0 z-20 bg-background/85 backdrop-blur border-b border-border">
         <div className="max-w-3xl mx-auto px-4 py-3 flex items-center justify-between">
           <Link to="/" className="flex items-center gap-2.5">
-            <div className="h-9 w-9 rounded-xl bg-primary flex items-center justify-center">
-              <Sparkles className="h-4 w-4 text-primary-foreground" />
+            <div className="h-9 w-9 rounded-xl bm-gold-shimmer-bg flex items-center justify-center ring-1 ring-black/10">
+              <Sparkles className="h-4 w-4 text-black" />
             </div>
             <div>
               <div className="font-display text-base font-semibold leading-tight">BrightMind</div>
-              <div className="text-[11px] text-muted-foreground">Shared conversation · read-only</div>
+              <div className="text-[10px] text-muted-foreground tracking-[0.14em] uppercase">Shared · read-only</div>
             </div>
           </Link>
           <Link to="/auth">

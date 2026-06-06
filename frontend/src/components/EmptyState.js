@@ -6,7 +6,7 @@ const SUGGESTIONS = [
     title: 'Plan my day',
     desc: 'Help me prioritize 5 tasks I have for today.',
     icon: <MessageSquare className="h-4 w-4" />,
-    color: 'border-l-primary',
+    color: 'border-l-[hsl(var(--gold))]',
     mode: 'chat',
     text: 'Help me plan my day. I have 5 tasks and need a clear priority order with rough time estimates.',
   },
@@ -14,7 +14,7 @@ const SUGGESTIONS = [
     title: 'Analyze a conversation',
     desc: 'Paste a chat or email — get a psychological breakdown and how to respond.',
     icon: <HeartHandshake className="h-4 w-4" />,
-    color: 'border-l-rose-500',
+    color: 'border-l-[hsl(var(--gold-dark))]',
     mode: 'analyze',
     text: '',
   },
@@ -22,7 +22,7 @@ const SUGGESTIONS = [
     title: 'Generate an image',
     desc: 'A cozy reading nook in watercolor style.',
     icon: <Sparkles className="h-4 w-4" />,
-    color: 'border-l-fuchsia-500',
+    color: 'border-l-[hsl(var(--gold-bright))]',
     mode: 'image',
     text: 'A cozy reading nook with a soft cushion, warm lamp, and books, watercolor style, pastel colors',
   },
@@ -30,7 +30,7 @@ const SUGGESTIONS = [
     title: 'Explain this image',
     desc: 'Upload a photo and ask anything about it.',
     icon: <ImageIcon className="h-4 w-4" />,
-    color: 'border-l-[hsl(var(--accent-sky))]',
+    color: 'border-l-[hsl(var(--bronze))]',
     mode: 'vision',
     text: 'Describe everything you see in this image.',
   },
@@ -38,7 +38,7 @@ const SUGGESTIONS = [
     title: 'Summarize a PDF',
     desc: 'Drop a PDF and get the key points.',
     icon: <FileText className="h-4 w-4" />,
-    color: 'border-l-[hsl(var(--accent-peach))]',
+    color: 'border-l-[hsl(var(--gold-light))]',
     mode: 'pdf',
     text: 'Please summarize this document in clear bullet points.',
   },
@@ -47,14 +47,14 @@ const SUGGESTIONS = [
 export default function EmptyState({ onPick, userName }) {
   return (
     <div className="min-h-full flex flex-col items-center justify-center px-4 py-10">
-      <div className="relative bm-hero-glow bm-noise w-full max-w-3xl rounded-3xl p-8 sm:p-10 text-center overflow-hidden border border-border">
+      <div className="relative bm-hero-glow bm-noise w-full max-w-3xl rounded-3xl p-8 sm:p-10 text-center overflow-hidden border border-[hsl(var(--gold))]/30">
         <div className="relative">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-card border border-border text-xs text-muted-foreground mb-4">
-            <Sparkles className="h-3 w-3 text-primary" />
-            <span>Free, multi-modal AI</span>
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-card border border-[hsl(var(--gold))]/40 text-[11px] text-[hsl(var(--gold-dark))] dark:text-[hsl(var(--gold-bright))] mb-4 tracking-[0.16em] uppercase">
+            <Sparkles className="h-3 w-3" />
+            <span>Free · Multi-modal · Private</span>
           </div>
-          <h1 className="font-display text-3xl sm:text-4xl lg:text-5xl font-semibold tracking-tight mb-3">
-            Hello{userName ? `, ${userName}` : ''} — what shall we explore?
+          <h1 className="font-display text-3xl sm:text-4xl lg:text-5xl font-semibold tracking-tight mb-3 leading-tight">
+            Hello{userName ? `, ${userName}` : ''} — <span className="bm-gold-text italic">what shall we explore?</span>
           </h1>
           <p className="text-muted-foreground text-base max-w-xl mx-auto">
             Chat, analyze a conversation, generate images, study a picture, or summarize a PDF. Pick a starter, or just type below.

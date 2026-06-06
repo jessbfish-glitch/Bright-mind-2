@@ -36,21 +36,21 @@ export default function AuthPage() {
         <div className="bm-noise absolute inset-0" />
         <div className="relative z-10 flex flex-col justify-between p-12 w-full">
           <div className="flex items-center gap-3">
-            <div className="h-11 w-11 rounded-xl bg-primary flex items-center justify-center shadow-md">
-              <Sparkles className="h-5 w-5 text-primary-foreground" />
+            <div className="h-11 w-11 rounded-xl bm-gold-shimmer-bg flex items-center justify-center shadow-lg shadow-black/10 ring-1 ring-black/10">
+              <Sparkles className="h-5 w-5 text-black" />
             </div>
             <div>
               <div className="font-display text-xl font-semibold">BrightMind</div>
-              <div className="text-xs text-muted-foreground">All-in-one AI, free for you.</div>
+              <div className="text-xs text-muted-foreground tracking-wide uppercase">All-in-one AI · Luxury edition</div>
             </div>
           </div>
 
           <div className="max-w-md">
-            <h1 className="font-display text-5xl font-semibold tracking-tight mb-4">
-              Everything an AI can do. <span className="text-primary">Built for clarity.</span>
+            <h1 className="font-display text-5xl font-semibold tracking-tight mb-4 leading-[1.05]">
+              Everything an AI can do. <span className="bm-gold-text">Built in gold.</span>
             </h1>
             <p className="text-muted-foreground text-lg leading-relaxed">
-              Chat, generate images, analyze pictures, summarize PDFs, and speak your prompts — all in one calm, ADHD-friendly workspace.
+              Chat, generate images, analyze pictures, summarize PDFs, and dictate any language — all in one calm, deliberate workspace.
             </p>
             <div className="mt-8 space-y-4">
               <Feature icon={<Brain className="h-5 w-5" />} title="Multi-modal" desc="Chat, vision, PDF, image gen — one place." />
@@ -59,7 +59,7 @@ export default function AuthPage() {
             </div>
           </div>
 
-          <div className="text-xs text-muted-foreground">© BrightMind — calm AI for busy minds.</div>
+          <div className="text-xs text-muted-foreground tracking-wide">© BrightMind · Calm AI for busy minds</div>
         </div>
       </div>
 
@@ -67,12 +67,12 @@ export default function AuthPage() {
       <div className="flex-1 flex items-center justify-center p-6 sm:p-12">
         <Card className="w-full max-w-md p-7 rounded-2xl shadow-sm border-border">
           <div className="flex items-center gap-3 lg:hidden mb-6">
-            <div className="h-10 w-10 rounded-xl bg-primary flex items-center justify-center">
-              <Sparkles className="h-4 w-4 text-primary-foreground" />
+            <div className="h-10 w-10 rounded-xl bm-gold-shimmer-bg flex items-center justify-center ring-1 ring-black/10">
+              <Sparkles className="h-4 w-4 text-black" />
             </div>
             <div>
               <div className="font-display text-lg font-semibold">BrightMind</div>
-              <div className="text-xs text-muted-foreground">Calm AI for busy minds</div>
+              <div className="text-xs text-muted-foreground tracking-wide uppercase">Luxury AI</div>
             </div>
           </div>
           <h2 className="font-display text-2xl font-semibold mb-1">
@@ -151,7 +151,7 @@ export default function AuthPage() {
 
 const Feature = ({ icon, title, desc }) => (
   <div className="flex items-start gap-3">
-    <div className="h-9 w-9 rounded-lg bg-card border border-border flex items-center justify-center text-primary shrink-0">
+    <div className="h-9 w-9 rounded-lg bg-card border border-[hsl(var(--gold))]/30 flex items-center justify-center text-[hsl(var(--gold-dark))] dark:text-[hsl(var(--gold-bright))] shrink-0 shadow-sm">
       {icon}
     </div>
     <div>
