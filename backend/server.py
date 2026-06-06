@@ -1,89 +1,401 @@
-from fastapi import FastAPI, APIRouter
-from dotenv import load_dotenv
-from starlette.middleware.cors import CORSMiddleware
-from motor.motor_asyncio import AsyncIOMotorClient
-import os
-import logging
-from pathlib import Path
-from pydantic import BaseModel, Field, ConfigDict
-from typing import List
-import uuid
-from datetime import datetime, timezone
+"""BrightMind AI Assistant - FastAPI server.
 
+Endpoints:
+  Auth:
+    POST /api/auth/signup
+    POST /api/auth/login
+    GET  /api/auth/me
+
+  Conversations:
+    GET    /api/conversations
+    POST   /api/conversations
+    PATCH  /api/conversations/{id}
+    DELETE /api/conversations/{id}
+    GET    /api/conversations/{id}/messages
+
+  Messaging (per conversation):
+    POST /api/conversations/{id}/chat   - JSON {text, model}
+    POST /api/conversations/{id}/vision - multipart (image, text, model)
+    POST /api/conversations/{id}/pdf    - multipart (pdf, text, model)
+    POST /api/conversations/{id}/image  - JSON {prompt, provider}
+"""
+import logging
+import os
+import uuid
+import base64
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import List, Optional
+
+from dotenv import load_dotenv
+from fastapi import APIRouter, Depends, FastAPI, File, Form, HTTPException, UploadFile
+from motor.motor_asyncio import AsyncIOMotorClient
+from pydantic import BaseModel, EmailStr, Field
+from starlette.middleware.cors import CORSMiddleware
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
 
-# MongoDB connection
+from auth import (
+    create_token,
+    get_current_user,
+    hash_password,
+    verify_password,
+)
+from llm_service import (
+    analyze_conversation,
+    chat_pdf,
+    chat_text,
+    chat_vision,
+    generate_image_gemini,
+    generate_image_openai,
+)
+
+# -------- DB --------
 mongo_url = os.environ['MONGO_URL']
 client = AsyncIOMotorClient(mongo_url)
 db = client[os.environ['DB_NAME']]
 
-# Create the main app without a prefix
-app = FastAPI()
+users_col = db.users
+convs_col = db.conversations
+msgs_col = db.messages
 
-# Create a router with the /api prefix
-api_router = APIRouter(prefix="/api")
+# -------- App --------
+app = FastAPI(title='BrightMind AI')
+api = APIRouter(prefix='/api')
+
+logging.basicConfig(level=logging.INFO, format='%(asctime)s %(levelname)s %(name)s :: %(message)s')
+logger = logging.getLogger('brightmind')
 
 
-# Define Models
-class StatusCheck(BaseModel):
-    model_config = ConfigDict(extra="ignore")  # Ignore MongoDB's _id field
-    
-    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
-    client_name: str
-    timestamp: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+# -------- Helpers --------
+def now_iso() -> str:
+    return datetime.now(timezone.utc).isoformat()
 
-class StatusCheckCreate(BaseModel):
-    client_name: str
 
-# Add your routes to the router instead of directly to app
-@api_router.get("/")
+def make_id() -> str:
+    return str(uuid.uuid4())
+
+
+async def _user_owns_conv(user_id: str, conv_id: str) -> dict:
+    conv = await convs_col.find_one({'id': conv_id, 'user_id': user_id}, {'_id': 0})
+    if not conv:
+        raise HTTPException(status_code=404, detail='Conversation not found')
+    return conv
+
+
+async def _load_history(conv_id: str) -> List[dict]:
+    """Return chronological [{role, content}] for LLM context."""
+    cur = msgs_col.find({'conversation_id': conv_id}, {'_id': 0}).sort('created_at', 1)
+    history = []
+    async for m in cur:
+        if not m.get('text'):
+            continue
+        history.append({'role': m['role'], 'content': m['text']})
+    return history
+
+
+async def _save_message(conv_id: str, role: str, text: str = '',
+                        attachments: Optional[List[dict]] = None,
+                        model: Optional[str] = None,
+                        mode: Optional[str] = None) -> dict:
+    msg = {
+        'id': make_id(),
+        'conversation_id': conv_id,
+        'role': role,
+        'text': text or '',
+        'attachments': attachments or [],
+        'model': model,
+        'mode': mode,
+        'created_at': now_iso(),
+    }
+    await msgs_col.insert_one(dict(msg))
+    await convs_col.update_one(
+        {'id': conv_id},
+        {'$set': {'updated_at': now_iso()}},
+    )
+    return msg
+
+
+def _serialize_msg(m: dict) -> dict:
+    return {
+        'id': m['id'],
+        'conversation_id': m['conversation_id'],
+        'role': m['role'],
+        'text': m.get('text', ''),
+        'attachments': m.get('attachments', []),
+        'model': m.get('model'),
+        'mode': m.get('mode'),
+        'created_at': m.get('created_at'),
+    }
+
+
+# -------- Schemas --------
+class SignupReq(BaseModel):
+    email: EmailStr
+    password: str = Field(min_length=6, max_length=128)
+    name: Optional[str] = None
+
+
+class LoginReq(BaseModel):
+    email: EmailStr
+    password: str
+
+
+class AuthResp(BaseModel):
+    token: str
+    user: dict
+
+
+class ConversationCreate(BaseModel):
+    title: Optional[str] = 'New chat'
+
+
+class ConversationUpdate(BaseModel):
+    title: str
+
+
+class ChatReq(BaseModel):
+    text: str
+    model: Optional[str] = 'gpt-5.1'
+
+
+class ImageGenReq(BaseModel):
+    prompt: str
+    provider: str = 'openai'
+
+
+class AnalyzeReq(BaseModel):
+    text: str
+    model: Optional[str] = 'gpt-5.1'
+
+
+# -------- Health --------
+@api.get('/')
 async def root():
-    return {"message": "Hello World"}
+    return {'status': 'ok', 'name': 'BrightMind AI'}
 
-@api_router.post("/status", response_model=StatusCheck)
-async def create_status_check(input: StatusCheckCreate):
-    status_dict = input.model_dump()
-    status_obj = StatusCheck(**status_dict)
-    
-    # Convert to dict and serialize datetime to ISO string for MongoDB
-    doc = status_obj.model_dump()
-    doc['timestamp'] = doc['timestamp'].isoformat()
-    
-    _ = await db.status_checks.insert_one(doc)
-    return status_obj
 
-@api_router.get("/status", response_model=List[StatusCheck])
-async def get_status_checks():
-    # Exclude MongoDB's _id field from the query results
-    status_checks = await db.status_checks.find({}, {"_id": 0}).to_list(1000)
-    
-    # Convert ISO string timestamps back to datetime objects
-    for check in status_checks:
-        if isinstance(check['timestamp'], str):
-            check['timestamp'] = datetime.fromisoformat(check['timestamp'])
-    
-    return status_checks
+# -------- Auth --------
+@api.post('/auth/signup', response_model=AuthResp)
+async def signup(body: SignupReq):
+    existing = await users_col.find_one({'email': body.email.lower()})
+    if existing:
+        raise HTTPException(400, 'Email already registered')
+    user = {
+        'id': make_id(),
+        'email': body.email.lower(),
+        'name': body.name or body.email.split('@')[0],
+        'password_hash': hash_password(body.password),
+        'created_at': now_iso(),
+    }
+    await users_col.insert_one(dict(user))
+    token = create_token(user['id'], user['email'])
+    return {'token': token, 'user': {'id': user['id'], 'email': user['email'], 'name': user['name']}}
 
-# Include the router in the main app
-app.include_router(api_router)
+
+@api.post('/auth/login', response_model=AuthResp)
+async def login(body: LoginReq):
+    user = await users_col.find_one({'email': body.email.lower()})
+    if not user or not verify_password(body.password, user['password_hash']):
+        raise HTTPException(401, 'Invalid credentials')
+    token = create_token(user['id'], user['email'])
+    return {'token': token, 'user': {'id': user['id'], 'email': user['email'], 'name': user.get('name')}}
+
+
+@api.get('/auth/me')
+async def me(user=Depends(get_current_user)):
+    u = await users_col.find_one({'id': user['id']}, {'_id': 0, 'password_hash': 0})
+    if not u:
+        raise HTTPException(404, 'User not found')
+    return u
+
+
+# -------- Conversations --------
+@api.get('/conversations')
+async def list_conversations(user=Depends(get_current_user)):
+    cur = convs_col.find({'user_id': user['id']}, {'_id': 0}).sort('updated_at', -1)
+    return [c async for c in cur]
+
+
+@api.post('/conversations')
+async def create_conversation(body: ConversationCreate, user=Depends(get_current_user)):
+    conv = {
+        'id': make_id(),
+        'user_id': user['id'],
+        'title': body.title or 'New chat',
+        'created_at': now_iso(),
+        'updated_at': now_iso(),
+    }
+    await convs_col.insert_one(dict(conv))
+    return conv
+
+
+@api.patch('/conversations/{conv_id}')
+async def rename_conversation(conv_id: str, body: ConversationUpdate, user=Depends(get_current_user)):
+    await _user_owns_conv(user['id'], conv_id)
+    await convs_col.update_one(
+        {'id': conv_id, 'user_id': user['id']},
+        {'$set': {'title': body.title[:120], 'updated_at': now_iso()}},
+    )
+    conv = await convs_col.find_one({'id': conv_id}, {'_id': 0})
+    return conv
+
+
+@api.delete('/conversations/{conv_id}')
+async def delete_conversation(conv_id: str, user=Depends(get_current_user)):
+    await _user_owns_conv(user['id'], conv_id)
+    await convs_col.delete_one({'id': conv_id, 'user_id': user['id']})
+    await msgs_col.delete_many({'conversation_id': conv_id})
+    return {'ok': True}
+
+
+@api.get('/conversations/{conv_id}/messages')
+async def list_messages(conv_id: str, user=Depends(get_current_user)):
+    await _user_owns_conv(user['id'], conv_id)
+    cur = msgs_col.find({'conversation_id': conv_id}, {'_id': 0}).sort('created_at', 1)
+    return [_serialize_msg(m) async for m in cur]
+
+
+# -------- Messaging --------
+async def _autotitle_if_needed(conv: dict, user_text: str):
+    if conv.get('title') in (None, '', 'New chat'):
+        title = (user_text or '').strip().split('\n')[0][:60] or 'New chat'
+        await convs_col.update_one({'id': conv['id']}, {'$set': {'title': title}})
+
+
+@api.post('/conversations/{conv_id}/chat')
+async def post_chat(conv_id: str, body: ChatReq, user=Depends(get_current_user)):
+    conv = await _user_owns_conv(user['id'], conv_id)
+    if not body.text.strip():
+        raise HTTPException(400, 'Empty message')
+    history = await _load_history(conv_id)
+    user_msg = await _save_message(conv_id, 'user', body.text, mode='chat', model=body.model)
+    try:
+        reply = await chat_text(conv_id, history, body.text, model_key=body.model)
+    except Exception as e:
+        logger.exception('chat_text failed')
+        raise HTTPException(500, f'LLM error: {e}')
+    assistant_msg = await _save_message(conv_id, 'assistant', reply, model=body.model, mode='chat')
+    await _autotitle_if_needed(conv, body.text)
+    return {'user': _serialize_msg(user_msg), 'assistant': _serialize_msg(assistant_msg)}
+
+
+@api.post('/conversations/{conv_id}/vision')
+async def post_vision(
+    conv_id: str,
+    image: UploadFile = File(...),
+    text: str = Form(''),
+    model: str = Form('gpt-5.1'),
+    user=Depends(get_current_user),
+):
+    conv = await _user_owns_conv(user['id'], conv_id)
+    raw = await image.read()
+    if len(raw) > 8 * 1024 * 1024:
+        raise HTTPException(400, 'Image too large (max 8MB)')
+    b64 = base64.b64encode(raw).decode('utf-8')
+    data_uri = f'data:{image.content_type or "image/png"};base64,{b64}'
+    history = await _load_history(conv_id)
+    user_msg = await _save_message(
+        conv_id, 'user', text or '(image)',
+        attachments=[{'kind': 'image', 'data_uri': data_uri, 'name': image.filename}],
+        mode='vision', model=model,
+    )
+    try:
+        reply = await chat_vision(conv_id, history, text, b64, model_key=model)
+    except Exception as e:
+        logger.exception('chat_vision failed')
+        raise HTTPException(500, f'Vision error: {e}')
+    assistant_msg = await _save_message(conv_id, 'assistant', reply, model=model, mode='vision')
+    await _autotitle_if_needed(conv, text or 'Image analysis')
+    return {'user': _serialize_msg(user_msg), 'assistant': _serialize_msg(assistant_msg)}
+
+
+@api.post('/conversations/{conv_id}/pdf')
+async def post_pdf(
+    conv_id: str,
+    pdf: UploadFile = File(...),
+    text: str = Form(''),
+    model: str = Form('gemini-2.5-pro'),
+    user=Depends(get_current_user),
+):
+    conv = await _user_owns_conv(user['id'], conv_id)
+    raw = await pdf.read()
+    if len(raw) > 20 * 1024 * 1024:
+        raise HTTPException(400, 'PDF too large (max 20MB)')
+    history = await _load_history(conv_id)
+    user_msg = await _save_message(
+        conv_id, 'user', text or f'Summarize {pdf.filename}',
+        attachments=[{'kind': 'pdf', 'name': pdf.filename, 'size': len(raw)}],
+        mode='pdf', model=model,
+    )
+    try:
+        reply = await chat_pdf(conv_id, history, text, raw, filename=pdf.filename or 'document.pdf', model_key=model)
+    except Exception as e:
+        logger.exception('chat_pdf failed')
+        raise HTTPException(500, f'PDF error: {e}')
+    assistant_msg = await _save_message(conv_id, 'assistant', reply, model=model, mode='pdf')
+    await _autotitle_if_needed(conv, text or pdf.filename or 'PDF analysis')
+    return {'user': _serialize_msg(user_msg), 'assistant': _serialize_msg(assistant_msg)}
+
+
+@api.post('/conversations/{conv_id}/image')
+async def post_image_gen(conv_id: str, body: ImageGenReq, user=Depends(get_current_user)):
+    conv = await _user_owns_conv(user['id'], conv_id)
+    if not body.prompt.strip():
+        raise HTTPException(400, 'Empty prompt')
+    user_msg = await _save_message(conv_id, 'user', body.prompt, mode='image', model=body.provider)
+    try:
+        if body.provider == 'gemini':
+            img_b64 = await generate_image_gemini(body.prompt)
+        else:
+            img_b64 = await generate_image_openai(body.prompt)
+    except Exception as e:
+        logger.exception('image gen failed')
+        raise HTTPException(500, f'Image gen error: {e}')
+    data_uri = f'data:image/png;base64,{img_b64}'
+    assistant_msg = await _save_message(
+        conv_id, 'assistant',
+        f'Generated image with {body.provider}.',
+        attachments=[{'kind': 'image', 'data_uri': data_uri, 'name': f'{body.provider}-generated.png'}],
+        model=body.provider, mode='image',
+    )
+    await _autotitle_if_needed(conv, body.prompt)
+    return {'user': _serialize_msg(user_msg), 'assistant': _serialize_msg(assistant_msg)}
+
+
+@api.post('/conversations/{conv_id}/analyze')
+async def post_analyze(conv_id: str, body: AnalyzeReq, user=Depends(get_current_user)):
+    conv = await _user_owns_conv(user['id'], conv_id)
+    if not body.text.strip():
+        raise HTTPException(400, 'Empty content to analyze')
+    if len(body.text) > 50000:
+        raise HTTPException(400, 'Content too long (max ~50k characters)')
+    history = await _load_history(conv_id)
+    user_msg = await _save_message(conv_id, 'user', body.text, mode='analyze', model=body.model)
+    try:
+        reply = await analyze_conversation(conv_id, history, body.text, model_key=body.model)
+    except Exception as e:
+        logger.exception('analyze failed')
+        raise HTTPException(500, f'Analyze error: {e}')
+    assistant_msg = await _save_message(conv_id, 'assistant', reply, model=body.model, mode='analyze')
+    snippet = (body.text or '').strip().split('\n')[0][:60]
+    await _autotitle_if_needed(conv, f'Analyze: {snippet}' if snippet else 'Conversation analysis')
+    return {'user': _serialize_msg(user_msg), 'assistant': _serialize_msg(assistant_msg)}
+
+
+# -------- Mount --------
+app.include_router(api)
 
 app.add_middleware(
     CORSMiddleware,
-    allow_credentials=True,
     allow_origins=os.environ.get('CORS_ORIGINS', '*').split(','),
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_credentials=True,
+    allow_methods=['*'],
+    allow_headers=['*'],
 )
 
-# Configure logging
-logging.basicConfig(
-    level=logging.INFO,
-    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
-)
-logger = logging.getLogger(__name__)
 
-@app.on_event("shutdown")
-async def shutdown_db_client():
+@app.on_event('shutdown')
+async def shutdown_db():
     client.close()

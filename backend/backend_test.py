@@ -1,0 +1,381 @@
+"""
+Comprehensive backend API test for BrightMind AI Assistant.
+
+Tests:
+  - Auth: signup, login, /me, isolation
+  - Conversations CRUD
+  - Chat with multi-turn memory
+  - Vision (image upload)
+  - PDF Q&A
+  - Image generation (OpenAI + Gemini)
+  - NEW: Analyze endpoint with follow-up memory
+
+Run: python backend_test.py
+"""
+import base64
+import io
+import os
+import sys
+import time
+import requests
+from datetime import datetime
+
+# Public endpoint
+BASE_URL = "https://universal-suite-2.preview.emergentagent.com/api"
+
+# Sample analyze text from review_request
+ANALYZE_SAMPLE = """From: Jordan
+To: Sam
+Subject: About last night
+
+Sam — I'm honestly so disappointed in you. You always do this. You said you'd be there at 7 and showed up at 8:30 with no real explanation. Don't tell me 'traffic' again, that's pathetic. Everyone else manages to be on time. Do you even respect my time at all?
+
+If you cared about me you'd just do it right. Maybe my mom was right about you.
+
+From: Sam
+To: Jordan
+
+Hey — I'm sorry I was late. I should have texted earlier; that's on me. I want to talk about how you're saying this though. The name-calling isn't OK, and I'm not going to keep going if it stays like that. I'd like to fix the actual problem but I also need us to be respectful. Can we try again?"""
+
+
+class BrightMindTester:
+    def __init__(self):
+        self.tests_run = 0
+        self.tests_passed = 0
+        self.token_a = None
+        self.token_b = None
+        self.user_a_id = None
+        self.user_b_id = None
+
+    def log(self, msg):
+        print(f"  {msg}")
+
+    def test(self, name, fn):
+        self.tests_run += 1
+        print(f"\n[{self.tests_run}] {name}...")
+        try:
+            fn()
+            self.tests_passed += 1
+            print(f"✅ PASSED")
+            return True
+        except AssertionError as e:
+            print(f"❌ FAILED: {e}")
+            return False
+        except Exception as e:
+            print(f"❌ ERROR: {type(e).__name__}: {e}")
+            return False
+
+    def headers(self, token=None):
+        h = {'Content-Type': 'application/json'}
+        if token:
+            h['Authorization'] = f'Bearer {token}'
+        return h
+
+    # -------- Helpers --------
+    def make_test_image_png(self):
+        """Create a tiny 64x64 PNG in memory."""
+        try:
+            from PIL import Image
+        except ImportError:
+            os.system("pip install Pillow >/dev/null 2>&1")
+            from PIL import Image
+        img = Image.new('RGB', (64, 64), color=(100, 150, 200))
+        buf = io.BytesIO()
+        img.save(buf, format='PNG')
+        return buf.getvalue()
+
+    def make_test_pdf(self):
+        """Create a small PDF in memory."""
+        try:
+            from reportlab.pdfgen import canvas
+        except ImportError:
+            os.system("pip install reportlab >/dev/null 2>&1")
+            from reportlab.pdfgen import canvas
+        buf = io.BytesIO()
+        c = canvas.Canvas(buf)
+        c.setFont("Helvetica", 12)
+        c.drawString(100, 750, "Test Document: Photosynthesis")
+        c.drawString(100, 730, "Plants convert sunlight, water, and CO2 into glucose and oxygen.")
+        c.save()
+        return buf.getvalue()
+
+    # -------- Auth tests --------
+    def test_signup_new_user(self):
+        email = f"test_{int(time.time())}@example.com"
+        password = "testpass123"
+        name = "Test User A"
+        r = requests.post(f"{BASE_URL}/auth/signup", json={'email': email, 'password': password, 'name': name}, timeout=10)
+        assert r.status_code == 200, f"Expected 200, got {r.status_code}: {r.text}"
+        data = r.json()
+        assert 'token' in data, "No token in response"
+        assert 'user' in data, "No user in response"
+        assert data['user']['email'] == email.lower(), "Email mismatch"
+        self.token_a = data['token']
+        self.user_a_id = data['user']['id']
+        self.conv_a_id = None  # Initialize here
+        self.log(f"Created user A: {email} (id={self.user_a_id})")
+
+    def test_login_existing_user(self):
+        # Pre-seeded account
+        email = "demo@brightmind.dev"
+        password = "demopass123"
+        r = requests.post(f"{BASE_URL}/auth/login", json={'email': email, 'password': password}, timeout=10)
+        assert r.status_code == 200, f"Expected 200, got {r.status_code}: {r.text}"
+        data = r.json()
+        assert 'token' in data, "No token"
+        self.token_b = data['token']
+        self.user_b_id = data['user']['id']
+        self.log(f"Logged in as demo user (id={self.user_b_id})")
+
+    def test_auth_me(self):
+        r = requests.get(f"{BASE_URL}/auth/me", headers=self.headers(self.token_a), timeout=10)
+        assert r.status_code == 200, f"Expected 200, got {r.status_code}: {r.text}"
+        data = r.json()
+        assert data['id'] == self.user_a_id, "User ID mismatch"
+        self.log(f"GET /auth/me returned correct user")
+
+    def test_auth_invalid_token(self):
+        r = requests.get(f"{BASE_URL}/auth/me", headers=self.headers('invalid-token'), timeout=10)
+        assert r.status_code == 401, f"Expected 401, got {r.status_code}"
+        self.log("Invalid token correctly rejected")
+
+    # -------- Conversations CRUD --------
+    def test_create_conversation(self):
+        r = requests.post(f"{BASE_URL}/conversations", json={'title': 'Test Conv'}, headers=self.headers(self.token_a), timeout=10)
+        assert r.status_code == 200, f"Expected 200, got {r.status_code}: {r.text}"
+        data = r.json()
+        assert 'id' in data, "No conversation id"
+        self.conv_a_id = data['id']
+        self.log(f"Created conversation: {self.conv_a_id}")
+
+    def test_list_conversations(self):
+        r = requests.get(f"{BASE_URL}/conversations", headers=self.headers(self.token_a), timeout=10)
+        assert r.status_code == 200, f"Expected 200, got {r.status_code}: {r.text}"
+        data = r.json()
+        assert isinstance(data, list), "Expected list"
+        assert len(data) > 0, "No conversations found"
+        self.log(f"Listed {len(data)} conversation(s)")
+
+    def test_rename_conversation(self):
+        new_title = "Renamed Test Conv"
+        r = requests.patch(f"{BASE_URL}/conversations/{self.conv_a_id}", json={'title': new_title}, headers=self.headers(self.token_a), timeout=10)
+        assert r.status_code == 200, f"Expected 200, got {r.status_code}: {r.text}"
+        data = r.json()
+        assert data['title'] == new_title, f"Title not updated: {data.get('title')}"
+        self.log(f"Renamed conversation to '{new_title}'")
+
+    def test_get_messages_empty(self):
+        r = requests.get(f"{BASE_URL}/conversations/{self.conv_a_id}/messages", headers=self.headers(self.token_a), timeout=10)
+        assert r.status_code == 200, f"Expected 200, got {r.status_code}: {r.text}"
+        data = r.json()
+        assert isinstance(data, list), "Expected list"
+        # Should be empty initially
+        self.log(f"Messages: {len(data)} (expected 0 initially)")
+
+    # -------- Chat with memory --------
+    def test_chat_text_memory(self):
+        # Turn 1: tell it a fact
+        r1 = requests.post(f"{BASE_URL}/conversations/{self.conv_a_id}/chat",
+                           json={'text': 'My favorite color is blue. Remember this.', 'model': 'gpt-5.1'},
+                           headers=self.headers(self.token_a), timeout=60)
+        assert r1.status_code == 200, f"Chat turn 1 failed: {r1.status_code} {r1.text}"
+        data1 = r1.json()
+        assert 'user' in data1 and 'assistant' in data1, "Missing user/assistant in response"
+        self.log(f"Turn 1 assistant: {data1['assistant']['text'][:80]}...")
+
+        # Turn 2: ask about it
+        time.sleep(1)
+        r2 = requests.post(f"{BASE_URL}/conversations/{self.conv_a_id}/chat",
+                           json={'text': 'What did I just tell you about my favorite color?', 'model': 'gpt-5.1'},
+                           headers=self.headers(self.token_a), timeout=60)
+        assert r2.status_code == 200, f"Chat turn 2 failed: {r2.status_code} {r2.text}"
+        data2 = r2.json()
+        reply = data2['assistant']['text'].lower()
+        assert 'blue' in reply, f"Memory failed: assistant did not mention 'blue'. Reply: {reply}"
+        self.log(f"Turn 2 assistant correctly recalled 'blue': {data2['assistant']['text'][:80]}...")
+
+    # -------- Vision --------
+    def test_vision_image_upload(self):
+        img_bytes = self.make_test_image_png()
+        files = {'image': ('test.png', img_bytes, 'image/png')}
+        data = {'text': 'Describe this image briefly.', 'model': 'gpt-5.1'}
+        r = requests.post(f"{BASE_URL}/conversations/{self.conv_a_id}/vision",
+                          files=files, data=data, headers={'Authorization': f'Bearer {self.token_a}'}, timeout=60)
+        assert r.status_code == 200, f"Vision failed: {r.status_code} {r.text}"
+        resp = r.json()
+        assert 'assistant' in resp, "No assistant in vision response"
+        reply = resp['assistant']['text']
+        assert len(reply) > 10, f"Vision reply too short: {reply}"
+        self.log(f"Vision reply: {reply[:100]}...")
+
+    def test_vision_large_image_reject(self):
+        # Create a fake 9MB image (should be rejected, max is 8MB)
+        large_bytes = b'\x00' * (9 * 1024 * 1024)
+        files = {'image': ('large.png', large_bytes, 'image/png')}
+        data = {'text': 'test', 'model': 'gpt-5.1'}
+        r = requests.post(f"{BASE_URL}/conversations/{self.conv_a_id}/vision",
+                          files=files, data=data, headers={'Authorization': f'Bearer {self.token_a}'}, timeout=10)
+        assert r.status_code == 400, f"Expected 400 for large image, got {r.status_code}"
+        self.log("Large image (>8MB) correctly rejected")
+
+    # -------- PDF --------
+    def test_pdf_upload(self):
+        pdf_bytes = self.make_test_pdf()
+        files = {'pdf': ('test.pdf', pdf_bytes, 'application/pdf')}
+        data = {'text': 'Summarize this document.', 'model': 'gemini-2.5-pro'}
+        r = requests.post(f"{BASE_URL}/conversations/{self.conv_a_id}/pdf",
+                          files=files, data=data, headers={'Authorization': f'Bearer {self.token_a}'}, timeout=60)
+        assert r.status_code == 200, f"PDF failed: {r.status_code} {r.text}"
+        resp = r.json()
+        assert 'assistant' in resp, "No assistant in PDF response"
+        reply = resp['assistant']['text'].lower()
+        # Check if it mentions photosynthesis or related terms
+        assert any(kw in reply for kw in ['photosynth', 'plant', 'sunlight', 'glucose', 'oxygen']), \
+            f"PDF content not understood. Reply: {reply}"
+        self.log(f"PDF reply: {resp['assistant']['text'][:100]}...")
+
+    def test_pdf_large_reject(self):
+        # Fake 21MB PDF (max is 20MB)
+        large_bytes = b'%PDF-1.4\n' + b'\x00' * (21 * 1024 * 1024)
+        files = {'pdf': ('large.pdf', large_bytes, 'application/pdf')}
+        data = {'text': 'test', 'model': 'gemini-2.5-pro'}
+        r = requests.post(f"{BASE_URL}/conversations/{self.conv_a_id}/pdf",
+                          files=files, data=data, headers={'Authorization': f'Bearer {self.token_a}'}, timeout=10)
+        assert r.status_code == 400, f"Expected 400 for large PDF, got {r.status_code}"
+        self.log("Large PDF (>20MB) correctly rejected")
+
+    # -------- Image generation --------
+    def test_image_gen_openai(self):
+        r = requests.post(f"{BASE_URL}/conversations/{self.conv_a_id}/image",
+                          json={'prompt': 'A simple red circle on white background', 'provider': 'openai'},
+                          headers=self.headers(self.token_a), timeout=120)
+        assert r.status_code == 200, f"Image gen (OpenAI) failed: {r.status_code} {r.text}"
+        resp = r.json()
+        assert 'assistant' in resp, "No assistant in image gen response"
+        attachments = resp['assistant'].get('attachments', [])
+        assert len(attachments) > 0, "No attachments in image gen response"
+        assert attachments[0]['kind'] == 'image', "Attachment is not an image"
+        assert 'data_uri' in attachments[0], "No data_uri in image attachment"
+        self.log(f"Image gen (OpenAI) succeeded, data_uri length: {len(attachments[0]['data_uri'])}")
+
+    def test_image_gen_gemini(self):
+        r = requests.post(f"{BASE_URL}/conversations/{self.conv_a_id}/image",
+                          json={'prompt': 'A pixel-art banana wearing sunglasses', 'provider': 'gemini'},
+                          headers=self.headers(self.token_a), timeout=120)
+        assert r.status_code == 200, f"Image gen (Gemini) failed: {r.status_code} {r.text}"
+        resp = r.json()
+        assert 'assistant' in resp, "No assistant in image gen response"
+        attachments = resp['assistant'].get('attachments', [])
+        assert len(attachments) > 0, "No attachments in Gemini image gen response"
+        assert attachments[0]['kind'] == 'image', "Attachment is not an image"
+        assert 'data_uri' in attachments[0], "No data_uri in Gemini image attachment"
+        self.log(f"Image gen (Gemini Nano Banana) succeeded, data_uri length: {len(attachments[0]['data_uri'])}")
+
+    # -------- NEW: Analyze endpoint --------
+    def test_analyze_conversation(self):
+        r = requests.post(f"{BASE_URL}/conversations/{self.conv_a_id}/analyze",
+                          json={'text': ANALYZE_SAMPLE, 'model': 'gpt-5.1'},
+                          headers=self.headers(self.token_a), timeout=90)
+        assert r.status_code == 200, f"Analyze failed: {r.status_code} {r.text}"
+        resp = r.json()
+        assert 'assistant' in resp, "No assistant in analyze response"
+        reply = resp['assistant']['text']
+        # Check for required sections
+        required = ['## Quick read', '## Intent', '## Psychological dynamics', 
+                    "## What's OK", "## What's NOT OK", '## How you could respond',
+                    '## Red flag check', '## Reminder']
+        missing = [sec for sec in required if sec not in reply]
+        assert not missing, f"Missing sections in analyze response: {missing}. Reply: {reply[:500]}"
+        self.log(f"Analyze response contains all required sections. Length: {len(reply)} chars")
+
+    def test_analyze_followup_memory(self):
+        # Follow-up chat in same conversation should remember the analyzed content
+        time.sleep(1)
+        r = requests.post(f"{BASE_URL}/conversations/{self.conv_a_id}/chat",
+                          json={'text': 'Based on the conversation I just analyzed, rewrite the firm response more gently.', 'model': 'gpt-5.1'},
+                          headers=self.headers(self.token_a), timeout=60)
+        assert r.status_code == 200, f"Follow-up chat failed: {r.status_code} {r.text}"
+        resp = r.json()
+        reply = resp['assistant']['text'].lower()
+        # Should reference the analyzed content contextually (e.g., mention Jordan, Sam, or the situation)
+        # This is a soft check - just verify it's not empty and seems contextual
+        assert len(reply) > 20, f"Follow-up reply too short: {reply}"
+        self.log(f"Follow-up chat after analyze succeeded: {resp['assistant']['text'][:100]}...")
+
+    # -------- Auth isolation --------
+    def test_auth_isolation(self):
+        # User B (demo) should NOT be able to access User A's conversation
+        r = requests.get(f"{BASE_URL}/conversations/{self.conv_a_id}/messages",
+                         headers=self.headers(self.token_b), timeout=10)
+        assert r.status_code == 404, f"Expected 404 (isolation), got {r.status_code}"
+        self.log("Auth isolation: User B cannot access User A's conversation ✅")
+
+    # -------- Delete conversation --------
+    def test_delete_conversation(self):
+        r = requests.delete(f"{BASE_URL}/conversations/{self.conv_a_id}",
+                            headers=self.headers(self.token_a), timeout=10)
+        assert r.status_code == 200, f"Delete failed: {r.status_code} {r.text}"
+        # Verify it's gone
+        r2 = requests.get(f"{BASE_URL}/conversations/{self.conv_a_id}/messages",
+                          headers=self.headers(self.token_a), timeout=10)
+        assert r2.status_code == 404, f"Conversation still exists after delete"
+        self.log("Conversation deleted successfully")
+
+    # -------- Runner --------
+    def run_all(self):
+        print("=" * 60)
+        print("BrightMind Backend API Test Suite")
+        print(f"Target: {BASE_URL}")
+        print("=" * 60)
+
+        # Auth
+        self.test("Signup new user", self.test_signup_new_user)
+        self.test("Login existing user (demo)", self.test_login_existing_user)
+        self.test("GET /auth/me", self.test_auth_me)
+        self.test("Invalid token rejected", self.test_auth_invalid_token)
+
+        # Conversations CRUD
+        self.test("Create conversation", self.test_create_conversation)
+        self.test("List conversations", self.test_list_conversations)
+        self.test("Rename conversation", self.test_rename_conversation)
+        self.test("Get messages (empty)", self.test_get_messages_empty)
+
+        # Chat with memory
+        self.test("Chat with multi-turn memory", self.test_chat_text_memory)
+
+        # Vision
+        self.test("Vision: image upload", self.test_vision_image_upload)
+        self.test("Vision: reject large image (>8MB)", self.test_vision_large_image_reject)
+
+        # PDF
+        self.test("PDF: upload and summarize", self.test_pdf_upload)
+        self.test("PDF: reject large file (>20MB)", self.test_pdf_large_reject)
+
+        # Image generation
+        self.test("Image gen: OpenAI (gpt-image-1)", self.test_image_gen_openai)
+        self.test("Image gen: Gemini (Nano Banana)", self.test_image_gen_gemini)
+
+        # NEW: Analyze
+        self.test("Analyze: conversation analysis", self.test_analyze_conversation)
+        self.test("Analyze: follow-up memory", self.test_analyze_followup_memory)
+
+        # Auth isolation
+        self.test("Auth isolation: User B cannot access User A's conv", self.test_auth_isolation)
+
+        # Cleanup
+        self.test("Delete conversation", self.test_delete_conversation)
+
+        print("\n" + "=" * 60)
+        print(f"RESULTS: {self.tests_passed}/{self.tests_run} tests passed")
+        print("=" * 60)
+        if self.tests_passed == self.tests_run:
+            print("✅ ALL TESTS PASSED")
+            return 0
+        else:
+            print(f"❌ {self.tests_run - self.tests_passed} test(s) failed")
+            return 1
+
+
+if __name__ == '__main__':
+    tester = BrightMindTester()
+    sys.exit(tester.run_all())

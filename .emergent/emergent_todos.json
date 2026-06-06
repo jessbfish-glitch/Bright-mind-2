@@ -1,34 +1,22 @@
 [
   {
-    "content": "Phase 1: Create test_core.py covering text chat, vision, PDF, OpenAI image gen, Gemini Nano Banana",
+    "content": "Phase 1: POC (all 5 integrations passing)",
     "status": "completed"
   },
   {
-    "content": "Phase 1: Run POC and fix until all 5 integrations pass",
+    "content": "Phase 2: Backend + Frontend core app (auth, chat, vision, PDF, image gen, voice, settings)",
     "status": "completed"
   },
   {
-    "content": "Phase 2: Get design guidelines from design_agent",
+    "content": "Phase 3: Add 'Analyze' mode - psychological/behavior analysis of pasted conversations/emails/voice",
+    "status": "completed"
+  },
+  {
+    "content": "Phase 3: Fix optimistic-message render race causing duplicate bubbles on first message of a new conversation",
+    "status": "completed"
+  },
+  {
+    "content": "Phase 3: End-to-end testing with testing_agent_v3",
     "status": "in_progress"
-  },
-  {
-    "content": "Phase 2: Backend - implement all endpoints (chat, vision, pdf, image gen) + auth (JWT)",
-    "status": "pending"
-  },
-  {
-    "content": "Phase 2: Frontend - build ADHD-friendly UI (sidebar, chat, modes, voice, markdown+code)",
-    "status": "pending"
-  },
-  {
-    "content": "Phase 2: All user stories covered in development",
-    "status": "pending"
-  },
-  {
-    "content": "Phase 2: End-to-End testing with testing_agent_v3",
-    "status": "pending"
-  },
-  {
-    "content": "Phase 2: Fix all issues from testing",
-    "status": "pending"
   }
 ]

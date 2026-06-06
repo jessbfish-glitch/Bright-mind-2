@@ -1,0 +1,87 @@
+import { Sparkles, MessageSquare, Image as ImageIcon, FileText, HeartHandshake } from 'lucide-react';
+import { Card } from '@/components/ui/card';
+
+const SUGGESTIONS = [
+  {
+    title: 'Plan my day',
+    desc: 'Help me prioritize 5 tasks I have for today.',
+    icon: <MessageSquare className="h-4 w-4" />,
+    color: 'border-l-primary',
+    mode: 'chat',
+    text: 'Help me plan my day. I have 5 tasks and need a clear priority order with rough time estimates.',
+  },
+  {
+    title: 'Analyze a conversation',
+    desc: 'Paste a chat or email — get a psychological breakdown and how to respond.',
+    icon: <HeartHandshake className="h-4 w-4" />,
+    color: 'border-l-rose-500',
+    mode: 'analyze',
+    text: '',
+  },
+  {
+    title: 'Generate an image',
+    desc: 'A cozy reading nook in watercolor style.',
+    icon: <Sparkles className="h-4 w-4" />,
+    color: 'border-l-fuchsia-500',
+    mode: 'image',
+    text: 'A cozy reading nook with a soft cushion, warm lamp, and books, watercolor style, pastel colors',
+  },
+  {
+    title: 'Explain this image',
+    desc: 'Upload a photo and ask anything about it.',
+    icon: <ImageIcon className="h-4 w-4" />,
+    color: 'border-l-[hsl(var(--accent-sky))]',
+    mode: 'vision',
+    text: 'Describe everything you see in this image.',
+  },
+  {
+    title: 'Summarize a PDF',
+    desc: 'Drop a PDF and get the key points.',
+    icon: <FileText className="h-4 w-4" />,
+    color: 'border-l-[hsl(var(--accent-peach))]',
+    mode: 'pdf',
+    text: 'Please summarize this document in clear bullet points.',
+  },
+];
+
+export default function EmptyState({ onPick, userName }) {
+  return (
+    <div className="min-h-full flex flex-col items-center justify-center px-4 py-10">
+      <div className="relative bm-hero-glow bm-noise w-full max-w-3xl rounded-3xl p-8 sm:p-10 text-center overflow-hidden border border-border">
+        <div className="relative">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-card border border-border text-xs text-muted-foreground mb-4">
+            <Sparkles className="h-3 w-3 text-primary" />
+            <span>Free, multi-modal AI</span>
+          </div>
+          <h1 className="font-display text-3xl sm:text-4xl lg:text-5xl font-semibold tracking-tight mb-3">
+            Hello{userName ? `, ${userName}` : ''} — what shall we explore?
+          </h1>
+          <p className="text-muted-foreground text-base max-w-xl mx-auto">
+            Chat, analyze a conversation, generate images, study a picture, or summarize a PDF. Pick a starter, or just type below.
+          </p>
+        </div>
+      </div>
+
+      <div className="w-full max-w-3xl grid grid-cols-1 sm:grid-cols-2 gap-3 mt-6" data-testid="empty-state-prompt-grid">
+        {SUGGESTIONS.map((s) => (
+          <Card
+            key={s.title}
+            onClick={() => onPick(s)}
+            className={`group cursor-pointer rounded-2xl border border-border bg-card p-4 hover:shadow-md hover:-translate-y-[1px] transition-[box-shadow,transform] duration-200 border-l-4 ${s.color}`}
+            data-testid="prompt-suggestion-card"
+          >
+            <div className="flex items-start gap-3">
+              <div className="h-9 w-9 rounded-xl bg-secondary border border-border flex items-center justify-center text-foreground shrink-0">
+                {s.icon}
+              </div>
+              <div className="min-w-0">
+                <div className="font-medium">{s.title}</div>
+                <div className="text-sm text-muted-foreground line-clamp-2">{s.desc}</div>
+              </div>
+            </div>
+          </Card>
+        ))}
+      </div>
+    </div>
+  );
+}
