@@ -14,6 +14,7 @@ import { useAuth } from '@/contexts/AuthContext';
 
 export default function Sidebar({
   user, conversations, activeId, onNewChat, onSelect, onRename, onDelete, onOpenSettings,
+  variant = 'desktop',
 }) {
   const { logout } = useAuth();
   const [renamingId, setRenamingId] = useState(null);
@@ -24,6 +25,8 @@ export default function Sidebar({
     setRenamingId(null);
     setRenameValue('');
   };
+
+  const newChatTestId = variant === 'mobile' ? 'new-chat-button-mobile' : 'new-chat-button';
 
   return (
     <div className="flex flex-col h-full">
@@ -40,7 +43,7 @@ export default function Sidebar({
         <Button
           onClick={onNewChat}
           className="w-full h-11 rounded-xl gap-2"
-          data-testid="new-chat-button"
+          data-testid={newChatTestId}
         >
           <Plus className="h-4 w-4" /> New chat
         </Button>
@@ -94,7 +97,7 @@ export default function Sidebar({
                   <DropdownMenuTrigger asChild>
                     <Button
                       variant="ghost" size="icon"
-                      className="h-7 w-7 opacity-0 group-hover:opacity-100 focus:opacity-100 data-[state=open]:opacity-100"
+                      className="h-7 w-7 opacity-40 hover:opacity-100 group-hover:opacity-100 focus:opacity-100 data-[state=open]:opacity-100 shrink-0"
                       aria-label="More"
                       data-testid="conversation-menu-button"
                     >

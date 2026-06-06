@@ -205,6 +205,7 @@ export default function ChatPage() {
       <Sheet open={mobileSidebarOpen} onOpenChange={setMobileSidebarOpen}>
         <SheetContent side="left" className="p-0 w-80 max-w-[88vw]" data-testid="mobile-sidebar-sheet">
           <Sidebar
+            variant="mobile"
             user={user}
             conversations={conversations}
             activeId={activeId}
