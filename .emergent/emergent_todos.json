@@ -21,6 +21,6 @@
   },
   {
     "content": "Test the two new modes end-to-end + verify color refresh looks correct",
-    "status": "in_progress"
+    "status": "completed"
   }
 ]

@@ -2,18 +2,24 @@
 
 ## 1) Objectives
 - Ship a responsive web app (mobile + desktop) that replicates core ChatGPT-like capabilities **for free** using **EMERGENT_LLM_KEY**.
-- Core modes:
+- Core modes (now 9):
   - **Chat** (multi-turn)
   - **Analyze** (psychological/relationship breakdowns)
   - **Journal** (reflect + dictation + attachments)
   - **Story** (fiction/memoir with illustration prompts)
-  - **Image Gen** (OpenAI gpt-image-1 + Gemini Nano Banana)
+  - **Ad Gen** (structured ad/campaign generator + image prompt direction)
+  - **Music Video** (treatment + timed shot list + AI video prompts)
+  - **Image Gen / Imagine** (OpenAI gpt-image-1 + Gemini Nano Banana)
   - **Vision** (image upload → analysis)
   - **PDF** (upload → summarize/Q&A)
-  - **Audio transcription** via `faster-whisper` (multilingual)
+- **Audio transcription** via `faster-whisper` (multilingual).
 - Persist users + all conversations/generations with email/password auth (JWT) and MongoDB.
-- **Crisp black-and-white UI** with **vibrant per-mode accents**; **gold reserved only for shimmer + key CTAs**.
-- ADHD-friendly UX: high contrast, clear hierarchy, large touch targets, focus mode, minimal clutter.
+- **ADHD-friendly UX:** high contrast, clear hierarchy, large touch targets, focus mode, minimal clutter.
+- **Theme goal (latest):** crisp black-and-white foundation, **shimmering gold reserved for CTAs and headline surfaces**, and a **tight, deep** accent palette only:
+  - **Deep lime** (Journal, Vision)
+  - **Deep red** (Story, Ad Gen, Music Video)
+  - **Deep teal (sparingly)** (Analyze, PDF)
+  - No bright “rainbow” accents (removed pink/violet/cyan).
 - Add an **Admin Backdoor/Dashboard** to control runtime app settings (feature toggles, defaults, theme overrides) securely.
 
 ---
@@ -52,21 +58,23 @@
 
 **V1 user stories**
 1. As a user, I can start a new chat and have multi-turn conversation with context.
-2. As a user, I can switch modes: Chat / Analyze / Journal / Story / Vision / PDF / Image Gen.
+2. As a user, I can switch modes across the full suite.
 3. As a user, I can paste code or ask for code and see it rendered with syntax highlighting + copy.
 4. As a user, I can generate an image and view/download it.
 5. As a user, I can use voice input and/or upload audio for transcription.
 6. As a mobile user, the UI adapts (collapsible sidebar, big buttons) and feels smooth.
 
 **Backend (FastAPI)**
-- Create endpoints (expanded beyond original Phase-2 plan):
-  - `POST /api/chat`
-  - `POST /api/chat/analyze`
-  - `POST /api/chat/journal`
-  - `POST /api/chat/story`
-  - `POST /api/vision`
-  - `POST /api/pdf`
-  - `POST /api/image` (provider switch)
+- Core endpoints include (current state):
+  - `POST /api/conversations/{id}/chat`
+  - `POST /api/conversations/{id}/analyze`
+  - `POST /api/conversations/{id}/journal`
+  - `POST /api/conversations/{id}/story`
+  - `POST /api/conversations/{id}/ad` ✅ (Iteration 5)
+  - `POST /api/conversations/{id}/music_video` ✅ (Iteration 5)
+  - `POST /api/conversations/{id}/vision`
+  - `POST /api/conversations/{id}/pdf`
+  - `POST /api/conversations/{id}/image` (provider switch)
   - `POST /api/transcribe` (faster-whisper)
 - Store conversation memory in MongoDB by `conversation_id` (server-side), append user/assistant messages.
 - Add file size limits + MIME validation.
@@ -76,9 +84,9 @@
 - Mode switching and mode-specific UX.
 - Markdown rendering + syntax highlighting + copy buttons.
 - Image cards with download; PDF upload panel with summary/Q&A.
-- ADHD-friendly polish: focus mode toggle, clear spacing, large inputs, dyslexia-friendly font toggle.
+- ADHD-friendly polish: focus mode toggle, clear spacing, large inputs.
 
-**Status**: ✅ Completed earlier; later iterations expanded the modes to include Analyze/Journal/Story + audio transcription + sharing/export.
+**Status**: ✅ Completed earlier; later iterations expanded the modes to include Analyze/Journal/Story + audio transcription + sharing/export + Ad Gen + Music Video.
 
 ---
 
@@ -105,34 +113,35 @@
 
 ---
 
-### Phase 4 — UX overhaul (Studio Switcher) + Theme refresh (Crisp B&W + vibrant pops)
-**Goal:** remove bottom-cluttered mode navigation; make modes visually distinct and easy to recognize; refresh theme per latest preference.
+### Phase 4 — UX overhaul (Studio Switcher) + Theme refresh (Crisp B&W + tight deep accents)
+**Goal:** remove bottom-cluttered mode navigation; make modes visually distinct; match latest “thick modern” palette preference.
 
 **Deliverables**
 - **Studio Switcher (ChatGPT-style):** Move mode selector to a top row under TopBar; keep bottom Composer clean.
-- **Mode-specific accents:** Each mode has a distinct vibrant color; gold is reserved for shimmer + CTAs.
+- **Tight, deep accent palette:** Remove rainbow pops; keep only deep lime/red/teal + gold shimmer.
 
 **Implementation**
-- Frontend:
-  - Create `ModeSwitcher` component with colorful mode pills + contextual controls.
-  - Refactor `Composer` to remove tabs; keep attach/mic/audio/send only.
-  - Wire `ModeSwitcher` into `ChatPage` and hook “Get a prompt” to `PromptsAPI`.
+- Frontend (Studio Switcher):
+  - `ModeSwitcher` component with colorful mode pills + contextual controls.
+  - `Composer` refactor: no tabs; attach/mic/audio/send only.
+  - Hook “Get a prompt” to `PromptsAPI` for Journal/Story/Ad Gen/Music Video.
 - Theme:
-  - Rewrite `index.css` neutral palette to grayscale (remove tan/champagne/cream).
-  - Add CSS vars: `--pop-pink`, `--pop-red`, `--pop-violet`, `--pop-lime`, `--pop-cyan`.
-  - Update `modes.js`, `TopBar` badge colors, and `EmptyState` suggestion accents.
-  - Update `bm-hero-glow` gradients to remove bronze/champagne.
-  - Add `bm-sparkle` utility; update print rules to hide the ModeSwitcher.
+  - `index.css`: crisp grayscale neutrals.
+  - Accent vars (current): `--pop-lime`, `--pop-red`, `--pop-teal`.
+  - Remove old rainbow vars (`--pop-pink`, `--pop-violet`, `--pop-cyan`).
+  - Update `modes.js`, `TopBar` badge colors, `EmptyState` suggestion accents.
+  - Update `bm-hero-glow` gradients to gold + lime + teal only.
 
 **Exit criteria**
 - Mode selector is no longer part of the Composer.
-- 7 mode pills are visible and clearly distinct (color + icon).
+- 9 mode pills are visible and clearly distinct (icon + deep color grouping).
 - Contextual extras display correctly:
-  - “Get a prompt” for Journal/Story
+  - “Get a prompt” for Journal/Story/Ad Gen/Music Video
   - Fiction/Memoir toggle for Story
   - Provider picker for Imagine
+- No bright rainbow colors appear anywhere in UI.
 
-**Status**: ✅ Completed and verified (iteration_4: 100% frontend pass).
+**Status**: ✅ Completed and verified (iteration_5: tight palette + new modes integrated; 100% frontend pass).
 
 ---
 
@@ -151,7 +160,7 @@
    - app name + tagline
    - default mode for new chats
    - feature toggles (image gen, audio, share links, plus per-mode flags)
-   - accent overrides per mode (runtime CSS var overrides)
+   - accent overrides (runtime CSS var overrides)
    - admin notice
 3. As a regular user, I automatically receive the latest global settings (on refresh) and the UI updates accordingly.
 
@@ -168,6 +177,7 @@
     - `GET /api/settings` (public read of non-sensitive settings)
     - `GET /api/admin/settings` (admin-only full settings)
     - `PUT /api/admin/settings` (admin-only update; writes `updated_at`, `updated_by`)
+  - Forward-compat: deep-merge `features` in settings read so new flags (e.g. `ad`, `music_video`) backfill onto previously-saved docs.
 
 **Frontend implementation**
 - Routing:
@@ -175,13 +185,14 @@
   - Admin token stored in `localStorage` as `bm_admin_token`.
 - Admin UX:
   - Branding form (app_name, tagline, default_mode)
-  - Feature toggle switches
+  - Feature toggle switches (includes `ad`, `music_video`)
   - Accent override inputs (HSL strings) with preview swatches
+    - Now limited to 3 deep accents: `pop-lime`, `pop-red`, `pop-teal`
   - Admin notice text area
 - App integration:
   - `AppSettingsProvider` loads `GET /api/settings` on app boot.
   - Sidebar renders app_name/tagline from settings.
-  - Accent overrides apply at runtime via CSS variables (`document.documentElement.style.setProperty`).
+  - Accent overrides apply at runtime via CSS variables.
   - Feature toggles gate visible modes in `ModeSwitcher`.
 
 **Exit criteria**
@@ -190,24 +201,26 @@
 - Accent overrides apply without reload.
 - Feature toggles affect visible mode tabs.
 
-**Status**: ✅ Completed and verified (iteration_4: 100% backend + 100% frontend, zero bugs).
+**Status**: ✅ Completed and verified (iteration_5: admin toggles include ad + music_video; 100% backend + 100% frontend).
 
 ---
 
 ## 3) Next Actions
-- No pending tasks from the original 3 issues (Studio Switcher, Theme pops, Admin backdoor) — all complete.
+- No pending tasks from the latest requests — **Ad Gen + Music Video + deep palette** are shipped and verified.
 - Optional future polish (only if requested):
-  1. Make the admin notice visible in-app for admins only.
-  2. Add per-user default_mode overrides (admin default used for new accounts).
-  3. Replace accent override text inputs with a color picker UI.
+  1. Add a structured brief form UI for Ad Gen (brand/product/audience/format/tone fields) and Music Video (title/artist/genre/BPM/lyrics/mood) instead of freeform-only.
+  2. Add a lightweight in-app “Prompt Library” drawer that browses all prompt banks (Journal/Story/Ad/MV) rather than only random.
+  3. Add AI video generation provider integration (if a provider becomes available via emergent integrations).
 
 ---
 
 ## 4) Success Criteria
 - POC: all integrations succeed reliably.
-- Core app: user can chat multi-turn, analyze, journal, write stories, upload image for vision, upload PDF for summary/Q&A, generate images via both providers, and transcribe audio.
+- Core app: user can chat multi-turn, analyze, journal, write stories, **generate ads**, **design music videos**, upload image for vision, upload PDF for summary/Q&A, generate images via both providers, and transcribe audio.
 - Auth: user accounts work; conversations persist; rename/delete works; data isolation enforced.
 - UX: crisp, readable, high-contrast, low-clutter; Studio Switcher at top; clean Composer.
-- Theme: black-and-white base + vibrant per-mode pops; gold used only as shimmer/CTA.
+- Theme: black-and-white base + **tight deep accents** (lime/red/teal) + shimmering gold CTAs; no rainbow pops.
 - Admin: admin can securely log in and update global settings via dashboard; settings persist in MongoDB and are readable by clients.
-- Quality: testing_agent_v3 iteration_4 reports 100% backend + 100% frontend with zero bugs.
+- Quality:
+  - testing_agent_v3 **iteration_4**: 100% backend + 100% frontend (studio switcher + admin)
+  - testing_agent_v3 **iteration_5**: 100% backend (24/24) + 100% frontend + 100% E2E (Ad Gen + Music Video + palette tightening)
