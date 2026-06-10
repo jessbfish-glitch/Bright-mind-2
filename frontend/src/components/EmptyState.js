@@ -1,4 +1,7 @@
-import { Sparkles, MessageSquare, Image as ImageIcon, FileText, HeartHandshake, BookOpen, Feather } from 'lucide-react';
+import {
+  Sparkles, MessageSquare, Image as ImageIcon, FileText, HeartHandshake, BookOpen, Feather,
+  Megaphone, Film,
+} from 'lucide-react';
 import { Card } from '@/components/ui/card';
 
 const SUGGESTIONS = [
@@ -12,25 +15,41 @@ const SUGGESTIONS = [
   },
   {
     title: 'Open today\u2019s journal',
-    desc: 'Write, dictate, or photograph the day \u2014 then be witnessed.',
+    desc: 'Write, dictate, or photograph the day — then be witnessed.',
     icon: <BookOpen className="h-4 w-4" />,
-    color: 'border-l-[hsl(var(--pop-pink))]',
+    color: 'border-l-[hsl(var(--pop-lime))]',
     mode: 'journal',
     text: '',
   },
   {
     title: 'Start a story',
-    desc: 'Fiction or memoir \u2014 prose in your voice plus illustration prompts.',
+    desc: 'Fiction or memoir — prose in your voice plus illustration prompts.',
     icon: <Feather className="h-4 w-4" />,
     color: 'border-l-[hsl(var(--pop-red))]',
     mode: 'story',
     text: '',
   },
   {
+    title: 'Write an ad',
+    desc: 'Headlines, scripts, or a full campaign concept with visual direction.',
+    icon: <Megaphone className="h-4 w-4" />,
+    color: 'border-l-[hsl(var(--pop-red))]',
+    mode: 'ad',
+    text: '',
+  },
+  {
+    title: 'Design a music video',
+    desc: 'Treatment, timed shot list, and AI-ready video prompts for any song.',
+    icon: <Film className="h-4 w-4" />,
+    color: 'border-l-[hsl(var(--pop-red))]',
+    mode: 'music_video',
+    text: '',
+  },
+  {
     title: 'Analyze a conversation',
-    desc: 'Paste a chat or email \u2014 get a psychological breakdown and how to respond.',
+    desc: 'Paste a chat or email — get a psychological breakdown and how to respond.',
     icon: <HeartHandshake className="h-4 w-4" />,
-    color: 'border-l-[hsl(var(--pop-violet))]',
+    color: 'border-l-[hsl(var(--pop-teal))]',
     mode: 'analyze',
     text: '',
   },
@@ -54,9 +73,9 @@ const SUGGESTIONS = [
     title: 'Summarize a PDF',
     desc: 'Drop a PDF and get the key points.',
     icon: <FileText className="h-4 w-4" />,
-    color: 'border-l-[hsl(var(--pop-cyan))]',
+    color: 'border-l-[hsl(var(--pop-teal))]',
     mode: 'pdf',
-    text: 'Please summarize this document in clear bullet points.',
+    text: 'Summarize this document and list the 5 most important points.',
   },
 ];
 
@@ -73,7 +92,7 @@ export default function EmptyState({ onPick, userName }) {
             Hello{userName ? `, ${userName}` : ''} — <span className="bm-gold-text italic">what shall we explore?</span>
           </h1>
           <p className="text-muted-foreground text-base max-w-xl mx-auto">
-            Chat, analyze a conversation, generate images, study a picture, or summarize a PDF. Pick a starter, or just type below.
+            Chat, analyze a conversation, write an ad, design a music video, generate an image, study a picture, or summarize a PDF. Pick a starter, or just type below.
           </p>
         </div>
       </div>

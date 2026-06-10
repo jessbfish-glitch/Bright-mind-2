@@ -28,6 +28,8 @@ export default function ModeSwitcher({
       journal: enabledFeatures.journal,
       story: enabledFeatures.story,
       analyze: enabledFeatures.analyze,
+      ad: enabledFeatures.ad,
+      music_video: enabledFeatures.music_video,
       vision: enabledFeatures.vision,
       pdf: enabledFeatures.pdf,
       image: enabledFeatures.image_gen,
@@ -36,6 +38,7 @@ export default function ModeSwitcher({
   };
 
   const visibleModes = MODES.filter((m) => isModeEnabled(m.key));
+  const promptable = ['journal', 'story', 'ad', 'music_video'].includes(mode);
 
   const scrollBy = (dx) => {
     if (scrollRef.current) scrollRef.current.scrollBy({ left: dx, behavior: 'smooth' });
@@ -95,7 +98,7 @@ export default function ModeSwitcher({
 
           {/* Contextual extras to the right */}
           <div className="ml-auto hidden sm:flex items-center gap-2 shrink-0 pl-4 border-l border-border">
-            {(mode === 'journal' || mode === 'story') && (
+            {promptable && (
               <Button
                 variant="outline" size="sm"
                 onClick={onPromptShuffle}
@@ -135,9 +138,9 @@ export default function ModeSwitcher({
       </div>
 
       {/* On mobile, contextual extras get their own row below the pills */}
-      {(mode === 'journal' || mode === 'story' || mode === 'image') && (
+      {(promptable || mode === 'image') && (
         <div className="sm:hidden flex items-center gap-2 px-3 pb-2 flex-wrap">
-          {(mode === 'journal' || mode === 'story') && (
+          {promptable && (
             <Button
               variant="outline" size="sm"
               onClick={onPromptShuffle}

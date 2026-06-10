@@ -23,13 +23,15 @@ const MODE_LABEL = {
 };
 
 const MODE_COLOR = {
-  chat:    'bg-[hsl(var(--gold))]/12 text-[hsl(var(--gold-dark))] dark:text-[hsl(var(--gold-bright))] border-[hsl(var(--gold))]/40',
-  journal: 'bg-[hsl(var(--pop-pink))]/15 text-[hsl(var(--pop-pink))] border-[hsl(var(--pop-pink))]/45',
-  story:   'bg-[hsl(var(--pop-red))]/15 text-[hsl(var(--pop-red))] border-[hsl(var(--pop-red))]/45',
-  analyze: 'bg-[hsl(var(--pop-violet))]/15 text-[hsl(var(--pop-violet))] border-[hsl(var(--pop-violet))]/45',
-  vision:  'bg-[hsl(var(--pop-lime))]/15 text-[hsl(var(--pop-lime))] border-[hsl(var(--pop-lime))]/45',
-  pdf:     'bg-[hsl(var(--pop-cyan))]/15 text-[hsl(var(--pop-cyan))] border-[hsl(var(--pop-cyan))]/45',
-  image:   'bg-[hsl(var(--gold-bright))]/15 text-[hsl(var(--gold-dark))] dark:text-[hsl(var(--gold-bright))] border-[hsl(var(--gold-bright))]/40',
+  chat:        'bg-[hsl(var(--gold))]/12 text-[hsl(var(--gold-dark))] dark:text-[hsl(var(--gold-bright))] border-[hsl(var(--gold))]/40',
+  journal:     'bg-[hsl(var(--pop-lime))]/15 text-[hsl(var(--pop-lime))] border-[hsl(var(--pop-lime))]/45',
+  story:       'bg-[hsl(var(--pop-red))]/15 text-[hsl(var(--pop-red))] border-[hsl(var(--pop-red))]/45',
+  analyze:     'bg-[hsl(var(--pop-teal))]/15 text-[hsl(var(--pop-teal))] border-[hsl(var(--pop-teal))]/45',
+  ad:          'bg-[hsl(var(--pop-red))]/15 text-[hsl(var(--pop-red))] border-[hsl(var(--pop-red))]/45',
+  music_video: 'bg-[hsl(var(--pop-red))]/15 text-[hsl(var(--pop-red))] border-[hsl(var(--pop-red))]/45',
+  vision:      'bg-[hsl(var(--pop-lime))]/15 text-[hsl(var(--pop-lime))] border-[hsl(var(--pop-lime))]/45',
+  pdf:         'bg-[hsl(var(--pop-teal))]/15 text-[hsl(var(--pop-teal))] border-[hsl(var(--pop-teal))]/45',
+  image:       'bg-[hsl(var(--gold-bright))]/15 text-[hsl(var(--gold-dark))] dark:text-[hsl(var(--gold-bright))] border-[hsl(var(--gold-bright))]/40',
 };
 
 export default function TopBar({

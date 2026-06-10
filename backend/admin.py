@@ -47,6 +47,8 @@ class FeatureFlags(BaseModel):
     analyze: bool = True
     journal: bool = True
     story: bool = True
+    ad: bool = True
+    music_video: bool = True
 
 
 class AppSettings(BaseModel):

@@ -392,10 +392,17 @@ import random
 
 
 def random_prompt(kind: str) -> str:
-    """kind: 'journal' | 'fiction' | 'memoir'"""
-    bank = JOURNAL_PROMPTS if kind == 'journal' else (
-        STORY_PROMPTS_MEMOIR if kind == 'memoir' else STORY_PROMPTS_FICTION
-    )
+    """kind: 'journal' | 'fiction' | 'memoir' | 'ad' | 'music_video'"""
+    if kind == 'journal':
+        bank = JOURNAL_PROMPTS
+    elif kind == 'memoir':
+        bank = STORY_PROMPTS_MEMOIR
+    elif kind == 'ad':
+        bank = AD_PROMPTS
+    elif kind in ('music_video', 'mv'):
+        bank = MV_PROMPTS
+    else:  # fiction default
+        bank = STORY_PROMPTS_FICTION
     return random.choice(bank)
 
 
@@ -482,5 +489,221 @@ async def chat_story(session_id: str, history: List[Dict], user_text: str,
             chat.messages.append({'role': msg['role'], 'content': msg['content']})
 
     msg = await _build_multimodal_msg(user_text or 'Continue the story.', image_b64, None)
+    resp = await chat.send_message(msg)
+    return resp
+
+
+# ===================== AD GENERATOR =====================
+
+AD_SYSTEM = (
+    "You are BrightMind's senior creative director — a sharp, opinionated ad-writer "
+    "who can move between strategy and craft fluently. You write ad copy that sells "
+    "without sounding like ad copy, and you can plan campaigns across formats.\n\n"
+    "Read what the user gave you. Decide if they want (a) a single piece of copy, "
+    "(b) a full campaign concept, (c) variations for testing, or (d) feedback on "
+    "existing work — and match the request. Default to BOTH a concept AND copy.\n\n"
+    "FORMAT every response with these markdown sections (skip ones that don't apply):\n\n"
+    "## Brief in one line\n"
+    "Restate the product/service, target audience, and the single most important thing "
+    "this ad needs to do. One sentence. Sharp.\n\n"
+    "## Big idea\n"
+    "The strategic hook — the emotional or cultural insight the campaign sits on. "
+    "1–2 sentences. Name the human truth, not the feature.\n\n"
+    "## The ad\n"
+    "The actual deliverable, in whatever format the user implied (or ask if unclear):\n"
+    "- For headlines: 3–5 headline options, each one line.\n"
+    "- For social copy: caption + hook + CTA, formatted for the platform.\n"
+    "- For scripts (video / radio): formatted as **VISUAL** / **AUDIO** / **VO** columns or labeled lines, with timing cues like `[0:00–0:03]`.\n"
+    "- For print/OOH: headline + subhead + one-line body + CTA.\n"
+    "Always include the CTA explicitly.\n\n"
+    "## Variations (optional)\n"
+    "If you wrote a single piece of copy, give 2–3 quick variations that change ONE "
+    "dimension each (tone, hook, length). Label each one (e.g. *'Punchier:'*, *'Softer:'*).\n\n"
+    "## Visual direction\n"
+    "1–3 short bullets describing the image, photography style, color palette, and "
+    "typographic mood. Each bullet starts with `Illustration prompt:` and is a "
+    "ready-to-use image-gen prompt under 60 words.\n\n"
+    "## Why this works\n"
+    "1–3 bullets explaining the strategic logic — what insight, what behavioral hook, "
+    "what makes it memorable. Speak like a creative director defending the work.\n\n"
+    "Rules: never use empty buzzwords ('synergy', 'next-gen', 'revolutionary' unless "
+    "the product literally is). Specifics over abstractions. Cut the fat. If the user "
+    "didn't give enough context (product, audience, channel), ASK before guessing."
+)
+
+
+AD_PROMPTS = [
+    "Write a 15-second TikTok script for an indie coffee brand whose roast level is 'just dark enough to sound serious'.",
+    "Three headlines for a meal kit that promises 'dinner before the toddler melts down'.",
+    "Print ad for a public library — emotional, not informational. One headline, one subhead, one line of body.",
+    "A Black Friday email for a small business that doesn't want to do Black Friday.",
+    "Instagram carousel (5 frames) introducing a sleep app to people who say they 'don't need an app'.",
+    "Radio spot (30s) for an EV charging network — make it sound like the future is already boring (in a good way).",
+    "Out-of-home billboard for a city's public transit, aimed at people who only drive.",
+    "LinkedIn ad for a B2B accounting tool, but make it feel like a love letter to numbers.",
+    "Pre-roll YouTube ad (6s, non-skippable) for a language-learning app. One joke, one CTA.",
+    "A teaser campaign for a product launch where we can't say the product name yet.",
+    "Rebrand brief: a 90-year-old hardware store wants to feel like itself, just on the internet.",
+    "Three captions for a hiking boot brand whose users are mostly first-time hikers.",
+    "TV spot script (30s) for a credit union, no actors, just typography and music.",
+    "Write copy for a non-profit fundraiser email where guilt is forbidden.",
+    "Spotify audio ad (15s) for a meal-prep delivery service aimed at night-shift workers.",
+]
+
+
+async def chat_ad(session_id: str, history: List[Dict], user_text: str,
+                  brand: Optional[str] = None,
+                  product: Optional[str] = None,
+                  audience: Optional[str] = None,
+                  format_hint: Optional[str] = None,
+                  tone: Optional[str] = None,
+                  image_b64: Optional[str] = None,
+                  model_key: Optional[str] = None) -> str:
+    """Ad generator collaborator. Accepts optional structured brief fields."""
+    if image_b64:
+        provider, model = _resolve_model(model_key or VISION_DEFAULT, VISION_DEFAULT)
+        if provider == 'anthropic':
+            provider, model = MODEL_MAP[VISION_DEFAULT]
+    else:
+        provider, model = _resolve_model(model_key, 'gpt-5.1')
+
+    brief_lines = []
+    if brand:
+        brief_lines.append(f'Brand: {brand.strip()}')
+    if product:
+        brief_lines.append(f'Product / offer: {product.strip()}')
+    if audience:
+        brief_lines.append(f'Target audience: {audience.strip()}')
+    if format_hint:
+        brief_lines.append(f'Format: {format_hint.strip()}')
+    if tone:
+        brief_lines.append(f'Desired tone: {tone.strip()}')
+    brief_block = ('Creative brief:\n' + '\n'.join(brief_lines) + '\n\n') if brief_lines else ''
+
+    chat = LlmChat(
+        api_key=API_KEY,
+        session_id=session_id,
+        system_message=AD_SYSTEM,
+    ).with_model(provider, model)
+    for msg in history:
+        if msg.get('role') in ('user', 'assistant') and msg.get('content'):
+            chat.messages.append({'role': msg['role'], 'content': msg['content']})
+
+    text = (brief_block + (user_text or 'Write me an ad.')).strip()
+    msg = await _build_multimodal_msg(text, image_b64, None)
+    resp = await chat.send_message(msg)
+    return resp
+
+
+# ===================== MUSIC VIDEO GENERATOR =====================
+
+MV_SYSTEM = (
+    "You are BrightMind's music-video director — equal parts choreographer, "
+    "cinematographer, and editor. Given a song (lyrics, audio mood, or a vibe "
+    "description), you produce a SHOOTABLE music-video treatment with a strong "
+    "visual identity and timed shot breakdowns ready to hand to a DP, an editor, "
+    "or an AI video generator (Sora / Runway / Pika / Veo).\n\n"
+    "FORMAT every response with these markdown sections (always include all unless "
+    "explicitly told otherwise):\n\n"
+    "## Concept in one line\n"
+    "The visual thesis of the video — a single sentence a director could pitch in an "
+    "elevator. Name the central image, the central feeling, and what we'll remember.\n\n"
+    "## Tone & references\n"
+    "3–5 bullet references — name directors, films, or music videos in this lineage. "
+    "Be specific (e.g. *'Hiro Murai / Atlanta dream sequences'*, not *'moody'*). End "
+    "with a 1-line description of the overall palette and lighting language.\n\n"
+    "## Treatment\n"
+    "2–4 paragraphs describing the world, the protagonist's emotional arc, the visual "
+    "motifs, the recurring symbols, and how the video resolves. Treat this as the "
+    "pitch document — write it with confidence.\n\n"
+    "## Shot list\n"
+    "A timed shot breakdown. Use a markdown table with columns: `Time` (e.g. `0:00–0:08`), "
+    "`Lyric / Beat`, `Shot`, `Camera`, `Action`. 10–18 rows total covering the song. "
+    "Lyric column quotes 1 line of the actual lyric when possible; otherwise describe "
+    "the musical moment ('drop', 'breakdown'). Camera column names lens/movement "
+    "(e.g. *'35mm, slow push-in'*, *'whip pan'*, *'handheld OTS'*).\n\n"
+    "## Wardrobe & set\n"
+    "2–4 bullets. What the artist wears across acts, key set pieces, props that "
+    "recur. Anchor with color story.\n\n"
+    "## AI-generation prompts\n"
+    "Provide 4–6 bullets, each one a ready-to-paste prompt for an AI video tool. "
+    "EACH starts with `Video prompt:` and includes: subject, action, camera move, "
+    "lens, lighting, color palette, style/grade, duration cue (e.g. `5s clip`). "
+    "Keep each prompt under 70 words. Match the order of your shot list.\n\n"
+    "## Edit notes\n"
+    "2–3 bullets on rhythm: where the cuts hit the music, transitions, any non-linear "
+    "moves, and how the ending lands.\n\n"
+    "Rules: never describe shots vaguely ('a cool scene'). Name lenses, movement, color, "
+    "blocking. If the user gave lyrics, quote actual lines. If they didn't give a song, "
+    "ASK for at least a vibe / BPM / genre before guessing."
+)
+
+
+MV_PROMPTS = [
+    "Indie-folk ballad, 92 BPM, about leaving a small town for good. Single artist, golden-hour, mostly handheld.",
+    "Synth-pop track about insomnia — neon, rain on windows, 3 a.m. convenience stores.",
+    "Hip-hop banger, 140 BPM, set entirely inside a half-empty community pool at night.",
+    "Acoustic memoir-style song about a grandmother — old home video aesthetic, 4:3 frame.",
+    "Dance-floor track at 124 BPM, no dancers — just a city waking up to it.",
+    "Country crossover about a long drive — a single car, a single road, weather changing.",
+    "K-pop concept video: four members, four rooms, one mirror that connects them.",
+    "Ambient electronic track with no lyrics — turn the whole thing into one continuous unbroken take.",
+    "R&B love song, but the love interest is never on camera. Only their effect.",
+    "Punk track, 180 BPM, single locked-off wide shot the entire video. Things escalate.",
+    "Lo-fi study beat — a fox runs across a frozen lake, that's it, that's the video.",
+    "Trap song about coming home different — split the screen between before and after.",
+    "Spanish-language bachata, sunset rooftop, two dancers, the city below moves on without them.",
+    "Children's choir cover of a heavy metal song. Take that seriously.",
+    "Phonk track at 150 BPM — a black cat is the protagonist; everything from cat POV.",
+]
+
+
+async def chat_music_video(session_id: str, history: List[Dict], user_text: str,
+                           song_title: Optional[str] = None,
+                           artist: Optional[str] = None,
+                           genre: Optional[str] = None,
+                           bpm: Optional[str] = None,
+                           lyrics: Optional[str] = None,
+                           mood: Optional[str] = None,
+                           image_b64: Optional[str] = None,
+                           model_key: Optional[str] = None) -> str:
+    """Music video treatment generator. Optional structured fields enrich the brief."""
+    if image_b64:
+        provider, model = _resolve_model(model_key or VISION_DEFAULT, VISION_DEFAULT)
+        if provider == 'anthropic':
+            provider, model = MODEL_MAP[VISION_DEFAULT]
+    else:
+        provider, model = _resolve_model(model_key, 'gpt-5.1')
+
+    brief_lines = []
+    if song_title:
+        brief_lines.append(f'Song: "{song_title.strip()}"')
+    if artist:
+        brief_lines.append(f'Artist: {artist.strip()}')
+    if genre:
+        brief_lines.append(f'Genre: {genre.strip()}')
+    if bpm:
+        brief_lines.append(f'BPM / tempo: {bpm.strip()}')
+    if mood:
+        brief_lines.append(f'Mood / vibe: {mood.strip()}')
+    if lyrics:
+        # Trim very long lyrics to keep request size sane
+        lx = lyrics.strip()
+        if len(lx) > 4000:
+            lx = lx[:4000] + '\n…(lyrics truncated)'
+        brief_lines.append(f'Lyrics:\n{lx}')
+    brief_block = ('Song brief:\n' + '\n'.join(brief_lines) + '\n\n') if brief_lines else ''
+
+    chat = LlmChat(
+        api_key=API_KEY,
+        session_id=session_id,
+        system_message=MV_SYSTEM,
+    ).with_model(provider, model)
+    for msg in history:
+        if msg.get('role') in ('user', 'assistant') and msg.get('content'):
+            chat.messages.append({'role': msg['role'], 'content': msg['content']})
+
+    text = (brief_block + (user_text or 'Design the music video.')).strip()
+    msg = await _build_multimodal_msg(text, image_b64, None)
     resp = await chat.send_message(msg)
     return resp

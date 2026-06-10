@@ -238,7 +238,11 @@ export default function ChatPage() {
 
   const sendMessage = async ({ text, file, pdf }) => {
     if (sending) return;
-    if (!['image', 'analyze'].includes(mode) && !text?.trim() && !file && !pdf) return;
+    if (!['image', 'analyze', 'ad', 'music_video'].includes(mode) && !text?.trim() && !file && !pdf) return;
+    if ((mode === 'ad' || mode === 'music_video') && !text?.trim() && !file) {
+      toast.error(mode === 'ad' ? 'Tell me about the brand, audience, or vibe' : 'Tell me the song — title, lyrics, or vibe');
+      return;
+    }
     if (mode === 'vision' && !file) { toast.error('Attach an image first'); return; }
     if (mode === 'pdf' && !file) { toast.error('Attach a PDF first'); return; }
     if (mode === 'image' && !text?.trim()) { toast.error('Enter a prompt'); return; }
@@ -255,7 +259,7 @@ export default function ChatPage() {
     try {
       id = await ensureConv();
       const optimisticAtts = [];
-      if (file && (mode === 'vision' || mode === 'journal' || mode === 'story')) {
+      if (file && (mode === 'vision' || mode === 'journal' || mode === 'story' || mode === 'ad' || mode === 'music_video')) {
         optimisticAtts.push({ kind: 'image', name: file.name, data_uri: URL.createObjectURL(file) });
       } else if (file && mode === 'pdf') {
         optimisticAtts.push({ kind: 'pdf', name: file.name, size: file.size });
@@ -287,6 +291,10 @@ export default function ChatPage() {
         res = await ConvAPI.journal(id, { text, file, pdf, model });
       } else if (mode === 'story') {
         res = await ConvAPI.story(id, { text, file, genre: storyGenre, model });
+      } else if (mode === 'ad') {
+        res = await ConvAPI.ad(id, { text, file, model });
+      } else if (mode === 'music_video') {
+        res = await ConvAPI.musicVideo(id, { text, file, model });
       }
       const { user: userMsg, assistant } = res.data;
       setMessages((prev) => {
@@ -373,7 +381,11 @@ export default function ChatPage() {
           onChangeImageProvider={setImageProvider}
           onPromptShuffle={async () => {
             try {
-              const kind = mode === 'story' ? 'story' : 'journal';
+              const kind =
+                mode === 'story' ? (storyGenre === 'memoir' ? 'memoir' : 'fiction') :
+                mode === 'ad' ? 'ad' :
+                mode === 'music_video' ? 'music_video' :
+                'journal';
               const { data } = await PromptsAPI.random(kind);
               const el = document.querySelector('[data-testid="composer-textarea"]');
               if (el && data?.prompt) {

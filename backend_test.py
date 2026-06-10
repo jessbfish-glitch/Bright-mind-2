@@ -153,7 +153,7 @@ class BrightMindTester:
         # Check features structure
         features = data['features']
         assert isinstance(features, dict), 'features should be a dict'
-        expected_features = ['image_gen', 'audio', 'share_links', 'vision', 'pdf', 'analyze', 'journal', 'story']
+        expected_features = ['image_gen', 'audio', 'share_links', 'vision', 'pdf', 'analyze', 'journal', 'story', 'ad', 'music_video']
         for feat in expected_features:
             assert feat in features, f'Missing feature: {feat}'
             assert isinstance(features[feat], bool), f'Feature {feat} should be boolean'
@@ -389,6 +389,125 @@ class BrightMindTester:
         assert found, 'Should contain the test conversation'
         self.log(f'Regression: List conversations works, found {len(data)} conversations')
     
+    # ========== Ad Generator Tests ==========
+    def test_get_prompt_ad(self):
+        """GET /api/prompts/ad returns random ad prompt"""
+        r = self.req('GET', 'prompts/ad', token=self.user_token)
+        assert r.status_code == 200, f'Get ad prompt failed: {r.status_code} {r.text}'
+        data = r.json()
+        assert 'kind' in data, 'No kind in response'
+        assert 'prompt' in data, 'No prompt in response'
+        assert data['kind'] == 'ad', f'Expected kind=ad, got {data["kind"]}'
+        assert data['prompt'], 'Prompt is empty'
+        self.log(f'Ad prompt: {data["prompt"][:60]}...')
+    
+    def test_post_ad(self):
+        """POST /api/conversations/{id}/ad returns structured ad response"""
+        if not self.test_conv_id:
+            self.log('⚠️  WARNING: No conversation ID, skipping ad test', 'WARN')
+            return
+        
+        # Use FormData format
+        data = {
+            'text': 'Write a 15-second TikTok script for an indie coffee brand.',
+            'brand': 'Indie Coffee Co',
+            'audience': 'Gen Z coffee lovers',
+            'format_hint': 'TikTok 15s',
+            'model': 'gpt-5.1'
+        }
+        r = self.req('POST', f'conversations/{self.test_conv_id}/ad', token=self.user_token, data=data)
+        assert r.status_code == 200, f'Post ad failed: {r.status_code} {r.text}'
+        result = r.json()
+        assert 'user' in result, 'No user message'
+        assert 'assistant' in result, 'No assistant message'
+        
+        assistant_msg = result['assistant']
+        assert assistant_msg.get('mode') == 'ad', f'Expected mode=ad, got {assistant_msg.get("mode")}'
+        text = assistant_msg.get('text', '')
+        
+        # Check for expected headings
+        required = ['Brief in one line', 'Big idea', 'The ad', 'Visual direction', 'Why this works']
+        missing = [h for h in required if h not in text]
+        assert not missing, f'Missing headings in ad response: {missing}'
+        
+        self.log(f'Ad response contains all required sections ({len(text)} chars)')
+    
+    # ========== Music Video Generator Tests ==========
+    def test_get_prompt_music_video(self):
+        """GET /api/prompts/music_video returns random MV prompt"""
+        r = self.req('GET', 'prompts/music_video', token=self.user_token)
+        assert r.status_code == 200, f'Get music_video prompt failed: {r.status_code} {r.text}'
+        data = r.json()
+        assert 'kind' in data, 'No kind in response'
+        assert 'prompt' in data, 'No prompt in response'
+        assert data['kind'] == 'music_video', f'Expected kind=music_video, got {data["kind"]}'
+        assert data['prompt'], 'Prompt is empty'
+        self.log(f'Music video prompt: {data["prompt"][:60]}...')
+    
+    def test_post_music_video(self):
+        """POST /api/conversations/{id}/music_video returns treatment response"""
+        if not self.test_conv_id:
+            self.log('⚠️  WARNING: No conversation ID, skipping music video test', 'WARN')
+            return
+        
+        data = {
+            'text': 'Indie-folk ballad, 92 BPM, about leaving a small town for good.',
+            'genre': 'indie-folk',
+            'bpm': '92',
+            'mood': 'nostalgic, bittersweet',
+            'model': 'gpt-5.1'
+        }
+        r = self.req('POST', f'conversations/{self.test_conv_id}/music_video', token=self.user_token, data=data)
+        assert r.status_code == 200, f'Post music_video failed: {r.status_code} {r.text}'
+        result = r.json()
+        assert 'user' in result, 'No user message'
+        assert 'assistant' in result, 'No assistant message'
+        
+        assistant_msg = result['assistant']
+        assert assistant_msg.get('mode') == 'music_video', f'Expected mode=music_video, got {assistant_msg.get("mode")}'
+        text = assistant_msg.get('text', '')
+        
+        # Check for expected headings
+        required = ['Concept in one line', 'Tone & references', 'Treatment', 'Shot list', 
+                    'Wardrobe & set', 'AI-generation prompts', 'Edit notes']
+        missing = [h for h in required if h not in text]
+        assert not missing, f'Missing headings in music video response: {missing}'
+        
+        self.log(f'Music video response contains all required sections ({len(text)} chars)')
+    
+    def test_admin_toggle_ad_music_video_features(self):
+        """Admin can toggle features.ad and features.music_video"""
+        # Get current settings
+        r = self.req('GET', 'admin/settings', token=self.admin_token)
+        assert r.status_code == 200, 'Failed to get admin settings'
+        current = r.json()
+        
+        # Toggle ad and music_video to False
+        test_settings = current.copy()
+        test_settings['features']['ad'] = False
+        test_settings['features']['music_video'] = False
+        
+        r = self.req('PUT', 'admin/settings', token=self.admin_token, json=test_settings)
+        assert r.status_code == 200, f'Failed to update settings: {r.status_code} {r.text}'
+        
+        # Verify public settings reflect the change
+        import time
+        time.sleep(0.3)
+        r = self.req('GET', 'settings')
+        assert r.status_code == 200, 'Failed to get public settings'
+        data = r.json()
+        features = data.get('features', {})
+        assert features.get('ad') == False, f'ad feature should be False, got {features.get("ad")}'
+        assert features.get('music_video') == False, f'music_video feature should be False, got {features.get("music_video")}'
+        
+        # Toggle back to True
+        test_settings['features']['ad'] = True
+        test_settings['features']['music_video'] = True
+        r = self.req('PUT', 'admin/settings', token=self.admin_token, json=test_settings)
+        assert r.status_code == 200, 'Failed to restore settings'
+        
+        self.log('Admin can toggle ad and music_video features successfully')
+    
     def run_all_tests(self):
         """Run all tests in order"""
         self.log('=' * 70)
@@ -436,6 +555,25 @@ class BrightMindTester:
             if self.test_conv_id:
                 self.run_test('Regression - chat message', self.test_regression_chat_message)
                 self.run_test('Regression - list conversations', self.test_regression_list_conversations)
+        
+        # Ad Generator Tests
+        self.log('\n🎨 Testing Ad Generator...')
+        if self.user_token:
+            self.run_test('GET /api/prompts/ad', self.test_get_prompt_ad)
+            if self.test_conv_id:
+                self.run_test('POST /api/conversations/{id}/ad', self.test_post_ad)
+        
+        # Music Video Generator Tests
+        self.log('\n🎬 Testing Music Video Generator...')
+        if self.user_token:
+            self.run_test('GET /api/prompts/music_video', self.test_get_prompt_music_video)
+            if self.test_conv_id:
+                self.run_test('POST /api/conversations/{id}/music_video', self.test_post_music_video)
+        
+        # Admin feature toggle for new modes
+        self.log('\n🔐 Testing Admin Feature Toggles (Ad & Music Video)...')
+        if self.admin_token:
+            self.run_test('Admin toggle ad & music_video features', self.test_admin_toggle_ad_music_video_features)
         
         # Summary
         self.log('=' * 70)

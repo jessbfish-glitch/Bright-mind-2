@@ -71,6 +71,31 @@ export const ConvAPI = {
     if (file) fd.append('image', file);
     return api.post(`/conversations/${id}/story`, fd, { headers: { 'Content-Type': 'multipart/form-data' } });
   },
+  ad: (id, { text, file, model, brand, product, audience, format_hint, tone } = {}) => {
+    const fd = new FormData();
+    fd.append('text', text || '');
+    fd.append('model', model || 'gpt-5.1');
+    if (brand)       fd.append('brand', brand);
+    if (product)     fd.append('product', product);
+    if (audience)    fd.append('audience', audience);
+    if (format_hint) fd.append('format_hint', format_hint);
+    if (tone)        fd.append('tone', tone);
+    if (file) fd.append('image', file);
+    return api.post(`/conversations/${id}/ad`, fd, { headers: { 'Content-Type': 'multipart/form-data' } });
+  },
+  musicVideo: (id, { text, file, model, song_title, artist, genre, bpm, lyrics, mood } = {}) => {
+    const fd = new FormData();
+    fd.append('text', text || '');
+    fd.append('model', model || 'gpt-5.1');
+    if (song_title) fd.append('song_title', song_title);
+    if (artist)     fd.append('artist', artist);
+    if (genre)      fd.append('genre', genre);
+    if (bpm)        fd.append('bpm', bpm);
+    if (lyrics)     fd.append('lyrics', lyrics);
+    if (mood)       fd.append('mood', mood);
+    if (file) fd.append('image', file);
+    return api.post(`/conversations/${id}/music_video`, fd, { headers: { 'Content-Type': 'multipart/form-data' } });
+  },
   exportUrl: (id) => `${API_BASE}/conversations/${id}/export.md`,
   exportAnalysisUrl: (id) => `${API_BASE}/conversations/${id}/analysis.md`,
   share: (id) => api.post(`/conversations/${id}/share`),

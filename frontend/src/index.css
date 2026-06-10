@@ -5,61 +5,59 @@
 @layer base {
     :root {
         /* ====== LIGHT: crisp paper-white ====== */
-        --background: 0 0% 100%;           /* pure white */
-        --foreground: 0 0% 8%;             /* near black */
+        --background: 0 0% 100%;
+        --foreground: 0 0% 8%;
         --card: 0 0% 100%;
         --card-foreground: 0 0% 8%;
         --popover: 0 0% 100%;
         --popover-foreground: 0 0% 8%;
 
-        /* Primary stays gold (used sparingly: send buttons, focus ring, key CTAs) */
-        --primary: 43 78% 50%;             /* #DDB246 */
+        /* Primary = gold (shimmer reserved for CTAs and key surfaces only) */
+        --primary: 43 78% 50%;
         --primary-foreground: 0 0% 8%;
 
-        /* Neutrals = pure grayscale, no tan/champagne hue */
-        --secondary: 0 0% 96%;             /* #F5F5F5 */
+        --secondary: 0 0% 96%;
         --secondary-foreground: 0 0% 10%;
         --muted: 0 0% 96%;
         --muted-foreground: 0 0% 40%;
         --accent: 0 0% 94%;
         --accent-foreground: 0 0% 8%;
 
-        --destructive: 350 78% 50%;        /* hot crimson, on-theme */
+        /* destructive uses deep red so it's on-palette */
+        --destructive: 358 68% 42%;
         --destructive-foreground: 0 0% 100%;
 
-        --border: 0 0% 90%;                /* light gray */
+        --border: 0 0% 90%;
         --input: 0 0% 88%;
-        --ring: 43 78% 50%;                /* gold focus ring */
+        --ring: 43 78% 50%;
         --radius: 0.75rem;
 
-        /* Gold palette (for shimmer + send button only) */
+        /* GOLD palette — kept for shimmer + CTAs */
         --gold:        43 78% 50%;
         --gold-bright: 45 92% 60%;
         --gold-light:  46 95% 72%;
         --gold-dark:   40 72% 38%;
 
-        /* Vibrant per-mode accents (kept identical in both modes for brand consistency) */
-        --pop-pink:  330 85% 58%;          /* journal */
-        --pop-red:   358 80% 52%;          /* story */
-        --pop-lime:  82 75% 48%;           /* vision */
-        --pop-cyan:  192 90% 50%;          /* pdf */
-        --pop-violet:268 78% 60%;          /* analyze */
+        /* TIGHT, DEEP per-mode palette (B/W + gold + lime + red + a touch of teal) */
+        --pop-lime:  78 55% 36%;   /* deep moss-lime  ~#5F7E1C  */
+        --pop-red:   358 68% 42%;  /* deep crimson    ~#B62028  */
+        --pop-teal:  185 60% 28%;  /* deep teal       ~#1D6873  */
 
-        /* Tag tones — vibrant, varied */
-        --t1: 43 78% 50%;  --t1-fg: 40 72% 28%;     /* gold */
-        --t2: 330 85% 58%; --t2-fg: 330 80% 28%;    /* pink */
-        --t3: 358 80% 52%; --t3-fg: 358 70% 30%;    /* red */
-        --t4: 82 75% 48%;  --t4-fg: 95 70% 22%;     /* lime */
-        --t5: 192 90% 50%; --t5-fg: 200 80% 22%;    /* cyan */
-        --t6: 268 78% 60%; --t6-fg: 268 70% 30%;    /* violet */
-        --t7: 0 0% 18%;    --t7-fg: 0 0% 8%;        /* black */
+        /* Tag tones — restricted to gold/lime/red/teal/black for cohesion */
+        --t1: 43 78% 50%;   --t1-fg: 40 72% 26%;   /* gold */
+        --t2: 78 55% 36%;   --t2-fg: 80 60% 18%;   /* deep lime */
+        --t3: 358 68% 42%;  --t3-fg: 358 70% 24%;  /* deep red */
+        --t4: 185 60% 28%;  --t4-fg: 185 65% 16%;  /* deep teal */
+        --t5: 0 0% 18%;     --t5-fg: 0 0% 8%;      /* charcoal */
+        --t6: 43 78% 50%;   --t6-fg: 40 72% 26%;   /* (alias of gold, kept for rotation) */
+        --t7: 78 55% 36%;   --t7-fg: 80 60% 18%;   /* (alias of lime) */
     }
 
     .dark {
         /* ====== DARK: crisp ink-black ====== */
-        --background: 0 0% 5%;             /* #0D0D0D */
-        --foreground: 0 0% 96%;            /* near white */
-        --card: 0 0% 9%;                   /* #171717 */
+        --background: 0 0% 5%;
+        --foreground: 0 0% 96%;
+        --card: 0 0% 9%;
         --card-foreground: 0 0% 96%;
         --popover: 0 0% 8%;
         --popover-foreground: 0 0% 96%;
@@ -74,7 +72,7 @@
         --accent: 0 0% 15%;
         --accent-foreground: 0 0% 96%;
 
-        --destructive: 358 78% 60%;
+        --destructive: 358 72% 55%;
         --destructive-foreground: 0 0% 100%;
 
         --border: 0 0% 18%;
@@ -86,19 +84,18 @@
         --gold-light:  46 95% 78%;
         --gold-dark:   40 75% 50%;
 
-        --pop-pink:  330 90% 65%;
-        --pop-red:   358 85% 62%;
-        --pop-lime:  82 80% 58%;
-        --pop-cyan:  192 95% 60%;
-        --pop-violet:268 85% 70%;
+        /* Slightly brighter deep tones in dark mode for legibility — still NOT rainbow */
+        --pop-lime:  78 50% 50%;
+        --pop-red:   358 72% 58%;
+        --pop-teal:  185 55% 48%;
 
-        --t1: 45 92% 60%;  --t1-fg: 45 85% 82%;
-        --t2: 330 90% 65%; --t2-fg: 330 90% 86%;
-        --t3: 358 85% 62%; --t3-fg: 358 90% 86%;
-        --t4: 82 80% 58%;  --t4-fg: 82 85% 84%;
-        --t5: 192 95% 60%; --t5-fg: 192 90% 86%;
-        --t6: 268 85% 70%; --t6-fg: 268 90% 88%;
-        --t7: 0 0% 80%;    --t7-fg: 0 0% 96%;
+        --t1: 45 92% 60%;   --t1-fg: 45 85% 82%;
+        --t2: 78 50% 50%;   --t2-fg: 78 60% 84%;
+        --t3: 358 72% 58%;  --t3-fg: 358 80% 86%;
+        --t4: 185 55% 48%;  --t4-fg: 185 60% 84%;
+        --t5: 0 0% 80%;     --t5-fg: 0 0% 96%;
+        --t6: 45 92% 60%;   --t6-fg: 45 85% 82%;
+        --t7: 78 50% 50%;   --t7-fg: 78 60% 84%;
     }
 }
 
@@ -111,16 +108,16 @@
     }
 }
 
-/* highlight.js theme — gold keywords on transparent bg */
+/* highlight.js theme — gold keywords on transparent bg, palette-aligned */
 .hljs { background: transparent !important; color: hsl(var(--foreground)) !important; }
 .hljs-comment, .hljs-quote { color: hsl(var(--muted-foreground)); font-style: italic; }
 .hljs-keyword, .hljs-selector-tag, .hljs-tag { color: hsl(var(--gold-bright)); }
 .hljs-string, .hljs-doctag { color: hsl(var(--pop-lime)); }
-.hljs-number, .hljs-literal { color: hsl(var(--pop-pink)); }
+.hljs-number, .hljs-literal { color: hsl(var(--pop-red)); }
 .hljs-title, .hljs-section, .hljs-name { color: hsl(var(--foreground)); font-weight: 600; }
-.hljs-function, .hljs-attr { color: hsl(var(--pop-cyan)); }
+.hljs-function, .hljs-attr { color: hsl(var(--pop-teal)); }
 .hljs-variable, .hljs-attribute { color: hsl(var(--gold)); }
-.hljs-type, .hljs-class { color: hsl(var(--pop-violet)); }
+.hljs-type, .hljs-class { color: hsl(var(--pop-teal)); }
 .hljs-built_in, .hljs-builtin-name { color: hsl(var(--gold-light)); }
 .hljs-deletion { color: hsl(var(--pop-red)); background: hsl(var(--pop-red) / 0.12); }
 .hljs-addition { color: hsl(var(--pop-lime)); background: hsl(var(--pop-lime) / 0.12); }

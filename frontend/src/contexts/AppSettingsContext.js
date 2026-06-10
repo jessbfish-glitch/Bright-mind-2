@@ -42,7 +42,7 @@ export function AppSettingsProvider({ children }) {
   useEffect(() => {
     const overrides = settings?.accent_overrides || {};
     const root = document.documentElement;
-    const keys = ['pop-pink', 'pop-red', 'pop-violet', 'pop-lime', 'pop-cyan'];
+    const keys = ['pop-lime', 'pop-red', 'pop-teal'];
     keys.forEach((k) => {
       if (overrides[k]) {
         root.style.setProperty(`--${k}`, overrides[k]);

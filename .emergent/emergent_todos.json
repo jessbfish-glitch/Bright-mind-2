@@ -1,22 +1,26 @@
 [
   {
-    "content": "Backend: add ADMIN_USERNAME + ADMIN_PASSWORD_HASH env vars, /api/admin/login (returns admin JWT) and admin dependency",
+    "content": "Backend: add `ad` and `music_video` modes in llm_service + /api/chat/ad and /api/chat/music_video endpoints + prompts endpoints",
     "status": "completed"
   },
   {
-    "content": "Backend: GET /api/settings (public) + GET/PUT /api/admin/settings (admin-only) backed by MongoDB app_settings doc",
+    "content": "Frontend: rewrite index.css palette — remove pop-pink/violet/cyan, introduce --deep-lime, --deep-red, --deep-teal",
     "status": "completed"
   },
   {
-    "content": "Frontend: AdminAPI in lib/api, AdminAuthContext, /admin route with AdminLoginPage + AdminDashboardPage (settings form)",
+    "content": "Frontend: add Ad Generator + Music Video modes to modes.js with new color classes; add icons",
     "status": "completed"
   },
   {
-    "content": "Frontend: AppSettingsContext loading /api/settings on boot, applying app_name/tagline to TopBar + Sidebar",
+    "content": "Frontend: update TopBar mode badge colors, EmptyState suggestion cards (add Ad + Music Video starters), AdminPage accent override list",
     "status": "completed"
   },
   {
-    "content": "Run testing_agent_v3 across new admin endpoints + new ModeSwitcher UI",
+    "content": "Frontend: wire ad + music_video modes into ChatPage.sendMessage so they hit the new endpoints",
     "status": "completed"
+  },
+  {
+    "content": "Test the two new modes end-to-end + verify color refresh looks correct",
+    "status": "in_progress"
   }
 ]

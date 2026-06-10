@@ -14,11 +14,13 @@ const PLACEHOLDERS = {
   analyze: 'Paste a conversation, email, or message\u2026',
   journal: 'Today I\u2026 (text, mic, photo, or document)',
   story: 'Open the scene, paste what you have, or describe what you want next\u2026',
+  ad: 'Describe the brand, audience, format, or vibe\u2026 (e.g. \u201c30s TikTok script for an indie coffee brand\u201d)',
+  music_video: 'Tell me the song \u2014 title, genre, BPM, lyrics, or just the vibe\u2026',
 };
 
 const ANALYZE_ACCEPT = '.txt,.eml,.md,text/plain,message/rfc822';
 
-const BIG_MODES = ['analyze', 'journal', 'story'];
+const BIG_MODES = ['analyze', 'journal', 'story', 'ad', 'music_video'];
 
 export default function Composer({
   mode, sending, onSend, onOpenAudio, storyGenre,
@@ -114,15 +116,18 @@ export default function Composer({
     mode === 'vision' ? 'image/*' :
     mode === 'pdf' ? 'application/pdf' :
     mode === 'analyze' ? ANALYZE_ACCEPT :
-    (mode === 'journal' || mode === 'story') ? 'image/*' : '*/*';
+    (mode === 'journal' || mode === 'story' || mode === 'ad' || mode === 'music_video') ? 'image/*' : '*/*';
 
-  const showAttach = ['vision', 'pdf', 'analyze', 'journal', 'story'].includes(mode);
+  const showAttach = ['vision', 'pdf', 'analyze', 'journal', 'story', 'ad', 'music_video'].includes(mode);
   const attachLabel =
     mode === 'vision' ? 'Attach image' :
     mode === 'pdf' ? 'Attach PDF' :
     mode === 'analyze' ? 'Attach .txt / .eml' :
     mode === 'journal' ? 'Attach photo' :
-    mode === 'story' ? 'Reference image' : 'Attach file';
+    mode === 'story' ? 'Reference image' :
+    mode === 'ad' ? 'Reference image (product, mood board)' :
+    mode === 'music_video' ? 'Reference image (mood, frame, artwork)' :
+    'Attach file';
 
   const showPdfButton = mode === 'journal';
   const showAudio = BIG_MODES.includes(mode) && !!onOpenAudio;
@@ -133,7 +138,9 @@ export default function Composer({
     mode === 'image' ? 'Generate' :
     mode === 'analyze' ? 'Analyze' :
     mode === 'journal' ? 'Save entry' :
-    mode === 'story' ? 'Write' : 'Send';
+    mode === 'story' ? 'Write' :
+    mode === 'ad' ? 'Write ad' :
+    mode === 'music_video' ? 'Design MV' : 'Send';
 
   const helperLine = (() => {
     if (sending) {
@@ -141,10 +148,12 @@ export default function Composer({
       if (mode === 'analyze') return 'Reading carefully\u2026 ~15s';
       if (mode === 'journal') return 'Listening\u2026';
       if (mode === 'story') return 'Drafting\u2026';
+      if (mode === 'ad') return 'Writing copy\u2026';
+      if (mode === 'music_video') return 'Storyboarding\u2026';
       return 'Thinking\u2026';
     }
     if (BIG_MODES.includes(mode)) return 'Cmd/Ctrl+Enter to send · your text is private to your account.';
-    return 'AI can make mistakes — verify important info.';
+    return 'AI can make mistakes \u2014 verify important info.';
   })();
 
   return (

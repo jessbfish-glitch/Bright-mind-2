@@ -23,6 +23,8 @@ const FEATURE_LIST = [
   ['analyze',   'Analyze mode'],
   ['journal',   'Journal mode'],
   ['story',     'Story mode'],
+  ['ad',          'Ad Generator'],
+  ['music_video', 'Music Video Generator'],
 ];
 
 const DEFAULT_MODES = [
@@ -30,17 +32,17 @@ const DEFAULT_MODES = [
   ['journal', 'Journal'],
   ['story', 'Story'],
   ['analyze', 'Analyze'],
+  ['ad', 'Ad Gen'],
+  ['music_video', 'Music Video'],
   ['vision', 'Vision'],
   ['pdf', 'PDF'],
   ['image', 'Imagine'],
 ];
 
 const ACCENTS = [
-  { key: 'pop-pink',   label: 'Journal pink',  hint: 'e.g. 330 85% 58%' },
-  { key: 'pop-red',    label: 'Story red',     hint: 'e.g. 358 80% 52%' },
-  { key: 'pop-violet', label: 'Analyze violet',hint: 'e.g. 268 78% 60%' },
-  { key: 'pop-lime',   label: 'Vision lime',   hint: 'e.g. 82 75% 48%' },
-  { key: 'pop-cyan',   label: 'PDF cyan',      hint: 'e.g. 192 90% 50%' },
+  { key: 'pop-lime', label: 'Lime accent (Journal · Vision)', hint: 'e.g. 78 55% 36%' },
+  { key: 'pop-red',  label: 'Red accent (Story · Ad · MV)',   hint: 'e.g. 358 68% 42%' },
+  { key: 'pop-teal', label: 'Teal accent (Analyze · PDF)',    hint: 'e.g. 185 60% 28%' },
 ];
 
 export default function AdminPage() {

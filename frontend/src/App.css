@@ -88,20 +88,20 @@ code, pre, kbd, samp {
     pointer-events: none;
 }
 
-/* Hero hero panel: crisp B&W base with subtle gold + vibrant tints */
+/* Hero panel: deep palette only — gold + lime + teal radial tints, no rainbow */
 .bm-hero-glow {
     position: relative;
     background-image:
         radial-gradient(700px circle at 25% 10%, hsl(var(--gold) / 0.18), transparent 55%),
-        radial-gradient(800px circle at 80% 0%,  hsl(var(--pop-pink) / 0.10), transparent 60%),
-        radial-gradient(900px circle at 50% 100%, hsl(var(--pop-cyan) / 0.08), transparent 55%);
+        radial-gradient(800px circle at 80% 0%,  hsl(var(--pop-lime) / 0.08), transparent 60%),
+        radial-gradient(900px circle at 50% 100%, hsl(var(--pop-teal) / 0.07), transparent 55%);
 }
 
 .dark .bm-hero-glow {
     background-image:
-        radial-gradient(700px circle at 25% 10%, hsl(var(--gold) / 0.16), transparent 55%),
-        radial-gradient(800px circle at 80% 0%,  hsl(var(--pop-pink) / 0.12), transparent 60%),
-        radial-gradient(900px circle at 50% 100%, hsl(var(--pop-violet) / 0.10), transparent 55%);
+        radial-gradient(700px circle at 25% 10%, hsl(var(--gold) / 0.18), transparent 55%),
+        radial-gradient(800px circle at 80% 0%,  hsl(var(--pop-lime) / 0.10), transparent 60%),
+        radial-gradient(900px circle at 50% 100%, hsl(var(--pop-teal) / 0.10), transparent 55%);
 }
 
 .bm-noise::before {

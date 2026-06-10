@@ -53,7 +53,9 @@ from admin import (
 )
 from llm_service import (
     analyze_conversation,
+    chat_ad,
     chat_journal,
+    chat_music_video,
     chat_pdf,
     chat_story,
     chat_text,
@@ -624,11 +626,107 @@ async def post_story(
     return {'user': _serialize_msg(user_msg), 'assistant': _serialize_msg(assistant_msg)}
 
 
+# -------- Ad Generator --------
+@api.post('/conversations/{conv_id}/ad')
+async def post_ad(
+    conv_id: str,
+    text: str = Form(''),
+    brand: str = Form(''),
+    product: str = Form(''),
+    audience: str = Form(''),
+    format_hint: str = Form(''),
+    tone: str = Form(''),
+    model: str = Form('gpt-5.1'),
+    image: Optional[UploadFile] = File(None),
+    user=Depends(get_current_user),
+):
+    conv = await _user_owns_conv(user['id'], conv_id)
+    if not text.strip() and not brand and not product and not image:
+        raise HTTPException(400, 'Tell me a brand, a product, or what kind of ad you want.')
+    image_b64 = None
+    attachments = []
+    if image is not None and image.filename:
+        raw = await image.read()
+        if len(raw) > 8 * 1024 * 1024:
+            raise HTTPException(400, 'Image too large (max 8MB)')
+        image_b64 = base64.b64encode(raw).decode('utf-8')
+        data_uri = f'data:{image.content_type or "image/png"};base64,{image_b64}'
+        attachments.append({'kind': 'image', 'data_uri': data_uri, 'name': image.filename})
+    history = await _load_history(conv_id)
+    user_msg = await _save_message(
+        conv_id, 'user', text or '(creative brief)',
+        attachments=attachments, mode='ad', model=model,
+    )
+    try:
+        reply = await chat_ad(
+            conv_id, history, text,
+            brand=brand or None, product=product or None,
+            audience=audience or None, format_hint=format_hint or None,
+            tone=tone or None, image_b64=image_b64, model_key=model,
+        )
+    except Exception as e:
+        logger.exception('chat_ad failed')
+        raise HTTPException(500, f'Ad error: {e}')
+    assistant_msg = await _save_message(conv_id, 'assistant', reply, model=model, mode='ad')
+    seed = (brand or product or text or 'Untitled ad').strip().split('\n')[0][:60]
+    await _autotitle_if_needed(conv, f'Ad: {seed}')
+    return {'user': _serialize_msg(user_msg), 'assistant': _serialize_msg(assistant_msg)}
+
+
+# -------- Music Video Generator --------
+@api.post('/conversations/{conv_id}/music_video')
+async def post_music_video(
+    conv_id: str,
+    text: str = Form(''),
+    song_title: str = Form(''),
+    artist: str = Form(''),
+    genre: str = Form(''),
+    bpm: str = Form(''),
+    lyrics: str = Form(''),
+    mood: str = Form(''),
+    model: str = Form('gpt-5.1'),
+    image: Optional[UploadFile] = File(None),
+    user=Depends(get_current_user),
+):
+    conv = await _user_owns_conv(user['id'], conv_id)
+    if not text.strip() and not song_title and not lyrics and not mood and not image:
+        raise HTTPException(400, 'Tell me about the song — title, vibe, lyrics, or a reference.')
+    image_b64 = None
+    attachments = []
+    if image is not None and image.filename:
+        raw = await image.read()
+        if len(raw) > 8 * 1024 * 1024:
+            raise HTTPException(400, 'Image too large (max 8MB)')
+        image_b64 = base64.b64encode(raw).decode('utf-8')
+        data_uri = f'data:{image.content_type or "image/png"};base64,{image_b64}'
+        attachments.append({'kind': 'image', 'data_uri': data_uri, 'name': image.filename})
+    history = await _load_history(conv_id)
+    user_msg = await _save_message(
+        conv_id, 'user', text or '(music video brief)',
+        attachments=attachments, mode='music_video', model=model,
+    )
+    try:
+        reply = await chat_music_video(
+            conv_id, history, text,
+            song_title=song_title or None, artist=artist or None,
+            genre=genre or None, bpm=bpm or None,
+            lyrics=lyrics or None, mood=mood or None,
+            image_b64=image_b64, model_key=model,
+        )
+    except Exception as e:
+        logger.exception('chat_music_video failed')
+        raise HTTPException(500, f'Music video error: {e}')
+    assistant_msg = await _save_message(conv_id, 'assistant', reply, model=model, mode='music_video')
+    seed = (song_title or artist or text or 'Untitled MV').strip().split('\n')[0][:60]
+    await _autotitle_if_needed(conv, f'MV: {seed}')
+    return {'user': _serialize_msg(user_msg), 'assistant': _serialize_msg(assistant_msg)}
+
+
 # -------- Prompts library --------
 @api.get('/prompts/{kind}')
 async def get_prompt(kind: str, user=Depends(get_current_user)):
-    """kind: 'journal' | 'fiction' | 'memoir' — returns one random curated prompt."""
-    if kind not in ('journal', 'fiction', 'memoir'):
+    """kind: 'journal' | 'fiction' | 'memoir' | 'ad' | 'music_video' — returns one random curated prompt."""
+    if kind not in ('journal', 'fiction', 'memoir', 'ad', 'music_video'):
         raise HTTPException(400, 'Unknown prompt kind')
     return {'kind': kind, 'prompt': random_prompt(kind)}
 
@@ -742,7 +840,12 @@ async def _get_settings_doc() -> dict:
         await settings_col.insert_one(dict(doc))
     # Strip Mongo internals + ensure all default keys exist (forward-compat)
     base = default_settings_doc()
+    # Deep-merge features so newly added flags backfill onto previously-saved docs.
+    base_features = dict(base.get('features') or {})
+    stored_features = dict((doc.get('features') or {}))
+    base_features.update(stored_features)
     base.update({k: v for k, v in doc.items() if k != 'id'})
+    base['features'] = base_features
     return base
 
 
