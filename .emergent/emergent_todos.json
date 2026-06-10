@@ -1,22 +1,22 @@
 [
   {
-    "content": "Multi-language Whisper (swap to multilingual model + language selector)",
-    "status": "in_progress"
+    "content": "Backend: add ADMIN_USERNAME + ADMIN_PASSWORD_HASH env vars, /api/admin/login (returns admin JWT) and admin dependency",
+    "status": "completed"
   },
   {
-    "content": "Shareable read-only public link for a conversation",
-    "status": "in_progress"
+    "content": "Backend: GET /api/settings (public) + GET/PUT /api/admin/settings (admin-only) backed by MongoDB app_settings doc",
+    "status": "completed"
   },
   {
-    "content": "Export analysis-only as PDF",
-    "status": "in_progress"
+    "content": "Frontend: AdminAPI in lib/api, AdminAuthContext, /admin route with AdminLoginPage + AdminDashboardPage (settings form)",
+    "status": "completed"
   },
   {
-    "content": "Save as template (reusable Analyze context)",
-    "status": "in_progress"
+    "content": "Frontend: AppSettingsContext loading /api/settings on boot, applying app_name/tagline to TopBar + Sidebar",
+    "status": "completed"
   },
   {
-    "content": "End-to-end testing",
-    "status": "pending"
+    "content": "Run testing_agent_v3 across new admin endpoints + new ModeSwitcher UI",
+    "status": "in_progress"
   }
 ]

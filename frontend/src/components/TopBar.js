@@ -14,6 +14,8 @@ import { ConvAPI } from '@/lib/api';
 
 const MODE_LABEL = {
   chat: 'Chat',
+  journal: 'Journal',
+  story: 'Story',
   vision: 'Vision',
   pdf: 'PDF',
   image: 'Image',
@@ -22,9 +24,11 @@ const MODE_LABEL = {
 
 const MODE_COLOR = {
   chat:    'bg-[hsl(var(--gold))]/12 text-[hsl(var(--gold-dark))] dark:text-[hsl(var(--gold-bright))] border-[hsl(var(--gold))]/40',
-  analyze: 'bg-[hsl(var(--champagne))]/40 text-[hsl(var(--gold-dark))] dark:text-[hsl(var(--champagne))] border-[hsl(var(--gold-dark))]/30',
-  vision:  'bg-[hsl(var(--bronze))]/15 text-[hsl(var(--bronze))] border-[hsl(var(--bronze))]/40',
-  pdf:     'bg-[hsl(var(--gold-light))]/25 text-[hsl(var(--gold-dark))] dark:text-[hsl(var(--gold-light))] border-[hsl(var(--gold-light))]/50',
+  journal: 'bg-[hsl(var(--pop-pink))]/15 text-[hsl(var(--pop-pink))] border-[hsl(var(--pop-pink))]/45',
+  story:   'bg-[hsl(var(--pop-red))]/15 text-[hsl(var(--pop-red))] border-[hsl(var(--pop-red))]/45',
+  analyze: 'bg-[hsl(var(--pop-violet))]/15 text-[hsl(var(--pop-violet))] border-[hsl(var(--pop-violet))]/45',
+  vision:  'bg-[hsl(var(--pop-lime))]/15 text-[hsl(var(--pop-lime))] border-[hsl(var(--pop-lime))]/45',
+  pdf:     'bg-[hsl(var(--pop-cyan))]/15 text-[hsl(var(--pop-cyan))] border-[hsl(var(--pop-cyan))]/45',
   image:   'bg-[hsl(var(--gold-bright))]/15 text-[hsl(var(--gold-dark))] dark:text-[hsl(var(--gold-bright))] border-[hsl(var(--gold-bright))]/40',
 };
 

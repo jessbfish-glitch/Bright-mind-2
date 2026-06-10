@@ -12,6 +12,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { useAuth } from '@/contexts/AuthContext';
+import { useAppSettings } from '@/contexts/AppSettingsContext';
 import { tagColor } from '@/components/TagsEditor';
 
 export default function Sidebar({
@@ -19,6 +20,7 @@ export default function Sidebar({
   variant = 'desktop',
 }) {
   const { logout } = useAuth();
+  const { settings } = useAppSettings();
   const [renamingId, setRenamingId] = useState(null);
   const [renameValue, setRenameValue] = useState('');
   const [query, setQuery] = useState('');
@@ -57,8 +59,8 @@ export default function Sidebar({
             <Sparkles className="h-4 w-4 text-black" />
           </div>
           <div>
-            <div className="font-display text-base font-semibold leading-tight">BrightMind</div>
-            <div className="text-[10px] text-muted-foreground tracking-[0.14em] uppercase">Luxury AI</div>
+            <div className="font-display text-base font-semibold leading-tight" data-testid="sidebar-app-name">{settings?.app_name || 'BrightMind'}</div>
+            <div className="text-[10px] text-muted-foreground tracking-[0.14em] uppercase" data-testid="sidebar-app-tagline">{settings?.tagline || 'Luxury AI'}</div>
           </div>
         </div>
         <Button

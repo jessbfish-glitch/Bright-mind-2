@@ -55,10 +55,30 @@ export const ConvAPI = {
   },
   imageGen: (id, prompt, provider) => api.post(`/conversations/${id}/image`, { prompt, provider }),
   analyze: (id, payload) => api.post(`/conversations/${id}/analyze`, payload),
+  journal: (id, { text, file, pdf, model }) => {
+    const fd = new FormData();
+    fd.append('text', text || '');
+    fd.append('model', model || 'gpt-5.1');
+    if (file) fd.append('image', file);
+    if (pdf) fd.append('pdf', pdf);
+    return api.post(`/conversations/${id}/journal`, fd, { headers: { 'Content-Type': 'multipart/form-data' } });
+  },
+  story: (id, { text, file, genre, model }) => {
+    const fd = new FormData();
+    fd.append('text', text || '');
+    fd.append('genre', genre || 'fiction');
+    fd.append('model', model || 'gpt-5.1');
+    if (file) fd.append('image', file);
+    return api.post(`/conversations/${id}/story`, fd, { headers: { 'Content-Type': 'multipart/form-data' } });
+  },
   exportUrl: (id) => `${API_BASE}/conversations/${id}/export.md`,
   exportAnalysisUrl: (id) => `${API_BASE}/conversations/${id}/analysis.md`,
   share: (id) => api.post(`/conversations/${id}/share`),
   unshare: (id) => api.delete(`/conversations/${id}/share`),
+};
+
+export const PromptsAPI = {
+  random: (kind) => api.get(`/prompts/${kind}`),
 };
 
 export const SharedAPI = {
@@ -83,4 +103,24 @@ export const AudioAPI = {
       onUploadProgress: onProgress,
     });
   },
+};
+
+// ----- Public settings (no auth) -----
+export const SettingsAPI = {
+  get: () => axios.get(`${API_BASE}/settings`, { timeout: 15000 }),
+};
+
+// ----- Admin (separate axios so 401 doesn't kick the user out) -----
+const adminApi = axios.create({ baseURL: API_BASE, timeout: 30000 });
+adminApi.interceptors.request.use((config) => {
+  const token = localStorage.getItem('bm_admin_token');
+  if (token) config.headers.Authorization = `Bearer ${token}`;
+  return config;
+});
+
+export const AdminAPI = {
+  login: (username, password) => adminApi.post('/admin/login', { username, password }),
+  me: () => adminApi.get('/admin/me'),
+  getSettings: () => adminApi.get('/admin/settings'),
+  saveSettings: (payload) => adminApi.put('/admin/settings', payload),
 };

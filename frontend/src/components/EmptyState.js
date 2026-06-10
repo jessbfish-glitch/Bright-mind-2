@@ -1,4 +1,4 @@
-import { Sparkles, MessageSquare, Image as ImageIcon, FileText, HeartHandshake } from 'lucide-react';
+import { Sparkles, MessageSquare, Image as ImageIcon, FileText, HeartHandshake, BookOpen, Feather } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 
 const SUGGESTIONS = [
@@ -11,10 +11,26 @@ const SUGGESTIONS = [
     text: 'Help me plan my day. I have 5 tasks and need a clear priority order with rough time estimates.',
   },
   {
+    title: 'Open today\u2019s journal',
+    desc: 'Write, dictate, or photograph the day \u2014 then be witnessed.',
+    icon: <BookOpen className="h-4 w-4" />,
+    color: 'border-l-[hsl(var(--pop-pink))]',
+    mode: 'journal',
+    text: '',
+  },
+  {
+    title: 'Start a story',
+    desc: 'Fiction or memoir \u2014 prose in your voice plus illustration prompts.',
+    icon: <Feather className="h-4 w-4" />,
+    color: 'border-l-[hsl(var(--pop-red))]',
+    mode: 'story',
+    text: '',
+  },
+  {
     title: 'Analyze a conversation',
-    desc: 'Paste a chat or email — get a psychological breakdown and how to respond.',
+    desc: 'Paste a chat or email \u2014 get a psychological breakdown and how to respond.',
     icon: <HeartHandshake className="h-4 w-4" />,
-    color: 'border-l-[hsl(var(--gold-dark))]',
+    color: 'border-l-[hsl(var(--pop-violet))]',
     mode: 'analyze',
     text: '',
   },
@@ -30,7 +46,7 @@ const SUGGESTIONS = [
     title: 'Explain this image',
     desc: 'Upload a photo and ask anything about it.',
     icon: <ImageIcon className="h-4 w-4" />,
-    color: 'border-l-[hsl(var(--bronze))]',
+    color: 'border-l-[hsl(var(--pop-lime))]',
     mode: 'vision',
     text: 'Describe everything you see in this image.',
   },
@@ -38,7 +54,7 @@ const SUGGESTIONS = [
     title: 'Summarize a PDF',
     desc: 'Drop a PDF and get the key points.',
     icon: <FileText className="h-4 w-4" />,
-    color: 'border-l-[hsl(var(--gold-light))]',
+    color: 'border-l-[hsl(var(--pop-cyan))]',
     mode: 'pdf',
     text: 'Please summarize this document in clear bullet points.',
   },

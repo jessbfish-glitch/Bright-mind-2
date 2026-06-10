@@ -88,20 +88,20 @@ code, pre, kbd, samp {
     pointer-events: none;
 }
 
-/* Hero hero panel: gold radial glow on ivory / black */
+/* Hero hero panel: crisp B&W base with subtle gold + vibrant tints */
 .bm-hero-glow {
     position: relative;
     background-image:
-        radial-gradient(700px circle at 25% 10%, hsl(var(--gold) / 0.25), transparent 55%),
-        radial-gradient(800px circle at 80% 0%, hsl(var(--champagne) / 0.45), transparent 60%),
-        radial-gradient(900px circle at 50% 100%, hsl(var(--gold-light) / 0.18), transparent 50%);
+        radial-gradient(700px circle at 25% 10%, hsl(var(--gold) / 0.18), transparent 55%),
+        radial-gradient(800px circle at 80% 0%,  hsl(var(--pop-pink) / 0.10), transparent 60%),
+        radial-gradient(900px circle at 50% 100%, hsl(var(--pop-cyan) / 0.08), transparent 55%);
 }
 
 .dark .bm-hero-glow {
     background-image:
-        radial-gradient(700px circle at 25% 10%, hsl(var(--gold) / 0.18), transparent 55%),
-        radial-gradient(800px circle at 80% 0%, hsl(var(--gold-bright) / 0.10), transparent 60%),
-        radial-gradient(900px circle at 50% 100%, hsl(var(--bronze) / 0.18), transparent 50%);
+        radial-gradient(700px circle at 25% 10%, hsl(var(--gold) / 0.16), transparent 55%),
+        radial-gradient(800px circle at 80% 0%,  hsl(var(--pop-pink) / 0.12), transparent 60%),
+        radial-gradient(900px circle at 50% 100%, hsl(var(--pop-violet) / 0.10), transparent 55%);
 }
 
 .bm-noise::before {
@@ -195,14 +195,23 @@ code, pre, kbd, samp {
     background: hsl(var(--gold) / 0.5);
 }
 
-/* Tag color utilities — gold/black/champagne tones */
-.bm-tag-1 { background: hsl(var(--t1) / 0.15); color: hsl(var(--t1-fg)); border-color: hsl(var(--t1) / 0.4); }
-.bm-tag-2 { background: hsl(var(--t2) / 0.30); color: hsl(var(--t2-fg)); border-color: hsl(var(--t2) / 0.5); }
-.bm-tag-3 { background: hsl(var(--t3) / 0.15); color: hsl(var(--t3-fg)); border-color: hsl(var(--t3) / 0.4); }
+/* Tag color utilities — vibrant rotation (gold/pink/red/lime/cyan/violet/black) */
+.bm-tag-1 { background: hsl(var(--t1) / 0.18); color: hsl(var(--t1-fg)); border-color: hsl(var(--t1) / 0.45); }
+.bm-tag-2 { background: hsl(var(--t2) / 0.16); color: hsl(var(--t2-fg)); border-color: hsl(var(--t2) / 0.45); }
+.bm-tag-3 { background: hsl(var(--t3) / 0.16); color: hsl(var(--t3-fg)); border-color: hsl(var(--t3) / 0.45); }
 .bm-tag-4 { background: hsl(var(--t4) / 0.18); color: hsl(var(--t4-fg)); border-color: hsl(var(--t4) / 0.45); }
-.bm-tag-5 { background: hsl(var(--t5) / 0.10); color: hsl(var(--t5-fg)); border-color: hsl(var(--t5) / 0.3); }
-.bm-tag-6 { background: hsl(var(--t6) / 0.15); color: hsl(var(--t6-fg)); border-color: hsl(var(--t6) / 0.4); }
-.bm-tag-7 { background: hsl(var(--t7) / 0.18); color: hsl(var(--t7-fg)); border-color: hsl(var(--t7) / 0.45); }
+.bm-tag-5 { background: hsl(var(--t5) / 0.16); color: hsl(var(--t5-fg)); border-color: hsl(var(--t5) / 0.45); }
+.bm-tag-6 { background: hsl(var(--t6) / 0.16); color: hsl(var(--t6-fg)); border-color: hsl(var(--t6) / 0.45); }
+.bm-tag-7 { background: hsl(var(--t7) / 0.12); color: hsl(var(--t7-fg)); border-color: hsl(var(--t7) / 0.30); }
+
+/* Sparkle pulse — a tiny twinkle on active gold pills + send-button hover */
+@keyframes bm-sparkle {
+    0%, 100% { opacity: 0.6; transform: scale(0.85) rotate(0deg); }
+    50%      { opacity: 1;   transform: scale(1.1)  rotate(20deg); }
+}
+.bm-sparkle {
+    animation: bm-sparkle 2.4s ease-in-out infinite;
+}
 
 /* Subtle gold glow on focused buttons */
 .bm-focus-glow:focus-visible {
@@ -222,6 +231,7 @@ code, pre, kbd, samp {
     [data-testid="focus-mode-toggle"],
     [data-testid="topbar-more-button"],
     [data-testid="conversation-title-input"],
+    [data-testid="mode-switcher"],
     [data-testid="composer-mode-tabs"],
     .sticky.bottom-0,
     #emergent-badge {

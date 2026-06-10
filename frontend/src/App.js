@@ -1,11 +1,12 @@
-import { useEffect, useState } from 'react';
 import { BrowserRouter, Route, Routes, Navigate } from 'react-router-dom';
 import { Toaster } from '@/components/ui/sonner';
 import { AuthProvider, useAuth } from '@/contexts/AuthContext';
 import { PrefsProvider } from '@/contexts/PrefsContext';
+import { AppSettingsProvider } from '@/contexts/AppSettingsContext';
 import AuthPage from '@/pages/AuthPage';
 import ChatPage from '@/pages/ChatPage';
 import SharedView from '@/pages/SharedView';
+import AdminPage from '@/pages/AdminPage';
 import '@/App.css';
 
 const RequireAuth = ({ children }) => {
@@ -22,20 +23,23 @@ const RedirectIfAuthed = ({ children }) => {
 
 function App() {
   return (
-    <PrefsProvider>
-      <AuthProvider>
-        <BrowserRouter>
-          <Routes>
-            <Route path="/share/:token" element={<SharedView />} />
-            <Route path="/auth" element={<RedirectIfAuthed><AuthPage /></RedirectIfAuthed>} />
-            <Route path="/" element={<RequireAuth><ChatPage /></RequireAuth>} />
-            <Route path="/c/:convId" element={<RequireAuth><ChatPage /></RequireAuth>} />
-            <Route path="*" element={<Navigate to="/" replace />} />
-          </Routes>
-          <Toaster richColors closeButton position="top-right" />
-        </BrowserRouter>
-      </AuthProvider>
-    </PrefsProvider>
+    <AppSettingsProvider>
+      <PrefsProvider>
+        <AuthProvider>
+          <BrowserRouter>
+            <Routes>
+              <Route path="/share/:token" element={<SharedView />} />
+              <Route path="/admin" element={<AdminPage />} />
+              <Route path="/auth" element={<RedirectIfAuthed><AuthPage /></RedirectIfAuthed>} />
+              <Route path="/" element={<RequireAuth><ChatPage /></RequireAuth>} />
+              <Route path="/c/:convId" element={<RequireAuth><ChatPage /></RequireAuth>} />
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Routes>
+            <Toaster richColors closeButton position="top-right" />
+          </BrowserRouter>
+        </AuthProvider>
+      </PrefsProvider>
+    </AppSettingsProvider>
   );
 }
 

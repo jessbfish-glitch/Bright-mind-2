@@ -42,13 +42,25 @@ from auth import (
     hash_password,
     verify_password,
 )
+from admin import (
+    AdminLoginReq,
+    AdminLoginResp,
+    AppSettings,
+    SETTINGS_DOC_ID,
+    authenticate_admin,
+    default_settings_doc,
+    require_admin,
+)
 from llm_service import (
     analyze_conversation,
+    chat_journal,
     chat_pdf,
+    chat_story,
     chat_text,
     chat_vision,
     generate_image_gemini,
     generate_image_openai,
+    random_prompt,
 )
 
 # -------- DB --------
@@ -60,6 +72,7 @@ users_col = db.users
 convs_col = db.conversations
 msgs_col = db.messages
 templates_col = db.analyze_templates
+settings_col = db.app_settings
 
 # -------- App --------
 app = FastAPI(title='BrightMind AI')
@@ -410,8 +423,10 @@ async def post_analyze(conv_id: str, body: AnalyzeReq, user=Depends(get_current_
     if body.participants:
         for p in body.participants:
             row = f"• {p.label}"
-            if p.name: row += f" ({p.name})"
-            if p.description: row += f" — {p.description}"
+            if p.name:
+                row += f" ({p.name})"
+            if p.description:
+                row += f" — {p.description}"
             display_lines.append(row)
     if body.relationship:
         display_lines.append(f"Relationship: {body.relationship}")
@@ -489,8 +504,10 @@ async def export_markdown(conv_id: str, user=Depends(get_current_user)):
     for m in msgs:
         who = 'You' if m['role'] == 'user' else 'BrightMind'
         meta = []
-        if m.get('mode'): meta.append(m['mode'])
-        if m.get('model'): meta.append(m['model'])
+        if m.get('mode'):
+            meta.append(m['mode'])
+        if m.get('model'):
+            meta.append(m['model'])
         meta_str = f" _({', '.join(meta)})_" if meta else ''
         lines.append(f"## {who}{meta_str}")
         lines.append('')
@@ -511,6 +528,109 @@ async def export_markdown(conv_id: str, user=Depends(get_current_user)):
         media_type='text/markdown; charset=utf-8',
         headers={'Content-Disposition': f'attachment; filename="{safe_title}.md"'},
     )
+
+
+# -------- Journal (multimodal) --------
+@api.post('/conversations/{conv_id}/journal')
+async def post_journal(
+    conv_id: str,
+    text: str = Form(''),
+    model: str = Form('gpt-5.1'),
+    image: Optional[UploadFile] = File(None),
+    pdf: Optional[UploadFile] = File(None),
+    user=Depends(get_current_user),
+):
+    conv = await _user_owns_conv(user['id'], conv_id)
+    if not text.strip() and not image and not pdf:
+        raise HTTPException(400, 'Add some text, an image, or a document.')
+    image_b64 = None
+    image_data_uri = None
+    image_name = None
+    pdf_bytes = None
+    pdf_name = None
+    attachments = []
+    if image is not None and image.filename:
+        raw = await image.read()
+        if len(raw) > 8 * 1024 * 1024:
+            raise HTTPException(400, 'Image too large (max 8MB)')
+        image_b64 = base64.b64encode(raw).decode('utf-8')
+        image_data_uri = f'data:{image.content_type or "image/png"};base64,{image_b64}'
+        image_name = image.filename
+        attachments.append({'kind': 'image', 'data_uri': image_data_uri, 'name': image_name})
+    if pdf is not None and pdf.filename:
+        pdf_bytes = await pdf.read()
+        if len(pdf_bytes) > 20 * 1024 * 1024:
+            raise HTTPException(400, 'PDF too large (max 20MB)')
+        pdf_name = pdf.filename
+        attachments.append({'kind': 'pdf', 'name': pdf_name, 'size': len(pdf_bytes)})
+    history = await _load_history(conv_id)
+    user_msg = await _save_message(
+        conv_id, 'user', text or ('(image)' if image_b64 else f'({pdf_name})' if pdf_name else ''),
+        attachments=attachments, mode='journal', model=model,
+    )
+    try:
+        reply = await chat_journal(
+            conv_id, history, text,
+            image_b64=image_b64, pdf_bytes=pdf_bytes, pdf_filename=pdf_name or 'document.pdf',
+            model_key=model,
+        )
+    except Exception as e:
+        logger.exception('chat_journal failed')
+        raise HTTPException(500, f'Journal error: {e}')
+    assistant_msg = await _save_message(conv_id, 'assistant', reply, model=model, mode='journal')
+    seed = (text or image_name or pdf_name or 'Journal entry').strip().split('\n')[0][:60]
+    await _autotitle_if_needed(conv, f'Journal: {seed}')
+    return {'user': _serialize_msg(user_msg), 'assistant': _serialize_msg(assistant_msg)}
+
+
+# -------- Story / Novel writing --------
+@api.post('/conversations/{conv_id}/story')
+async def post_story(
+    conv_id: str,
+    text: str = Form(''),
+    genre: str = Form('fiction'),  # 'fiction' | 'memoir'
+    model: str = Form('gpt-5.1'),
+    image: Optional[UploadFile] = File(None),
+    user=Depends(get_current_user),
+):
+    conv = await _user_owns_conv(user['id'], conv_id)
+    if not text.strip() and not image:
+        raise HTTPException(400, 'Add some text or a reference image.')
+    image_b64 = None
+    attachments = []
+    if image is not None and image.filename:
+        raw = await image.read()
+        if len(raw) > 8 * 1024 * 1024:
+            raise HTTPException(400, 'Image too large (max 8MB)')
+        image_b64 = base64.b64encode(raw).decode('utf-8')
+        data_uri = f'data:{image.content_type or "image/png"};base64,{image_b64}'
+        attachments.append({'kind': 'image', 'data_uri': data_uri, 'name': image.filename})
+    history = await _load_history(conv_id)
+    user_msg = await _save_message(
+        conv_id, 'user', text or '(image reference)',
+        attachments=attachments, mode='story', model=model,
+    )
+    try:
+        reply = await chat_story(
+            conv_id, history, text,
+            genre=genre, image_b64=image_b64, model_key=model,
+        )
+    except Exception as e:
+        logger.exception('chat_story failed')
+        raise HTTPException(500, f'Story error: {e}')
+    assistant_msg = await _save_message(conv_id, 'assistant', reply, model=model, mode='story')
+    seed = (text or 'Untitled scene').strip().split('\n')[0][:60]
+    await _autotitle_if_needed(conv, f'Story: {seed}')
+    return {'user': _serialize_msg(user_msg), 'assistant': _serialize_msg(assistant_msg)}
+
+
+# -------- Prompts library --------
+@api.get('/prompts/{kind}')
+async def get_prompt(kind: str, user=Depends(get_current_user)):
+    """kind: 'journal' | 'fiction' | 'memoir' — returns one random curated prompt."""
+    if kind not in ('journal', 'fiction', 'memoir'):
+        raise HTTPException(400, 'Unknown prompt kind')
+    return {'kind': kind, 'prompt': random_prompt(kind)}
 
 
 # -------- Sharing (public read-only) --------
@@ -612,6 +732,64 @@ async def export_analysis(conv_id: str, user=Depends(get_current_user)):
         media_type='text/markdown; charset=utf-8',
         headers={'Content-Disposition': f'attachment; filename="{safe_title}-analysis.md"'},
     )
+
+
+# -------- Admin --------
+async def _get_settings_doc() -> dict:
+    doc = await settings_col.find_one({'id': SETTINGS_DOC_ID}, {'_id': 0})
+    if not doc:
+        doc = {'id': SETTINGS_DOC_ID, **default_settings_doc()}
+        await settings_col.insert_one(dict(doc))
+    # Strip Mongo internals + ensure all default keys exist (forward-compat)
+    base = default_settings_doc()
+    base.update({k: v for k, v in doc.items() if k != 'id'})
+    return base
+
+
+@api.get('/settings')
+async def get_public_settings():
+    """Public read of global app settings.
+
+    Returns only non-sensitive fields safe to expose to anonymous clients.
+    """
+    s = await _get_settings_doc()
+    return {
+        'app_name': s.get('app_name'),
+        'tagline': s.get('tagline'),
+        'default_mode': s.get('default_mode'),
+        'features': s.get('features'),
+        'accent_overrides': s.get('accent_overrides') or {},
+        'admin_notice': s.get('admin_notice') or '',
+    }
+
+
+@api.post('/admin/login', response_model=AdminLoginResp)
+async def admin_login(req: AdminLoginReq):
+    token = authenticate_admin(req)
+    return AdminLoginResp(token=token)
+
+
+@api.get('/admin/me')
+async def admin_me(admin=Depends(require_admin)):
+    return {'username': admin['username'], 'kind': 'admin'}
+
+
+@api.get('/admin/settings')
+async def admin_get_settings(admin=Depends(require_admin)):
+    return await _get_settings_doc()
+
+
+@api.put('/admin/settings')
+async def admin_put_settings(payload: AppSettings, admin=Depends(require_admin)):
+    data = payload.model_dump()
+    data['updated_at'] = now_iso()
+    data['updated_by'] = admin['username']
+    await settings_col.update_one(
+        {'id': SETTINGS_DOC_ID},
+        {'$set': {**data, 'id': SETTINGS_DOC_ID}},
+        upsert=True,
+    )
+    return await _get_settings_doc()
 
 
 # -------- Mount --------

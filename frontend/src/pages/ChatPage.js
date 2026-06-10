@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState, useCallback, useMemo } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { toast } from 'sonner';
-import { ConvAPI } from '@/lib/api';
+import { ConvAPI, PromptsAPI } from '@/lib/api';
 import { useAuth } from '@/contexts/AuthContext';
 import { usePrefs } from '@/contexts/PrefsContext';
 import Sidebar from '@/components/Sidebar';
 import TopBar from '@/components/TopBar';
+import ModeSwitcher from '@/components/ModeSwitcher';
 import MessageList from '@/components/MessageList';
 import Composer from '@/components/Composer';
 import EmptyState from '@/components/EmptyState';
@@ -13,6 +14,7 @@ import SettingsDrawer from '@/components/SettingsDrawer';
 import AnalyzeContextDialog from '@/components/AnalyzeContextDialog';
 import AudioRecorderDialog from '@/components/AudioRecorderDialog';
 import ShareDialog from '@/components/ShareDialog';
+import { useAppSettings } from '@/contexts/AppSettingsContext';
 import { Sheet, SheetContent } from '@/components/ui/sheet';
 
 const MODELS = [
@@ -28,15 +30,17 @@ export default function ChatPage() {
   const nav = useNavigate();
   const { user, logout } = useAuth();
   const { focusMode, setFocusMode } = usePrefs();
+  const { settings: appSettings } = useAppSettings();
 
   const [conversations, setConversations] = useState([]);
   const [activeId, setActiveId] = useState(convId || null);
   const [messages, setMessages] = useState([]);
   const [loadingMsgs, setLoadingMsgs] = useState(false);
   const [sending, setSending] = useState(false);
-  const [mode, setMode] = useState('chat'); // chat | vision | pdf | image | analyze
+  const [mode, setMode] = useState(appSettings?.default_mode || 'chat'); // chat | journal | story | analyze | vision | pdf | image
   const [model, setModel] = useState('gpt-5.1');
   const [imageProvider, setImageProvider] = useState('openai');
+  const [storyGenre, setStoryGenre] = useState('fiction'); // 'fiction' | 'memoir'
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [contextDialogOpen, setContextDialogOpen] = useState(false);
@@ -154,6 +158,30 @@ export default function ChatPage() {
     } catch { toast.error('Could not delete'); }
   };
 
+  const handleIllustrate = async (prompt) => {
+    if (!activeId || !prompt?.trim()) return;
+    if (sending) { toast.warning('Hold on — finishing the current generation first'); return; }
+    setSending(true);
+    try {
+      const res = await ConvAPI.imageGen(activeId, prompt, imageProvider);
+      const { user: userMsg, assistant } = res.data;
+      setMessages((prev) => {
+        const ids = new Set(prev.map((m) => m.id));
+        const next = [...prev];
+        if (!ids.has(userMsg.id)) next.push(userMsg);
+        if (!ids.has(assistant.id)) next.push(assistant);
+        return next;
+      });
+      refreshConvs();
+      toast.success('Illustration generated');
+    } catch (e) {
+      const msg = e?.response?.data?.detail || e?.message || 'Could not generate image';
+      toast.error(String(msg));
+    } finally {
+      setSending(false);
+    }
+  };
+
   const allTags = useMemo(() => {
     const s = new Set();
     conversations.forEach((c) => (c.tags || []).forEach((t) => s.add(t)));
@@ -208,9 +236,9 @@ export default function ChatPage() {
     }
   };
 
-  const sendMessage = async ({ text, file }) => {
+  const sendMessage = async ({ text, file, pdf }) => {
     if (sending) return;
-    if (mode !== 'image' && mode !== 'analyze' && !text?.trim() && !file) return;
+    if (!['image', 'analyze'].includes(mode) && !text?.trim() && !file && !pdf) return;
     if (mode === 'vision' && !file) { toast.error('Attach an image first'); return; }
     if (mode === 'pdf' && !file) { toast.error('Attach a PDF first'); return; }
     if (mode === 'image' && !text?.trim()) { toast.error('Enter a prompt'); return; }
@@ -226,13 +254,20 @@ export default function ChatPage() {
     let id;
     try {
       id = await ensureConv();
+      const optimisticAtts = [];
+      if (file && (mode === 'vision' || mode === 'journal' || mode === 'story')) {
+        optimisticAtts.push({ kind: 'image', name: file.name, data_uri: URL.createObjectURL(file) });
+      } else if (file && mode === 'pdf') {
+        optimisticAtts.push({ kind: 'pdf', name: file.name, size: file.size });
+      }
+      if (pdf && mode === 'journal') {
+        optimisticAtts.push({ kind: 'pdf', name: pdf.name, size: pdf.size });
+      }
       const optimistic = {
         id: `tmp-${Date.now()}`,
         role: 'user',
-        text: text || (file?.name ? `(${file.name})` : ''),
-        attachments: file && (mode === 'vision') ? [{ kind: 'image', name: file.name, data_uri: URL.createObjectURL(file) }]
-                    : file && (mode === 'pdf') ? [{ kind: 'pdf', name: file.name, size: file.size }]
-                    : [],
+        text: text || (file?.name ? `(${file.name})` : (pdf?.name ? `(${pdf.name})` : '')),
+        attachments: optimisticAtts,
         mode,
         created_at: new Date().toISOString(),
         optimistic: true,
@@ -248,6 +283,10 @@ export default function ChatPage() {
         res = await ConvAPI.pdf(id, file, text, model);
       } else if (mode === 'image') {
         res = await ConvAPI.imageGen(id, text, imageProvider);
+      } else if (mode === 'journal') {
+        res = await ConvAPI.journal(id, { text, file, pdf, model });
+      } else if (mode === 'story') {
+        res = await ConvAPI.story(id, { text, file, genre: storyGenre, model });
       }
       const { user: userMsg, assistant } = res.data;
       setMessages((prev) => {
@@ -324,11 +363,38 @@ export default function ChatPage() {
           hasAnalysis={hasAnalysis}
         />
 
+        <ModeSwitcher
+          mode={mode}
+          onChangeMode={setMode}
+          enabledFeatures={appSettings?.features}
+          storyGenre={storyGenre}
+          onChangeStoryGenre={setStoryGenre}
+          imageProvider={imageProvider}
+          onChangeImageProvider={setImageProvider}
+          onPromptShuffle={async () => {
+            try {
+              const kind = mode === 'story' ? 'story' : 'journal';
+              const { data } = await PromptsAPI.random(kind);
+              const el = document.querySelector('[data-testid="composer-textarea"]');
+              if (el && data?.prompt) {
+                const nativeSetter = Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, 'value').set;
+                nativeSetter.call(el, data.prompt);
+                el.dispatchEvent(new Event('input', { bubbles: true }));
+                el.focus();
+                toast.success('Prompt loaded — edit and send when ready');
+              }
+            } catch {
+              toast.error('Could not fetch a prompt');
+            }
+          }}
+        />
+
         <div ref={listRef} className="flex-1 overflow-y-auto bm-scroll" data-testid="message-thread">
           {!activeId && messages.length === 0 ? (
             <EmptyState
               onPick={(suggestion) => {
                 if (suggestion.mode) setMode(suggestion.mode);
+                if (suggestion.genre) setStoryGenre(suggestion.genre);
                 setTimeout(() => {
                   const el = document.querySelector('[data-testid="composer-textarea"]');
                   if (el) { el.focus(); el.value = suggestion.text || ''; el.dispatchEvent(new Event('input', { bubbles: true })); }
@@ -337,18 +403,16 @@ export default function ChatPage() {
               userName={user?.name}
             />
           ) : (
-            <MessageList messages={messages} loading={loadingMsgs} sending={sending} />
+            <MessageList messages={messages} loading={loadingMsgs} sending={sending} onIllustrate={handleIllustrate} />
           )}
         </div>
 
         <Composer
           mode={mode}
-          onChangeMode={setMode}
           sending={sending}
           onSend={sendMessage}
-          imageProvider={imageProvider}
-          onChangeImageProvider={setImageProvider}
           onOpenAudio={() => setAudioDialogOpen(true)}
+          storyGenre={storyGenre}
         />
       </main>
 

@@ -1,0 +1,313 @@
+import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { toast } from 'sonner';
+import { AdminAPI } from '@/lib/api';
+import { useAppSettings } from '@/contexts/AppSettingsContext';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Switch } from '@/components/ui/switch';
+import { Card } from '@/components/ui/card';
+import { Textarea } from '@/components/ui/textarea';
+import {
+  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
+} from '@/components/ui/select';
+import { Sparkles, ShieldCheck, LogOut, Loader2, ArrowLeft } from 'lucide-react';
+
+const FEATURE_LIST = [
+  ['image_gen', 'Image generation'],
+  ['audio',     'Audio transcription'],
+  ['share_links', 'Shareable links'],
+  ['vision',    'Vision (image upload)'],
+  ['pdf',       'PDF reading'],
+  ['analyze',   'Analyze mode'],
+  ['journal',   'Journal mode'],
+  ['story',     'Story mode'],
+];
+
+const DEFAULT_MODES = [
+  ['chat', 'Chat'],
+  ['journal', 'Journal'],
+  ['story', 'Story'],
+  ['analyze', 'Analyze'],
+  ['vision', 'Vision'],
+  ['pdf', 'PDF'],
+  ['image', 'Imagine'],
+];
+
+const ACCENTS = [
+  { key: 'pop-pink',   label: 'Journal pink',  hint: 'e.g. 330 85% 58%' },
+  { key: 'pop-red',    label: 'Story red',     hint: 'e.g. 358 80% 52%' },
+  { key: 'pop-violet', label: 'Analyze violet',hint: 'e.g. 268 78% 60%' },
+  { key: 'pop-lime',   label: 'Vision lime',   hint: 'e.g. 82 75% 48%' },
+  { key: 'pop-cyan',   label: 'PDF cyan',      hint: 'e.g. 192 90% 50%' },
+];
+
+export default function AdminPage() {
+  const [authed, setAuthed] = useState(!!localStorage.getItem('bm_admin_token'));
+  const [bootChecking, setBootChecking] = useState(authed);
+
+  useEffect(() => {
+    if (!authed) return;
+    let cancel = false;
+    AdminAPI.me()
+      .then(() => { if (!cancel) setAuthed(true); })
+      .catch(() => {
+        if (!cancel) {
+          localStorage.removeItem('bm_admin_token');
+          setAuthed(false);
+        }
+      })
+      .finally(() => { if (!cancel) setBootChecking(false); });
+    return () => { cancel = true; };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  if (bootChecking) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-background text-foreground">
+        <Loader2 className="h-5 w-5 animate-spin text-[hsl(var(--gold))]" />
+      </div>
+    );
+  }
+  return authed
+    ? <AdminDashboard onLogout={() => { localStorage.removeItem('bm_admin_token'); setAuthed(false); }} />
+    : <AdminLogin onSuccess={() => setAuthed(true)} />;
+}
+
+function AdminLogin({ onSuccess }) {
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  const submit = async (e) => {
+    e?.preventDefault?.();
+    if (!username || !password) {
+      toast.error('Enter username and password');
+      return;
+    }
+    setBusy(true);
+    try {
+      const { data } = await AdminAPI.login(username.trim(), password);
+      localStorage.setItem('bm_admin_token', data.token);
+      toast.success('Welcome, admin');
+      onSuccess();
+    } catch (e) {
+      toast.error(e?.response?.data?.detail || 'Login failed');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="min-h-screen flex items-center justify-center bg-background bm-hero-glow px-4">
+      <Card className="w-full max-w-md p-7 rounded-2xl border border-border shadow-xl bg-card relative overflow-hidden">
+        <div className="absolute -top-12 -right-12 h-40 w-40 rounded-full bg-[hsl(var(--gold))]/10 blur-3xl pointer-events-none" />
+        <div className="flex items-center gap-2 mb-1">
+          <ShieldCheck className="h-5 w-5 text-[hsl(var(--gold-dark))] dark:text-[hsl(var(--gold-bright))]" />
+          <span className="text-xs tracking-[0.18em] uppercase text-muted-foreground">Admin</span>
+        </div>
+        <h1 className="font-display text-3xl font-semibold mb-1">Sign in to the cockpit</h1>
+        <p className="text-sm text-muted-foreground mb-5">Configure BrightMind in real-time. This area is private.</p>
+        <form onSubmit={submit} className="space-y-3" data-testid="admin-login-form">
+          <div>
+            <Label htmlFor="admin-user" className="text-xs">Username</Label>
+            <Input id="admin-user" autoFocus autoComplete="username"
+                   value={username} onChange={(e) => setUsername(e.target.value)}
+                   data-testid="admin-username-input" />
+          </div>
+          <div>
+            <Label htmlFor="admin-pass" className="text-xs">Password</Label>
+            <Input id="admin-pass" type="password" autoComplete="current-password"
+                   value={password} onChange={(e) => setPassword(e.target.value)}
+                   data-testid="admin-password-input" />
+          </div>
+          <Button type="submit" disabled={busy} className="w-full bm-gold-shimmer-bg text-black mt-2"
+                  data-testid="admin-login-submit">
+            {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <><Sparkles className="h-4 w-4 mr-2" /> Enter dashboard</>}
+          </Button>
+        </form>
+        <div className="mt-5 text-center">
+          <Link to="/" className="text-xs text-muted-foreground hover:text-foreground inline-flex items-center gap-1">
+            <ArrowLeft className="h-3 w-3" /> Back to app
+          </Link>
+        </div>
+      </Card>
+    </div>
+  );
+}
+
+function AdminDashboard({ onLogout }) {
+  const { refresh: refreshGlobal } = useAppSettings();
+  const [settings, setSettings] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    AdminAPI.getSettings()
+      .then(({ data }) => setSettings(data))
+      .catch(() => toast.error('Could not load settings'))
+      .finally(() => setLoading(false));
+  }, []);
+
+  const set = (path, value) => {
+    setSettings((prev) => {
+      const next = JSON.parse(JSON.stringify(prev));
+      let obj = next;
+      const parts = path.split('.');
+      for (let i = 0; i < parts.length - 1; i++) obj = obj[parts[i]];
+      obj[parts[parts.length - 1]] = value;
+      return next;
+    });
+  };
+
+  const save = async () => {
+    if (!settings) return;
+    setBusy(true);
+    try {
+      const payload = {
+        app_name: settings.app_name,
+        tagline: settings.tagline,
+        default_mode: settings.default_mode,
+        features: settings.features,
+        accent_overrides: settings.accent_overrides || {},
+        admin_notice: settings.admin_notice || '',
+      };
+      const { data } = await AdminAPI.saveSettings(payload);
+      setSettings(data);
+      refreshGlobal();
+      toast.success('Settings saved — clients will see updates on refresh');
+    } catch (e) {
+      toast.error(e?.response?.data?.detail || 'Save failed');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (loading || !settings) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-background text-foreground">
+        <Loader2 className="h-5 w-5 animate-spin text-[hsl(var(--gold))]" />
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-background text-foreground" data-testid="admin-dashboard">
+      <header className="border-b border-border bg-card/80 backdrop-blur sticky top-0 z-10">
+        <div className="max-w-4xl mx-auto px-5 py-3 flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <span className="h-8 w-8 rounded-lg bm-gold-shimmer-bg flex items-center justify-center text-black">
+              <ShieldCheck className="h-4 w-4" />
+            </span>
+            <div>
+              <div className="text-sm font-semibold leading-tight">Admin cockpit</div>
+              <div className="text-[11px] text-muted-foreground tracking-[0.14em] uppercase">Runtime settings</div>
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            <Link to="/" className="text-xs text-muted-foreground hover:text-foreground inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-border" data-testid="admin-back-to-app">
+              <ArrowLeft className="h-3 w-3" /> Back to app
+            </Link>
+            <Button variant="outline" size="sm" onClick={onLogout} className="gap-1" data-testid="admin-logout-button">
+              <LogOut className="h-3.5 w-3.5" /> Logout
+            </Button>
+          </div>
+        </div>
+      </header>
+
+      <main className="max-w-4xl mx-auto px-5 py-7 space-y-6">
+        <Card className="p-6 rounded-2xl border border-border space-y-4">
+          <h2 className="font-display text-xl font-semibold">Branding</h2>
+          <div className="grid sm:grid-cols-2 gap-4">
+            <div>
+              <Label className="text-xs">App name</Label>
+              <Input value={settings.app_name} onChange={(e) => set('app_name', e.target.value)}
+                     data-testid="admin-app-name-input" />
+            </div>
+            <div>
+              <Label className="text-xs">Tagline</Label>
+              <Input value={settings.tagline} onChange={(e) => set('tagline', e.target.value)}
+                     data-testid="admin-tagline-input" />
+            </div>
+          </div>
+          <div>
+            <Label className="text-xs">Default mode for new chats</Label>
+            <Select value={settings.default_mode} onValueChange={(v) => set('default_mode', v)}>
+              <SelectTrigger className="max-w-xs" data-testid="admin-default-mode-select"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                {DEFAULT_MODES.map(([k, l]) => <SelectItem key={k} value={k}>{l}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </div>
+        </Card>
+
+        <Card className="p-6 rounded-2xl border border-border space-y-3">
+          <h2 className="font-display text-xl font-semibold">Feature toggles</h2>
+          <p className="text-xs text-muted-foreground">Disable a feature to hide it across the app for everyone.</p>
+          <div className="grid sm:grid-cols-2 gap-y-2 gap-x-6 pt-1">
+            {FEATURE_LIST.map(([k, label]) => (
+              <div key={k} className="flex items-center justify-between py-2 border-b border-border/40">
+                <Label htmlFor={`feat-${k}`} className="text-sm font-medium">{label}</Label>
+                <Switch id={`feat-${k}`}
+                        checked={!!settings.features?.[k]}
+                        onCheckedChange={(v) => set(`features.${k}`, v)}
+                        data-testid={`admin-feature-${k}`} />
+              </div>
+            ))}
+          </div>
+        </Card>
+
+        <Card className="p-6 rounded-2xl border border-border space-y-3">
+          <h2 className="font-display text-xl font-semibold">Mode accent overrides</h2>
+          <p className="text-xs text-muted-foreground">HSL string format only — leave blank to use the default.</p>
+          <div className="grid sm:grid-cols-2 gap-3 pt-1">
+            {ACCENTS.map(({ key, label, hint }) => (
+              <div key={key} className="flex items-center gap-3">
+                <div className="h-7 w-7 rounded-md border border-border shrink-0"
+                     style={{ background: `hsl(${settings.accent_overrides?.[key] || `var(--${key})`})` }}
+                     aria-hidden />
+                <div className="flex-1">
+                  <Label className="text-xs">{label}</Label>
+                  <Input
+                    placeholder={hint}
+                    value={settings.accent_overrides?.[key] || ''}
+                    onChange={(e) => {
+                      const next = { ...(settings.accent_overrides || {}) };
+                      const v = e.target.value.trim();
+                      if (v) next[key] = v; else delete next[key];
+                      set('accent_overrides', next);
+                    }}
+                    data-testid={`admin-accent-${key}`}
+                  />
+                </div>
+              </div>
+            ))}
+          </div>
+        </Card>
+
+        <Card className="p-6 rounded-2xl border border-border space-y-3">
+          <h2 className="font-display text-xl font-semibold">Admin notice</h2>
+          <p className="text-xs text-muted-foreground">Internal note shown on the dashboard. Not visible to regular users.</p>
+          <Textarea rows={3} value={settings.admin_notice || ''}
+                    onChange={(e) => set('admin_notice', e.target.value)}
+                    data-testid="admin-notice-textarea" />
+        </Card>
+
+        <div className="sticky bottom-4 z-10">
+          <div className="flex justify-end">
+            <Button onClick={save} disabled={busy} className="bm-gold-shimmer-bg text-black px-6 shadow-lg"
+                    data-testid="admin-save-button">
+              {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <><Sparkles className="h-4 w-4 mr-2" /> Save changes</>}
+            </Button>
+          </div>
+        </div>
+
+        {settings.updated_at && (
+          <p className="text-xs text-muted-foreground text-center pt-1">
+            Last updated {new Date(settings.updated_at).toLocaleString()} by {settings.updated_by}
+          </p>
+        )}
+      </main>
+    </div>
+  );
+}
