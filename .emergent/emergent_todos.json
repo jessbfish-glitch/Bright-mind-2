@@ -17,6 +17,6 @@
   },
   {
     "content": "Run testing_agent_v3 across new admin endpoints + new ModeSwitcher UI",
-    "status": "in_progress"
+    "status": "completed"
   }
 ]

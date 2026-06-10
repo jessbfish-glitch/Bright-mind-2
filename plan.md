@@ -124,66 +124,82 @@
   - Update `bm-hero-glow` gradients to remove bronze/champagne.
   - Add `bm-sparkle` utility; update print rules to hide the ModeSwitcher.
 
-**Status**: ✅ Completed this turn and visually verified via screenshots.
+**Exit criteria**
+- Mode selector is no longer part of the Composer.
+- 7 mode pills are visible and clearly distinct (color + icon).
+- Contextual extras display correctly:
+  - “Get a prompt” for Journal/Story
+  - Fiction/Memoir toggle for Story
+  - Provider picker for Imagine
+
+**Status**: ✅ Completed and verified (iteration_4: 100% frontend pass).
 
 ---
 
-### Phase 5 — Admin Backdoor / Dashboard (IN PROGRESS)
+### Phase 5 — Admin Backdoor / Dashboard
 **Goal:** allow secure admin access to control runtime app settings (defaults and feature toggles) without redeploying.
 
 **Admin credentials (user-provided)**
 - Username: `brightmindisme`
 - Password: `YouDontKnowMe123!`
 
-> Note: Credentials should be stored as env vars + hashed server-side; never committed to source.
+> Note: Credentials are stored as env vars and the password is stored as a bcrypt hash server-side; never committed in plaintext.
 
 **User stories**
 1. As an admin, I can log in to an admin-only area.
 2. As an admin, I can view and update global settings:
    - app name + tagline
    - default mode for new chats
-   - feature toggles: image gen, audio, share links
-   - (deferred) accent overrides per mode
-3. As a regular user, I automatically receive the latest global settings.
+   - feature toggles (image gen, audio, share links, plus per-mode flags)
+   - accent overrides per mode (runtime CSS var overrides)
+   - admin notice
+3. As a regular user, I automatically receive the latest global settings (on refresh) and the UI updates accordingly.
 
-**Backend (FastAPI) steps**
+**Backend (FastAPI) implementation**
 - Config:
-  - Add `.env` entries: `ADMIN_USERNAME`, `ADMIN_PASSWORD_HASH`, `ADMIN_JWT_SECRET` (or reuse existing JWT secret with a separate claim).
+  - `.env`: `ADMIN_USERNAME`, `ADMIN_PASSWORD_HASH`, `JWT_SECRET`.
 - Auth:
   - `POST /api/admin/login` → returns **admin JWT**.
-  - Middleware/dependency: `require_admin()` validates JWT + admin claim.
+  - Admin JWT includes claim `kind="admin"`.
+  - Dependency: `require_admin()` validates JWT + admin claim.
 - Settings storage:
-  - MongoDB collection `app_settings` with a single document `{ _id: "global", ... }`.
-  - `GET /api/admin/settings` (admin-only)
-  - `PUT /api/admin/settings` (admin-only)
-  - `GET /api/settings` (public read) to serve non-sensitive settings to clients.
+  - MongoDB collection `app_settings` with single document id `"global"`.
+  - Endpoints:
+    - `GET /api/settings` (public read of non-sensitive settings)
+    - `GET /api/admin/settings` (admin-only full settings)
+    - `PUT /api/admin/settings` (admin-only update; writes `updated_at`, `updated_by`)
 
-**Frontend steps**
-- Routes:
-  - `/admin` → AdminLoginPage (if not authed)
-  - `/admin/dashboard` → settings UI
-- State:
-  - Add `AppSettingsContext`:
-    - loads `GET /api/settings` on boot
-    - provides flags to the rest of the app
-- Integration:
-  - Gate UI surfaces (deferred until confirmed): hide Image/Vision/PDF/Audio/Share where disabled.
-  - (Deferred) Apply runtime accent overrides by writing CSS vars at runtime.
+**Frontend implementation**
+- Routing:
+  - `/admin` renders AdminLogin or AdminDashboard depending on admin token.
+  - Admin token stored in `localStorage` as `bm_admin_token`.
+- Admin UX:
+  - Branding form (app_name, tagline, default_mode)
+  - Feature toggle switches
+  - Accent override inputs (HSL strings) with preview swatches
+  - Admin notice text area
+- App integration:
+  - `AppSettingsProvider` loads `GET /api/settings` on app boot.
+  - Sidebar renders app_name/tagline from settings.
+  - Accent overrides apply at runtime via CSS variables (`document.documentElement.style.setProperty`).
+  - Feature toggles gate visible modes in `ModeSwitcher`.
 
 **Exit criteria**
 - Admin can login and persist session.
-- Admin can update settings; non-admin clients see changes after refresh.
+- Admin can update settings; clients see changes on refresh.
+- Accent overrides apply without reload.
+- Feature toggles affect visible mode tabs.
 
-**Status**: 🔄 In progress (next major task).
+**Status**: ✅ Completed and verified (iteration_4: 100% backend + 100% frontend, zero bugs).
 
 ---
 
 ## 3) Next Actions
-1. **Admin backdoor (backend):** implement `/api/admin/login` + settings CRUD with MongoDB `app_settings` and admin JWT validation.
-2. **Admin backdoor (frontend):** add `/admin` login + dashboard pages, plus `AppSettingsContext` that loads `/api/settings`.
-3. (Optional, confirm before implementing) feature gating across the app based on admin toggles.
-4. (Optional, confirm before implementing) runtime CSS variable overrides for mode accents via admin settings.
-5. Run frontend + backend verification with the testing agent + screenshots.
+- No pending tasks from the original 3 issues (Studio Switcher, Theme pops, Admin backdoor) — all complete.
+- Optional future polish (only if requested):
+  1. Make the admin notice visible in-app for admins only.
+  2. Add per-user default_mode overrides (admin default used for new accounts).
+  3. Replace accent override text inputs with a color picker UI.
 
 ---
 
@@ -194,3 +210,4 @@
 - UX: crisp, readable, high-contrast, low-clutter; Studio Switcher at top; clean Composer.
 - Theme: black-and-white base + vibrant per-mode pops; gold used only as shimmer/CTA.
 - Admin: admin can securely log in and update global settings via dashboard; settings persist in MongoDB and are readable by clients.
+- Quality: testing_agent_v3 iteration_4 reports 100% backend + 100% frontend with zero bugs.
