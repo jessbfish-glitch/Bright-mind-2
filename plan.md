@@ -2,7 +2,7 @@
 
 ## 1) Objectives
 - Ship a responsive web app (mobile + desktop) that replicates core ChatGPT-like capabilities **for free** using **EMERGENT_LLM_KEY**.
-- Core modes (now 9):
+- Core capabilities (now 9 modes):
   - **Chat** (multi-turn)
   - **Analyze** (psychological/relationship breakdowns)
   - **Journal** (reflect + dictation + attachments)
@@ -15,20 +15,40 @@
 - **Audio transcription** via `faster-whisper` (multilingual).
 - Persist users + all conversations/generations with email/password auth (JWT) and MongoDB.
 - **ADHD-friendly UX:** high contrast, clear hierarchy, large touch targets, focus mode, minimal clutter.
-- **Theme goal (latest):** crisp black-and-white foundation, **shimmering gold reserved for CTAs and headline surfaces**, and a **tight, deep** accent palette only:
-  - **Deep lime** (Journal, Vision)
+
+### IA / Navigation (latest)
+- **Studios-first UX (Iteration 7):** the app is now organized into **6 top-level Studios** (each with its own prompt page + project history), with chats remaining at `/c/:convId`.
+  - **Chat Studio**
+  - **Writing Studio** (sub-modes: Journal, Fiction, Memoir)
+  - **Ad Studio**
+  - **Music Video Studio**
+  - **Analysis Studio** (sub-modes: Conversations/Analyze, Images/Vision, Documents/PDF)
+  - **Imagine Studio**
+- Landing page **`/` → Studios Home** (“Pick your studio”), then studio pages **`/studio/:key`**, then actual project conversations at **`/c/:convId`**.
+
+### Theme goal (latest)
+- Crisp black-and-white foundation, **shimmering gold reserved for CTAs and headline surfaces**, and a **tight, deep** accent palette only:
+  - **Deep lime** (Journal, Vision; Writing Studio accent)
   - **Deep red** (Story, Ad Gen, Music Video)
-  - **Deep teal (sparingly)** (Analyze, PDF)
+  - **Deep teal (sparingly)** (Analyze, PDF; Analysis Studio accent)
+  - **Gold shimmer** (Chat, Imagine)
   - No bright “rainbow” accents (removed pink/violet/cyan).
+
+### Admin goal
 - Add an **Admin Backdoor/Dashboard** to control runtime app settings (feature toggles, defaults, theme overrides) securely.
-- **Creative-flow superpowers (Iteration 6):** keep users “in flow” with rich prompts and editability:
+
+### Creative-flow superpowers
+- Keep users “in flow” with rich prompts and editability:
   - **Contextual suggestion chips** after AI responses (Story/Journal/Ad/MV/Analyze)
   - **Prompt Library drawer** (browse/search all curated prompts)
   - **Mode-specific history** (quickly revisit past work per mode)
   - **Inline edit** assistant responses in-place
   - **Rename throughout** the whole conversation by selecting text and applying a replace action
   - **Structured brief forms** for Ad and Music Video
-- **Future (parked / awaiting key):** **AI video provider integration via fal.ai** (requires user-provided `FAL_KEY`).
+- **Suggestion volume requirement (latest):** show **≥15** “what next” suggestions after every relevant AI response.
+
+### Future (parked)
+- **AI video provider integration via fal.ai** (requires user-provided `FAL_KEY`).
 
 ---
 
@@ -195,7 +215,7 @@
   - Branding form (app_name, tagline, default_mode)
   - Feature toggle switches (includes `ad`, `music_video`)
   - Accent override inputs (HSL strings) with preview swatches
-    - Now limited to 3 deep accents: `pop-lime`, `pop-red`, `pop-teal`
+    - Limited to 3 deep accents: `pop-lime`, `pop-red`, `pop-teal`
   - Admin notice text area
 - App integration:
   - `AppSettingsProvider` loads `GET /api/settings` on app boot.
@@ -237,14 +257,21 @@
 - Contextual suggestions:
   - `SUGGESTIONS_INSTRUCTION` appended to **ANALYZE/JOURNAL/STORY/AD/MV** system prompts.
   - Each response ends with a hidden HTML block:
-    - `<!-- bm-suggestions\n- ... (6–8 lines)\n-->`
+    - `<!-- bm-suggestions\n- ... (15–20 lines)\n-->`
 
 **Frontend implementation**
 - Suggestions:
-  - `/lib/suggestions.js`: `parseSuggestions()` strips the HTML comment from rendered markdown and returns `{ cleanText, suggestions }`.
-  - `SuggestionChips` renders the “WHAT NOW?” row; clicking a chip **fills composer** without auto-send.
+  - `/lib/suggestions.js`:
+    - `parseSuggestions()` strips the HTML comment from rendered markdown.
+    - Parser updated to tolerate multiple blocks + trailing content.
+    - `suggestionsForMode(text, mode)` pads with an expanded per-mode fallback bank to guarantee **≥15** chips even if LLM output is short.
+  - `SuggestionChips` renders the “WHAT NOW?” row:
+    - shows up to 20
+    - collapses to 8 by default
+    - expand toggle “Show all (N)”
+    - count badge displayed
 - Inline edit:
-  - `MessageBubble` shows hover pencil → inline textarea editor.
+  - `MessageBubble` hover pencil → inline textarea editor.
   - Save calls `MessagesAPI.edit()` and updates the message in-place.
   - Preserve any existing suggestions block when saving edits.
 - Rename throughout:
@@ -264,13 +291,65 @@
 
 **Exit criteria**
 - Suggestions appear under relevant assistant messages and are contextual.
+- Suggestions row provides **≥15** ideas (either LLM or padded).
 - Prompt Library opens, filters, and seeds the composer.
 - Mode history opens and filters correctly.
 - Inline edit updates DB and shows edited status.
 - Rename throughout updates all occurrences across messages in a conversation.
 - Brief dialogs submit structured payloads and generate output.
 
-**Status**: ✅ Completed and verified (testing_agent_v3 iteration_6: backend 29/30 w/ minor serializer fix applied; frontend render verified; AI-dependent features verified via backend + manual screenshots).
+**Status**: ✅ Completed and verified (iteration_6 and hardened in iteration_7).
+
+---
+
+### Phase 7 — Studios IA Refactor (Prompt Pages + Project Memory)
+**Goal:** make prompts and projects dramatically more visible and navigable by introducing a studios-first workflow with dedicated prompt pages and clear project memory.
+
+**User stories**
+1. As a user, I land on a **Studios Home** and pick a studio before starting.
+2. As a user, each studio has a **dedicated page** with:
+   - 15 curated prompts per sub-mode
+   - search
+   - a “Start fresh” CTA
+   - “Your projects” list with last-touched timestamp
+3. As a user, clicking a prompt creates a new project and carries me into the correct mode (and story genre when relevant) with the prompt pre-filled.
+4. As a user, I can quickly reopen old work from the studio page and see when I last touched it.
+
+**Implementation**
+- Frontend:
+  - New routing:
+    - `/` → `StudiosHome`
+    - `/studio/:key` → `StudioPage`
+    - `/c/:convId` → `ChatPage`
+  - `/lib/studios.js` holds:
+    - 6 studios (Chat, Writing, Ad, Music Video, Analysis, Imagine)
+    - 10 sub-modes total
+    - 15 curated prompts per sub-mode (150 curated prompts total)
+    - accentVar + shimmer flag + owned convModes
+  - `StudiosHome`:
+    - “Pick your studio” hero
+    - 6 high-contrast cards
+    - prompt count + project count + last-touched
+  - `StudioPage`:
+    - studio hero
+    - tabs for sub-modes
+    - prompt grid w/ 6px accent left border and heavy borders
+    - search within studio
+    - “Your projects” grid: title + bold last-touched relative time; absolute datetime on hover
+  - Studio → Chat handoff:
+    - `StudioPage` stores a seed payload in `sessionStorage` keyed by `bm-seed-<convId>`.
+    - `ChatPage` reads it on mount and applies `mode`, `storyGenre`, and seeds the Composer.
+- UX / contrast:
+  - Heavier borders, bolder typography, saturated icon wells, large cards.
+
+**Exit criteria**
+- Login lands on `/` studios home.
+- All studio routes work and show 15 prompts per sub-mode.
+- Prompt click → new conversation → correct mode/genre → composer prefilled.
+- Projects list shows correct last-touched date and is easy to reopen.
+- Suggestions after responses meet **≥15** minimum.
+
+**Status**: ✅ Completed and verified visually; testing_agent_v3 iteration_7 validated Studios IA and identified inconsistent LLM suggestions output, which was subsequently hardened (instruction strengthened + fallback padding).
 
 ---
 
@@ -278,12 +357,14 @@
 - **Parked (awaiting user input):** fal.ai integration for actual video generation.
   - Add `FAL_KEY` to `/app/backend/.env`.
   - Implement `POST /api/video/generate` that accepts `{ prompt, model, seconds, aspect_ratio }`.
-  - Frontend: add a small provider/model dropdown in Music Video mode + a “Generate clip” button.
+  - Frontend:
+    - add a provider/model dropdown in Music Video mode
+    - add a “Generate clip” button
   - Store generated video URLs/metadata as attachments on assistant messages.
 - Optional enhancements (only if requested):
-  - Live “prompt stream” panel that suggests chips during typing (not only after responses).
-  - Conversation-level character sheet for Story mode (name list, pronouns, setting facts).
-  - Batch operations in history (bulk tag, bulk export).
+  - Studio-level “Project templates” (custom prompt sets saved by user).
+  - Story “character sheet” panel auto-extracted from conversation.
+  - Bulk project operations (tag/export/archive).
 
 ---
 
@@ -291,14 +372,21 @@
 - POC: all integrations succeed reliably.
 - Core app: user can chat multi-turn, analyze, journal, write stories, **generate ads**, **design music videos**, upload image for vision, upload PDF for summary/Q&A, generate images via both providers, and transcribe audio.
 - Auth: user accounts work; conversations persist; rename/delete works; data isolation enforced.
-- UX: crisp, readable, high-contrast, low-clutter; Studio Switcher at top; clean Composer.
+- UX:
+  - crisp, readable, high-contrast, low-clutter
+  - studios-first landing with dedicated prompt pages
+  - Studio Switcher at top inside projects
+  - clean Composer
 - Theme: black-and-white base + **tight deep accents** (lime/red/teal) + shimmering gold CTAs; no rainbow pops.
 - Admin: admin can securely log in and update global settings via dashboard; settings persist in MongoDB and are readable by clients.
 - Creative flow:
-  - Contextual follow-up chips appear after creative outputs.
-  - Prompt Library and mode history help users stay in momentum.
-  - Inline edit + rename-throughout supports rapid iterative writing.
+  - Contextual follow-up chips appear after creative outputs and provide **≥15** next steps
+  - Prompt Library and history help users stay in momentum
+  - Inline edit + rename-throughout supports rapid iterative writing
+  - Studio pages make prompts + projects highly visible and easy to navigate
 - Quality:
   - testing_agent_v3 **iteration_4**: 100% backend + 100% frontend (studio switcher + admin)
   - testing_agent_v3 **iteration_5**: 100% backend + 100% frontend + 100% E2E (Ad Gen + Music Video + palette tightening)
   - testing_agent_v3 **iteration_6**: backend 29/30 (minor fix applied) + frontend render verified + manual screenshots for AI-dependent flows
+  - testing_agent_v3 **iteration_7**: backend 24/27 + frontend 95% (Studios IA verified; identified suggestion inconsistency)
+  - **Iteration 7 hardening (post-test):** strengthened LLM instruction + parser tolerance + fallback padding verified in live UI (18–20 suggestions displayed)

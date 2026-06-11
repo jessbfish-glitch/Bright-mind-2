@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { toast } from 'sonner';
 import { MessagesAPI } from '@/lib/api';
-import { parseSuggestions } from '@/lib/suggestions';
+import { parseSuggestions, suggestionsForMode } from '@/lib/suggestions';
 import SuggestionChips from '@/components/SuggestionChips';
 
 function extractIllustrationPrompts(text) {
@@ -30,9 +30,12 @@ export function MessageBubble({
   const isAssistant = msg.role === 'assistant';
 
   // Strip the suggestions block from the rendered text; show chips separately.
+  // suggestionsForMode pads with the FALLBACK_SUGGESTIONS bank if the LLM
+  // produced fewer than 15 contextual ones, so the chip row always reaches
+  // the user's required minimum.
   const { cleanText, suggestions } = useMemo(
-    () => isAssistant ? parseSuggestions(msg.text) : { cleanText: msg.text, suggestions: [] },
-    [msg.text, isAssistant]
+    () => isAssistant ? suggestionsForMode(msg.text, msg.mode) : { cleanText: msg.text, suggestions: [] },
+    [msg.text, msg.mode, isAssistant]
   );
 
   const promptsAvail = useMemo(

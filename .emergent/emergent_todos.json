@@ -29,6 +29,10 @@
   },
   {
     "content": "Test new IA + studio pages + suggestion volume via testing_agent_v3",
-    "status": "in_progress"
+    "status": "completed"
+  },
+  {
+    "content": "Harden suggestion volume: strengthen LLM instruction with full 16-line example, lenient parser, frontend fallback-bank padding to guarantee ≥15",
+    "status": "completed"
   }
 ]
