@@ -21,6 +21,14 @@
   - **Deep teal (sparingly)** (Analyze, PDF)
   - No bright “rainbow” accents (removed pink/violet/cyan).
 - Add an **Admin Backdoor/Dashboard** to control runtime app settings (feature toggles, defaults, theme overrides) securely.
+- **Creative-flow superpowers (Iteration 6):** keep users “in flow” with rich prompts and editability:
+  - **Contextual suggestion chips** after AI responses (Story/Journal/Ad/MV/Analyze)
+  - **Prompt Library drawer** (browse/search all curated prompts)
+  - **Mode-specific history** (quickly revisit past work per mode)
+  - **Inline edit** assistant responses in-place
+  - **Rename throughout** the whole conversation by selecting text and applying a replace action
+  - **Structured brief forms** for Ad and Music Video
+- **Future (parked / awaiting key):** **AI video provider integration via fal.ai** (requires user-provided `FAL_KEY`).
 
 ---
 
@@ -205,12 +213,77 @@
 
 ---
 
+### Phase 6 — Creative Flow Expansion (Prompt-rich + editable writing)
+**Goal:** keep the user in flow across creative modes by surfacing many relevant next steps, enabling inline revisions, and enabling global renames/edits.
+
+**User stories**
+1. As a user, after the AI writes (Story/Journal/Ad/MV/Analyze), I see **many contextual “what next?” prompts** I can click to continue.
+2. As a user, I can browse a **full prompt library** (not just random prompts) and click any prompt to load it.
+3. As a user, I can open **mode-specific history** to revisit past Story/Ad/MV/etc. work quickly.
+4. As a user, I can **edit** an AI output inline and keep the updated version saved in the conversation.
+5. As a user, I can select a name (or any text) and **rename it across the entire conversation** to keep stories consistent.
+6. As a user, I can use structured briefs for Ad/MV rather than typing everything from scratch.
+
+**Backend (FastAPI) implementation**
+- Message editing:
+  - `PATCH /api/messages/{id}` → update `text`, set `edited_at`, validate conversation ownership.
+  - `_serialize_msg` includes `edited_at`.
+- Rename throughout:
+  - `POST /api/conversations/{id}/replace` with `{ find, replace, case_sensitive }`.
+  - Iterates all messages in a conversation, replaces occurrences, sets `edited_at`, returns `{ updated }`.
+- Prompt Library:
+  - `GET /api/prompts/library/all` returns curated banks in 5 groups:
+    - journal, fiction, memoir, ad, music_video.
+- Contextual suggestions:
+  - `SUGGESTIONS_INSTRUCTION` appended to **ANALYZE/JOURNAL/STORY/AD/MV** system prompts.
+  - Each response ends with a hidden HTML block:
+    - `<!-- bm-suggestions\n- ... (6–8 lines)\n-->`
+
+**Frontend implementation**
+- Suggestions:
+  - `/lib/suggestions.js`: `parseSuggestions()` strips the HTML comment from rendered markdown and returns `{ cleanText, suggestions }`.
+  - `SuggestionChips` renders the “WHAT NOW?” row; clicking a chip **fills composer** without auto-send.
+- Inline edit:
+  - `MessageBubble` shows hover pencil → inline textarea editor.
+  - Save calls `MessagesAPI.edit()` and updates the message in-place.
+  - Preserve any existing suggestions block when saving edits.
+- Rename throughout:
+  - Selecting text in assistant bubble opens a floating selection toolbar.
+  - `RenameThroughoutPopover` opens with Find pre-filled; Apply calls `ConvAPI.replace()` and reloads messages.
+- Prompt Library drawer:
+  - `PromptLibraryDrawer` (Sheet): 5 tabs + search + click-to-use.
+  - Click switches mode (and story genre for fiction/memoir) and seeds the composer.
+- Mode history:
+  - `HistorySheet` lists conversations filtered by `conversation.mode`.
+  - Opened via ModeSwitcher “History” button.
+- Brief forms:
+  - `BriefDialog` for Ad/MV: structured fields + submit.
+  - Opened via ModeSwitcher “Brief” button (Ad/MV only).
+- Composer seeding:
+  - `Composer` supports a `seed` prop to pre-fill + focus input, used by: suggestion chips, prompt library picks, “Get a prompt”, brief summaries, empty-state picks.
+
+**Exit criteria**
+- Suggestions appear under relevant assistant messages and are contextual.
+- Prompt Library opens, filters, and seeds the composer.
+- Mode history opens and filters correctly.
+- Inline edit updates DB and shows edited status.
+- Rename throughout updates all occurrences across messages in a conversation.
+- Brief dialogs submit structured payloads and generate output.
+
+**Status**: ✅ Completed and verified (testing_agent_v3 iteration_6: backend 29/30 w/ minor serializer fix applied; frontend render verified; AI-dependent features verified via backend + manual screenshots).
+
+---
+
 ## 3) Next Actions
-- No pending tasks from the latest requests — **Ad Gen + Music Video + deep palette** are shipped and verified.
-- Optional future polish (only if requested):
-  1. Add a structured brief form UI for Ad Gen (brand/product/audience/format/tone fields) and Music Video (title/artist/genre/BPM/lyrics/mood) instead of freeform-only.
-  2. Add a lightweight in-app “Prompt Library” drawer that browses all prompt banks (Journal/Story/Ad/MV) rather than only random.
-  3. Add AI video generation provider integration (if a provider becomes available via emergent integrations).
+- **Parked (awaiting user input):** fal.ai integration for actual video generation.
+  - Add `FAL_KEY` to `/app/backend/.env`.
+  - Implement `POST /api/video/generate` that accepts `{ prompt, model, seconds, aspect_ratio }`.
+  - Frontend: add a small provider/model dropdown in Music Video mode + a “Generate clip” button.
+  - Store generated video URLs/metadata as attachments on assistant messages.
+- Optional enhancements (only if requested):
+  - Live “prompt stream” panel that suggests chips during typing (not only after responses).
+  - Conversation-level character sheet for Story mode (name list, pronouns, setting facts).
+  - Batch operations in history (bulk tag, bulk export).
 
 ---
 
@@ -221,6 +294,11 @@
 - UX: crisp, readable, high-contrast, low-clutter; Studio Switcher at top; clean Composer.
 - Theme: black-and-white base + **tight deep accents** (lime/red/teal) + shimmering gold CTAs; no rainbow pops.
 - Admin: admin can securely log in and update global settings via dashboard; settings persist in MongoDB and are readable by clients.
+- Creative flow:
+  - Contextual follow-up chips appear after creative outputs.
+  - Prompt Library and mode history help users stay in momentum.
+  - Inline edit + rename-throughout supports rapid iterative writing.
 - Quality:
   - testing_agent_v3 **iteration_4**: 100% backend + 100% frontend (studio switcher + admin)
-  - testing_agent_v3 **iteration_5**: 100% backend (24/24) + 100% frontend + 100% E2E (Ad Gen + Music Video + palette tightening)
+  - testing_agent_v3 **iteration_5**: 100% backend + 100% frontend + 100% E2E (Ad Gen + Music Video + palette tightening)
+  - testing_agent_v3 **iteration_6**: backend 29/30 (minor fix applied) + frontend render verified + manual screenshots for AI-dependent flows
