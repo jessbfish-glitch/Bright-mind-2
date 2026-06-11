@@ -1,0 +1,74 @@
+{
+  "summary": "Completed comprehensive testing of Studios IA refactor + Suggestions feature. Backend: 24/27 tests passed. Frontend: All Studios IA features working correctly. CRITICAL ISSUE: LLM not generating bm-suggestions block with 15-20 bullets as specified in SUGGESTIONS_INSTRUCTION.",
+  "backend_issues": {
+    "critical_bugs": [
+      {
+        "endpoint": "POST /api/conversations/{id}/journal, /story, /analyze",
+        "issue": "LLM responses do not contain the <!-- bm-suggestions ... --> block with 15-20 bullets. Backend test extracted 0 suggestions from all three endpoints.",
+        "impact": "Frontend falls back to generic suggestions instead of contextual 15-20 bullets. User requirement for 15-20 contextual suggestions after every AI response is not met.",
+        "fix_priority": "CRITICAL",
+        "root_cause": "SUGGESTIONS_INSTRUCTION in llm_service.py asks for 15-20 bullets, but the LLM is not generating them. This could be due to: (1) LLM not following instructions, (2) System prompt too long, (3) Model-specific issue, or (4) Instruction format not clear enough."
+      }
+    ],
+    "flaky_endpoints": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [
+      {
+        "flow": "Suggestion chips after Story/Journal/Analyze response",
+        "issue": "Only 7 fallback suggestions shown instead of 15-20 contextual suggestions from LLM",
+        "affected_selectors": ["[data-testid='suggestion-chips']", "[data-testid='suggestion-chip']"],
+        "fix_priority": "CRITICAL",
+        "note": "Frontend code is correct - it parses up to 20 suggestions and shows 8 by default with expand toggle. Issue is backend LLM not generating the suggestions block."
+      }
+    ],
+    "design_issues": []
+  },
+  "passed_tests": [
+    "Backend: Admin login (correct/incorrect credentials)",
+    "Backend: Admin JWT validation",
+    "Backend: Public settings endpoint",
+    "Backend: Admin settings CRUD with audit fields",
+    "Backend: User signup, login, /me",
+    "Backend: Create conversation, chat message, list conversations",
+    "Backend: GET /api/prompts/ad returns random ad prompt",
+    "Backend: POST /api/conversations/{id}/ad returns structured ad response with all required sections",
+    "Backend: GET /api/prompts/music_video returns random MV prompt",
+    "Backend: POST /api/conversations/{id}/music_video returns treatment response with all required sections",
+    "Backend: Admin can toggle ad and music_video features",
+    "Frontend: Login lands on Studios Home at '/' (test-id: studios-home)",
+    "Frontend: Hero text 'Pick your studio.' displays correctly",
+    "Frontend: 6 studio cards exist (chat, writing, ad, music_video, analysis, imagine)",
+    "Frontend: Studio cards show icon, label, tagline, description, prompt count badge, project count badge",
+    "Frontend: Clicking studio card navigates to /studio/<key>",
+    "Frontend: StudioPage renders with test-id studio-page-<key>",
+    "Frontend: Studio hero shows label, tagline (deep accent color), description, large saturated icon well",
+    "Frontend: Writing studio has 3 sub-tabs (journal, fiction, memoir) with test-ids",
+    "Frontend: Journal tab shows EXACTLY 15 prompt cards in 3-column grid",
+    "Frontend: Fiction tab shows EXACTLY 15 prompt cards",
+    "Frontend: Memoir tab shows EXACTLY 15 prompt cards",
+    "Frontend: Prompt cards have 6px left border in studio's accent color",
+    "Frontend: Search prompts input filters grid live and shows matches counter",
+    "Frontend: Clicking prompt card creates conversation, navigates to /c/<id>, pre-fills composer with full prompt text",
+    "Frontend: Composer pre-filled correctly with 'The smell of my grandmother's house...' prompt",
+    "Frontend: Story response generated successfully",
+    "Frontend: Suggestion chips component renders with 'WHAT NOW?' header and count badge",
+    "Frontend: Default shows <= 8 chips (found 7)",
+    "Frontend: Suggestions are contextual to the story (reference Mara, cottage, grandmother, etc.)"
+  ],
+  "test_report_links": [
+    "/app/backend_test.py",
+    "/tmp/backend_test_output.log"
+  ],
+  "success_percentage": {
+    "backend": "89% (24/27 tests passed)",
+    "frontend": "95% (all Studios IA features working, suggestions partially working with fallback)"
+  },
+  "updated_files": [
+    "/app/backend_test.py (added suggestions count tests)"
+  ],
+  "action_item_for_main_agent": "CRITICAL: Fix LLM suggestions generation. The SUGGESTIONS_INSTRUCTION in /app/backend/llm_service.py (lines 152-172) asks for 15-20 bullets in <!-- bm-suggestions ... --> block, but LLM is not generating them. Backend tests confirm 0 suggestions extracted from /journal, /story, /analyze responses. Possible fixes: (1) Simplify SUGGESTIONS_INSTRUCTION, (2) Move it to end of system prompt, (3) Add explicit example, (4) Test with different models, (5) Increase temperature/top_p for more creative output. Frontend code is correct and ready to display 15-20 suggestions once backend generates them.",
+  "should_call_test_agent_after_fix": "true",
+  "should_main_agent_test_itself": "false"
+}

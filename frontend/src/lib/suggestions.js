@@ -24,7 +24,7 @@ export function parseSuggestions(text) {
     .split('\n')
     .map((line) => line.replace(/^\s*[-*\u2022]\s*/, '').trim())
     .filter(Boolean)
-    .slice(0, 10);
+    .slice(0, 20);
   const cleanText = text.replace(SUGGESTIONS_RE, '').trimEnd();
   return { cleanText, suggestions };
 }

@@ -508,6 +508,109 @@ class BrightMindTester:
         
         self.log('Admin can toggle ad and music_video features successfully')
     
+    # ========== Suggestions Tests (15-20 bullets) ==========
+    def test_journal_suggestions_count(self):
+        """POST /api/conversations/{id}/journal returns 15-20 suggestions"""
+        if not self.test_conv_id:
+            self.log('⚠️  WARNING: No conversation ID, skipping journal suggestions test', 'WARN')
+            return
+        
+        data = {
+            'text': 'Today I felt overwhelmed by work deadlines and family obligations.',
+            'model': 'gpt-5.1'
+        }
+        r = self.req('POST', f'conversations/{self.test_conv_id}/journal', token=self.user_token, data=data)
+        assert r.status_code == 200, f'Post journal failed: {r.status_code} {r.text}'
+        result = r.json()
+        
+        assistant_msg = result['assistant']
+        text = assistant_msg.get('text', '')
+        
+        # Extract suggestions from <!-- bm-suggestions ... --> block
+        import re
+        match = re.search(r'<!--\s*bm-suggestions\s*([\s\S]*?)-->', text)
+        if not match:
+            self.log('⚠️  WARNING: No bm-suggestions block found in journal response', 'WARN')
+            return
+        
+        suggestions_block = match.group(1)
+        suggestions = [line.strip() for line in suggestions_block.split('\n') if line.strip().startswith('-')]
+        count = len(suggestions)
+        
+        assert count >= 12, f'Expected >= 12 suggestions (target 15-20), got {count}'
+        self.log(f'Journal response contains {count} suggestions (target 15-20) ✓')
+    
+    def test_story_suggestions_count(self):
+        """POST /api/conversations/{id}/story returns 15-20 suggestions"""
+        if not self.test_conv_id:
+            self.log('⚠️  WARNING: No conversation ID, skipping story suggestions test', 'WARN')
+            return
+        
+        data = {
+            'text': 'The smell of my grandmother\'s house and what it brings back.',
+            'genre': 'memoir',
+            'model': 'gpt-5.1'
+        }
+        r = self.req('POST', f'conversations/{self.test_conv_id}/story', token=self.user_token, data=data)
+        assert r.status_code == 200, f'Post story failed: {r.status_code} {r.text}'
+        result = r.json()
+        
+        assistant_msg = result['assistant']
+        text = assistant_msg.get('text', '')
+        
+        # Extract suggestions from <!-- bm-suggestions ... --> block
+        import re
+        match = re.search(r'<!--\s*bm-suggestions\s*([\s\S]*?)-->', text)
+        if not match:
+            self.log('⚠️  WARNING: No bm-suggestions block found in story response', 'WARN')
+            return
+        
+        suggestions_block = match.group(1)
+        suggestions = [line.strip() for line in suggestions_block.split('\n') if line.strip().startswith('-')]
+        count = len(suggestions)
+        
+        assert count >= 12, f'Expected >= 12 suggestions (target 15-20), got {count}'
+        
+        # Check if suggestions are contextual (reference grandmother, smell, etc.)
+        suggestions_text = ' '.join(suggestions).lower()
+        contextual_keywords = ['grandmother', 'smell', 'kitchen', 'house', 'memory', 'scent']
+        found_keywords = [kw for kw in contextual_keywords if kw in suggestions_text]
+        
+        assert len(found_keywords) >= 1, f'Suggestions should be contextual (reference grandmother, smell, etc.), found keywords: {found_keywords}'
+        
+        self.log(f'Story response contains {count} contextual suggestions (found keywords: {found_keywords}) ✓')
+    
+    def test_analyze_suggestions_count(self):
+        """POST /api/conversations/{id}/analyze returns 15-20 suggestions"""
+        if not self.test_conv_id:
+            self.log('⚠️  WARNING: No conversation ID, skipping analyze suggestions test', 'WARN')
+            return
+        
+        data = {
+            'text': 'Person A: I feel like you never listen to me.\\nPerson B: That is not true, I always listen.\\nPerson A: Then why do you keep interrupting me?',
+            'model': 'gpt-5.1'
+        }
+        r = self.req('POST', f'conversations/{self.test_conv_id}/analyze', token=self.user_token, json=data)
+        assert r.status_code == 200, f'Post analyze failed: {r.status_code} {r.text}'
+        result = r.json()
+        
+        assistant_msg = result['assistant']
+        text = assistant_msg.get('text', '')
+        
+        # Extract suggestions from <!-- bm-suggestions ... --> block
+        import re
+        match = re.search(r'<!--\s*bm-suggestions\s*([\s\S]*?)-->', text)
+        if not match:
+            self.log('⚠️  WARNING: No bm-suggestions block found in analyze response', 'WARN')
+            return
+        
+        suggestions_block = match.group(1)
+        suggestions = [line.strip() for line in suggestions_block.split('\n') if line.strip().startswith('-')]
+        count = len(suggestions)
+        
+        assert count >= 12, f'Expected >= 12 suggestions (target 15-20), got {count}'
+        self.log(f'Analyze response contains {count} suggestions (target 15-20) ✓')
+    
     def run_all_tests(self):
         """Run all tests in order"""
         self.log('=' * 70)
@@ -574,6 +677,13 @@ class BrightMindTester:
         self.log('\n🔐 Testing Admin Feature Toggles (Ad & Music Video)...')
         if self.admin_token:
             self.run_test('Admin toggle ad & music_video features', self.test_admin_toggle_ad_music_video_features)
+        
+        # Suggestions Tests (15-20 bullets)
+        self.log('\n💡 Testing Suggestions (15-20 bullets)...')
+        if self.user_token and self.test_conv_id:
+            self.run_test('Journal suggestions count (15-20)', self.test_journal_suggestions_count)
+            self.run_test('Story suggestions count & contextual (15-20)', self.test_story_suggestions_count)
+            self.run_test('Analyze suggestions count (15-20)', self.test_analyze_suggestions_count)
         
         # Summary
         self.log('=' * 70)

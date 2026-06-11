@@ -1,0 +1,286 @@
+/* Studios — the top-level information architecture.
+   6 studios. Some studios contain multiple sub-modes (Writing groups Journal/
+   Fiction/Memoir; Analysis groups Analyze/Vision/PDF). Each studio carries:
+   - accent color (tight palette: gold / lime / red / teal)
+   - 15+ curated prompts per sub-mode
+   - the conversation modes it owns (used to filter "Your projects" lists)
+*/
+import {
+  MessageSquare, Feather, Megaphone, Film, HeartHandshake, Sparkles,
+  BookOpen, Eye, FileText, Image as ImageIcon, ScrollText,
+} from 'lucide-react';
+
+const CHAT_PROMPTS = [
+  'Plan my next week — 5 tasks, rough time-blocks, what to defer.',
+  'Help me decide between two job offers. I’ll give you the trade-offs.',
+  'Explain a concept I’m about to name like I’m smart but new to it.',
+  'Brainstorm 20 names for a new project / pet / band / business.',
+  'Roast my morning routine constructively.',
+  'Translate this paragraph into plain English without losing nuance.',
+  'Coach me through a hard email I need to write.',
+  'Be my devil’s advocate on a decision I’m considering.',
+  'Give me three angles I haven’t thought of on a problem I’ll describe.',
+  'Help me prep for a meeting — questions, talking points, fallback.',
+  'What’s the steel-man case for a position I disagree with?',
+  'Recommend a 7-day reading list on a topic I’ll name.',
+  'Help me draft a polite “no” to something I shouldn’t take on.',
+  'Quick gut-check: is this idea solving a real problem or a fake one?',
+  'Rewrite my message so it sounds confident but not arrogant.',
+];
+
+const JOURNAL_PROMPTS = [
+  'Today I felt… (let me start, then ask me what to dig into next).',
+  'A thing I’m carrying that nobody knows about.',
+  'A small moment from today that I want to remember.',
+  'The hardest decision I made this week and what it cost me.',
+  'Something I keep avoiding and why.',
+  'A version of me from three years ago — what would they say to me now?',
+  'Today’s tiny wins (no matter how small).',
+  'A person I’m thinking about and what I owe them or don’t.',
+  'A pattern I’m noticing in how I react to a specific kind of stress.',
+  'A boundary I held this week, or one I should have held.',
+  'A sentence I overheard that’s sticking with me.',
+  'A body-scan check-in: what hurts, what’s open, what’s tight.',
+  'Three things I’m grateful for that aren’t the usual three.',
+  'The story I’m telling myself about this situation — is it true?',
+  'A photo or song I want to anchor today around.',
+];
+
+const FICTION_PROMPTS = [
+  'Two strangers stuck in an airport at 3am after every flight is grounded.',
+  'A retired locksmith hears a knock at a door that hasn’t opened in 40 years.',
+  'Open with a sentence that makes the reader uneasy without saying why.',
+  'A character realizes they’ve been the unreliable narrator the whole time.',
+  'Write a scene entirely in dialogue — no action lines.',
+  'A perfect day that goes slightly wrong, then very wrong, then weirdly right.',
+  'A protagonist who can taste lies. Set the first scene at dinner.',
+  'A small town that votes on the weather each Monday.',
+  'A second-person scene about coming home to a place that’s changed.',
+  'Two siblings clearing out their parent’s house, finding a third name on a deed.',
+  'A noir scene in a city you’ve never been to, in a season you don’t like.',
+  'Open on the protagonist already lying. Don’t let us know it’s a lie yet.',
+  'A 500-word ghost story set entirely inside an elevator.',
+  'A character who hates someone they shouldn’t — and why.',
+  'A scene that turns on a single object the reader doesn’t notice at first.',
+];
+
+const MEMOIR_PROMPTS = [
+  'The smell of my grandmother’s house and what it brings back.',
+  'A car I rode in often and a conversation I had inside it.',
+  'The job I had that taught me the most and the worst.',
+  'A meal I will never eat the same way again.',
+  'A song that was playing when something important happened.',
+  'The friendship that ended without a fight.',
+  'The first time I lied to my parents successfully — and what it cost.',
+  'A teacher who saw something in me before I did.',
+  'A place I’ve outgrown, written without nostalgia.',
+  'A moment I changed my mind about something I was sure of.',
+  'A picture of me as a kid — what I now know they didn’t.',
+  'The fight I keep relitigating in my head.',
+  'Three Christmases I remember in different homes.',
+  'A version of me my closest friend doesn’t know.',
+  'A small kindness from a stranger I’ve never forgotten.',
+];
+
+const AD_PROMPTS = [
+  '15-second TikTok script for an indie coffee brand whose roast level is “just dark enough to sound serious”.',
+  'Three headlines for a meal kit that promises “dinner before the toddler melts down”.',
+  'Print ad for a public library — emotional, not informational. Headline + subhead + one-line body.',
+  'A Black Friday email for a small business that doesn’t want to do Black Friday.',
+  'Instagram carousel (5 frames) introducing a sleep app to people who say they don’t need an app.',
+  'Radio spot (30s) for an EV charging network — make the future sound already boring (in a good way).',
+  'Out-of-home billboard for a city’s public transit, aimed at people who only drive.',
+  'LinkedIn ad for a B2B accounting tool, but make it feel like a love letter to numbers.',
+  'Pre-roll YouTube ad (6s, non-skippable) for a language-learning app. One joke, one CTA.',
+  'A teaser campaign for a product launch where we can’t say the product name yet.',
+  'Rebrand brief: a 90-year-old hardware store wants to feel like itself, just online.',
+  'Three captions for a hiking boot brand whose users are mostly first-time hikers.',
+  'TV spot script (30s) for a credit union, no actors, just typography and music.',
+  'Non-profit fundraiser email where guilt is forbidden.',
+  'Spotify audio ad (15s) for meal-prep delivery aimed at night-shift workers.',
+];
+
+const MV_PROMPTS = [
+  'Indie-folk ballad, 92 BPM, leaving a small town for good. Golden-hour, handheld.',
+  'Synth-pop track about insomnia — neon, rain on windows, 3 a.m. convenience stores.',
+  'Hip-hop banger, 140 BPM, set entirely inside a half-empty community pool at night.',
+  'Acoustic memoir-style song about a grandmother — old home video aesthetic, 4:3 frame.',
+  'Dance-floor track at 124 BPM, no dancers — just a city waking up to it.',
+  'Country crossover about a long drive — single car, single road, weather changing.',
+  'K-pop concept video: four members, four rooms, one mirror that connects them.',
+  'Ambient electronic track with no lyrics — one continuous unbroken take.',
+  'R&B love song, but the love interest is never on camera. Only their effect.',
+  'Punk track, 180 BPM, single locked-off wide shot the entire video. Things escalate.',
+  'Lo-fi study beat — a fox runs across a frozen lake. That’s the whole video.',
+  'Trap song about coming home different — split the screen between before and after.',
+  'Spanish-language bachata, sunset rooftop, two dancers, the city below moves on without them.',
+  'Children’s choir cover of a heavy metal song. Take that seriously.',
+  'Phonk track at 150 BPM — a black cat is the protagonist; everything from cat POV.',
+];
+
+const ANALYZE_PROMPTS = [
+  'Paste a recent argument with a partner / friend / parent and ask what each side is really afraid of.',
+  'A text exchange where someone went quiet — read between the lines.',
+  'A long email from a colleague — what’s the real ask under the words?',
+  'A passive-aggressive message — decode it and draft 2 grounded responses.',
+  'A breakup conversation — spot the patterns and what each person was protecting.',
+  'A work conflict with a manager — power dynamics, escalation tactics, the kindest path forward.',
+  'A confusing message from a family member — what unspoken history is loaded in this?',
+  'A group chat that got heated — who is regulating, who is dysregulating?',
+  'A first date debrief — was the chemistry real or projected?',
+  'A misunderstanding I keep replaying — give me 3 alternative interpretations.',
+  'My therapist said this thing — unpack what they might have meant.',
+  'A defensive reply I sent. What was I protecting?',
+  'A friend’s message I can’t tell if it’s funny or hurtful. Help me read it cleanly.',
+  'A boundary I tried to set that didn’t land — why?',
+  'A reconciliation that felt incomplete — what didn’t we actually say?',
+];
+
+const VISION_PROMPTS = [
+  'Describe everything you see, then tell me what surprises you about it.',
+  'What’s the emotional tone of this image and what visual cues create it?',
+  'Identify everything in this photo and label them on a list.',
+  'Read any text visible in this image (signs, labels, handwriting).',
+  'Estimate when and where this photo might have been taken and why.',
+  'What’s the focal point of this composition and why does it work — or not?',
+  'Critique this design / layout / outfit / room — honest, specific, kind.',
+  'Is this product photo “good”? Tell me what would make it sell better.',
+  'Translate any non-English text in this image into English.',
+  'Identify the plant / animal / object in the image and tell me how to care for it.',
+  'Give me 5 caption ideas for this photo, in different tones.',
+  'What’s the architectural style here and what era does it come from?',
+  'Describe this scene as if it were a film still — what’s the movie?',
+  'If a stranger took this photo, what were they trying to remember?',
+  'Suggest an illustration style that would make a great companion to this image.',
+];
+
+const PDF_PROMPTS = [
+  'Summarize this in 5 bullets I could read in 60 seconds.',
+  'Pull out every action item with deadlines.',
+  'Explain the most jargon-heavy paragraph in plain English.',
+  'List the assumptions this document makes — stated and unstated.',
+  'Make a glossary of key terms used here.',
+  'What questions would a skeptical reader ask after reading this?',
+  'Compare this document to a typical one in its category — what stands out?',
+  'Generate a one-page executive summary I can send to a busy stakeholder.',
+  'Extract every name, organization, and date in a clean table.',
+  'Pull out the strongest sentence and explain why it lands.',
+  'Make a study guide with 10 questions and answers.',
+  'Turn the core argument into a short Twitter / LinkedIn thread.',
+  'Tell me what’s MISSING from this document.',
+  'Translate the conclusion into a 4-year-old’s vocabulary.',
+  'Identify any logical fallacies or weak claims.',
+];
+
+const IMAGINE_PROMPTS = [
+  'A cozy reading nook with a soft cushion, warm lamp, and books, watercolor style.',
+  'A retro 1980s travel poster for a fictional moon colony.',
+  'A black cat sleeping on a stack of vintage books, oil painting feel, dramatic lighting.',
+  'A futuristic Tokyo street market at 2 a.m., neon reflected in puddles.',
+  'A botanical illustration of a plant that doesn’t exist, scientific accuracy.',
+  'Minimalist logo for a small bakery called “Morning Bird” — sans serif, single color.',
+  'A storybook illustration of a fox going home from work.',
+  'A maximalist Wes Anderson interior — pastel pinks, perfect symmetry.',
+  'A photoreal product shot of a hand-poured candle, soft natural light.',
+  'A studio portrait of an elderly woman laughing, 85mm lens, shallow depth of field.',
+  'A dreamy double-exposure of a forest and a face.',
+  'A graphic poster for a jazz quartet, mid-century print, bold geometric shapes.',
+  'A children’s book cover for a story about a brave squirrel.',
+  'A surreal floating island with a single lighthouse, soft pastel sky.',
+  'A line drawing of a hand reaching toward a paper crane, ink on cream paper.',
+];
+
+/* Studios definition.
+   accentVar: CSS var name (without --) used for hero / left borders / chips.
+   shimmer: when true, headline elements use the gold-shimmer gradient.
+*/
+export const STUDIOS = [
+  {
+    key: 'chat',
+    label: 'Chat',
+    tagline: 'Ask anything',
+    description: 'Quick answers, decisions, drafts — the everyday assistant.',
+    icon: MessageSquare,
+    accentVar: 'gold',
+    shimmer: true,
+    convModes: ['chat'],
+    subModes: [
+      { key: 'chat', label: 'Chat', mode: 'chat', genre: null, icon: MessageSquare, prompts: CHAT_PROMPTS },
+    ],
+  },
+  {
+    key: 'writing',
+    label: 'Writing Studio',
+    tagline: 'Journal · Fiction · Memoir',
+    description: 'Reflect, invent, remember — your voice on the page.',
+    icon: Feather,
+    accentVar: 'pop-lime',
+    shimmer: false,
+    convModes: ['journal', 'story'],
+    subModes: [
+      { key: 'journal', label: 'Journal',  mode: 'journal', genre: null,       icon: BookOpen, prompts: JOURNAL_PROMPTS },
+      { key: 'fiction', label: 'Fiction',  mode: 'story',   genre: 'fiction',  icon: Feather,  prompts: FICTION_PROMPTS },
+      { key: 'memoir',  label: 'Memoir',   mode: 'story',   genre: 'memoir',   icon: ScrollText, prompts: MEMOIR_PROMPTS },
+    ],
+  },
+  {
+    key: 'ad',
+    label: 'Ad Studio',
+    tagline: 'Headlines, scripts, campaigns',
+    description: 'Generate copy, scripts, and visual direction with a senior creative director.',
+    icon: Megaphone,
+    accentVar: 'pop-red',
+    shimmer: false,
+    convModes: ['ad'],
+    subModes: [
+      { key: 'ad', label: 'Ad Gen', mode: 'ad', genre: null, icon: Megaphone, prompts: AD_PROMPTS },
+    ],
+  },
+  {
+    key: 'music_video',
+    label: 'Music Video Studio',
+    tagline: 'Treatments & shot lists',
+    description: 'Build a director’s treatment and AI-ready video prompts for any song.',
+    icon: Film,
+    accentVar: 'pop-red',
+    shimmer: false,
+    convModes: ['music_video'],
+    subModes: [
+      { key: 'music_video', label: 'Music Video', mode: 'music_video', genre: null, icon: Film, prompts: MV_PROMPTS },
+    ],
+  },
+  {
+    key: 'analysis',
+    label: 'Analysis Studio',
+    tagline: 'Conversations, images, documents',
+    description: 'Decode messages, read images, summarize PDFs — see what you couldn’t before.',
+    icon: HeartHandshake,
+    accentVar: 'pop-teal',
+    shimmer: false,
+    convModes: ['analyze', 'vision', 'pdf'],
+    subModes: [
+      { key: 'analyze', label: 'Conversations', mode: 'analyze', genre: null, icon: HeartHandshake, prompts: ANALYZE_PROMPTS },
+      { key: 'vision',  label: 'Images',        mode: 'vision',  genre: null, icon: Eye,            prompts: VISION_PROMPTS },
+      { key: 'pdf',     label: 'Documents',     mode: 'pdf',     genre: null, icon: FileText,       prompts: PDF_PROMPTS },
+    ],
+  },
+  {
+    key: 'imagine',
+    label: 'Imagine Studio',
+    tagline: 'AI image generation',
+    description: 'Sketch ideas with OpenAI gpt-image-1 or Gemini Nano Banana.',
+    icon: Sparkles,
+    accentVar: 'gold-bright',
+    shimmer: true,
+    convModes: ['image'],
+    subModes: [
+      { key: 'image', label: 'Generate', mode: 'image', genre: null, icon: ImageIcon, prompts: IMAGINE_PROMPTS },
+    ],
+  },
+];
+
+export const STUDIO_BY_KEY = Object.fromEntries(STUDIOS.map((s) => [s.key, s]));
+
+export function studioForMode(mode) {
+  return STUDIOS.find((s) => s.convModes.includes(mode));
+}

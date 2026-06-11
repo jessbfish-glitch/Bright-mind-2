@@ -1,38 +1,34 @@
 [
   {
-    "content": "Backend: PATCH /api/messages/{id} for inline edit; POST /api/conversations/{id}/replace for rename-throughout; GET /api/prompts/library for full prompt banks",
+    "content": "Backend: bump SUGGESTIONS_INSTRUCTION to 15–20 suggestions; add static analyze/vision/pdf/chat/image prompt banks for the Library/Studio pages",
     "status": "completed"
   },
   {
-    "content": "Backend: append hidden bm-suggestions block instruction to Journal/Story/Ad/MV/Analyze system prompts",
+    "content": "Frontend: create /lib/studios.js with 6-studio config + sub-modes + curated prompt banks per studio/sub-tab",
     "status": "completed"
   },
   {
-    "content": "Frontend lib: add MessagesAPI.edit, ConvAPI.replace, PromptsAPI.library; util to parse bm-suggestions block",
+    "content": "Frontend: build StudiosHomePage (route /) with 6 high-contrast saturated cards",
     "status": "completed"
   },
   {
-    "content": "Frontend: SuggestionChips component that parses bm-suggestions block + per-mode fallback bank",
+    "content": "Frontend: build StudioPage (route /studio/:key) with hero, sub-tabs, 15+ prompt grid, projects-with-last-touched-dates",
     "status": "completed"
   },
   {
-    "content": "Frontend: MessageBubble inline edit (pencil) + text-selection 'Rename throughout' popover",
+    "content": "Frontend: update App.js routes; redirect '/' to /studios; New-chat button in Sidebar now navigates to /",
     "status": "completed"
   },
   {
-    "content": "Frontend: PromptLibraryDrawer (Sheet with searchable banks per mode) + ModeSwitcher 'Library' button",
+    "content": "Frontend: update SuggestionChips to show all 15+ with collapse-after-8 expand-to-all",
     "status": "completed"
   },
   {
-    "content": "Frontend: HistorySheet (per-mode conversation list) + ModeSwitcher 'History' button",
+    "content": "Frontend: high-contrast pass — bolder type, heavier borders, saturated card backgrounds",
     "status": "completed"
   },
   {
-    "content": "Frontend: BriefDialog (structured form for Ad and MV) + ModeSwitcher 'Brief' button",
-    "status": "completed"
-  },
-  {
-    "content": "Test all 6 features end-to-end via testing_agent_v3",
-    "status": "completed"
+    "content": "Test new IA + studio pages + suggestion volume via testing_agent_v3",
+    "status": "in_progress"
   }
 ]

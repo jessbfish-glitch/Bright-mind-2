@@ -77,6 +77,22 @@ export default function ChatPage() {
     setActiveId(convId || null);
   }, [convId]);
 
+  // Pick up a "seed" stored by StudioPage when starting a new project (mode + genre + prompt)
+  useEffect(() => {
+    if (!convId) return;
+    try {
+      const raw = sessionStorage.getItem(`bm-seed-${convId}`);
+      if (!raw) return;
+      const seed = JSON.parse(raw);
+      sessionStorage.removeItem(`bm-seed-${convId}`);
+      if (seed.mode) setMode(seed.mode);
+      if (seed.genre) setStoryGenre(seed.genre);
+      if (typeof seed.prompt === 'string' && seed.prompt) {
+        setComposerSeed({ text: seed.prompt, focus: true, key: Date.now() });
+      }
+    } catch { /* noop */ }
+  }, [convId]);
+
   // Load messages
   useEffect(() => {
     if (!activeId) {
