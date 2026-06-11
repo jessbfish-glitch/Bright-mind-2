@@ -143,6 +143,7 @@ def _serialize_msg(m: dict) -> dict:
         'model': m.get('model'),
         'mode': m.get('mode'),
         'created_at': m.get('created_at'),
+        'edited_at': m.get('edited_at'),
     }
 
 
@@ -729,6 +730,98 @@ async def get_prompt(kind: str, user=Depends(get_current_user)):
     if kind not in ('journal', 'fiction', 'memoir', 'ad', 'music_video'):
         raise HTTPException(400, 'Unknown prompt kind')
     return {'kind': kind, 'prompt': random_prompt(kind)}
+
+
+@api.get('/prompts/library/all')
+async def get_prompt_library(user=Depends(get_current_user)):
+    """Return the full curated prompt banks, grouped for the Prompt Library drawer."""
+    from llm_service import (
+        JOURNAL_PROMPTS, STORY_PROMPTS_FICTION, STORY_PROMPTS_MEMOIR,
+        AD_PROMPTS, MV_PROMPTS,
+    )
+    return {
+        'groups': [
+            {'key': 'journal',     'mode': 'journal',     'label': 'Journal',       'icon': 'BookOpen',       'prompts': JOURNAL_PROMPTS},
+            {'key': 'fiction',     'mode': 'story',       'label': 'Story · Fiction','icon': 'Feather',        'prompts': STORY_PROMPTS_FICTION},
+            {'key': 'memoir',      'mode': 'story',       'label': 'Story · Memoir', 'icon': 'Feather',        'prompts': STORY_PROMPTS_MEMOIR},
+            {'key': 'ad',          'mode': 'ad',          'label': 'Ad Generator',   'icon': 'Megaphone',      'prompts': AD_PROMPTS},
+            {'key': 'music_video', 'mode': 'music_video', 'label': 'Music Video',    'icon': 'Film',           'prompts': MV_PROMPTS},
+        ],
+    }
+
+
+# -------- Inline message edit + find-and-replace --------
+
+class MessageEditReq(BaseModel):
+    text: str
+
+class ReplaceReq(BaseModel):
+    find: str
+    replace: str
+    case_sensitive: bool = True
+
+
+@api.patch('/messages/{message_id}')
+async def edit_message(message_id: str, body: MessageEditReq, user=Depends(get_current_user)):
+    """Edit the text of one of the user's own messages (user or assistant role)."""
+    msg = await msgs_col.find_one({'id': message_id}, {'_id': 0})
+    if not msg:
+        raise HTTPException(404, 'Message not found')
+    # Verify the user owns the parent conversation
+    conv = await convs_col.find_one({'id': msg['conversation_id'], 'user_id': user['id']}, {'_id': 0})
+    if not conv:
+        raise HTTPException(404, 'Conversation not found')
+    new_text = (body.text or '').strip()
+    if not new_text:
+        raise HTTPException(400, 'Text cannot be empty')
+    await msgs_col.update_one(
+        {'id': message_id},
+        {'$set': {'text': new_text, 'edited_at': now_iso()}},
+    )
+    await convs_col.update_one({'id': msg['conversation_id']}, {'$set': {'updated_at': now_iso()}})
+    updated = await msgs_col.find_one({'id': message_id}, {'_id': 0})
+    return _serialize_msg(updated)
+
+
+@api.post('/conversations/{conv_id}/replace')
+async def replace_in_conversation(conv_id: str, body: ReplaceReq, user=Depends(get_current_user)):
+    """Find-and-replace across every message in a conversation. Returns affected count."""
+    await _user_owns_conv(user['id'], conv_id)
+    find = body.find or ''
+    if not find:
+        raise HTTPException(400, 'Nothing to find')
+    replace = body.replace or ''
+    if find == replace:
+        return {'updated': 0, 'find': find, 'replace': replace}
+
+    # Iterate locally for safety (small N per conversation).
+    cur = msgs_col.find({'conversation_id': conv_id}, {'_id': 0})
+    updated_count = 0
+    if body.case_sensitive:
+        async for m in cur:
+            text = m.get('text') or ''
+            if find in text:
+                new_text = text.replace(find, replace)
+                await msgs_col.update_one(
+                    {'id': m['id']},
+                    {'$set': {'text': new_text, 'edited_at': now_iso()}},
+                )
+                updated_count += 1
+    else:
+        import re
+        pattern = re.compile(re.escape(find), re.IGNORECASE)
+        async for m in cur:
+            text = m.get('text') or ''
+            if pattern.search(text):
+                new_text = pattern.sub(replace, text)
+                await msgs_col.update_one(
+                    {'id': m['id']},
+                    {'$set': {'text': new_text, 'edited_at': now_iso()}},
+                )
+                updated_count += 1
+    if updated_count:
+        await convs_col.update_one({'id': conv_id}, {'$set': {'updated_at': now_iso()}})
+    return {'updated': updated_count, 'find': find, 'replace': replace}
 
 
 # -------- Sharing (public read-only) --------

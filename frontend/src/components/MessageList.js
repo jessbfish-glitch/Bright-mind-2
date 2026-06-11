@@ -2,7 +2,10 @@ import { MessageBubble } from '@/components/MessageBubble';
 import { ThinkingBubble } from '@/components/ThinkingBubble';
 import { Skeleton } from '@/components/ui/skeleton';
 
-export default function MessageList({ messages, loading, sending, onIllustrate }) {
+export default function MessageList({
+  messages, loading, sending,
+  onIllustrate, onMessageUpdated, onRenameThroughout, onSuggestionPick,
+}) {
   if (loading) {
     return (
       <div className="max-w-3xl mx-auto w-full px-4 py-6 space-y-5">
@@ -18,7 +21,14 @@ export default function MessageList({ messages, loading, sending, onIllustrate }
   return (
     <div className="max-w-3xl mx-auto w-full px-3 sm:px-6 py-6 space-y-5">
       {messages.map((m) => (
-        <MessageBubble key={m.id} msg={m} onIllustrate={onIllustrate} />
+        <MessageBubble
+          key={m.id}
+          msg={m}
+          onIllustrate={onIllustrate}
+          onMessageUpdated={onMessageUpdated}
+          onRenameThroughout={onRenameThroughout}
+          onSuggestionPick={onSuggestionPick}
+        />
       ))}
       {sending && <ThinkingBubble />}
       <div className="h-2" />

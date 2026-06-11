@@ -1,6 +1,8 @@
 import { useRef } from 'react';
 import { MODES } from '@/lib/modes';
-import { ChevronLeft, ChevronRight, Shuffle } from 'lucide-react';
+import {
+  ChevronLeft, ChevronRight, Shuffle, History, Library, ClipboardList,
+} from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
@@ -17,6 +19,9 @@ export default function ModeSwitcher({
   imageProvider, onChangeImageProvider,
   onPromptShuffle,
   enabledFeatures,
+  onOpenLibrary,
+  onOpenHistory,
+  onOpenBrief,
 }) {
   const scrollRef = useRef(null);
 
@@ -98,6 +103,17 @@ export default function ModeSwitcher({
 
           {/* Contextual extras to the right */}
           <div className="ml-auto hidden sm:flex items-center gap-2 shrink-0 pl-4 border-l border-border">
+            {(mode === 'ad' || mode === 'music_video') && onOpenBrief && (
+              <Button
+                variant="outline" size="sm"
+                onClick={onOpenBrief}
+                className="rounded-xl gap-1.5 h-9 text-xs border-[hsl(var(--pop-red))]/45 hover:bg-[hsl(var(--pop-red))]/10 text-[hsl(var(--pop-red))]"
+                data-testid="mode-brief-button"
+                title="Open structured brief form"
+              >
+                <ClipboardList className="h-3 w-3" /> Brief
+              </Button>
+            )}
             {promptable && (
               <Button
                 variant="outline" size="sm"
@@ -108,16 +124,38 @@ export default function ModeSwitcher({
                 <Shuffle className="h-3 w-3" /> Get a prompt
               </Button>
             )}
+            {onOpenLibrary && (
+              <Button
+                variant="outline" size="sm"
+                onClick={onOpenLibrary}
+                className="rounded-xl gap-1.5 h-9 text-xs border-border hover:bg-secondary"
+                data-testid="mode-library-button"
+                title="Browse the full prompt library"
+              >
+                <Library className="h-3 w-3" /> Library
+              </Button>
+            )}
+            {onOpenHistory && (
+              <Button
+                variant="outline" size="sm"
+                onClick={onOpenHistory}
+                className="rounded-xl gap-1.5 h-9 text-xs border-border hover:bg-secondary"
+                data-testid="mode-history-button"
+                title={`See past ${(mode || 'chat')} conversations`}
+              >
+                <History className="h-3 w-3" /> History
+              </Button>
+            )}
             {mode === 'story' && (
               <div className="flex items-center gap-1 rounded-xl bg-secondary p-1" data-testid="story-genre-toggle">
                 <button
                   onClick={() => onChangeStoryGenre('fiction')}
-                  className={`px-2.5 py-1 text-xs rounded-lg ${storyGenre === 'fiction' ? 'bg-card shadow-sm text-[#B91C1C] dark:text-[#FCA5A5]' : 'text-muted-foreground'}`}
+                  className={`px-2.5 py-1 text-xs rounded-lg ${storyGenre === 'fiction' ? 'bg-card shadow-sm text-[hsl(var(--pop-red))]' : 'text-muted-foreground'}`}
                   data-testid="story-genre-fiction"
                 >Fiction</button>
                 <button
                   onClick={() => onChangeStoryGenre('memoir')}
-                  className={`px-2.5 py-1 text-xs rounded-lg ${storyGenre === 'memoir' ? 'bg-card shadow-sm text-[#B91C1C] dark:text-[#FCA5A5]' : 'text-muted-foreground'}`}
+                  className={`px-2.5 py-1 text-xs rounded-lg ${storyGenre === 'memoir' ? 'bg-card shadow-sm text-[hsl(var(--pop-red))]' : 'text-muted-foreground'}`}
                   data-testid="story-genre-memoir"
                 >Memoir</button>
               </div>

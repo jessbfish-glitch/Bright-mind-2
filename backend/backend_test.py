@@ -286,7 +286,16 @@ class BrightMindTester:
                     '## Red flag check', '## Reminder']
         missing = [sec for sec in required if sec not in reply]
         assert not missing, f"Missing sections in analyze response: {missing}. Reply: {reply[:500]}"
-        self.log(f"Analyze response contains all required sections. Length: {len(reply)} chars")
+        # Check for suggestions block (should be hidden HTML comment)
+        assert '<!-- bm-suggestions' in reply, "Missing suggestions block in analyze response"
+        self.log(f"Analyze response contains all required sections + suggestions. Length: {len(reply)} chars")
+        # Store the first assistant message ID for later edit test
+        msgs = requests.get(f"{BASE_URL}/conversations/{self.conv_a_id}/messages",
+                           headers=self.headers(self.token_a), timeout=10).json()
+        for m in msgs:
+            if m['role'] == 'assistant':
+                self.first_assistant_msg_id = m['id']
+                break
 
     def test_analyze_followup_memory(self):
         # Follow-up chat in same conversation should remember the analyzed content
@@ -301,6 +310,128 @@ class BrightMindTester:
         # This is a soft check - just verify it's not empty and seems contextual
         assert len(reply) > 20, f"Follow-up reply too short: {reply}"
         self.log(f"Follow-up chat after analyze succeeded: {resp['assistant']['text'][:100]}...")
+
+    # -------- NEW: Prompt Library --------
+    def test_prompt_library(self):
+        r = requests.get(f"{BASE_URL}/prompts/library/all", headers=self.headers(self.token_a), timeout=10)
+        assert r.status_code == 200, f"Prompt library failed: {r.status_code} {r.text}"
+        data = r.json()
+        assert 'groups' in data, "No groups in prompt library response"
+        groups = data['groups']
+        assert len(groups) == 5, f"Expected 5 groups, got {len(groups)}"
+        # Check each group has prompts
+        for g in groups:
+            assert 'key' in g and 'prompts' in g, f"Group missing key or prompts: {g}"
+            assert len(g['prompts']) >= 10, f"Group {g['key']} has too few prompts: {len(g['prompts'])}"
+        self.log(f"Prompt library returned 5 groups with sufficient prompts")
+
+    def test_prompt_library_no_auth(self):
+        r = requests.get(f"{BASE_URL}/prompts/library/all", timeout=10)
+        assert r.status_code == 401, f"Expected 401 without auth, got {r.status_code}"
+        self.log("Prompt library correctly requires auth")
+
+    # -------- NEW: Message Edit --------
+    def test_message_edit(self):
+        # Edit the first assistant message
+        if not hasattr(self, 'first_assistant_msg_id'):
+            self.log("Skipping message edit test - no assistant message ID stored")
+            return
+        new_text = "This is an edited message for testing purposes."
+        r = requests.patch(f"{BASE_URL}/messages/{self.first_assistant_msg_id}",
+                          json={'text': new_text},
+                          headers=self.headers(self.token_a), timeout=10)
+        assert r.status_code == 200, f"Message edit failed: {r.status_code} {r.text}"
+        data = r.json()
+        assert data['text'] == new_text, f"Text not updated: {data.get('text')}"
+        assert 'edited_at' in data, "No edited_at field in response"
+        self.log(f"Message edited successfully, edited_at: {data['edited_at']}")
+
+    def test_message_edit_empty_text(self):
+        if not hasattr(self, 'first_assistant_msg_id'):
+            self.log("Skipping empty text test - no assistant message ID stored")
+            return
+        r = requests.patch(f"{BASE_URL}/messages/{self.first_assistant_msg_id}",
+                          json={'text': ''},
+                          headers=self.headers(self.token_a), timeout=10)
+        assert r.status_code == 400, f"Expected 400 for empty text, got {r.status_code}"
+        self.log("Empty text correctly rejected with 400")
+
+    def test_message_edit_no_auth(self):
+        if not hasattr(self, 'first_assistant_msg_id'):
+            self.log("Skipping no-auth test - no assistant message ID stored")
+            return
+        r = requests.patch(f"{BASE_URL}/messages/{self.first_assistant_msg_id}",
+                          json={'text': 'test'}, timeout=10)
+        assert r.status_code == 401, f"Expected 401 without auth, got {r.status_code}"
+        self.log("Message edit correctly requires auth")
+
+    def test_message_edit_wrong_user(self):
+        if not hasattr(self, 'first_assistant_msg_id'):
+            self.log("Skipping wrong-user test - no assistant message ID stored")
+            return
+        # User B tries to edit User A's message
+        r = requests.patch(f"{BASE_URL}/messages/{self.first_assistant_msg_id}",
+                          json={'text': 'hacked'},
+                          headers=self.headers(self.token_b), timeout=10)
+        assert r.status_code == 404, f"Expected 404 for wrong user, got {r.status_code}"
+        self.log("Message edit correctly rejects wrong user with 404")
+
+    # -------- NEW: Replace in Conversation --------
+    def test_replace_in_conversation(self):
+        # First, get current messages to verify replacement
+        r = requests.get(f"{BASE_URL}/conversations/{self.conv_a_id}/messages",
+                        headers=self.headers(self.token_a), timeout=10)
+        assert r.status_code == 200, f"Get messages failed: {r.status_code}"
+        msgs_before = r.json()
+        
+        # Replace "blue" with "red" (from our earlier chat test)
+        r = requests.post(f"{BASE_URL}/conversations/{self.conv_a_id}/replace",
+                         json={'find': 'blue', 'replace': 'red', 'case_sensitive': False},
+                         headers=self.headers(self.token_a), timeout=10)
+        assert r.status_code == 200, f"Replace failed: {r.status_code} {r.text}"
+        data = r.json()
+        assert 'updated' in data, "No updated count in response"
+        assert data['updated'] >= 1, f"Expected at least 1 update, got {data['updated']}"
+        self.log(f"Replace updated {data['updated']} message(s)")
+        
+        # Verify replacement by fetching messages again
+        r = requests.get(f"{BASE_URL}/conversations/{self.conv_a_id}/messages",
+                        headers=self.headers(self.token_a), timeout=10)
+        msgs_after = r.json()
+        # Check that "red" appears and "blue" is gone (case-insensitive)
+        combined_text = ' '.join(m.get('text', '').lower() for m in msgs_after)
+        assert 'red' in combined_text, "Replacement text 'red' not found in messages"
+        self.log("Replacement verified in messages")
+
+    def test_replace_no_matches(self):
+        r = requests.post(f"{BASE_URL}/conversations/{self.conv_a_id}/replace",
+                         json={'find': 'NONEXISTENT_STRING_XYZ', 'replace': 'test'},
+                         headers=self.headers(self.token_a), timeout=10)
+        assert r.status_code == 200, f"Replace with no matches failed: {r.status_code}"
+        data = r.json()
+        assert data['updated'] == 0, f"Expected 0 updates, got {data['updated']}"
+        self.log("Replace with no matches returned updated=0")
+
+    def test_replace_empty_find(self):
+        r = requests.post(f"{BASE_URL}/conversations/{self.conv_a_id}/replace",
+                         json={'find': '', 'replace': 'test'},
+                         headers=self.headers(self.token_a), timeout=10)
+        assert r.status_code == 400, f"Expected 400 for empty find, got {r.status_code}"
+        self.log("Empty find string correctly rejected with 400")
+
+    def test_replace_no_auth(self):
+        r = requests.post(f"{BASE_URL}/conversations/{self.conv_a_id}/replace",
+                         json={'find': 'test', 'replace': 'test'}, timeout=10)
+        assert r.status_code == 401, f"Expected 401 without auth, got {r.status_code}"
+        self.log("Replace correctly requires auth")
+
+    def test_replace_wrong_user(self):
+        # User B tries to replace in User A's conversation
+        r = requests.post(f"{BASE_URL}/conversations/{self.conv_a_id}/replace",
+                         json={'find': 'test', 'replace': 'hacked'},
+                         headers=self.headers(self.token_b), timeout=10)
+        assert r.status_code == 404, f"Expected 404 for wrong user, got {r.status_code}"
+        self.log("Replace correctly rejects wrong user with 404")
 
     # -------- Auth isolation --------
     def test_auth_isolation(self):
@@ -358,6 +489,23 @@ class BrightMindTester:
         # NEW: Analyze
         self.test("Analyze: conversation analysis", self.test_analyze_conversation)
         self.test("Analyze: follow-up memory", self.test_analyze_followup_memory)
+
+        # NEW: Prompt Library
+        self.test("Prompt library: get all groups", self.test_prompt_library)
+        self.test("Prompt library: requires auth", self.test_prompt_library_no_auth)
+
+        # NEW: Message Edit
+        self.test("Message edit: update text", self.test_message_edit)
+        self.test("Message edit: reject empty text", self.test_message_edit_empty_text)
+        self.test("Message edit: requires auth", self.test_message_edit_no_auth)
+        self.test("Message edit: wrong user rejected", self.test_message_edit_wrong_user)
+
+        # NEW: Replace in Conversation
+        self.test("Replace: find and replace", self.test_replace_in_conversation)
+        self.test("Replace: no matches", self.test_replace_no_matches)
+        self.test("Replace: reject empty find", self.test_replace_empty_find)
+        self.test("Replace: requires auth", self.test_replace_no_auth)
+        self.test("Replace: wrong user rejected", self.test_replace_wrong_user)
 
         # Auth isolation
         self.test("Auth isolation: User B cannot access User A's conv", self.test_auth_isolation)

@@ -1,26 +1,38 @@
 [
   {
-    "content": "Backend: add `ad` and `music_video` modes in llm_service + /api/chat/ad and /api/chat/music_video endpoints + prompts endpoints",
+    "content": "Backend: PATCH /api/messages/{id} for inline edit; POST /api/conversations/{id}/replace for rename-throughout; GET /api/prompts/library for full prompt banks",
     "status": "completed"
   },
   {
-    "content": "Frontend: rewrite index.css palette — remove pop-pink/violet/cyan, introduce --deep-lime, --deep-red, --deep-teal",
+    "content": "Backend: append hidden bm-suggestions block instruction to Journal/Story/Ad/MV/Analyze system prompts",
     "status": "completed"
   },
   {
-    "content": "Frontend: add Ad Generator + Music Video modes to modes.js with new color classes; add icons",
+    "content": "Frontend lib: add MessagesAPI.edit, ConvAPI.replace, PromptsAPI.library; util to parse bm-suggestions block",
     "status": "completed"
   },
   {
-    "content": "Frontend: update TopBar mode badge colors, EmptyState suggestion cards (add Ad + Music Video starters), AdminPage accent override list",
+    "content": "Frontend: SuggestionChips component that parses bm-suggestions block + per-mode fallback bank",
     "status": "completed"
   },
   {
-    "content": "Frontend: wire ad + music_video modes into ChatPage.sendMessage so they hit the new endpoints",
+    "content": "Frontend: MessageBubble inline edit (pencil) + text-selection 'Rename throughout' popover",
     "status": "completed"
   },
   {
-    "content": "Test the two new modes end-to-end + verify color refresh looks correct",
+    "content": "Frontend: PromptLibraryDrawer (Sheet with searchable banks per mode) + ModeSwitcher 'Library' button",
     "status": "completed"
+  },
+  {
+    "content": "Frontend: HistorySheet (per-mode conversation list) + ModeSwitcher 'History' button",
+    "status": "completed"
+  },
+  {
+    "content": "Frontend: BriefDialog (structured form for Ad and MV) + ModeSwitcher 'Brief' button",
+    "status": "completed"
+  },
+  {
+    "content": "Test all 6 features end-to-end via testing_agent_v3",
+    "status": "in_progress"
   }
 ]

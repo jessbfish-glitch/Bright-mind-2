@@ -146,6 +146,34 @@ STORY_SYSTEM = (
 )
 
 
+# Suggestions block — appended to every creative system prompt so each assistant
+# response ends with a hidden bm-suggestions list. The frontend parses this out
+# and renders click-to-use follow-up chips.
+SUGGESTIONS_INSTRUCTION = (
+    "\n\n---\n\n"
+    "AT THE VERY END of every response, append a hidden HTML comment block exactly "
+    "in this format (verbatim, no surrounding text after it):\n\n"
+    "<!-- bm-suggestions\n"
+    "- short follow-up suggestion 1\n"
+    "- short follow-up suggestion 2\n"
+    "- short follow-up suggestion 3\n"
+    "- short follow-up suggestion 4\n"
+    "- short follow-up suggestion 5\n"
+    "- short follow-up suggestion 6\n"
+    "-->\n\n"
+    "Rules for the suggestions block:\n"
+    "- Provide between 6 and 8 bullets.\n"
+    "- Each suggestion is ONE LINE, action-oriented, written as something the user "
+    "would type next (e.g. 'Make the opening colder', 'Try this in second person', "
+    "'Show me a tighter 15-second version').\n"
+    "- Make them CONTEXTUAL to the specific response you just wrote — reference "
+    "names, themes, or sections you produced. Avoid generic catch-alls.\n"
+    "- Mix small-craft tweaks with bigger directional moves.\n"
+    "- Keep each under 80 characters. Do not number them. Do not nest. Do not add "
+    "any text after the closing `-->`."
+)
+
+
 JOURNAL_PROMPTS = [
     "What did you notice about yourself today?",
     "Describe a small moment from today that mattered more than it should have.",
@@ -342,7 +370,7 @@ async def analyze_conversation(session_id: str, history: List[Dict], content: st
     chat = LlmChat(
         api_key=API_KEY,
         session_id=session_id,
-        system_message=ANALYZE_SYSTEM,
+        system_message=ANALYZE_SYSTEM + SUGGESTIONS_INSTRUCTION,
     ).with_model(provider, model)
     for msg in history:
         if msg.get('role') in ('user', 'assistant') and msg.get('content'):
@@ -437,7 +465,7 @@ async def chat_journal(session_id: str, history: List[Dict], user_text: str,
     chat = LlmChat(
         api_key=API_KEY,
         session_id=session_id,
-        system_message=JOURNAL_SYSTEM,
+        system_message=JOURNAL_SYSTEM + SUGGESTIONS_INSTRUCTION,
     ).with_model(provider, model)
     for msg in history:
         if msg.get('role') in ('user', 'assistant') and msg.get('content'):
@@ -482,7 +510,7 @@ async def chat_story(session_id: str, history: List[Dict], user_text: str,
     chat = LlmChat(
         api_key=API_KEY,
         session_id=session_id,
-        system_message=sys_msg,
+        system_message=sys_msg + SUGGESTIONS_INSTRUCTION,
     ).with_model(provider, model)
     for msg in history:
         if msg.get('role') in ('user', 'assistant') and msg.get('content'):
@@ -583,7 +611,7 @@ async def chat_ad(session_id: str, history: List[Dict], user_text: str,
     chat = LlmChat(
         api_key=API_KEY,
         session_id=session_id,
-        system_message=AD_SYSTEM,
+        system_message=AD_SYSTEM + SUGGESTIONS_INSTRUCTION,
     ).with_model(provider, model)
     for msg in history:
         if msg.get('role') in ('user', 'assistant') and msg.get('content'):
@@ -697,7 +725,7 @@ async def chat_music_video(session_id: str, history: List[Dict], user_text: str,
     chat = LlmChat(
         api_key=API_KEY,
         session_id=session_id,
-        system_message=MV_SYSTEM,
+        system_message=MV_SYSTEM + SUGGESTIONS_INSTRUCTION,
     ).with_model(provider, model)
     for msg in history:
         if msg.get('role') in ('user', 'assistant') and msg.get('content'):

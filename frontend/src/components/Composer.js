@@ -23,7 +23,7 @@ const ANALYZE_ACCEPT = '.txt,.eml,.md,text/plain,message/rfc822';
 const BIG_MODES = ['analyze', 'journal', 'story', 'ad', 'music_video'];
 
 export default function Composer({
-  mode, sending, onSend, onOpenAudio, storyGenre,
+  mode, sending, onSend, onOpenAudio, storyGenre, seed,
 }) {
   const [text, setText] = useState('');
   const [file, setFile] = useState(null);
@@ -42,6 +42,24 @@ export default function Composer({
     const maxHeight = BIG_MODES.includes(mode) ? 360 : 200;
     ta.style.height = Math.min(ta.scrollHeight, maxHeight) + 'px';
   }, [text, mode]);
+
+  // External seed (suggestions, library, get-a-prompt) pre-fills + focuses the input
+  useEffect(() => {
+    if (!seed || seed.key === undefined) return;
+    if (typeof seed.text === 'string') {
+      setText(seed.text);
+    }
+    if (seed.focus && taRef.current) {
+      setTimeout(() => {
+        taRef.current?.focus();
+        const ta = taRef.current;
+        if (ta) {
+          ta.selectionStart = ta.selectionEnd = ta.value.length;
+          ta.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+        }
+      }, 50);
+    }
+  }, [seed?.key]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Reset attachments on mode change
   useEffect(() => { setFile(null); setPdfFile(null); }, [mode]);

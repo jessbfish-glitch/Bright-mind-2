@@ -14,6 +14,10 @@ import SettingsDrawer from '@/components/SettingsDrawer';
 import AnalyzeContextDialog from '@/components/AnalyzeContextDialog';
 import AudioRecorderDialog from '@/components/AudioRecorderDialog';
 import ShareDialog from '@/components/ShareDialog';
+import PromptLibraryDrawer from '@/components/PromptLibraryDrawer';
+import HistorySheet from '@/components/HistorySheet';
+import BriefDialog from '@/components/BriefDialog';
+import RenameThroughoutPopover from '@/components/RenameThroughoutPopover';
 import { useAppSettings } from '@/contexts/AppSettingsContext';
 import { Sheet, SheetContent } from '@/components/ui/sheet';
 
@@ -46,6 +50,11 @@ export default function ChatPage() {
   const [contextDialogOpen, setContextDialogOpen] = useState(false);
   const [audioDialogOpen, setAudioDialogOpen] = useState(false);
   const [shareDialogOpen, setShareDialogOpen] = useState(false);
+  const [libraryOpen, setLibraryOpen] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [briefOpen, setBriefOpen] = useState(false);
+  const [renameThroughout, setRenameThroughout] = useState({ open: false, find: '', anchor: null });
+  const [composerSeed, setComposerSeed] = useState({ text: null, focus: false, key: 0 });
   const [pendingAnalyze, setPendingAnalyze] = useState(null);
   const [analyzeContext, setAnalyzeContext] = useState(null);
   const listRef = useRef(null);
@@ -177,6 +186,77 @@ export default function ChatPage() {
     } catch (e) {
       const msg = e?.response?.data?.detail || e?.message || 'Could not generate image';
       toast.error(String(msg));
+    } finally {
+      setSending(false);
+    }
+  };
+
+  const seedComposer = useCallback((text) => {
+    setComposerSeed({ text, focus: true, key: Date.now() });
+  }, []);
+
+  const handleMessageUpdated = useCallback((updated) => {
+    setMessages((prev) => prev.map((m) => (m.id === updated.id ? { ...m, ...updated } : m)));
+  }, []);
+
+  const handleRenameThroughout = useCallback(({ find, anchor }) => {
+    if (!activeId) {
+      toast.info('Open or start a conversation first');
+      return;
+    }
+    setRenameThroughout({ open: true, find, anchor });
+  }, [activeId]);
+
+  const handleSuggestionPick = useCallback((text) => {
+    if (!text) return;
+    seedComposer(text);
+  }, [seedComposer]);
+
+  const sendBriefedMessage = async (briefMode, payload) => {
+    if (sending) {
+      toast.warning('Hold on \u2014 finishing the current generation first');
+      return;
+    }
+    setSending(true);
+    try {
+      let id = activeId;
+      if (!id) {
+        const { data } = await ConvAPI.create(briefMode === 'ad' ? 'Ad brief' : 'Music video brief');
+        skipNextFetchRef.current = true;
+        id = data.id;
+        setActiveId(id);
+        nav(`/c/${id}`);
+      }
+      const summary = briefMode === 'ad' ? buildAdBriefSummary(payload) : buildMvBriefSummary(payload);
+      // Optimistic user message
+      const optimistic = {
+        id: `tmp-${Date.now()}`,
+        role: 'user',
+        text: summary,
+        attachments: [],
+        mode: briefMode,
+        created_at: new Date().toISOString(),
+        optimistic: true,
+      };
+      setMessages((prev) => [...prev, optimistic]);
+      const res = briefMode === 'ad'
+        ? await ConvAPI.ad(id, { ...payload, model })
+        : await ConvAPI.musicVideo(id, { ...payload, model });
+      const { user: userMsg, assistant } = res.data;
+      setMessages((prev) => {
+        const ids = new Set(prev.filter((m) => !m.optimistic).map((m) => m.id));
+        const without = prev.filter((m) => !m.optimistic);
+        const next = [...without];
+        if (!ids.has(userMsg.id)) next.push(userMsg);
+        if (!ids.has(assistant.id)) next.push(assistant);
+        return next;
+      });
+      refreshConvs();
+    } catch (e) {
+      const msg = e?.response?.data?.detail || e?.message || 'Could not send brief';
+      toast.error(String(msg));
+      // Remove failed optimistic
+      setMessages((prev) => prev.filter((m) => !m.optimistic));
     } finally {
       setSending(false);
     }
@@ -387,18 +467,17 @@ export default function ChatPage() {
                 mode === 'music_video' ? 'music_video' :
                 'journal';
               const { data } = await PromptsAPI.random(kind);
-              const el = document.querySelector('[data-testid="composer-textarea"]');
-              if (el && data?.prompt) {
-                const nativeSetter = Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, 'value').set;
-                nativeSetter.call(el, data.prompt);
-                el.dispatchEvent(new Event('input', { bubbles: true }));
-                el.focus();
-                toast.success('Prompt loaded — edit and send when ready');
+              if (data?.prompt) {
+                seedComposer(data.prompt);
+                toast.success('Prompt loaded \u2014 edit and send when ready');
               }
             } catch {
               toast.error('Could not fetch a prompt');
             }
           }}
+          onOpenLibrary={() => setLibraryOpen(true)}
+          onOpenHistory={() => setHistoryOpen(true)}
+          onOpenBrief={(mode === 'ad' || mode === 'music_video') ? () => setBriefOpen(true) : undefined}
         />
 
         <div ref={listRef} className="flex-1 overflow-y-auto bm-scroll" data-testid="message-thread">
@@ -407,15 +486,20 @@ export default function ChatPage() {
               onPick={(suggestion) => {
                 if (suggestion.mode) setMode(suggestion.mode);
                 if (suggestion.genre) setStoryGenre(suggestion.genre);
-                setTimeout(() => {
-                  const el = document.querySelector('[data-testid="composer-textarea"]');
-                  if (el) { el.focus(); el.value = suggestion.text || ''; el.dispatchEvent(new Event('input', { bubbles: true })); }
-                }, 50);
+                seedComposer(suggestion.text || '');
               }}
               userName={user?.name}
             />
           ) : (
-            <MessageList messages={messages} loading={loadingMsgs} sending={sending} onIllustrate={handleIllustrate} />
+            <MessageList
+              messages={messages}
+              loading={loadingMsgs}
+              sending={sending}
+              onIllustrate={handleIllustrate}
+              onMessageUpdated={handleMessageUpdated}
+              onRenameThroughout={handleRenameThroughout}
+              onSuggestionPick={handleSuggestionPick}
+            />
           )}
         </div>
 
@@ -425,6 +509,7 @@ export default function ChatPage() {
           onSend={sendMessage}
           onOpenAudio={() => setAudioDialogOpen(true)}
           storyGenre={storyGenre}
+          seed={composerSeed}
         />
       </main>
 
@@ -472,8 +557,83 @@ export default function ChatPage() {
           setConversations((prev) => prev.map((c) => (c.id === updated.id ? updated : c)));
         }}
       />
+
+      <PromptLibraryDrawer
+        open={libraryOpen}
+        onOpenChange={setLibraryOpen}
+        onUsePrompt={(p) => {
+          if (p.mode) setMode(p.mode);
+          if (p.genre) setStoryGenre(p.genre);
+          seedComposer(p.prompt);
+          toast.success('Prompt loaded \u2014 edit and send when ready');
+        }}
+      />
+
+      <HistorySheet
+        open={historyOpen}
+        onOpenChange={setHistoryOpen}
+        mode={mode}
+        conversations={conversations}
+        onSelect={(c) => nav(`/c/${c.id}`)}
+      />
+
+      <BriefDialog
+        open={briefOpen}
+        onOpenChange={setBriefOpen}
+        mode={mode}
+        sending={sending}
+        onSubmit={async ({ mode: m, payload }) => {
+          setBriefOpen(false);
+          // Build a readable summary into the composer (so user sees what was sent)
+          const summary = m === 'ad'
+            ? buildAdBriefSummary(payload)
+            : buildMvBriefSummary(payload);
+          seedComposer(summary);
+          // Send via the right API with the structured fields attached
+          await sendBriefedMessage(m, payload);
+        }}
+      />
+
+      <RenameThroughoutPopover
+        open={renameThroughout.open}
+        anchor={renameThroughout.anchor}
+        find={renameThroughout.find}
+        conversationId={activeId}
+        onClose={() => setRenameThroughout({ open: false, find: '', anchor: null })}
+        onApplied={async () => {
+          if (activeId) {
+            try {
+              const { data } = await ConvAPI.messages(activeId);
+              setMessages(data);
+            } catch { /* noop */ }
+          }
+        }}
+      />
     </div>
   );
+}
+
+function buildAdBriefSummary(p) {
+  const lines = ['Creative brief'];
+  if (p.brand)       lines.push(`- Brand: ${p.brand}`);
+  if (p.product)     lines.push(`- Product/offer: ${p.product}`);
+  if (p.audience)    lines.push(`- Audience: ${p.audience}`);
+  if (p.format_hint) lines.push(`- Format: ${p.format_hint}`);
+  if (p.tone)        lines.push(`- Tone: ${p.tone}`);
+  if (p.text && p.text.trim() && p.text !== 'Write me an ad based on the brief above.') lines.push(`\n${p.text}`);
+  return lines.join('\n');
+}
+
+function buildMvBriefSummary(p) {
+  const lines = ['Music video brief'];
+  if (p.song_title) lines.push(`- Song: "${p.song_title}"`);
+  if (p.artist)     lines.push(`- Artist: ${p.artist}`);
+  if (p.genre)      lines.push(`- Genre: ${p.genre}`);
+  if (p.bpm)        lines.push(`- BPM: ${p.bpm}`);
+  if (p.mood)       lines.push(`- Mood: ${p.mood}`);
+  if (p.lyrics)     lines.push(`\nLyrics:\n${p.lyrics}`);
+  if (p.text && p.text.trim() && p.text !== 'Design the music video based on the brief above.') lines.push(`\n${p.text}`);
+  return lines.join('\n');
 }
 
 function _buildContextHeader(ctx) {

@@ -100,10 +100,17 @@ export const ConvAPI = {
   exportAnalysisUrl: (id) => `${API_BASE}/conversations/${id}/analysis.md`,
   share: (id) => api.post(`/conversations/${id}/share`),
   unshare: (id) => api.delete(`/conversations/${id}/share`),
+  replace: (id, find, replace, case_sensitive = true) =>
+    api.post(`/conversations/${id}/replace`, { find, replace, case_sensitive }),
+};
+
+export const MessagesAPI = {
+  edit: (messageId, text) => api.patch(`/messages/${messageId}`, { text }),
 };
 
 export const PromptsAPI = {
   random: (kind) => api.get(`/prompts/${kind}`),
+  library: () => api.get('/prompts/library/all'),
 };
 
 export const SharedAPI = {
