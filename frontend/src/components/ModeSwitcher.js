@@ -1,7 +1,7 @@
 import { useRef } from 'react';
 import { MODES } from '@/lib/modes';
 import {
-  ChevronLeft, ChevronRight, Shuffle, History, Library, ClipboardList,
+  ChevronLeft, ChevronRight, Shuffle, History, Library, ClipboardList, Users,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
@@ -22,6 +22,8 @@ export default function ModeSwitcher({
   onOpenLibrary,
   onOpenHistory,
   onOpenBrief,
+  onOpenCast,
+  castCount = 0,
 }) {
   const scrollRef = useRef(null);
 
@@ -112,6 +114,22 @@ export default function ModeSwitcher({
                 title="Open structured brief form"
               >
                 <ClipboardList className="h-3 w-3" /> Brief
+              </Button>
+            )}
+            {mode === 'story' && onOpenCast && (
+              <Button
+                variant="outline" size="sm"
+                onClick={onOpenCast}
+                className="rounded-xl gap-1.5 h-9 text-xs border-[hsl(var(--pop-red))]/45 hover:bg-[hsl(var(--pop-red))]/10 text-[hsl(var(--pop-red))]"
+                data-testid="mode-cast-button"
+                title="Manage characters and relationships"
+              >
+                <Users className="h-3 w-3" /> Cast
+                {castCount > 0 && (
+                  <span className="ml-0.5 inline-flex items-center justify-center rounded-full bg-[hsl(var(--pop-red))] text-white text-[10px] font-bold h-4 min-w-[1rem] px-1">
+                    {castCount}
+                  </span>
+                )}
               </Button>
             )}
             {promptable && (

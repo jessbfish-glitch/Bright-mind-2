@@ -75,6 +75,8 @@ convs_col = db.conversations
 msgs_col = db.messages
 templates_col = db.analyze_templates
 settings_col = db.app_settings
+characters_col = db.characters
+relationships_col = db.relationships
 
 # -------- App --------
 app = FastAPI(title='BrightMind AI')
@@ -166,11 +168,13 @@ class AuthResp(BaseModel):
 
 class ConversationCreate(BaseModel):
     title: Optional[str] = 'New chat'
+    mode: Optional[str] = None
 
 
 class ConversationUpdate(BaseModel):
     title: Optional[str] = None
     tags: Optional[List[str]] = None
+    mode: Optional[str] = None
 
 
 class ChatReq(BaseModel):
@@ -262,6 +266,7 @@ async def create_conversation(body: ConversationCreate, user=Depends(get_current
         'id': make_id(),
         'user_id': user['id'],
         'title': body.title or 'New chat',
+        'mode': (body.mode or 'chat'),
         'created_at': now_iso(),
         'updated_at': now_iso(),
     }
@@ -614,9 +619,11 @@ async def post_story(
         attachments=attachments, mode='story', model=model,
     )
     try:
+        cast_block = await _build_cast_block(conv_id)
         reply = await chat_story(
             conv_id, history, text,
             genre=genre, image_b64=image_b64, model_key=model,
+            cast_block=cast_block,
         )
     except Exception as e:
         logger.exception('chat_story failed')
@@ -822,6 +829,194 @@ async def replace_in_conversation(conv_id: str, body: ReplaceReq, user=Depends(g
     if updated_count:
         await convs_col.update_one({'id': conv_id}, {'$set': {'updated_at': now_iso()}})
     return {'updated': updated_count, 'find': find, 'replace': replace}
+
+
+# -------- Cast: Characters & Relationships (Writing Studio) --------
+
+class CharacterReq(BaseModel):
+    name: str = Field(..., min_length=1, max_length=120)
+    role: Optional[str] = ''
+    aliases: Optional[str] = ''
+    physical: Optional[str] = ''
+    personality: Optional[str] = ''
+    voice: Optional[str] = ''
+    backstory: Optional[str] = ''
+    goals: Optional[str] = ''
+    fears: Optional[str] = ''
+    quirks: Optional[str] = ''
+    notes: Optional[str] = ''
+
+
+class RelationshipReq(BaseModel):
+    character_a_id: str
+    character_b_id: str
+    nature: Optional[str] = ''
+    dynamic: Optional[str] = ''
+    why: Optional[str] = ''
+
+
+def _ser_char(c: dict) -> dict:
+    return {
+        'id': c['id'], 'conversation_id': c['conversation_id'],
+        'name': c.get('name', ''), 'role': c.get('role', ''), 'aliases': c.get('aliases', ''),
+        'physical': c.get('physical', ''), 'personality': c.get('personality', ''),
+        'voice': c.get('voice', ''), 'backstory': c.get('backstory', ''),
+        'goals': c.get('goals', ''), 'fears': c.get('fears', ''),
+        'quirks': c.get('quirks', ''), 'notes': c.get('notes', ''),
+        'created_at': c.get('created_at'), 'updated_at': c.get('updated_at'),
+    }
+
+
+def _ser_rel(r: dict) -> dict:
+    return {
+        'id': r['id'], 'conversation_id': r['conversation_id'],
+        'character_a_id': r['character_a_id'], 'character_b_id': r['character_b_id'],
+        'nature': r.get('nature', ''), 'dynamic': r.get('dynamic', ''), 'why': r.get('why', ''),
+        'created_at': r.get('created_at'), 'updated_at': r.get('updated_at'),
+    }
+
+
+@api.get('/conversations/{conv_id}/characters')
+async def list_characters(conv_id: str, user=Depends(get_current_user)):
+    await _user_owns_conv(user['id'], conv_id)
+    cur = characters_col.find({'conversation_id': conv_id}, {'_id': 0}).sort('created_at', 1)
+    return [_ser_char(c) async for c in cur]
+
+
+@api.post('/conversations/{conv_id}/characters')
+async def create_character(conv_id: str, body: CharacterReq, user=Depends(get_current_user)):
+    await _user_owns_conv(user['id'], conv_id)
+    now = now_iso()
+    doc = {
+        'id': str(uuid.uuid4()), 'conversation_id': conv_id, 'user_id': user['id'],
+        **body.model_dump(), 'created_at': now, 'updated_at': now,
+    }
+    await characters_col.insert_one(dict(doc))
+    return _ser_char(doc)
+
+
+@api.patch('/characters/{character_id}')
+async def update_character(character_id: str, body: CharacterReq, user=Depends(get_current_user)):
+    existing = await characters_col.find_one({'id': character_id}, {'_id': 0})
+    if not existing:
+        raise HTTPException(404, 'Character not found')
+    await _user_owns_conv(user['id'], existing['conversation_id'])
+    update = {**body.model_dump(), 'updated_at': now_iso()}
+    await characters_col.update_one({'id': character_id}, {'$set': update})
+    return _ser_char({**existing, **update})
+
+
+@api.delete('/characters/{character_id}')
+async def delete_character(character_id: str, user=Depends(get_current_user)):
+    existing = await characters_col.find_one({'id': character_id}, {'_id': 0})
+    if not existing:
+        return {'ok': True}
+    await _user_owns_conv(user['id'], existing['conversation_id'])
+    await characters_col.delete_one({'id': character_id})
+    await relationships_col.delete_many({
+        'conversation_id': existing['conversation_id'],
+        '$or': [{'character_a_id': character_id}, {'character_b_id': character_id}],
+    })
+    return {'ok': True}
+
+
+@api.get('/conversations/{conv_id}/relationships')
+async def list_relationships(conv_id: str, user=Depends(get_current_user)):
+    await _user_owns_conv(user['id'], conv_id)
+    cur = relationships_col.find({'conversation_id': conv_id}, {'_id': 0}).sort('created_at', 1)
+    return [_ser_rel(r) async for r in cur]
+
+
+@api.post('/conversations/{conv_id}/relationships')
+async def create_relationship(conv_id: str, body: RelationshipReq, user=Depends(get_current_user)):
+    await _user_owns_conv(user['id'], conv_id)
+    if body.character_a_id == body.character_b_id:
+        raise HTTPException(400, 'A relationship needs two different characters')
+    count = await characters_col.count_documents({
+        'conversation_id': conv_id,
+        'id': {'$in': [body.character_a_id, body.character_b_id]},
+    })
+    if count != 2:
+        raise HTTPException(400, 'Both characters must exist in this conversation')
+    now = now_iso()
+    doc = {
+        'id': str(uuid.uuid4()), 'conversation_id': conv_id, 'user_id': user['id'],
+        **body.model_dump(), 'created_at': now, 'updated_at': now,
+    }
+    await relationships_col.insert_one(dict(doc))
+    return _ser_rel(doc)
+
+
+@api.patch('/relationships/{rel_id}')
+async def update_relationship(rel_id: str, body: RelationshipReq, user=Depends(get_current_user)):
+    existing = await relationships_col.find_one({'id': rel_id}, {'_id': 0})
+    if not existing:
+        raise HTTPException(404, 'Relationship not found')
+    await _user_owns_conv(user['id'], existing['conversation_id'])
+    update = {**body.model_dump(), 'updated_at': now_iso()}
+    await relationships_col.update_one({'id': rel_id}, {'$set': update})
+    return _ser_rel({**existing, **update})
+
+
+@api.delete('/relationships/{rel_id}')
+async def delete_relationship(rel_id: str, user=Depends(get_current_user)):
+    existing = await relationships_col.find_one({'id': rel_id}, {'_id': 0})
+    if not existing:
+        return {'ok': True}
+    await _user_owns_conv(user['id'], existing['conversation_id'])
+    await relationships_col.delete_one({'id': rel_id})
+    return {'ok': True}
+
+
+async def _build_cast_block(conv_id: str) -> str:
+    """Build a structured CAST & RELATIONSHIPS context block injected into chat_story."""
+    chars = [c async for c in characters_col.find(
+        {'conversation_id': conv_id}, {'_id': 0}
+    ).sort('created_at', 1)]
+    if not chars:
+        return ''
+    rels = [r async for r in relationships_col.find(
+        {'conversation_id': conv_id}, {'_id': 0}
+    ).sort('created_at', 1)]
+    by_id = {c['id']: c for c in chars}
+
+    def line(label, value):
+        v = (value or '').strip()
+        return f'  - {label}: {v}' if v else ''
+
+    out = ['\n\n---\n\n## CAST & RELATIONSHIPS (user-defined \u2014 honor faithfully)\n', '### Characters']
+    for c in chars:
+        out.append(f"- **{c.get('name', '?')}**" + (f" ({c.get('role')})" if c.get('role') else ''))
+        for label, key in [
+            ('Aliases', 'aliases'), ('Physical', 'physical'), ('Personality', 'personality'),
+            ('Voice', 'voice'), ('Backstory', 'backstory'), ('Goals', 'goals'),
+            ('Fears', 'fears'), ('Quirks', 'quirks'), ('Notes', 'notes'),
+        ]:
+            ln = line(label, c.get(key))
+            if ln:
+                out.append(ln)
+    if rels:
+        out.append('\n### Relationships')
+        for r in rels:
+            a = by_id.get(r['character_a_id'], {}).get('name', '?')
+            b = by_id.get(r['character_b_id'], {}).get('name', '?')
+            out.append(f"- **{a} \u2194 {b}**" + (f" ({r.get('nature')})" if r.get('nature') else ''))
+            for label, key in [('Dynamic', 'dynamic'), ('Why', 'why')]:
+                ln = line(label, r.get(key))
+                if ln:
+                    out.append(ln)
+    out.append(
+        '\n### Continuity rules\n'
+        '- Write each character\u2019s dialogue and action consistent with their voice, '
+        'personality, fears, and goals above. Use established relationships in scenes.\n'
+        '- If the USER\u2019S draft shows a character acting against their established '
+        'traits, gently flag it INSIDE a short callout block at the end of your response:\n\n'
+        '  > **Continuity note:** That feels out of character for **<Name>** \u2014 '
+        'they usually <trait>. Want to keep it, soften it, or rewrite?\n\n'
+        '- Only include this callout when you actually spot a meaningful deviation; '
+        'never invent one. Place it BEFORE the bm-suggestions block.'
+    )
+    return '\n'.join(filter(None, out))
 
 
 # -------- Sharing (public read-only) --------

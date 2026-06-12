@@ -1,38 +1,30 @@
 [
   {
-    "content": "Backend: bump SUGGESTIONS_INSTRUCTION to 15–20 suggestions; add static analyze/vision/pdf/chat/image prompt banks for the Library/Studio pages",
+    "content": "Backend: MongoDB characters + relationships collections; CRUD endpoints scoped to a conversation; UUID ids; per-user ownership check via parent conv",
     "status": "completed"
   },
   {
-    "content": "Frontend: create /lib/studios.js with 6-studio config + sub-modes + curated prompt banks per studio/sub-tab",
+    "content": "Backend: chat_story injects CAST + RELATIONSHIPS block; STORY_SYSTEM gets continuity-watching instruction (gentle out-of-character flagging)",
     "status": "completed"
   },
   {
-    "content": "Frontend: build StudiosHomePage (route /) with 6 high-contrast saturated cards",
+    "content": "Frontend: CastAPI + RelationsAPI in lib/api.js; CharacterSheetDrawer component with Characters and Relationships tabs (add/edit/delete)",
     "status": "completed"
   },
   {
-    "content": "Frontend: build StudioPage (route /studio/:key) with hero, sub-tabs, 15+ prompt grid, projects-with-last-touched-dates",
+    "content": "Frontend: 'Cast' button in ModeSwitcher when mode is story (fiction or memoir); wire to open the drawer",
     "status": "completed"
   },
   {
-    "content": "Frontend: update App.js routes; redirect '/' to /studios; New-chat button in Sidebar now navigates to /",
+    "content": "Frontend: ChatPage mounts CharacterSheetDrawer, refreshes drawer when conv changes, surfaces character count badge",
     "status": "completed"
   },
   {
-    "content": "Frontend: update SuggestionChips to show all 15+ with collapse-after-8 expand-to-all",
+    "content": "Test end-to-end: create characters + relationships, generate a story scene, verify the AI uses them and flags out-of-character moments",
     "status": "completed"
   },
   {
-    "content": "Frontend: high-contrast pass — bolder type, heavier borders, saturated card backgrounds",
-    "status": "completed"
-  },
-  {
-    "content": "Test new IA + studio pages + suggestion volume via testing_agent_v3",
-    "status": "completed"
-  },
-  {
-    "content": "Harden suggestion volume: strengthen LLM instruction with full 16-line example, lenient parser, frontend fallback-bank padding to guarantee ≥15",
+    "content": "Backend: conversation.mode persisted on creation (so Writing Studio's Your-Projects list includes story convs)",
     "status": "completed"
   }
 ]

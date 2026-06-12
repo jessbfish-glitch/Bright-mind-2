@@ -51,6 +51,21 @@ export default function StudioPage() {
     ConvAPI.list().then(({ data }) => setConvs(data || [])).catch(() => {});
   }, []);
 
+  // Hooks MUST run unconditionally (no early returns before them).
+  const activeSub = studio ? (studio.subModes.find((s) => s.key === tab) || studio.subModes[0]) : null;
+  const filteredPrompts = useMemo(() => {
+    const list = activeSub?.prompts || [];
+    if (!query.trim()) return list;
+    const q = query.toLowerCase();
+    return list.filter((p) => p.toLowerCase().includes(q));
+  }, [activeSub, query]);
+
+  const projects = useMemo(() => {
+    if (!studio) return [];
+    const owned = convs.filter((c) => studio.convModes.includes(c.mode || 'chat'));
+    return [...owned].sort((a, b) => (b.updated_at || '').localeCompare(a.updated_at || ''));
+  }, [convs, studio]);
+
   if (!studio) {
     return (
       <div className="min-h-screen flex items-center justify-center text-foreground">
@@ -62,28 +77,12 @@ export default function StudioPage() {
     );
   }
 
-  const activeSub = studio.subModes.find((s) => s.key === tab) || studio.subModes[0];
-  const filteredPrompts = useMemo(() => {
-    const list = activeSub?.prompts || [];
-    if (!query.trim()) return list;
-    const q = query.toLowerCase();
-    return list.filter((p) => p.toLowerCase().includes(q));
-  }, [activeSub, query]);
-
-  // Projects = conversations whose mode belongs to THIS studio, sorted by updated_at desc.
-  // For the Writing studio, also filter by sub-mode genre when applicable.
-  const projects = useMemo(() => {
-    const owned = convs.filter((c) => studio.convModes.includes(c.mode || 'chat'));
-    // sort by updated_at desc
-    return [...owned].sort((a, b) => (b.updated_at || '').localeCompare(a.updated_at || ''));
-  }, [convs, studio]);
-
   const startWithPrompt = async (sub, promptText) => {
     if (creating) return;
     setCreating(true);
     try {
       const titleSeed = (promptText || sub.label || studio.label).split('\n')[0].slice(0, 60);
-      const { data: conv } = await ConvAPI.create(titleSeed);
+      const { data: conv } = await ConvAPI.create(titleSeed, sub.mode);
       // Stash the starting mode + genre + prompt for the chat page to pick up
       sessionStorage.setItem(`bm-seed-${conv.id}`, JSON.stringify({
         mode: sub.mode,

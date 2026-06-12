@@ -17,7 +17,7 @@
 - **ADHD-friendly UX:** high contrast, clear hierarchy, large touch targets, focus mode, minimal clutter.
 
 ### IA / Navigation (latest)
-- **Studios-first UX (Iteration 7):** the app is now organized into **6 top-level Studios** (each with its own prompt page + project history), with chats remaining at `/c/:convId`.
+- **Studios-first UX (Iteration 7):** the app is organized into **6 top-level Studios** (each with its own prompt page + project history), with project chats remaining at `/c/:convId`.
   - **Chat Studio**
   - **Writing Studio** (sub-modes: Journal, Fiction, Memoir)
   - **Ad Studio**
@@ -46,6 +46,13 @@
   - **Rename throughout** the whole conversation by selecting text and applying a replace action
   - **Structured brief forms** for Ad and Music Video
 - **Suggestion volume requirement (latest):** show **≥15** “what next” suggestions after every relevant AI response.
+
+### Novel-writing continuity / world memory (latest)
+- Provide a **Character Sheet system** per Story project (cast + relationships) and integrate it into Story generation:
+  - Users can describe each character (physical traits, parents/backstory, personality, voice, goals/fears, quirks).
+  - Users can define **how characters interact** (relationship nature/dynamic/why).
+  - Story assistant must **honor character voice and relationship dynamics**.
+  - Assistant should **gently flag out-of-character moments** with a “Continuity note” callout (only when a meaningful deviation is detected; never invented).
 
 ### Future (parked)
 - **AI video provider integration via fal.ai** (requires user-provided `FAL_KEY`).
@@ -205,7 +212,7 @@
     - `GET /api/settings` (public read of non-sensitive settings)
     - `GET /api/admin/settings` (admin-only full settings)
     - `PUT /api/admin/settings` (admin-only update; writes `updated_at`, `updated_by`)
-  - Forward-compat: deep-merge `features` in settings read so new flags (e.g. `ad`, `music_video`) backfill onto previously-saved docs.
+  - Forward-compat: deep-merge `features` in settings read so new flags backfill onto previously-saved docs.
 
 **Frontend implementation**
 - Routing:
@@ -263,8 +270,8 @@
 - Suggestions:
   - `/lib/suggestions.js`:
     - `parseSuggestions()` strips the HTML comment from rendered markdown.
-    - Parser updated to tolerate multiple blocks + trailing content.
-    - `suggestionsForMode(text, mode)` pads with an expanded per-mode fallback bank to guarantee **≥15** chips even if LLM output is short.
+    - Parser tolerates multiple blocks + trailing content.
+    - `suggestionsForMode(text, mode)` **pads with an expanded per-mode fallback bank** to guarantee **≥15** chips even if LLM output is short.
   - `SuggestionChips` renders the “WHAT NOW?” row:
     - shows up to 20
     - collapses to 8 by default
@@ -287,7 +294,7 @@
   - `BriefDialog` for Ad/MV: structured fields + submit.
   - Opened via ModeSwitcher “Brief” button (Ad/MV only).
 - Composer seeding:
-  - `Composer` supports a `seed` prop to pre-fill + focus input, used by: suggestion chips, prompt library picks, “Get a prompt”, brief summaries, empty-state picks.
+  - `Composer` supports a `seed` prop to pre-fill + focus input.
 
 **Exit criteria**
 - Suggestions appear under relevant assistant messages and are contextual.
@@ -339,8 +346,9 @@
   - Studio → Chat handoff:
     - `StudioPage` stores a seed payload in `sessionStorage` keyed by `bm-seed-<convId>`.
     - `ChatPage` reads it on mount and applies `mode`, `storyGenre`, and seeds the Composer.
-- UX / contrast:
-  - Heavier borders, bolder typography, saturated icon wells, large cards.
+- Backend/Frontend alignment:
+  - Conversations now persist `mode` at creation (`POST /api/conversations` accepts optional `mode`, default `chat`) so studio-level project filtering is accurate.
+  - Frontend `ConvAPI.create(title, mode)` passes the selected sub-mode when creating a project from a prompt card.
 
 **Exit criteria**
 - Login lands on `/` studios home.
@@ -349,7 +357,62 @@
 - Projects list shows correct last-touched date and is easy to reopen.
 - Suggestions after responses meet **≥15** minimum.
 
-**Status**: ✅ Completed and verified visually; testing_agent_v3 iteration_7 validated Studios IA and identified inconsistent LLM suggestions output, which was subsequently hardened (instruction strengthened + fallback padding).
+**Status**: ✅ Completed and verified visually; testing_agent_v3 iteration_7 validated Studios IA and identified inconsistent LLM suggestions output, which was subsequently hardened (instruction strengthened + parser tolerance + fallback padding).
+
+---
+
+### Phase 8 — Character Sheets (Cast  Relationships) for Story Projects
+**Goal:** provide a novel-writing “cast bible” and integrate it into story generation so the assistant maintains character voice, consistency, and relationship dynamics.
+
+**User stories**
+1. As a writer, I can define characters (physical traits, personality, voice, backstory, goals, fears, quirks, notes).
+2. As a writer, I can define how characters interact with each other (nature/dynamic/why).
+3. As I write, the AI uses these definitions to keep characters consistent.
+4. If my prompt/draft pushes a character out of their established traits, the AI gently flags it and offers options.
+
+**Backend implementation**
+- MongoDB collections:
+  - `characters`: { id, user_id, conversation_id, name, role, aliases, physical, personality, voice, backstory, goals, fears, quirks, notes, created_at, updated_at }
+  - `relationships`: { id, user_id, conversation_id, character_a_id, character_b_id, nature, dynamic, why, created_at, updated_at }
+- Endpoints:
+  - Characters:
+    - `GET /api/conversations/{id}/characters`
+    - `POST /api/conversations/{id}/characters`
+    - `PATCH /api/characters/{character_id}`
+    - `DELETE /api/characters/{character_id}` (cascades deletes for relationships referencing this character)
+  - Relationships:
+    - `GET /api/conversations/{id}/relationships`
+    - `POST /api/conversations/{id}/relationships`
+    - `PATCH /api/relationships/{rel_id}`
+    - `DELETE /api/relationships/{rel_id}`
+- AI prompt integration:
+  - `server._build_cast_block(conv_id)` builds a structured markdown block:
+    - Characters + all fields
+    - Relationships + nature/dynamic/why
+    - Continuity rules and the required **Continuity note** callout format
+  - `llm_service.chat_story(..., cast_block=...)` appends it to the story system prompt (before suggestions instruction).
+
+**Frontend implementation**
+- API:
+  - `/lib/api.js`: `CastAPI` and `RelationsAPI` CRUD; `ConvAPI.create(title, mode)`.
+- UI:
+  - `CharacterSheetDrawer` (right-side Sheet) with tabs:
+    - Characters list: expandable cards + add/edit/delete
+    - Relationships list: add/edit/delete with character pickers
+  - `ModeSwitcher`: Story mode shows a **Cast** button with a count badge.
+  - `ChatPage`: mounts the drawer; refreshes cast counts on conversation change.
+
+**Verification**
+- End-to-end verified via screenshots (iteration 8):
+  - Created character “Mara Reed” with a defined voice + quirks.
+  - Prompted an intentionally out-of-character scene.
+  - Assistant:
+    - acknowledged the mismatch,
+    - incorporated the defined quirk into prose,
+    - rendered a **Continuity note** callout flagging the deviation,
+    - generated 19 contextual suggestions referencing Mara and her traits.
+
+**Status**: ✅ Completed and verified (Iteration 8).
 
 ---
 
@@ -363,8 +426,9 @@
   - Store generated video URLs/metadata as attachments on assistant messages.
 - Optional enhancements (only if requested):
   - Studio-level “Project templates” (custom prompt sets saved by user).
-  - Story “character sheet” panel auto-extracted from conversation.
+  - Story “character sheet” auto-extracted from conversation.
   - Bulk project operations (tag/export/archive).
+  - Story continuity dashboard (timeline, character arc tracker).
 
 ---
 
@@ -384,9 +448,11 @@
   - Prompt Library and history help users stay in momentum
   - Inline edit + rename-throughout supports rapid iterative writing
   - Studio pages make prompts + projects highly visible and easy to navigate
+  - Story continuity is supported by cast + relationships and continuity notes
 - Quality:
   - testing_agent_v3 **iteration_4**: 100% backend + 100% frontend (studio switcher + admin)
   - testing_agent_v3 **iteration_5**: 100% backend + 100% frontend + 100% E2E (Ad Gen + Music Video + palette tightening)
   - testing_agent_v3 **iteration_6**: backend 29/30 (minor fix applied) + frontend render verified + manual screenshots for AI-dependent flows
   - testing_agent_v3 **iteration_7**: backend 24/27 + frontend 95% (Studios IA verified; identified suggestion inconsistency)
   - **Iteration 7 hardening (post-test):** strengthened LLM instruction + parser tolerance + fallback padding verified in live UI (18–20 suggestions displayed)
+  - **Iteration 8:** Character Sheet / Cast+Relationships shipped and verified end-to-end (Continuity note callout + cast-aware prose)

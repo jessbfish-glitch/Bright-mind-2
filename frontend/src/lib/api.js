@@ -33,7 +33,7 @@ export const AuthAPI = {
 
 export const ConvAPI = {
   list: () => api.get('/conversations'),
-  create: (title) => api.post('/conversations', { title }),
+  create: (title, mode) => api.post('/conversations', { title, mode }),
   rename: (id, title) => api.patch(`/conversations/${id}`, { title }),
   setTags: (id, tags) => api.patch(`/conversations/${id}`, { tags }),
   remove: (id) => api.delete(`/conversations/${id}`),
@@ -106,6 +106,20 @@ export const ConvAPI = {
 
 export const MessagesAPI = {
   edit: (messageId, text) => api.patch(`/messages/${messageId}`, { text }),
+};
+
+export const CastAPI = {
+  list:   (convId) => api.get(`/conversations/${convId}/characters`),
+  create: (convId, body) => api.post(`/conversations/${convId}/characters`, body),
+  update: (charId, body) => api.patch(`/characters/${charId}`, body),
+  remove: (charId) => api.delete(`/characters/${charId}`),
+};
+
+export const RelationsAPI = {
+  list:   (convId) => api.get(`/conversations/${convId}/relationships`),
+  create: (convId, body) => api.post(`/conversations/${convId}/relationships`, body),
+  update: (relId, body) => api.patch(`/relationships/${relId}`, body),
+  remove: (relId) => api.delete(`/relationships/${relId}`),
 };
 
 export const PromptsAPI = {

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, useCallback, useMemo } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { toast } from 'sonner';
-import { ConvAPI, PromptsAPI } from '@/lib/api';
+import { ConvAPI, PromptsAPI, CastAPI, RelationsAPI } from '@/lib/api';
 import { useAuth } from '@/contexts/AuthContext';
 import { usePrefs } from '@/contexts/PrefsContext';
 import Sidebar from '@/components/Sidebar';
@@ -18,6 +18,7 @@ import PromptLibraryDrawer from '@/components/PromptLibraryDrawer';
 import HistorySheet from '@/components/HistorySheet';
 import BriefDialog from '@/components/BriefDialog';
 import RenameThroughoutPopover from '@/components/RenameThroughoutPopover';
+import CharacterSheetDrawer from '@/components/CharacterSheetDrawer';
 import { useAppSettings } from '@/contexts/AppSettingsContext';
 import { Sheet, SheetContent } from '@/components/ui/sheet';
 
@@ -53,6 +54,8 @@ export default function ChatPage() {
   const [libraryOpen, setLibraryOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [briefOpen, setBriefOpen] = useState(false);
+  const [castOpen, setCastOpen] = useState(false);
+  const [castStats, setCastStats] = useState({ characters: 0, relationships: 0 });
   const [renameThroughout, setRenameThroughout] = useState({ open: false, find: '', anchor: null });
   const [composerSeed, setComposerSeed] = useState({ text: null, focus: false, key: 0 });
   const [pendingAnalyze, setPendingAnalyze] = useState(null);
@@ -92,6 +95,17 @@ export default function ChatPage() {
       }
     } catch { /* noop */ }
   }, [convId]);
+
+  // Refresh cast count when active conversation changes
+  useEffect(() => {
+    if (!activeId) { setCastStats({ characters: 0, relationships: 0 }); return; }
+    Promise.all([CastAPI.list(activeId), RelationsAPI.list(activeId)])
+      .then(([c, r]) => setCastStats({
+        characters: c.data?.length || 0,
+        relationships: r.data?.length || 0,
+      }))
+      .catch(() => setCastStats({ characters: 0, relationships: 0 }));
+  }, [activeId]);
 
   // Load messages
   useEffect(() => {
@@ -494,6 +508,8 @@ export default function ChatPage() {
           onOpenLibrary={() => setLibraryOpen(true)}
           onOpenHistory={() => setHistoryOpen(true)}
           onOpenBrief={(mode === 'ad' || mode === 'music_video') ? () => setBriefOpen(true) : undefined}
+          onOpenCast={mode === 'story' && activeId ? () => setCastOpen(true) : undefined}
+          castCount={castStats.characters}
         />
 
         <div ref={listRef} className="flex-1 overflow-y-auto bm-scroll" data-testid="message-thread">
@@ -624,6 +640,13 @@ export default function ChatPage() {
             } catch { /* noop */ }
           }
         }}
+      />
+
+      <CharacterSheetDrawer
+        open={castOpen}
+        onOpenChange={setCastOpen}
+        conversationId={activeId}
+        onCountChange={setCastStats}
       />
     </div>
   );

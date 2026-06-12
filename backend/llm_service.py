@@ -503,8 +503,14 @@ async def chat_journal(session_id: str, history: List[Dict], user_text: str,
 async def chat_story(session_id: str, history: List[Dict], user_text: str,
                      genre: str = 'fiction',
                      image_b64: Optional[str] = None,
-                     model_key: Optional[str] = None) -> str:
-    """Story-writing collaborator. genre in {'fiction','memoir'}."""
+                     model_key: Optional[str] = None,
+                     cast_block: Optional[str] = None) -> str:
+    """Story-writing collaborator. genre in {'fiction','memoir'}.
+
+    When cast_block is non-empty, it is appended to the system prompt so the
+    model honors character voices, relationships, and flags out-of-character
+    moments. cast_block is produced by server._build_cast_block().
+    """
     if image_b64:
         provider, model = _resolve_model(model_key or VISION_DEFAULT, VISION_DEFAULT)
         if provider == 'anthropic':
@@ -517,10 +523,12 @@ async def chat_story(session_id: str, history: List[Dict], user_text: str,
         genre = 'fiction'
     sys_msg = STORY_SYSTEM + (
         f"\n\nThe user is working in: **{genre.upper()}**. "
-        + ("This is autobiographical / memoir work — honor factual truth; "
+        + ("This is autobiographical / memoir work \u2014 honor factual truth; "
            "imagine sparingly and mark invented details." if genre == 'memoir'
-           else "This is fiction — invent freely; favor specificity over abstraction.")
+           else "This is fiction \u2014 invent freely; favor specificity over abstraction.")
     )
+    if cast_block:
+        sys_msg = sys_msg + cast_block
     chat = LlmChat(
         api_key=API_KEY,
         session_id=session_id,
