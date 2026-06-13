@@ -1,42 +1,18 @@
 [
   {
-    "content": "Wire ExtractCastDialog button into CharacterSheetDrawer",
+    "content": "Phase 9 (Extract Cast + Security)",
     "status": "completed"
   },
   {
-    "content": "Fix hardcoded secrets in backend_test.py",
+    "content": "Phase 10 (Continuity Dashboard)",
     "status": "completed"
   },
   {
-    "content": "Verify backend POST /api/conversations/{id}/extract_cast works end-to-end",
+    "content": "Phase 11 (Scene Scope)",
     "status": "completed"
   },
   {
-    "content": "Audit hooks deps",
+    "content": "fal.ai key acquisition guide for user",
     "status": "completed"
-  },
-  {
-    "content": "Frontend screenshot validation of Extract from Draft flow",
-    "status": "completed"
-  },
-  {
-    "content": "Run testing_agent for extract_cast feature - 46/46 passed",
-    "status": "completed"
-  },
-  {
-    "content": "Phase 11: Scene Scope filter (backend scene_cast param + SceneCastPicker UI)",
-    "status": "completed"
-  },
-  {
-    "content": "Phase 10: Continuity Dashboard (backend /timeline endpoint + ContinuityDrawer UI)",
-    "status": "completed"
-  },
-  {
-    "content": "Run testing_agent for Phases 10+11",
-    "status": "in_progress"
-  },
-  {
-    "content": "Write fal.ai sign-up + key acquisition guide for user",
-    "status": "pending"
   }
 ]
