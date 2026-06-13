@@ -14,6 +14,7 @@ import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select';
 import { CastAPI, RelationsAPI } from '@/lib/api';
+import ExtractCastDialog from '@/components/ExtractCastDialog';
 
 const ROLE_OPTIONS = [
   'Protagonist', 'Antagonist', 'Deuteragonist', 'Foil', 'Mentor', 'Love interest',
@@ -133,6 +134,7 @@ export default function CharacterSheetDrawer({ open, onOpenChange, conversationI
 function CharactersPanel({ conversationId, characters, onChange }) {
   const [editing, setEditing] = useState(null); // character object being edited, or { ...EMPTY_CHAR } for new
   const [busy, setBusy] = useState(false);
+  const [extractOpen, setExtractOpen] = useState(false);
 
   const openNew = () => setEditing({ ...EMPTY_CHAR });
   const openEdit = (c) => setEditing({ ...c });
@@ -174,6 +176,30 @@ function CharactersPanel({ conversationId, characters, onChange }) {
 
   return (
     <div className="space-y-3">
+      {/* Extract-from-draft CTA — always available when a conversation is open */}
+      {conversationId && (
+        <div className="rounded-2xl border-2 border-[hsl(var(--pop-red))]/40 bg-[hsl(var(--pop-red))]/5 p-3 flex items-start gap-3" data-testid="cast-extract-banner">
+          <span className="h-8 w-8 shrink-0 rounded-xl bg-[hsl(var(--pop-red))]/15 border border-[hsl(var(--pop-red))]/40 text-[hsl(var(--pop-red))] inline-flex items-center justify-center">
+            <Sparkles className="h-4 w-4" />
+          </span>
+          <div className="min-w-0 flex-1">
+            <div className="text-sm font-semibold leading-tight">Auto-build your cast</div>
+            <p className="text-xs text-muted-foreground mt-0.5">
+              Read the draft so far and propose characters + relationships. You review and accept — nothing is saved without your OK.
+            </p>
+          </div>
+          <Button
+            onClick={() => setExtractOpen(true)}
+            size="sm"
+            className="bm-gold-shimmer-bg text-black gap-1.5 shrink-0 h-8"
+            data-testid="cast-extract-open"
+          >
+            <Sparkles className="h-3.5 w-3.5" />
+            Extract from draft
+          </Button>
+        </div>
+      )}
+
       {characters.length === 0 && !editing && (
         <div className="rounded-2xl border-2 border-dashed border-border p-6 text-center">
           <Users className="h-6 w-6 mx-auto mb-2 text-muted-foreground" />
@@ -203,6 +229,13 @@ function CharactersPanel({ conversationId, characters, onChange }) {
           busy={busy}
         />
       )}
+
+      <ExtractCastDialog
+        open={extractOpen}
+        onOpenChange={setExtractOpen}
+        conversationId={conversationId}
+        onSaved={onChange}
+      />
     </div>
   );
 }

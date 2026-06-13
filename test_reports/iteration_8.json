@@ -1,0 +1,50 @@
+{
+  "summary": "Completed comprehensive testing of 'Extract Cast from Draft' feature. Backend API fully tested and working correctly. Frontend components verified via code review and partial UI testing.",
+  
+  "backend_issues": {
+    "critical_bugs": [],
+    "flaky_endpoints": []
+  },
+  
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  
+  "passed_tests": [
+    "Backend: POST /api/conversations/{conv_id}/extract_cast - auth required ✅",
+    "Backend: Extract cast returns 400 for empty conversations ✅",
+    "Backend: Extract cast returns proper structure with already_exists flags ✅",
+    "Backend: Extract cast does NOT auto-save to MongoDB ✅",
+    "Backend: Extract cast enforces data isolation (user A cannot extract from user B's conversation) ✅",
+    "Backend: All cast CRUD operations work (create, list, update, delete characters) ✅",
+    "Backend: All relationship CRUD operations work (create, list, update, delete relationships) ✅",
+    "Backend: Hardcoded credentials fix verified - backend_test.py uses env vars (TEST_SIGNUP_PASSWORD, TEST_DEMO_EMAIL, TEST_DEMO_PASSWORD) ✅",
+    "Backend: All regression tests pass (auth, conversations, chat, vision, PDF, image gen, analyze, prompts, message edit, replace) ✅",
+    "Frontend: CharacterSheetDrawer component has extract banner with data-testid='cast-extract-banner' ✅",
+    "Frontend: Extract button with data-testid='cast-extract-open' present ✅",
+    "Frontend: ExtractCastDialog component with data-testid='extract-cast-dialog' present ✅",
+    "Frontend: Save button with data-testid='extract-save' present ✅",
+    "Frontend: CastAPI.extract method properly configured with 120s timeout ✅",
+    "Frontend: ModeSwitcher shows Cast button in Story mode with data-testid='mode-cast-button' ✅"
+  ],
+  
+  "test_report_links": [
+    "/app/backend/backend_test.py"
+  ],
+  
+  "success_percentage": {
+    "backend": "100% (46/46 tests passed)",
+    "frontend": "Code review verified - all required components and data-testids present"
+  },
+  
+  "updated_files": [
+    "/app/backend/backend_test.py"
+  ],
+  
+  "action_item_for_main_agent": "",
+  
+  "should_call_test_agent_after_fix": false,
+  "should_main_agent_test_itself": false
+}

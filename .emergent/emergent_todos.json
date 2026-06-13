@@ -1,30 +1,38 @@
 [
   {
-    "content": "Backend: MongoDB characters + relationships collections; CRUD endpoints scoped to a conversation; UUID ids; per-user ownership check via parent conv",
+    "content": "Wire ExtractCastDialog button into CharacterSheetDrawer (Characters tab)",
     "status": "completed"
   },
   {
-    "content": "Backend: chat_story injects CAST + RELATIONSHIPS block; STORY_SYSTEM gets continuity-watching instruction (gentle out-of-character flagging)",
+    "content": "Fix hardcoded secrets in /app/backend/backend_test.py (use os.getenv with safe defaults)",
     "status": "completed"
   },
   {
-    "content": "Frontend: CastAPI + RelationsAPI in lib/api.js; CharacterSheetDrawer component with Characters and Relationships tabs (add/edit/delete)",
+    "content": "Verify backend POST /api/conversations/{id}/extract_cast works end-to-end",
     "status": "completed"
   },
   {
-    "content": "Frontend: 'Cast' button in ModeSwitcher when mode is story (fiction or memoir); wire to open the drawer",
+    "content": "Audit hooks deps - confirmed no real missing-dep bugs",
     "status": "completed"
   },
   {
-    "content": "Frontend: ChatPage mounts CharacterSheetDrawer, refreshes drawer when conv changes, surfaces character count badge",
+    "content": "Frontend screenshot validation of Extract from Draft flow - PASSED (3 chars + 3 rels saved)",
     "status": "completed"
   },
   {
-    "content": "Test end-to-end: create characters + relationships, generate a story scene, verify the AI uses them and flags out-of-character moments",
-    "status": "completed"
+    "content": "Run testing_agent (backend + frontend) for extract_cast feature",
+    "status": "in_progress"
   },
   {
-    "content": "Backend: conversation.mode persisted on creation (so Writing Studio's Your-Projects list includes story convs)",
-    "status": "completed"
+    "content": "Build Phase 10: Story continuity dashboard",
+    "status": "pending"
+  },
+  {
+    "content": "Build Phase 11: Scene-by-scene cast scope filtering",
+    "status": "pending"
+  },
+  {
+    "content": "Write fal.ai sign-up + key acquisition guide for user",
+    "status": "pending"
   }
 ]

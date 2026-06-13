@@ -21,7 +21,16 @@ import requests
 from datetime import datetime
 
 # Public endpoint
-BASE_URL = "https://universal-suite-2.preview.emergentagent.com/api"
+BASE_URL = os.getenv(
+    "BACKEND_TEST_BASE_URL",
+    "https://universal-suite-2.preview.emergentagent.com/api",
+)
+
+# Test credentials — never hardcode real secrets. Override via env when running tests.
+# These defaults are intended for local dev only.
+TEST_SIGNUP_PASSWORD = os.getenv("TEST_SIGNUP_PASSWORD", "testpass123")
+TEST_DEMO_EMAIL = os.getenv("TEST_DEMO_EMAIL", "demo@brightmind.dev")
+TEST_DEMO_PASSWORD = os.getenv("TEST_DEMO_PASSWORD", "demopass123")
 
 # Sample analyze text from review_request
 ANALYZE_SAMPLE = """From: Jordan
@@ -102,7 +111,7 @@ class BrightMindTester:
     # -------- Auth tests --------
     def test_signup_new_user(self):
         email = f"test_{int(time.time())}@example.com"
-        password = "testpass123"
+        password = TEST_SIGNUP_PASSWORD
         name = "Test User A"
         r = requests.post(f"{BASE_URL}/auth/signup", json={'email': email, 'password': password, 'name': name}, timeout=10)
         assert r.status_code == 200, f"Expected 200, got {r.status_code}: {r.text}"
@@ -116,9 +125,9 @@ class BrightMindTester:
         self.log(f"Created user A: {email} (id={self.user_a_id})")
 
     def test_login_existing_user(self):
-        # Pre-seeded account
-        email = "demo@brightmind.dev"
-        password = "demopass123"
+        # Pre-seeded account — credentials come from env (see TEST_DEMO_EMAIL / TEST_DEMO_PASSWORD).
+        email = TEST_DEMO_EMAIL
+        password = TEST_DEMO_PASSWORD
         r = requests.post(f"{BASE_URL}/auth/login", json={'email': email, 'password': password}, timeout=10)
         assert r.status_code == 200, f"Expected 200, got {r.status_code}: {r.text}"
         data = r.json()
@@ -433,6 +442,157 @@ class BrightMindTester:
         assert r.status_code == 404, f"Expected 404 for wrong user, got {r.status_code}"
         self.log("Replace correctly rejects wrong user with 404")
 
+    # -------- Cast & Relationships (Writing Studio) --------
+    def test_create_story_conversation(self):
+        # Create a story-mode conversation for cast testing
+        r = requests.post(f"{BASE_URL}/conversations", json={'title': 'Story Test', 'mode': 'story'}, 
+                         headers=self.headers(self.token_a), timeout=10)
+        assert r.status_code == 200, f"Expected 200, got {r.status_code}: {r.text}"
+        data = r.json()
+        self.story_conv_id = data['id']
+        self.log(f"Created story conversation: {self.story_conv_id}")
+
+    def test_add_story_messages(self):
+        # Add some story messages to have content for extraction
+        r1 = requests.post(f"{BASE_URL}/conversations/{self.story_conv_id}/story",
+                          data={'text': 'Mara Reed walked into the old house, her grandmother watching from the window. Dennis was already there, waiting.', 
+                                'genre': 'fiction', 'model': 'gpt-5.1'},
+                          headers={'Authorization': f'Bearer {self.token_a}'}, timeout=90)
+        assert r1.status_code == 200, f"Story message 1 failed: {r1.status_code} {r1.text}"
+        self.log("Added story message with characters")
+
+    def test_extract_cast_empty_conversation(self):
+        # Create empty conversation and try to extract (should return 400)
+        r = requests.post(f"{BASE_URL}/conversations", json={'title': 'Empty Conv', 'mode': 'story'}, 
+                         headers=self.headers(self.token_a), timeout=10)
+        empty_conv_id = r.json()['id']
+        r2 = requests.post(f"{BASE_URL}/conversations/{empty_conv_id}/extract_cast", json={},
+                          headers=self.headers(self.token_a), timeout=90)
+        assert r2.status_code == 400, f"Expected 400 for empty conversation, got {r2.status_code}"
+        self.log("Extract cast correctly returns 400 for empty conversation")
+
+    def test_extract_cast_with_content(self):
+        # Extract cast from story conversation with messages
+        r = requests.post(f"{BASE_URL}/conversations/{self.story_conv_id}/extract_cast", json={},
+                         headers=self.headers(self.token_a), timeout=120)
+        assert r.status_code == 200, f"Extract cast failed: {r.status_code} {r.text}"
+        data = r.json()
+        assert 'characters' in data, "No characters in response"
+        assert 'relationships' in data, "No relationships in response"
+        assert 'transcript_chars' in data, "No transcript_chars in response"
+        assert isinstance(data['characters'], list), "Characters should be a list"
+        assert isinstance(data['relationships'], list), "Relationships should be a list"
+        # Check that characters have already_exists flag
+        if len(data['characters']) > 0:
+            assert 'already_exists' in data['characters'][0], "Missing already_exists flag"
+        self.log(f"Extract cast returned {len(data['characters'])} characters, {len(data['relationships'])} relationships")
+
+    def test_extract_cast_no_auth(self):
+        r = requests.post(f"{BASE_URL}/conversations/{self.story_conv_id}/extract_cast", json={}, timeout=10)
+        assert r.status_code == 401, f"Expected 401 without auth, got {r.status_code}"
+        self.log("Extract cast correctly requires auth")
+
+    def test_extract_cast_isolation(self):
+        # User B tries to extract from User A's conversation
+        r = requests.post(f"{BASE_URL}/conversations/{self.story_conv_id}/extract_cast", json={},
+                         headers=self.headers(self.token_b), timeout=90)
+        assert r.status_code == 404, f"Expected 404 for wrong user, got {r.status_code}"
+        self.log("Extract cast correctly rejects wrong user with 404")
+
+    def test_extract_cast_does_not_save(self):
+        # Verify extraction doesn't auto-save to database
+        r1 = requests.get(f"{BASE_URL}/conversations/{self.story_conv_id}/characters",
+                         headers=self.headers(self.token_a), timeout=10)
+        before_count = len(r1.json())
+        
+        r2 = requests.post(f"{BASE_URL}/conversations/{self.story_conv_id}/extract_cast", json={},
+                          headers=self.headers(self.token_a), timeout=120)
+        assert r2.status_code == 200, f"Extract failed: {r2.status_code}"
+        
+        r3 = requests.get(f"{BASE_URL}/conversations/{self.story_conv_id}/characters",
+                         headers=self.headers(self.token_a), timeout=10)
+        after_count = len(r3.json())
+        
+        assert before_count == after_count, f"Character count changed from {before_count} to {after_count} - extraction should not auto-save"
+        self.log("Extract cast correctly does NOT auto-save to database")
+
+    def test_create_character(self):
+        r = requests.post(f"{BASE_URL}/conversations/{self.story_conv_id}/characters",
+                         json={'name': 'Mara Reed', 'role': 'Protagonist', 'personality': 'Determined and curious'},
+                         headers=self.headers(self.token_a), timeout=10)
+        assert r.status_code == 200, f"Create character failed: {r.status_code} {r.text}"
+        data = r.json()
+        assert 'id' in data, "No character id"
+        self.char_a_id = data['id']
+        self.log(f"Created character: {data['name']} (id={self.char_a_id})")
+
+    def test_create_second_character(self):
+        r = requests.post(f"{BASE_URL}/conversations/{self.story_conv_id}/characters",
+                         json={'name': 'Dennis', 'role': 'Ally', 'personality': 'Loyal friend'},
+                         headers=self.headers(self.token_a), timeout=10)
+        assert r.status_code == 200, f"Create character failed: {r.status_code} {r.text}"
+        data = r.json()
+        self.char_b_id = data['id']
+        self.log(f"Created character: {data['name']} (id={self.char_b_id})")
+
+    def test_list_characters(self):
+        r = requests.get(f"{BASE_URL}/conversations/{self.story_conv_id}/characters",
+                        headers=self.headers(self.token_a), timeout=10)
+        assert r.status_code == 200, f"List characters failed: {r.status_code}"
+        data = r.json()
+        assert len(data) >= 2, f"Expected at least 2 characters, got {len(data)}"
+        self.log(f"Listed {len(data)} characters")
+
+    def test_update_character(self):
+        r = requests.patch(f"{BASE_URL}/characters/{self.char_a_id}",
+                          json={'name': 'Mara Reed', 'role': 'Protagonist', 'personality': 'Determined, curious, and brave'},
+                          headers=self.headers(self.token_a), timeout=10)
+        assert r.status_code == 200, f"Update character failed: {r.status_code} {r.text}"
+        data = r.json()
+        assert 'brave' in data['personality'], "Update not reflected"
+        self.log("Character updated successfully")
+
+    def test_create_relationship(self):
+        r = requests.post(f"{BASE_URL}/conversations/{self.story_conv_id}/relationships",
+                         json={'character_a_id': self.char_a_id, 'character_b_id': self.char_b_id,
+                               'nature': 'childhood friends', 'dynamic': 'Trust and loyalty'},
+                         headers=self.headers(self.token_a), timeout=10)
+        assert r.status_code == 200, f"Create relationship failed: {r.status_code} {r.text}"
+        data = r.json()
+        assert 'id' in data, "No relationship id"
+        self.rel_id = data['id']
+        self.log(f"Created relationship (id={self.rel_id})")
+
+    def test_list_relationships(self):
+        r = requests.get(f"{BASE_URL}/conversations/{self.story_conv_id}/relationships",
+                        headers=self.headers(self.token_a), timeout=10)
+        assert r.status_code == 200, f"List relationships failed: {r.status_code}"
+        data = r.json()
+        assert len(data) >= 1, f"Expected at least 1 relationship, got {len(data)}"
+        self.log(f"Listed {len(data)} relationships")
+
+    def test_update_relationship(self):
+        r = requests.patch(f"{BASE_URL}/relationships/{self.rel_id}",
+                          json={'character_a_id': self.char_a_id, 'character_b_id': self.char_b_id,
+                                'nature': 'childhood friends', 'dynamic': 'Deep trust and unwavering loyalty'},
+                          headers=self.headers(self.token_a), timeout=10)
+        assert r.status_code == 200, f"Update relationship failed: {r.status_code} {r.text}"
+        data = r.json()
+        assert 'unwavering' in data['dynamic'], "Update not reflected"
+        self.log("Relationship updated successfully")
+
+    def test_delete_relationship(self):
+        r = requests.delete(f"{BASE_URL}/relationships/{self.rel_id}",
+                           headers=self.headers(self.token_a), timeout=10)
+        assert r.status_code == 200, f"Delete relationship failed: {r.status_code}"
+        self.log("Relationship deleted successfully")
+
+    def test_delete_character(self):
+        r = requests.delete(f"{BASE_URL}/characters/{self.char_b_id}",
+                           headers=self.headers(self.token_a), timeout=10)
+        assert r.status_code == 200, f"Delete character failed: {r.status_code}"
+        self.log("Character deleted successfully")
+
     # -------- Auth isolation --------
     def test_auth_isolation(self):
         # User B (demo) should NOT be able to access User A's conversation
@@ -506,6 +666,24 @@ class BrightMindTester:
         self.test("Replace: reject empty find", self.test_replace_empty_find)
         self.test("Replace: requires auth", self.test_replace_no_auth)
         self.test("Replace: wrong user rejected", self.test_replace_wrong_user)
+
+        # NEW: Cast & Relationships (Writing Studio)
+        self.test("Create story conversation", self.test_create_story_conversation)
+        self.test("Add story messages", self.test_add_story_messages)
+        self.test("Extract cast: empty conversation returns 400", self.test_extract_cast_empty_conversation)
+        self.test("Extract cast: with content", self.test_extract_cast_with_content)
+        self.test("Extract cast: requires auth", self.test_extract_cast_no_auth)
+        self.test("Extract cast: data isolation", self.test_extract_cast_isolation)
+        self.test("Extract cast: does NOT auto-save", self.test_extract_cast_does_not_save)
+        self.test("Create character", self.test_create_character)
+        self.test("Create second character", self.test_create_second_character)
+        self.test("List characters", self.test_list_characters)
+        self.test("Update character", self.test_update_character)
+        self.test("Create relationship", self.test_create_relationship)
+        self.test("List relationships", self.test_list_relationships)
+        self.test("Update relationship", self.test_update_relationship)
+        self.test("Delete relationship", self.test_delete_relationship)
+        self.test("Delete character", self.test_delete_character)
 
         # Auth isolation
         self.test("Auth isolation: User B cannot access User A's conv", self.test_auth_isolation)

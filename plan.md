@@ -54,8 +54,12 @@
   - Story assistant must **honor character voice and relationship dynamics**.
   - Assistant should **gently flag out-of-character moments** with a “Continuity note” callout (only when a meaningful deviation is detected; never invented).
 
+### Quality & security objectives (new / elevated)
+- Remove hardcoded secrets from tests and ensure credentials are loaded from environment variables.
+- Fix React hook dependency and effect issues carefully to prevent stale closures, subtle UI bugs, and rendering loops.
+
 ### Future (parked)
-- **AI video provider integration via fal.ai** (requires user-provided `FAL_KEY`).
+- **AI video provider integration via fal.ai** (requires user-provided `FAL_KEY`). User will provide later; keep integration paused until then.
 
 ---
 
@@ -91,344 +95,185 @@
 ### Phase 2 — V1 App Development (core experience)
 **Goal:** build the working product shell around the proven core; keep scope MVP.
 
-**V1 user stories**
-1. As a user, I can start a new chat and have multi-turn conversation with context.
-2. As a user, I can switch modes across the full suite.
-3. As a user, I can paste code or ask for code and see it rendered with syntax highlighting + copy.
-4. As a user, I can generate an image and view/download it.
-5. As a user, I can use voice input and/or upload audio for transcription.
-6. As a mobile user, the UI adapts (collapsible sidebar, big buttons) and feels smooth.
-
-**Backend (FastAPI)**
-- Core endpoints include (current state):
-  - `POST /api/conversations/{id}/chat`
-  - `POST /api/conversations/{id}/analyze`
-  - `POST /api/conversations/{id}/journal`
-  - `POST /api/conversations/{id}/story`
-  - `POST /api/conversations/{id}/ad` ✅ (Iteration 5)
-  - `POST /api/conversations/{id}/music_video` ✅ (Iteration 5)
-  - `POST /api/conversations/{id}/vision`
-  - `POST /api/conversations/{id}/pdf`
-  - `POST /api/conversations/{id}/image` (provider switch)
-  - `POST /api/transcribe` (faster-whisper)
-- Store conversation memory in MongoDB by `conversation_id` (server-side), append user/assistant messages.
-- Add file size limits + MIME validation.
-
-**Frontend (React)**
-- Layout: sidebar + TopBar + message thread + bottom Composer.
-- Mode switching and mode-specific UX.
-- Markdown rendering + syntax highlighting + copy buttons.
-- Image cards with download; PDF upload panel with summary/Q&A.
-- ADHD-friendly polish: focus mode toggle, clear spacing, large inputs.
-
-**Status**: ✅ Completed earlier; later iterations expanded the modes to include Analyze/Journal/Story + audio transcription + sharing/export + Ad Gen + Music Video.
+**Status**: ✅ Completed earlier (later iterations expanded modes + exports + sharing + dictation + Ad Gen + Music Video).
 
 ---
 
 ### Phase 3 — Auth + Persistence + Conversation management
 **Goal:** add accounts and full history while preserving UX.
 
-**User stories**
-1. As a new user, I can sign up with email/password.
-2. As a returning user, I can log in and stay logged in.
-3. As a user, I can see my past conversations and open them.
-4. As a user, I can rename or delete a conversation.
-5. As a user, my data is isolated to my account.
-
-**Steps**
-- Backend:
-  - Users collection (email unique, bcrypt hash).
-  - JWT access token.
-  - Secure routes: conversations CRUD + message history per user.
-- Frontend:
-  - Auth pages (sign up / log in), token storage, guarded routes.
-  - Sidebar: conversation list w/ rename/delete/new.
-
 **Status**: ✅ Completed earlier.
 
 ---
 
 ### Phase 4 — UX overhaul (Studio Switcher) + Theme refresh (Crisp B&W + tight deep accents)
-**Goal:** remove bottom-cluttered mode navigation; make modes visually distinct; match latest “thick modern” palette preference.
+**Goal:** remove bottom-cluttered mode navigation; make modes visually distinct; match latest palette preference.
 
-**Deliverables**
-- **Studio Switcher (ChatGPT-style):** Move mode selector to a top row under TopBar; keep bottom Composer clean.
-- **Tight, deep accent palette:** Remove rainbow pops; keep only deep lime/red/teal + gold shimmer.
-
-**Implementation**
-- Frontend (Studio Switcher):
-  - `ModeSwitcher` component with colorful mode pills + contextual controls.
-  - `Composer` refactor: no tabs; attach/mic/audio/send only.
-  - Hook “Get a prompt” to `PromptsAPI` for Journal/Story/Ad Gen/Music Video.
-- Theme:
-  - `index.css`: crisp grayscale neutrals.
-  - Accent vars (current): `--pop-lime`, `--pop-red`, `--pop-teal`.
-  - Remove old rainbow vars (`--pop-pink`, `--pop-violet`, `--pop-cyan`).
-  - Update `modes.js`, `TopBar` badge colors, `EmptyState` suggestion accents.
-  - Update `bm-hero-glow` gradients to gold + lime + teal only.
-
-**Exit criteria**
-- Mode selector is no longer part of the Composer.
-- 9 mode pills are visible and clearly distinct (icon + deep color grouping).
-- Contextual extras display correctly:
-  - “Get a prompt” for Journal/Story/Ad Gen/Music Video
-  - Fiction/Memoir toggle for Story
-  - Provider picker for Imagine
-- No bright rainbow colors appear anywhere in UI.
-
-**Status**: ✅ Completed and verified (iteration_5: tight palette + new modes integrated; 100% frontend pass).
+**Status**: ✅ Completed and verified.
 
 ---
 
 ### Phase 5 — Admin Backdoor / Dashboard
 **Goal:** allow secure admin access to control runtime app settings (defaults and feature toggles) without redeploying.
 
-**Admin credentials (user-provided)**
-- Username: `brightmindisme`
-- Password: `YouDontKnowMe123!`
-
-> Note: Credentials are stored as env vars and the password is stored as a bcrypt hash server-side; never committed in plaintext.
-
-**User stories**
-1. As an admin, I can log in to an admin-only area.
-2. As an admin, I can view and update global settings:
-   - app name + tagline
-   - default mode for new chats
-   - feature toggles (image gen, audio, share links, plus per-mode flags)
-   - accent overrides (runtime CSS var overrides)
-   - admin notice
-3. As a regular user, I automatically receive the latest global settings (on refresh) and the UI updates accordingly.
-
-**Backend (FastAPI) implementation**
-- Config:
-  - `.env`: `ADMIN_USERNAME`, `ADMIN_PASSWORD_HASH`, `JWT_SECRET`.
-- Auth:
-  - `POST /api/admin/login` → returns **admin JWT**.
-  - Admin JWT includes claim `kind="admin"`.
-  - Dependency: `require_admin()` validates JWT + admin claim.
-- Settings storage:
-  - MongoDB collection `app_settings` with single document id `"global"`.
-  - Endpoints:
-    - `GET /api/settings` (public read of non-sensitive settings)
-    - `GET /api/admin/settings` (admin-only full settings)
-    - `PUT /api/admin/settings` (admin-only update; writes `updated_at`, `updated_by`)
-  - Forward-compat: deep-merge `features` in settings read so new flags backfill onto previously-saved docs.
-
-**Frontend implementation**
-- Routing:
-  - `/admin` renders AdminLogin or AdminDashboard depending on admin token.
-  - Admin token stored in `localStorage` as `bm_admin_token`.
-- Admin UX:
-  - Branding form (app_name, tagline, default_mode)
-  - Feature toggle switches (includes `ad`, `music_video`)
-  - Accent override inputs (HSL strings) with preview swatches
-    - Limited to 3 deep accents: `pop-lime`, `pop-red`, `pop-teal`
-  - Admin notice text area
-- App integration:
-  - `AppSettingsProvider` loads `GET /api/settings` on app boot.
-  - Sidebar renders app_name/tagline from settings.
-  - Accent overrides apply at runtime via CSS variables.
-  - Feature toggles gate visible modes in `ModeSwitcher`.
-
-**Exit criteria**
-- Admin can login and persist session.
-- Admin can update settings; clients see changes on refresh.
-- Accent overrides apply without reload.
-- Feature toggles affect visible mode tabs.
-
-**Status**: ✅ Completed and verified (iteration_5: admin toggles include ad + music_video; 100% backend + 100% frontend).
+**Status**: ✅ Completed and verified.
 
 ---
 
 ### Phase 6 — Creative Flow Expansion (Prompt-rich + editable writing)
 **Goal:** keep the user in flow across creative modes by surfacing many relevant next steps, enabling inline revisions, and enabling global renames/edits.
 
-**User stories**
-1. As a user, after the AI writes (Story/Journal/Ad/MV/Analyze), I see **many contextual “what next?” prompts** I can click to continue.
-2. As a user, I can browse a **full prompt library** (not just random prompts) and click any prompt to load it.
-3. As a user, I can open **mode-specific history** to revisit past Story/Ad/MV/etc. work quickly.
-4. As a user, I can **edit** an AI output inline and keep the updated version saved in the conversation.
-5. As a user, I can select a name (or any text) and **rename it across the entire conversation** to keep stories consistent.
-6. As a user, I can use structured briefs for Ad/MV rather than typing everything from scratch.
-
-**Backend (FastAPI) implementation**
-- Message editing:
-  - `PATCH /api/messages/{id}` → update `text`, set `edited_at`, validate conversation ownership.
-  - `_serialize_msg` includes `edited_at`.
-- Rename throughout:
-  - `POST /api/conversations/{id}/replace` with `{ find, replace, case_sensitive }`.
-  - Iterates all messages in a conversation, replaces occurrences, sets `edited_at`, returns `{ updated }`.
-- Prompt Library:
-  - `GET /api/prompts/library/all` returns curated banks in 5 groups:
-    - journal, fiction, memoir, ad, music_video.
-- Contextual suggestions:
-  - `SUGGESTIONS_INSTRUCTION` appended to **ANALYZE/JOURNAL/STORY/AD/MV** system prompts.
-  - Each response ends with a hidden HTML block:
-    - `<!-- bm-suggestions\n- ... (15–20 lines)\n-->`
-
-**Frontend implementation**
-- Suggestions:
-  - `/lib/suggestions.js`:
-    - `parseSuggestions()` strips the HTML comment from rendered markdown.
-    - Parser tolerates multiple blocks + trailing content.
-    - `suggestionsForMode(text, mode)` **pads with an expanded per-mode fallback bank** to guarantee **≥15** chips even if LLM output is short.
-  - `SuggestionChips` renders the “WHAT NOW?” row:
-    - shows up to 20
-    - collapses to 8 by default
-    - expand toggle “Show all (N)”
-    - count badge displayed
-- Inline edit:
-  - `MessageBubble` hover pencil → inline textarea editor.
-  - Save calls `MessagesAPI.edit()` and updates the message in-place.
-  - Preserve any existing suggestions block when saving edits.
-- Rename throughout:
-  - Selecting text in assistant bubble opens a floating selection toolbar.
-  - `RenameThroughoutPopover` opens with Find pre-filled; Apply calls `ConvAPI.replace()` and reloads messages.
-- Prompt Library drawer:
-  - `PromptLibraryDrawer` (Sheet): 5 tabs + search + click-to-use.
-  - Click switches mode (and story genre for fiction/memoir) and seeds the composer.
-- Mode history:
-  - `HistorySheet` lists conversations filtered by `conversation.mode`.
-  - Opened via ModeSwitcher “History” button.
-- Brief forms:
-  - `BriefDialog` for Ad/MV: structured fields + submit.
-  - Opened via ModeSwitcher “Brief” button (Ad/MV only).
-- Composer seeding:
-  - `Composer` supports a `seed` prop to pre-fill + focus input.
-
-**Exit criteria**
-- Suggestions appear under relevant assistant messages and are contextual.
-- Suggestions row provides **≥15** ideas (either LLM or padded).
-- Prompt Library opens, filters, and seeds the composer.
-- Mode history opens and filters correctly.
-- Inline edit updates DB and shows edited status.
-- Rename throughout updates all occurrences across messages in a conversation.
-- Brief dialogs submit structured payloads and generate output.
-
-**Status**: ✅ Completed and verified (iteration_6 and hardened in iteration_7).
+**Status**: ✅ Completed and verified (iteration_6 + hardened in iteration_7).
 
 ---
 
 ### Phase 7 — Studios IA Refactor (Prompt Pages + Project Memory)
-**Goal:** make prompts and projects dramatically more visible and navigable by introducing a studios-first workflow with dedicated prompt pages and clear project memory.
+**Goal:** make prompts and projects dramatically more visible and navigable by introducing a studios-first workflow.
 
-**User stories**
-1. As a user, I land on a **Studios Home** and pick a studio before starting.
-2. As a user, each studio has a **dedicated page** with:
-   - 15 curated prompts per sub-mode
-   - search
-   - a “Start fresh” CTA
-   - “Your projects” list with last-touched timestamp
-3. As a user, clicking a prompt creates a new project and carries me into the correct mode (and story genre when relevant) with the prompt pre-filled.
-4. As a user, I can quickly reopen old work from the studio page and see when I last touched it.
-
-**Implementation**
-- Frontend:
-  - New routing:
-    - `/` → `StudiosHome`
-    - `/studio/:key` → `StudioPage`
-    - `/c/:convId` → `ChatPage`
-  - `/lib/studios.js` holds:
-    - 6 studios (Chat, Writing, Ad, Music Video, Analysis, Imagine)
-    - 10 sub-modes total
-    - 15 curated prompts per sub-mode (150 curated prompts total)
-    - accentVar + shimmer flag + owned convModes
-  - `StudiosHome`:
-    - “Pick your studio” hero
-    - 6 high-contrast cards
-    - prompt count + project count + last-touched
-  - `StudioPage`:
-    - studio hero
-    - tabs for sub-modes
-    - prompt grid w/ 6px accent left border and heavy borders
-    - search within studio
-    - “Your projects” grid: title + bold last-touched relative time; absolute datetime on hover
-  - Studio → Chat handoff:
-    - `StudioPage` stores a seed payload in `sessionStorage` keyed by `bm-seed-<convId>`.
-    - `ChatPage` reads it on mount and applies `mode`, `storyGenre`, and seeds the Composer.
-- Backend/Frontend alignment:
-  - Conversations now persist `mode` at creation (`POST /api/conversations` accepts optional `mode`, default `chat`) so studio-level project filtering is accurate.
-  - Frontend `ConvAPI.create(title, mode)` passes the selected sub-mode when creating a project from a prompt card.
-
-**Exit criteria**
-- Login lands on `/` studios home.
-- All studio routes work and show 15 prompts per sub-mode.
-- Prompt click → new conversation → correct mode/genre → composer prefilled.
-- Projects list shows correct last-touched date and is easy to reopen.
-- Suggestions after responses meet **≥15** minimum.
-
-**Status**: ✅ Completed and verified visually; testing_agent_v3 iteration_7 validated Studios IA and identified inconsistent LLM suggestions output, which was subsequently hardened (instruction strengthened + parser tolerance + fallback padding).
+**Status**: ✅ Completed and verified visually.
 
 ---
 
-### Phase 8 — Character Sheets (Cast  Relationships) for Story Projects
-**Goal:** provide a novel-writing “cast bible” and integrate it into story generation so the assistant maintains character voice, consistency, and relationship dynamics.
-
-**User stories**
-1. As a writer, I can define characters (physical traits, personality, voice, backstory, goals, fears, quirks, notes).
-2. As a writer, I can define how characters interact with each other (nature/dynamic/why).
-3. As I write, the AI uses these definitions to keep characters consistent.
-4. If my prompt/draft pushes a character out of their established traits, the AI gently flags it and offers options.
-
-**Backend implementation**
-- MongoDB collections:
-  - `characters`: { id, user_id, conversation_id, name, role, aliases, physical, personality, voice, backstory, goals, fears, quirks, notes, created_at, updated_at }
-  - `relationships`: { id, user_id, conversation_id, character_a_id, character_b_id, nature, dynamic, why, created_at, updated_at }
-- Endpoints:
-  - Characters:
-    - `GET /api/conversations/{id}/characters`
-    - `POST /api/conversations/{id}/characters`
-    - `PATCH /api/characters/{character_id}`
-    - `DELETE /api/characters/{character_id}` (cascades deletes for relationships referencing this character)
-  - Relationships:
-    - `GET /api/conversations/{id}/relationships`
-    - `POST /api/conversations/{id}/relationships`
-    - `PATCH /api/relationships/{rel_id}`
-    - `DELETE /api/relationships/{rel_id}`
-- AI prompt integration:
-  - `server._build_cast_block(conv_id)` builds a structured markdown block:
-    - Characters + all fields
-    - Relationships + nature/dynamic/why
-    - Continuity rules and the required **Continuity note** callout format
-  - `llm_service.chat_story(..., cast_block=...)` appends it to the story system prompt (before suggestions instruction).
-
-**Frontend implementation**
-- API:
-  - `/lib/api.js`: `CastAPI` and `RelationsAPI` CRUD; `ConvAPI.create(title, mode)`.
-- UI:
-  - `CharacterSheetDrawer` (right-side Sheet) with tabs:
-    - Characters list: expandable cards + add/edit/delete
-    - Relationships list: add/edit/delete with character pickers
-  - `ModeSwitcher`: Story mode shows a **Cast** button with a count badge.
-  - `ChatPage`: mounts the drawer; refreshes cast counts on conversation change.
-
-**Verification**
-- End-to-end verified via screenshots (iteration 8):
-  - Created character “Mara Reed” with a defined voice + quirks.
-  - Prompted an intentionally out-of-character scene.
-  - Assistant:
-    - acknowledged the mismatch,
-    - incorporated the defined quirk into prose,
-    - rendered a **Continuity note** callout flagging the deviation,
-    - generated 19 contextual suggestions referencing Mara and her traits.
+### Phase 8 — Character Sheets (Cast + Relationships) for Story Projects
+**Goal:** provide a novel-writing “cast bible” and integrate it into story generation.
 
 **Status**: ✅ Completed and verified (Iteration 8).
 
 ---
 
+### Phase 9 — Extract Cast from Draft (Review/Accept) + Critical Security/Stability Fixes (IN PROGRESS)
+**Goal:** ship the in-progress “AI-suggested character sheets from existing draft” feature **and** remediate critical issues skipped previously, working **in parallel** as agreed.
+
+#### 9.1 Feature: Extract Cast from Draft (review → accept → save)
+**Current state (verified in code)**
+- Backend endpoint exists: `POST /api/conversations/{conv_id}/extract_cast` in `/app/backend/server.py`.
+  - Returns `{ characters: [...], relationships: [...], transcript_chars: <int> }`.
+  - Dedupes characters against existing cast with `already_exists` boolean.
+  - Does **not** auto-save; frontend must review/accept.
+- Frontend `ExtractCastDialog.js` exists and:
+  - Opens → calls `CastAPI.extract(convId)`.
+  - Lets user select/unselect inferred characters/relationships.
+  - Saves selected characters via `CastAPI.create`, then saves relationships via `RelationsAPI.create` with name-to-id mapping.
+- API client is wired: `CastAPI.extract` currently targets `/conversations/{id}/extract_cast`.
+
+**Work remaining**
+- Wire the dialog into the cast UI:
+  - Add an “Extract from draft” CTA in `CharacterSheetDrawer.js` (likely Characters tab header / empty state) to open `ExtractCastDialog`.
+  - Provide `conversationId` and `onSaved` callback to refresh cast + relationships after saving.
+  - Ensure UX handles: no messages yet, no characters found, some already exist.
+- Ensure end-to-end correctness:
+  - Validate relationship saves when characters already existed before extraction.
+  - Ensure extract endpoint respects ownership and handles truncated transcripts safely.
+
+**Exit criteria**
+- User can open Cast drawer → click “Extract from draft” → review inferred cast → save → new characters/relationships appear immediately in drawer.
+- Duplicate characters are marked as `already in cast` and cannot be re-added.
+- Relationships only save when both endpoints map to real character ids.
+
+#### 9.2 Critical security fix (P0): hardcoded secrets in backend tests
+**Problem**
+- `/app/backend/backend_test.py` contains hardcoded credentials (notably at lines ~105 and ~121 in current file view).
+
+**Plan**
+- Replace hardcoded values with env lookups:
+  - Example: `TEST_DEMO_EMAIL`, `TEST_DEMO_PASSWORD`, `TEST_SIGNUP_PASSWORD`.
+  - Use `os.getenv()` with safe defaults for local-only runs when appropriate.
+- Ensure tests do not require committing secrets.
+
+**Exit criteria**
+- No hardcoded credentials remain in test code.
+- Backend tests still run locally when env vars are provided.
+
+#### 9.3 Critical stability fix (P1): React hook dependency/effect issues
+**Problem**
+- React lint tool flags issues in `ChatPage.js` (and previously reported missing deps across pages). Current tool output shows blocking warnings/errors tied to effects/state usage.
+
+**Plan (user-selected approach A: fix carefully one-by-one)**
+- Address hook issues incrementally, testing after each small change.
+- Primary targets:
+  - `ChatPage.js`: refactor the flagged effects into safe patterns (avoid problematic setState in effect patterns; ensure stable callbacks; ensure dependency arrays are correct).
+  - Also re-check `StudiosHome.js` and `StudioPage.js` for any dependency issues (even if not currently flagged by tool output).
+
+**Exit criteria**
+- Lint tool no longer reports hook-related blocking issues.
+- No regressions in:
+  - studio seed handoff into chat
+  - cast count refresh
+  - message loading/optimistic send
+
+#### 9.4 Testing (both backend + frontend)
+- Backend testing:
+  - Add/extend a minimal test to call `POST /extract_cast` with a conversation containing messages.
+  - Validate response shape + `already_exists` behavior.
+- Frontend testing:
+  - Verify drawer wiring + dialog open/close + save updates.
+  - Capture screenshots for the happy path and “no characters found”.
+- Produce a new test report JSON in `/app/test_reports/` for this iteration.
+
+**Status**: 🚧 In progress (feature partially built; integration + fixes pending).
+
+---
+
+### Phase 10 — Story Continuity Dashboard (timeline + character arc tracker) (NEXT)
+**Goal:** give writers a high-level view of continuity across the story: timeline, character presence, arc notes, and continuity flags.
+
+**Scope**
+- Timeline view (conversation/story messages → “scenes” heuristic) with:
+  - scene list (ordered)
+  - which characters appear per scene
+  - “continuity notes” surfaced when present in assistant output
+- Character arc tracker:
+  - per-character arc notes (goals/fears/relationships evolution)
+  - optional manual annotations
+
+**Implementation idea (incremental, minimal viable first)**
+- Backend:
+  - Add `GET /api/conversations/{id}/continuity` returning:
+    - scenes array (derived from assistant story messages or user-defined separators)
+    - character appearances (match by name/aliases from cast)
+    - extracted continuity notes (parse the “Continuity note” callout format)
+- Frontend:
+  - Add a Story-only button (e.g., in ModeSwitcher or Story studio page) “Continuity” → opens a drawer/page.
+  - Render timeline list + per-character presence chips.
+
+**Exit criteria**
+- Writers can open a dashboard for a Story conversation and see:
+  - scenes in order
+  - which characters appear
+  - any continuity notes found
+
+---
+
+### Phase 11 — Scene-by-Scene Cast Scope Filtering (NEXT)
+**Goal:** let the writer choose which characters are “in scope” for a scene so the assistant stays consistent and doesn’t introduce off-screen characters.
+
+**Scope**
+- Add “Scene scope” controls:
+  - pick included characters for the next generation
+  - optionally persist scope per scene
+- Inject scope into Story prompt generation:
+  - Story LLM system/user prompt includes: “Only use these characters in this scene …”
+
+**Implementation**
+- Backend:
+  - Extend story-generation request to include `scene_scope_character_ids` (optional).
+  - Build a `scene_scope_block` appended to the story prompt.
+- Frontend:
+  - In Story mode, add a “Scene scope” picker UI (modal/drawer) listing cast.
+  - When sending a story message, attach selected scope.
+
+**Exit criteria**
+- In Story mode, user can set scope and the AI adheres to it.
+- Scope reduces accidental character bleed and continuity breaks.
+
+---
+
 ## 3) Next Actions
+- **Now (Phase 9):** complete Extract Cast wiring + fix test secrets + fix hook issues (in parallel).
+- **Next:** build **Phase 10** (Story continuity dashboard) and then **Phase 11** (scene-by-scene cast scope filtering), per user preference.
 - **Parked (awaiting user input):** fal.ai integration for actual video generation.
-  - Add `FAL_KEY` to `/app/backend/.env`.
-  - Implement `POST /api/video/generate` that accepts `{ prompt, model, seconds, aspect_ratio }`.
-  - Frontend:
-    - add a provider/model dropdown in Music Video mode
-    - add a “Generate clip” button
-  - Store generated video URLs/metadata as attachments on assistant messages.
-- Optional enhancements (only if requested):
-  - Studio-level “Project templates” (custom prompt sets saved by user).
-  - Story “character sheet” auto-extracted from conversation.
-  - Bulk project operations (tag/export/archive).
-  - Story continuity dashboard (timeline, character arc tracker).
+  - When ready: add `FAL_KEY` to `/app/backend/.env` and implement generation endpoints + UI.
+  - Provide user instructions for locating the fal.ai API key (account → dashboard → API keys) when they’re ready.
 
 ---
 
@@ -449,10 +294,15 @@
   - Inline edit + rename-throughout supports rapid iterative writing
   - Studio pages make prompts + projects highly visible and easy to navigate
   - Story continuity is supported by cast + relationships and continuity notes
-- Quality:
-  - testing_agent_v3 **iteration_4**: 100% backend + 100% frontend (studio switcher + admin)
-  - testing_agent_v3 **iteration_5**: 100% backend + 100% frontend + 100% E2E (Ad Gen + Music Video + palette tightening)
-  - testing_agent_v3 **iteration_6**: backend 29/30 (minor fix applied) + frontend render verified + manual screenshots for AI-dependent flows
-  - testing_agent_v3 **iteration_7**: backend 24/27 + frontend 95% (Studios IA verified; identified suggestion inconsistency)
-  - **Iteration 7 hardening (post-test):** strengthened LLM instruction + parser tolerance + fallback padding verified in live UI (18–20 suggestions displayed)
-  - **Iteration 8:** Character Sheet / Cast+Relationships shipped and verified end-to-end (Continuity note callout + cast-aware prose)
+- New (Phase 9) quality gates:
+  - Extract-cast dialog is fully wired into the cast drawer and works end-to-end.
+  - No hardcoded secrets remain in backend tests.
+  - Hook/effect issues are resolved without behavior regressions.
+- Testing:
+  - Prior: testing_agent_v3 **iteration_4**: 100% backend + 100% frontend (studio switcher + admin)
+  - Prior: testing_agent_v3 **iteration_5**: 100% backend + 100% frontend + 100% E2E (Ad Gen + Music Video + palette tightening)
+  - Prior: testing_agent_v3 **iteration_6**: backend 29/30 (minor fix applied) + frontend render verified + manual screenshots for AI-dependent flows
+  - Prior: testing_agent_v3 **iteration_7**: backend 24/27 + frontend 95% (Studios IA verified; identified suggestion inconsistency)
+  - Prior: **Iteration 7 hardening (post-test):** strengthened LLM instruction + parser tolerance + fallback padding verified in live UI (18–20 suggestions displayed)
+  - Prior: **Iteration 8:** Character Sheet / Cast+Relationships shipped and verified end-to-end (Continuity note callout + cast-aware prose)
+  - Upcoming: **Iteration 9:** Extract-cast feature + security + hook fixes verified via backend + frontend tests and screenshots

@@ -21,6 +21,7 @@ Endpoints:
 """
 import logging
 import os
+from emergentintegrations.llm.chat import LlmChat, UserMessage
 import uuid
 import base64
 from datetime import datetime, timezone
@@ -966,6 +967,111 @@ async def delete_relationship(rel_id: str, user=Depends(get_current_user)):
     await _user_owns_conv(user['id'], existing['conversation_id'])
     await relationships_col.delete_one({'id': rel_id})
     return {'ok': True}
+
+
+@api.post('/conversations/{conv_id}/extract_cast')
+async def extract_cast_from_draft(conv_id: str, user=Depends(get_current_user)):
+    """Read the existing conversation transcript and have the LLM infer a staged
+    cast (characters + relationships). Returns suggestions WITHOUT saving them so
+    the user can review/edit/accept on the frontend.
+    """
+    await _user_owns_conv(user['id'], conv_id)
+    msgs = await _load_history(conv_id)
+    if not msgs:
+        raise HTTPException(400, 'No messages to extract from yet.')
+    # Build a compact transcript (cap text to keep request size reasonable)
+    transcript_parts = []
+    total = 0
+    for m in msgs:
+        text = (m.get('text') or m.get('content') or '').strip()
+        if not text:
+            continue
+        role = m.get('role') or 'assistant'
+        block = f'[{role.upper()}]\n{text}'
+        if total + len(block) > 18000:
+            transcript_parts.append('\n\n...[truncated]')
+            break
+        transcript_parts.append(block)
+        total += len(block)
+    transcript = '\n\n'.join(transcript_parts)
+
+    sys_msg = (
+        "You are a character analyst for a novel-writing tool. Read the "
+        "conversation transcript (the user's draft + the assistant's prose) "
+        "and extract every distinct character that appears or is referenced.\n\n"
+        "Return ONLY a JSON object of the form:\n"
+        '{\n  "characters": [\n    {\n'
+        '      "name": "<string>",\n'
+        '      "role": "<Protagonist|Antagonist|Deuteragonist|Foil|Mentor|Love interest|Family|Ally|Comic relief|Background|Narrator|Other>",\n'
+        '      "aliases": "<string, comma separated, may be empty>",\n'
+        '      "physical": "<string, what we know about appearance; empty if none>",\n'
+        '      "personality": "<string>",\n'
+        '      "voice": "<string, how they speak/diction>",\n'
+        '      "backstory": "<string>",\n'
+        '      "goals": "<string>",\n'
+        '      "fears": "<string>",\n'
+        '      "quirks": "<string>",\n'
+        '      "notes": "<string>"\n'
+        "    }\n  ],\n  \"relationships\": [\n    {\n"
+        '      "character_a": "<name>",\n'
+        '      "character_b": "<name>",\n'
+        '      "nature": "<short label e.g. estranged siblings>",\n'
+        '      "dynamic": "<string>",\n'
+        '      "why": "<string history>"\n'
+        "    }\n  ]\n}\n\n"
+        "Rules:\n"
+        "- Only include characters with clear identity (name or a consistent reference like 'the cousin').\n"
+        "- Leave fields empty if the draft doesn't specify them. Do NOT invent details.\n"
+        "- Use only characters you extracted in the relationships array (match by name).\n"
+        "- Return STRICT JSON. No prose before or after. No markdown fence.\n"
+    )
+
+    chat = LlmChat(
+        api_key=os.environ.get('EMERGENT_LLM_KEY', ''),
+        session_id=f'extract-{conv_id}',
+        system_message=sys_msg,
+    ).with_model('openai', 'gpt-5.1')
+    try:
+        reply = await chat.send_message(UserMessage(text=transcript))
+    except Exception as e:
+        logger.exception('extract_cast failed')
+        raise HTTPException(500, f'Extraction error: {e}')
+
+    # Parse JSON tolerantly
+    import json as _json
+    raw = (reply or '').strip()
+    if raw.startswith('```'):
+        raw = raw.strip('`')
+        if raw.lower().startswith('json'):
+            raw = raw[4:].lstrip()
+    try:
+        data = _json.loads(raw)
+    except Exception:
+        # Try to find a JSON object in the text
+        start = raw.find('{')
+        end = raw.rfind('}')
+        if start >= 0 and end > start:
+            try:
+                data = _json.loads(raw[start:end + 1])
+            except Exception:
+                raise HTTPException(500, 'Could not parse extraction output')
+        else:
+            raise HTTPException(500, 'Could not parse extraction output')
+
+    characters = data.get('characters') or []
+    relationships = data.get('relationships') or []
+    # De-duplicate vs. existing characters (by case-insensitive name)
+    existing = [c async for c in characters_col.find(
+        {'conversation_id': conv_id}, {'_id': 0, 'name': 1}
+    )]
+    existing_names = {(c.get('name') or '').lower() for c in existing}
+    for ch in characters:
+        ch['already_exists'] = (ch.get('name') or '').lower() in existing_names
+    return {
+        'characters': characters,
+        'relationships': relationships,
+        'transcript_chars': total,
+    }
 
 
 async def _build_cast_block(conv_id: str) -> str:

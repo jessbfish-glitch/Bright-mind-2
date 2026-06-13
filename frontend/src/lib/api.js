@@ -113,6 +113,7 @@ export const CastAPI = {
   create: (convId, body) => api.post(`/conversations/${convId}/characters`, body),
   update: (charId, body) => api.patch(`/characters/${charId}`, body),
   remove: (charId) => api.delete(`/characters/${charId}`),
+  extract: (convId) => api.post(`/conversations/${convId}/extract_cast`, {}, { timeout: 120000 }),
 };
 
 export const RelationsAPI = {
