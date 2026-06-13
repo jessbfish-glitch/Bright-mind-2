@@ -26,7 +26,7 @@ import uuid
 import base64
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import List, Optional
+from typing import List, Optional, Tuple
 
 from dotenv import load_dotenv
 from fastapi import APIRouter, Depends, FastAPI, File, Form, HTTPException, UploadFile
@@ -117,7 +117,8 @@ async def _load_history(conv_id: str) -> List[dict]:
 async def _save_message(conv_id: str, role: str, text: str = '',
                         attachments: Optional[List[dict]] = None,
                         model: Optional[str] = None,
-                        mode: Optional[str] = None) -> dict:
+                        mode: Optional[str] = None,
+                        extra: Optional[dict] = None) -> dict:
     msg = {
         'id': make_id(),
         'conversation_id': conv_id,
@@ -128,6 +129,8 @@ async def _save_message(conv_id: str, role: str, text: str = '',
         'mode': mode,
         'created_at': now_iso(),
     }
+    if extra:
+        msg.update({k: v for k, v in extra.items() if k not in msg})
     await msgs_col.insert_one(dict(msg))
     await convs_col.update_one(
         {'id': conv_id},
@@ -599,6 +602,7 @@ async def post_story(
     text: str = Form(''),
     genre: str = Form('fiction'),  # 'fiction' | 'memoir'
     model: str = Form('gpt-5.1'),
+    scene_cast: str = Form(''),  # comma-separated character IDs limiting on-stage cast for this turn
     image: Optional[UploadFile] = File(None),
     user=Depends(get_current_user),
 ):
@@ -615,12 +619,14 @@ async def post_story(
         data_uri = f'data:{image.content_type or "image/png"};base64,{image_b64}'
         attachments.append({'kind': 'image', 'data_uri': data_uri, 'name': image.filename})
     history = await _load_history(conv_id)
+    scene_cast_ids = [s.strip() for s in (scene_cast or '').split(',') if s.strip()]
     user_msg = await _save_message(
         conv_id, 'user', text or '(image reference)',
         attachments=attachments, mode='story', model=model,
+        extra={'scene_cast_ids': scene_cast_ids} if scene_cast_ids else None,
     )
     try:
-        cast_block = await _build_cast_block(conv_id)
+        cast_block = await _build_cast_block(conv_id, scene_cast_ids=scene_cast_ids)
         reply = await chat_story(
             conv_id, history, text,
             genre=genre, image_b64=image_b64, model_key=model,
@@ -1074,8 +1080,126 @@ async def extract_cast_from_draft(conv_id: str, user=Depends(get_current_user)):
     }
 
 
-async def _build_cast_block(conv_id: str) -> str:
-    """Build a structured CAST & RELATIONSHIPS context block injected into chat_story."""
+def _name_appearances(text: str, names: List[str]) -> List[str]:
+    """Return the subset of ``names`` that appear in ``text`` as a whole word."""
+    import re as _re
+    if not text or not names:
+        return []
+    hits = []
+    low = text.lower()
+    for n in names:
+        if not n:
+            continue
+        n_low = n.lower()
+        # Whole-word match with regex; fallback to substring if pattern fails.
+        try:
+            if _re.search(r'\b' + _re.escape(n_low) + r'\b', low):
+                hits.append(n)
+        except Exception:
+            if n_low in low:
+                hits.append(n)
+    return hits
+
+
+@api.get('/conversations/{conv_id}/timeline')
+async def get_conversation_timeline(conv_id: str, user=Depends(get_current_user)):
+    """Return a scene-by-scene continuity view of the conversation.
+
+    Each "scene" is one assistant (AI) message — those are the actual prose
+    beats. For every scene we return character appearances (matched against
+    each character's name + aliases) and word count. We also return an
+    aggregated per-character summary (total appearances, first/last scene).
+    """
+    await _user_owns_conv(user['id'], conv_id)
+    chars = [c async for c in characters_col.find(
+        {'conversation_id': conv_id}, {'_id': 0}
+    ).sort('created_at', 1)]
+    # Map "matchable name" -> canonical character id+name.
+    name_map: List[Tuple[str, str, str]] = []  # (search_term, char_id, char_name)
+    for c in chars:
+        canonical = c.get('name') or ''
+        if canonical:
+            name_map.append((canonical, c['id'], canonical))
+        aliases = (c.get('aliases') or '').split(',')
+        for a in aliases:
+            a = a.strip()
+            if a:
+                name_map.append((a, c['id'], canonical))
+    search_terms = [t[0] for t in name_map]
+    term_to_char = {t[0].lower(): (t[1], t[2]) for t in name_map}
+
+    msgs = [m async for m in msgs_col.find(
+        {'conversation_id': conv_id}, {'_id': 0}
+    ).sort('created_at', 1)]
+    scenes = []
+    scene_idx = 0
+    per_char = {c['id']: {
+        'id': c['id'], 'name': c.get('name', ''), 'role': c.get('role', ''),
+        'appearances': 0, 'first_scene': None, 'last_scene': None, 'scene_ids': [],
+    } for c in chars}
+    for m in msgs:
+        if m.get('role') != 'assistant':
+            continue
+        scene_idx += 1
+        text = m.get('text') or ''
+        word_count = len(text.split())
+        hit_terms = _name_appearances(text, search_terms)
+        # Resolve to unique characters
+        char_ids_hit = []
+        for term in hit_terms:
+            cid, cname = term_to_char.get(term.lower(), (None, None))
+            if cid and cid not in char_ids_hit:
+                char_ids_hit.append(cid)
+                rec = per_char[cid]
+                rec['appearances'] += 1
+                rec['scene_ids'].append(m['id'])
+                if rec['first_scene'] is None:
+                    rec['first_scene'] = scene_idx
+                rec['last_scene'] = scene_idx
+        # Pull preceding user message (the prompt that produced this scene)
+        # for a snippet of "what the user asked".
+        prompt_snippet = ''
+        try:
+            idx = msgs.index(m)
+            for prev in reversed(msgs[:idx]):
+                if prev.get('role') == 'user':
+                    prompt_snippet = (prev.get('text') or '').strip().split('\n')[0][:160]
+                    break
+        except Exception:
+            pass
+        scenes.append({
+            'scene_id': m['id'],
+            'scene_number': scene_idx,
+            'created_at': m.get('created_at'),
+            'word_count': word_count,
+            'snippet': (text.strip().split('\n')[0][:200]) if text else '',
+            'prompt_snippet': prompt_snippet,
+            'character_ids': char_ids_hit,
+            'character_names': [term_to_char[t.lower()][1] for t in hit_terms if t.lower() in term_to_char],
+        })
+    # Dedup character_names in each scene (preserve order)
+    for s in scenes:
+        seen = set()
+        unique_names = []
+        for n in s['character_names']:
+            if n not in seen:
+                seen.add(n)
+                unique_names.append(n)
+        s['character_names'] = unique_names
+    return {
+        'scenes': scenes,
+        'characters': list(per_char.values()),
+        'total_scenes': scene_idx,
+    }
+
+
+async def _build_cast_block(conv_id: str, scene_cast_ids: Optional[List[str]] = None) -> str:
+    """Build a structured CAST & RELATIONSHIPS context block injected into chat_story.
+
+    If ``scene_cast_ids`` is a non-empty list of character IDs, an extra
+    "## SCENE SCOPE" section is appended instructing the model to only feature
+    those characters on stage for this turn.
+    """
     chars = [c async for c in characters_col.find(
         {'conversation_id': conv_id}, {'_id': 0}
     ).sort('created_at', 1)]
@@ -1122,6 +1246,26 @@ async def _build_cast_block(conv_id: str) -> str:
         '- Only include this callout when you actually spot a meaningful deviation; '
         'never invent one. Place it BEFORE the bm-suggestions block.'
     )
+    # ---- Scene scope (Phase 11) ----
+    if scene_cast_ids:
+        scope_names = [by_id[cid]['name'] for cid in scene_cast_ids if cid in by_id]
+        if scope_names:
+            others = [c['name'] for c in chars if c['id'] not in scene_cast_ids]
+            out.append('\n### SCENE SCOPE (this turn only)')
+            out.append(
+                '- Only feature **'
+                + ', '.join(scope_names)
+                + '** on stage for this scene. Their POV, dialogue, and physical presence drive the scene.'
+            )
+            if others:
+                out.append(
+                    '- Off-stage this turn: '
+                    + ', '.join(others)
+                    + '. They may be mentioned or referenced in dialogue, but do not bring them into the room, give them dialogue, or shift POV to them.'
+                )
+            out.append(
+                '- If a hard plot reason requires breaking this scope (e.g. user explicitly invites them), break it but flag it gently with a Continuity note.'
+            )
     return '\n'.join(filter(None, out))
 
 

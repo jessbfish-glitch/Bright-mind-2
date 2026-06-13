@@ -23,7 +23,7 @@ const ANALYZE_ACCEPT = '.txt,.eml,.md,text/plain,message/rfc822';
 const BIG_MODES = ['analyze', 'journal', 'story', 'ad', 'music_video'];
 
 export default function Composer({
-  mode, sending, onSend, onOpenAudio, storyGenre, seed,
+  mode, sending, onSend, onOpenAudio, storyGenre, seed, aboveInput = null,
 }) {
   const [text, setText] = useState('');
   const [file, setFile] = useState(null);
@@ -176,6 +176,11 @@ export default function Composer({
 
   return (
     <div className="sticky bottom-0 z-20 bg-background/95 backdrop-blur border-t border-border">
+      {aboveInput && (
+        <div className="max-w-3xl mx-auto pt-2">
+          {aboveInput}
+        </div>
+      )}
       <div className="max-w-3xl mx-auto px-3 sm:px-6 py-3">
         {/* Attachment chips */}
         {(file && ['vision', 'pdf', 'journal', 'story'].includes(mode)) && (

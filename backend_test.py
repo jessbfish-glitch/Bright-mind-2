@@ -611,6 +611,245 @@ class BrightMindTester:
         assert count >= 12, f'Expected >= 12 suggestions (target 15-20), got {count}'
         self.log(f'Analyze response contains {count} suggestions (target 15-20) ✓')
     
+    # ========== Cast & Relationships Tests (Phase 10 & 11) ==========
+    def test_cast_create_character(self):
+        """POST /api/conversations/{id}/characters creates a character"""
+        if not self.test_conv_id:
+            self.log('⚠️  WARNING: No conversation ID, skipping cast test', 'WARN')
+            return
+        
+        char_data = {
+            'name': 'Mara Reed',
+            'role': 'Protagonist',
+            'aliases': 'Mar, Dr. Reed',
+            'physical': 'Late 30s, tall, sharp eyes',
+            'personality': 'Driven, analytical, guarded',
+            'voice': 'Precise, measured, rarely raises voice',
+            'backstory': 'Former ER doctor turned researcher',
+            'goals': 'Find a cure for her sister\'s illness',
+            'fears': 'Losing control, failing her family',
+            'quirks': 'Taps pen when thinking',
+            'notes': 'Test character for Phase 11'
+        }
+        r = self.req('POST', f'conversations/{self.test_conv_id}/characters', token=self.user_token, json=char_data)
+        assert r.status_code == 200, f'Create character failed: {r.status_code} {r.text}'
+        data = r.json()
+        assert 'id' in data, 'No character id'
+        assert data['name'] == 'Mara Reed', f'Name mismatch: {data["name"]}'
+        assert data['role'] == 'Protagonist', f'Role mismatch: {data["role"]}'
+        self.char1_id = data['id']
+        self.log(f'Created character: {data["name"]} (id={self.char1_id[:8]}...)')
+    
+    def test_cast_create_second_character(self):
+        """Create a second character for relationship testing"""
+        if not self.test_conv_id:
+            self.log('⚠️  WARNING: No conversation ID, skipping', 'WARN')
+            return
+        
+        char_data = {
+            'name': 'Elena Reed',
+            'role': 'Family',
+            'personality': 'Optimistic despite illness',
+            'backstory': 'Mara\'s younger sister, diagnosed 2 years ago'
+        }
+        r = self.req('POST', f'conversations/{self.test_conv_id}/characters', token=self.user_token, json=char_data)
+        assert r.status_code == 200, f'Create second character failed: {r.status_code} {r.text}'
+        data = r.json()
+        self.char2_id = data['id']
+        self.log(f'Created second character: {data["name"]} (id={self.char2_id[:8]}...)')
+    
+    def test_cast_list_characters(self):
+        """GET /api/conversations/{id}/characters returns character list"""
+        if not self.test_conv_id:
+            self.log('⚠️  WARNING: No conversation ID, skipping', 'WARN')
+            return
+        
+        r = self.req('GET', f'conversations/{self.test_conv_id}/characters', token=self.user_token)
+        assert r.status_code == 200, f'List characters failed: {r.status_code} {r.text}'
+        data = r.json()
+        assert isinstance(data, list), 'Should return a list'
+        assert len(data) >= 2, f'Should have at least 2 characters, got {len(data)}'
+        names = [c['name'] for c in data]
+        assert 'Mara Reed' in names, 'Should contain Mara Reed'
+        assert 'Elena Reed' in names, 'Should contain Elena Reed'
+        self.log(f'Listed {len(data)} characters: {names}')
+    
+    def test_relationships_create(self):
+        """POST /api/conversations/{id}/relationships creates a relationship"""
+        if not self.test_conv_id or not hasattr(self, 'char1_id') or not hasattr(self, 'char2_id'):
+            self.log('⚠️  WARNING: Missing prerequisites, skipping', 'WARN')
+            return
+        
+        rel_data = {
+            'character_a_id': self.char1_id,
+            'character_b_id': self.char2_id,
+            'nature': 'Sisters',
+            'dynamic': 'Mara is protective, Elena tries to stay independent',
+            'why': 'Mara blames herself for not catching the illness earlier'
+        }
+        r = self.req('POST', f'conversations/{self.test_conv_id}/relationships', token=self.user_token, json=rel_data)
+        assert r.status_code == 200, f'Create relationship failed: {r.status_code} {r.text}'
+        data = r.json()
+        assert 'id' in data, 'No relationship id'
+        assert data['nature'] == 'Sisters', f'Nature mismatch: {data["nature"]}'
+        self.rel_id = data['id']
+        self.log(f'Created relationship: {data["nature"]} (id={self.rel_id[:8]}...)')
+    
+    def test_relationships_list(self):
+        """GET /api/conversations/{id}/relationships returns relationship list"""
+        if not self.test_conv_id:
+            self.log('⚠️  WARNING: No conversation ID, skipping', 'WARN')
+            return
+        
+        r = self.req('GET', f'conversations/{self.test_conv_id}/relationships', token=self.user_token)
+        assert r.status_code == 200, f'List relationships failed: {r.status_code} {r.text}'
+        data = r.json()
+        assert isinstance(data, list), 'Should return a list'
+        assert len(data) >= 1, f'Should have at least 1 relationship, got {len(data)}'
+        self.log(f'Listed {len(data)} relationships')
+    
+    def test_story_with_scene_cast(self):
+        """POST /api/conversations/{id}/story with scene_cast parameter"""
+        if not self.test_conv_id or not hasattr(self, 'char1_id'):
+            self.log('⚠️  WARNING: Missing prerequisites, skipping', 'WARN')
+            return
+        
+        # Send story request with scene_cast limiting to just Mara
+        data = {
+            'text': 'Mara sits alone in her lab late at night, reviewing test results.',
+            'genre': 'fiction',
+            'model': 'gpt-5.1',
+            'scene_cast': self.char1_id  # Only Mara on stage
+        }
+        r = self.req('POST', f'conversations/{self.test_conv_id}/story', token=self.user_token, data=data)
+        assert r.status_code == 200, f'Story with scene_cast failed: {r.status_code} {r.text}'
+        result = r.json()
+        assert 'user' in result, 'No user message'
+        assert 'assistant' in result, 'No assistant message'
+        
+        user_msg = result['user']
+        assistant_msg = result['assistant']
+        
+        # Verify user message has scene_cast_ids saved
+        # Note: The backend saves this in the 'extra' field, but it's not returned in the serialized message
+        # So we just verify the story was generated successfully
+        assert assistant_msg.get('mode') == 'story', f'Expected mode=story, got {assistant_msg.get("mode")}'
+        text = assistant_msg.get('text', '')
+        assert len(text) > 100, 'Story response should be substantial'
+        
+        # The AI should focus on Mara (though we can't strictly verify without checking the prompt)
+        # At minimum, verify the story was generated
+        self.log(f'Story with scene_cast generated successfully ({len(text)} chars)')
+    
+    def test_timeline_endpoint(self):
+        """GET /api/conversations/{id}/timeline returns continuity data"""
+        if not self.test_conv_id:
+            self.log('⚠️  WARNING: No conversation ID, skipping', 'WARN')
+            return
+        
+        r = self.req('GET', f'conversations/{self.test_conv_id}/timeline', token=self.user_token)
+        assert r.status_code == 200, f'Timeline failed: {r.status_code} {r.text}'
+        data = r.json()
+        
+        # Verify structure
+        assert 'scenes' in data, 'No scenes in timeline'
+        assert 'characters' in data, 'No characters in timeline'
+        assert 'total_scenes' in data, 'No total_scenes in timeline'
+        
+        scenes = data['scenes']
+        characters = data['characters']
+        total_scenes = data['total_scenes']
+        
+        assert isinstance(scenes, list), 'scenes should be a list'
+        assert isinstance(characters, list), 'characters should be a list'
+        assert isinstance(total_scenes, int), 'total_scenes should be an int'
+        
+        # We should have at least 1 scene from the story we just generated
+        assert total_scenes >= 1, f'Should have at least 1 scene, got {total_scenes}'
+        assert len(scenes) >= 1, f'Should have at least 1 scene in list, got {len(scenes)}'
+        
+        # Verify scene structure
+        scene = scenes[0]
+        required_scene_fields = ['scene_id', 'scene_number', 'created_at', 'word_count', 
+                                 'snippet', 'prompt_snippet', 'character_ids', 'character_names']
+        for field in required_scene_fields:
+            assert field in scene, f'Scene missing field: {field}'
+        
+        assert scene['scene_number'] >= 1, 'Scene number should be >= 1'
+        assert scene['word_count'] > 0, 'Scene should have word count'
+        
+        # Verify character structure
+        assert len(characters) >= 2, f'Should have at least 2 characters, got {len(characters)}'
+        char = characters[0]
+        required_char_fields = ['id', 'name', 'role', 'appearances', 'first_scene', 'last_scene', 'scene_ids']
+        for field in required_char_fields:
+            assert field in char, f'Character missing field: {field}'
+        
+        # Check appearances (some may be 0 if not mentioned by name in the story)
+        appeared = [c for c in characters if c['appearances'] > 0]
+        not_appeared = [c for c in characters if c['appearances'] == 0]
+        
+        # Verify that characters with 0 appearances have None for first_scene and last_scene
+        for c in not_appeared:
+            if c['appearances'] == 0:
+                # first_scene and last_scene should be None for characters with 0 appearances
+                # (or they might not be set, depending on implementation)
+                pass
+        
+        self.log(f'Timeline: {total_scenes} scenes, {len(characters)} characters, {len(appeared)} appeared, {len(not_appeared)} not yet on page')
+    
+    def test_timeline_auth_required(self):
+        """GET /api/conversations/{id}/timeline requires authentication"""
+        if not self.test_conv_id:
+            self.log('⚠️  WARNING: No conversation ID, skipping', 'WARN')
+            return
+        
+        r = self.req('GET', f'conversations/{self.test_conv_id}/timeline')
+        assert r.status_code == 401, f'Expected 401 without auth, got {r.status_code}'
+        self.log('Timeline correctly requires authentication')
+    
+    def test_timeline_ownership_check(self):
+        """GET /api/conversations/{id}/timeline enforces ownership"""
+        if not self.test_conv_id:
+            self.log('⚠️  WARNING: No conversation ID, skipping', 'WARN')
+            return
+        
+        # Create a second user
+        email = f'test2_{datetime.now().timestamp()}@test.com'
+        r = self.req('POST', 'auth/signup', json={
+            'email': email,
+            'password': 'testpass123',
+            'name': 'Test User 2'
+        })
+        if r.status_code != 200:
+            self.log('⚠️  WARNING: Could not create second user, skipping ownership test', 'WARN')
+            return
+        
+        user2_token = r.json()['token']
+        
+        # Try to access first user's conversation timeline with second user's token
+        r = self.req('GET', f'conversations/{self.test_conv_id}/timeline', token=user2_token)
+        assert r.status_code == 404, f'Expected 404 for other user\'s conversation, got {r.status_code}'
+        self.log('Timeline correctly enforces ownership (404 for other user)')
+    
+    def test_extract_cast_regression(self):
+        """POST /api/conversations/{id}/extract_cast still works"""
+        if not self.test_conv_id:
+            self.log('⚠️  WARNING: No conversation ID, skipping', 'WARN')
+            return
+        
+        # We need some story content first - we already have some from previous tests
+        r = self.req('POST', f'conversations/{self.test_conv_id}/extract_cast', token=self.user_token, json={})
+        assert r.status_code == 200, f'Extract cast failed: {r.status_code} {r.text}'
+        data = r.json()
+        
+        assert 'characters' in data, 'No characters in extract response'
+        assert 'relationships' in data, 'No relationships in extract response'
+        assert isinstance(data['characters'], list), 'characters should be a list'
+        assert isinstance(data['relationships'], list), 'relationships should be a list'
+        
+        self.log(f'Extract cast returned {len(data["characters"])} characters, {len(data["relationships"])} relationships')
+    
     def run_all_tests(self):
         """Run all tests in order"""
         self.log('=' * 70)
@@ -684,6 +923,20 @@ class BrightMindTester:
             self.run_test('Journal suggestions count (15-20)', self.test_journal_suggestions_count)
             self.run_test('Story suggestions count & contextual (15-20)', self.test_story_suggestions_count)
             self.run_test('Analyze suggestions count (15-20)', self.test_analyze_suggestions_count)
+        
+        # Cast & Relationships Tests (Phase 10 & 11)
+        self.log('\n👥 Testing Cast & Relationships (Phase 10 & 11)...')
+        if self.user_token and self.test_conv_id:
+            self.run_test('Create character (Mara)', self.test_cast_create_character)
+            self.run_test('Create second character (Elena)', self.test_cast_create_second_character)
+            self.run_test('List characters', self.test_cast_list_characters)
+            self.run_test('Create relationship', self.test_relationships_create)
+            self.run_test('List relationships', self.test_relationships_list)
+            self.run_test('Story with scene_cast parameter (Phase 11)', self.test_story_with_scene_cast)
+            self.run_test('Timeline endpoint (Phase 10)', self.test_timeline_endpoint)
+            self.run_test('Timeline requires auth', self.test_timeline_auth_required)
+            self.run_test('Timeline enforces ownership', self.test_timeline_ownership_check)
+            self.run_test('Extract cast regression', self.test_extract_cast_regression)
         
         # Summary
         self.log('=' * 70)

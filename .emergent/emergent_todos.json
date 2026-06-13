@@ -1,10 +1,10 @@
 [
   {
-    "content": "Wire ExtractCastDialog button into CharacterSheetDrawer (Characters tab)",
+    "content": "Wire ExtractCastDialog button into CharacterSheetDrawer",
     "status": "completed"
   },
   {
-    "content": "Fix hardcoded secrets in /app/backend/backend_test.py (use os.getenv with safe defaults)",
+    "content": "Fix hardcoded secrets in backend_test.py",
     "status": "completed"
   },
   {
@@ -12,24 +12,28 @@
     "status": "completed"
   },
   {
-    "content": "Audit hooks deps - confirmed no real missing-dep bugs",
+    "content": "Audit hooks deps",
     "status": "completed"
   },
   {
-    "content": "Frontend screenshot validation of Extract from Draft flow - PASSED (3 chars + 3 rels saved)",
+    "content": "Frontend screenshot validation of Extract from Draft flow",
     "status": "completed"
   },
   {
-    "content": "Run testing_agent (backend + frontend) for extract_cast feature",
+    "content": "Run testing_agent for extract_cast feature - 46/46 passed",
+    "status": "completed"
+  },
+  {
+    "content": "Phase 11: Scene Scope filter (backend scene_cast param + SceneCastPicker UI)",
+    "status": "completed"
+  },
+  {
+    "content": "Phase 10: Continuity Dashboard (backend /timeline endpoint + ContinuityDrawer UI)",
+    "status": "completed"
+  },
+  {
+    "content": "Run testing_agent for Phases 10+11",
     "status": "in_progress"
-  },
-  {
-    "content": "Build Phase 10: Story continuity dashboard",
-    "status": "pending"
-  },
-  {
-    "content": "Build Phase 11: Scene-by-scene cast scope filtering",
-    "status": "pending"
   },
   {
     "content": "Write fal.ai sign-up + key acquisition guide for user",

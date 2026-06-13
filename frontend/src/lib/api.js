@@ -63,11 +63,14 @@ export const ConvAPI = {
     if (pdf) fd.append('pdf', pdf);
     return api.post(`/conversations/${id}/journal`, fd, { headers: { 'Content-Type': 'multipart/form-data' } });
   },
-  story: (id, { text, file, genre, model }) => {
+  story: (id, { text, file, genre, model, sceneCastIds }) => {
     const fd = new FormData();
     fd.append('text', text || '');
     fd.append('genre', genre || 'fiction');
     fd.append('model', model || 'gpt-5.1');
+    if (Array.isArray(sceneCastIds) && sceneCastIds.length > 0) {
+      fd.append('scene_cast', sceneCastIds.join(','));
+    }
     if (file) fd.append('image', file);
     return api.post(`/conversations/${id}/story`, fd, { headers: { 'Content-Type': 'multipart/form-data' } });
   },
@@ -114,6 +117,7 @@ export const CastAPI = {
   update: (charId, body) => api.patch(`/characters/${charId}`, body),
   remove: (charId) => api.delete(`/characters/${charId}`),
   extract: (convId) => api.post(`/conversations/${convId}/extract_cast`, {}, { timeout: 120000 }),
+  timeline: (convId) => api.get(`/conversations/${convId}/timeline`),
 };
 
 export const RelationsAPI = {

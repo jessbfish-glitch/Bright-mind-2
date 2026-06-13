@@ -19,6 +19,8 @@ import HistorySheet from '@/components/HistorySheet';
 import BriefDialog from '@/components/BriefDialog';
 import RenameThroughoutPopover from '@/components/RenameThroughoutPopover';
 import CharacterSheetDrawer from '@/components/CharacterSheetDrawer';
+import ContinuityDrawer from '@/components/ContinuityDrawer';
+import SceneCastPicker from '@/components/SceneCastPicker';
 import { useAppSettings } from '@/contexts/AppSettingsContext';
 import { Sheet, SheetContent } from '@/components/ui/sheet';
 
@@ -56,6 +58,9 @@ export default function ChatPage() {
   const [briefOpen, setBriefOpen] = useState(false);
   const [castOpen, setCastOpen] = useState(false);
   const [castStats, setCastStats] = useState({ characters: 0, relationships: 0 });
+  const [cast, setCast] = useState([]);
+  const [sceneCastIds, setSceneCastIds] = useState([]);
+  const [continuityOpen, setContinuityOpen] = useState(false);
   const [renameThroughout, setRenameThroughout] = useState({ open: false, find: '', anchor: null });
   const [composerSeed, setComposerSeed] = useState({ text: null, focus: false, key: 0 });
   const [pendingAnalyze, setPendingAnalyze] = useState(null);
@@ -97,15 +102,33 @@ export default function ChatPage() {
   }, [convId]);
 
   // Refresh cast count when active conversation changes
+  // Refresh cast list whenever conversation changes OR the cast drawer closes
+  // (the drawer is where characters get created / extracted / deleted).
   useEffect(() => {
-    if (!activeId) { setCastStats({ characters: 0, relationships: 0 }); return; }
+    if (!activeId) { setCastStats({ characters: 0, relationships: 0 }); setCast([]); return; }
     Promise.all([CastAPI.list(activeId), RelationsAPI.list(activeId)])
-      .then(([c, r]) => setCastStats({
-        characters: c.data?.length || 0,
-        relationships: r.data?.length || 0,
-      }))
-      .catch(() => setCastStats({ characters: 0, relationships: 0 }));
+      .then(([c, r]) => {
+        setCast(c.data || []);
+        setCastStats({
+          characters: c.data?.length || 0,
+          relationships: r.data?.length || 0,
+        });
+      })
+      .catch(() => { setCast([]); setCastStats({ characters: 0, relationships: 0 }); });
+  }, [activeId, castOpen]);
+
+  // Reset scene scope when switching conversations (but NOT when the drawer toggles).
+  useEffect(() => {
+    setSceneCastIds([]);
   }, [activeId]);
+
+  // Keep sceneCastIds clean if a character was deleted.
+  useEffect(() => {
+    if (sceneCastIds.length === 0) return;
+    const valid = new Set(cast.map((c) => c.id));
+    const filtered = sceneCastIds.filter((id) => valid.has(id));
+    if (filtered.length !== sceneCastIds.length) setSceneCastIds(filtered);
+  }, [cast, sceneCastIds]);
 
   // Load messages
   useEffect(() => {
@@ -400,7 +423,7 @@ export default function ChatPage() {
       } else if (mode === 'journal') {
         res = await ConvAPI.journal(id, { text, file, pdf, model });
       } else if (mode === 'story') {
-        res = await ConvAPI.story(id, { text, file, genre: storyGenre, model });
+        res = await ConvAPI.story(id, { text, file, genre: storyGenre, model, sceneCastIds });
       } else if (mode === 'ad') {
         res = await ConvAPI.ad(id, { text, file, model });
       } else if (mode === 'music_video') {
@@ -542,6 +565,16 @@ export default function ChatPage() {
           onOpenAudio={() => setAudioDialogOpen(true)}
           storyGenre={storyGenre}
           seed={composerSeed}
+          aboveInput={
+            mode === 'story' && cast.length > 0 ? (
+              <SceneCastPicker
+                cast={cast}
+                value={sceneCastIds}
+                onChange={setSceneCastIds}
+                disabled={sending}
+              />
+            ) : null
+          }
         />
       </main>
 
@@ -647,6 +680,13 @@ export default function ChatPage() {
         onOpenChange={setCastOpen}
         conversationId={activeId}
         onCountChange={setCastStats}
+        onOpenContinuity={() => { setCastOpen(false); setContinuityOpen(true); }}
+      />
+
+      <ContinuityDrawer
+        open={continuityOpen}
+        onOpenChange={setContinuityOpen}
+        conversationId={activeId}
       />
     </div>
   );

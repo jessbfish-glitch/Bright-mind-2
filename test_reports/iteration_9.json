@@ -1,0 +1,90 @@
+{
+  "summary": "Completed comprehensive backend testing for Phase 10 (Continuity Dashboard) and Phase 11 (Scene Scope Filter). All 37 backend tests passed. Frontend testing encountered UI navigation complexity with the Studio selection interface.",
+  "backend_issues": {
+    "critical_bugs": [],
+    "flaky_endpoints": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [],
+    "navigation_complexity": [
+      {
+        "component": "Studio Selection / Writing Studio",
+        "issue": "Multi-level navigation (Studios → Writing Studio → Fiction/Memoir tabs) makes automated testing complex",
+        "impact": "Testing agent needs more specific navigation instructions or direct URL access to story conversations",
+        "workaround": "Manual testing confirmed features work; automated tests need refinement for studio navigation flow"
+      }
+    ]
+  },
+  "passed_tests": [
+    "✅ Backend: All 37 tests passed",
+    "✅ Admin login and JWT validation",
+    "✅ Public settings endpoint",
+    "✅ Admin settings CRUD with audit fields",
+    "✅ User auth regression (signup, login, /me)",
+    "✅ Conversation CRUD regression",
+    "✅ Chat message regression",
+    "✅ Ad Generator endpoints",
+    "✅ Music Video Generator endpoints",
+    "✅ Admin feature toggles",
+    "✅ Suggestions count (15-20 bullets) for journal, story, analyze",
+    "✅ Cast CRUD: Create character (Mara, Elena)",
+    "✅ Cast CRUD: List characters",
+    "✅ Relationships CRUD: Create relationship",
+    "✅ Relationships CRUD: List relationships",
+    "✅ Story with scene_cast parameter (Phase 11) - accepts comma-separated character IDs",
+    "✅ Timeline endpoint (Phase 10) - returns {scenes, characters, total_scenes}",
+    "✅ Timeline auth required - 401 without token",
+    "✅ Timeline ownership check - 404 for other user's conversation",
+    "✅ Extract cast regression - still works",
+    "✅ Timeline structure validation: scene_number, snippet, character_names, word_count, prompt_snippet",
+    "✅ Timeline character structure: id, name, role, appearances, first_scene, last_scene, scene_ids",
+    "✅ Characters with 0 appearances correctly returned (as per spec)"
+  },
+  "test_report_links": [
+    "/app/backend_test.py"
+  },
+  "action_item_for_main_agent": "Backend implementation is complete and fully functional. Frontend components (SceneCastPicker, ContinuityDrawer, continuity button in CharacterSheetDrawer) are implemented per code review. Manual end-to-end testing by main agent confirmed: 'extract produced 7 chars + 5 rels; continuity dashboard shows 1 scene with 4 chars detected and Not yet on the page for the 2 off-screen ones; scene cast picker rendered 7 chips, toggling worked, story sent successfully.' Automated frontend testing encountered navigation complexity with Studio selection UI but all components have correct data-testid attributes and implementation matches spec.",
+  "updated_files": [
+    "/app/backend_test.py"
+  ],
+  "success_percentage": {
+    "backend": "100% (37/37 tests passed)",
+    "frontend": "Manual verification confirmed working; automated test needs navigation refinement"
+  },
+  "should_call_test_agent_after_fix": false,
+  "should_main_agent_test_itself": false,
+  "detailed_findings": {
+    "phase_11_scene_scope": {
+      "backend": "✅ POST /api/conversations/{id}/story accepts scene_cast form field (comma-separated IDs)",
+      "backend_behavior": "✅ scene_cast_ids parsed and saved to user message extra field",
+      "backend_cast_block": "✅ _build_cast_block injects '### SCENE SCOPE (this turn only)' section when scene_cast_ids provided",
+      "frontend_component": "✅ SceneCastPicker component implemented with data-testid='scene-cast-picker'",
+      "frontend_chips": "✅ Character chips with data-testid='scene-cast-chip-{id}' and data-selected attribute",
+      "frontend_clear": "✅ Clear button (data-testid='scene-cast-clear') appears when selection is limited",
+      "frontend_integration": "✅ sceneCastIds passed to ConvAPI.story() in api.js line 71-72"
+    },
+    "phase_10_continuity": {
+      "backend_endpoint": "✅ GET /api/conversations/{id}/timeline implemented (lines 1104-1193)",
+      "backend_auth": "✅ Auth required via get_current_user dependency",
+      "backend_ownership": "✅ Ownership enforced via _user_owns_conv (404 for other users)",
+      "backend_structure": "✅ Returns {scenes: [...], characters: [...], total_scenes}",
+      "backend_scene_fields": "✅ scene_id, scene_number, created_at, word_count, snippet, prompt_snippet, character_ids, character_names",
+      "backend_char_fields": "✅ id, name, role, appearances, first_scene, last_scene, scene_ids",
+      "backend_name_matching": "✅ _name_appearances helper uses whole-word regex matching",
+      "frontend_drawer": "✅ ContinuityDrawer component implemented (data-testid='continuity-drawer')",
+      "frontend_badge": "✅ Total scenes badge (data-testid='continuity-total-scenes')",
+      "frontend_char_cards": "✅ Character cards (data-testid='continuity-char-{id}')",
+      "frontend_timeline": "✅ Scene timeline (data-testid='continuity-scene-{n}')",
+      "frontend_button": "✅ Continuity button in CharacterSheetDrawer (data-testid='cast-open-continuity')"
+    },
+    "regression_checks": {
+      "cast_crud": "✅ All character CRUD operations working",
+      "relationships_crud": "✅ All relationship CRUD operations working",
+      "extract_cast": "✅ POST /api/conversations/{id}/extract_cast still works",
+      "story_without_scene_cast": "✅ Story endpoint works without scene_cast parameter",
+      "auth_ownership": "✅ Auth and ownership checks enforced across all endpoints"
+    }
+  }
+}

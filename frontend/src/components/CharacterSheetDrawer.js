@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import {
   Users, Network, Plus, Trash2, Loader2, Save, Pencil, X, ChevronDown, ChevronRight,
-  Sparkles,
+  Sparkles, LineChart,
 } from 'lucide-react';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from '@/components/ui/sheet';
 import { Button } from '@/components/ui/button';
@@ -40,7 +40,7 @@ const EMPTY_CHAR = {
 
 const EMPTY_REL = { character_a_id: '', character_b_id: '', nature: '', dynamic: '', why: '' };
 
-export default function CharacterSheetDrawer({ open, onOpenChange, conversationId, onCountChange }) {
+export default function CharacterSheetDrawer({ open, onOpenChange, conversationId, onCountChange, onOpenContinuity }) {
   const [characters, setCharacters] = useState([]);
   const [relationships, setRelationships] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -110,6 +110,7 @@ export default function CharacterSheetDrawer({ open, onOpenChange, conversationI
                     conversationId={conversationId}
                     characters={characters}
                     onChange={refresh}
+                    onOpenContinuity={onOpenContinuity}
                   />
                 </TabsContent>
                 <TabsContent value="relationships" className="mt-0">
@@ -131,7 +132,7 @@ export default function CharacterSheetDrawer({ open, onOpenChange, conversationI
 
 /* -------------------- Characters Panel -------------------- */
 
-function CharactersPanel({ conversationId, characters, onChange }) {
+function CharactersPanel({ conversationId, characters, onChange, onOpenContinuity }) {
   const [editing, setEditing] = useState(null); // character object being edited, or { ...EMPTY_CHAR } for new
   const [busy, setBusy] = useState(false);
   const [extractOpen, setExtractOpen] = useState(false);
@@ -178,25 +179,39 @@ function CharactersPanel({ conversationId, characters, onChange }) {
     <div className="space-y-3">
       {/* Extract-from-draft CTA — always available when a conversation is open */}
       {conversationId && (
-        <div className="rounded-2xl border-2 border-[hsl(var(--pop-red))]/40 bg-[hsl(var(--pop-red))]/5 p-3 flex items-start gap-3" data-testid="cast-extract-banner">
-          <span className="h-8 w-8 shrink-0 rounded-xl bg-[hsl(var(--pop-red))]/15 border border-[hsl(var(--pop-red))]/40 text-[hsl(var(--pop-red))] inline-flex items-center justify-center">
-            <Sparkles className="h-4 w-4" />
-          </span>
-          <div className="min-w-0 flex-1">
-            <div className="text-sm font-semibold leading-tight">Auto-build your cast</div>
-            <p className="text-xs text-muted-foreground mt-0.5">
-              Read the draft so far and propose characters + relationships. You review and accept — nothing is saved without your OK.
-            </p>
+        <div className="space-y-2">
+          <div className="rounded-2xl border-2 border-[hsl(var(--pop-red))]/40 bg-[hsl(var(--pop-red))]/5 p-3 flex items-start gap-3" data-testid="cast-extract-banner">
+            <span className="h-8 w-8 shrink-0 rounded-xl bg-[hsl(var(--pop-red))]/15 border border-[hsl(var(--pop-red))]/40 text-[hsl(var(--pop-red))] inline-flex items-center justify-center">
+              <Sparkles className="h-4 w-4" />
+            </span>
+            <div className="min-w-0 flex-1">
+              <div className="text-sm font-semibold leading-tight">Auto-build your cast</div>
+              <p className="text-xs text-muted-foreground mt-0.5">
+                Read the draft so far and propose characters + relationships. You review and accept — nothing is saved without your OK.
+              </p>
+            </div>
+            <Button
+              onClick={() => setExtractOpen(true)}
+              size="sm"
+              className="bm-gold-shimmer-bg text-black gap-1.5 shrink-0 h-8"
+              data-testid="cast-extract-open"
+            >
+              <Sparkles className="h-3.5 w-3.5" />
+              Extract from draft
+            </Button>
           </div>
-          <Button
-            onClick={() => setExtractOpen(true)}
-            size="sm"
-            className="bm-gold-shimmer-bg text-black gap-1.5 shrink-0 h-8"
-            data-testid="cast-extract-open"
-          >
-            <Sparkles className="h-3.5 w-3.5" />
-            Extract from draft
-          </Button>
+          {onOpenContinuity && characters.length > 0 && (
+            <Button
+              onClick={onOpenContinuity}
+              variant="outline"
+              size="sm"
+              className="w-full justify-center gap-1.5 h-8 text-xs"
+              data-testid="cast-open-continuity"
+            >
+              <LineChart className="h-3.5 w-3.5" />
+              View continuity dashboard
+            </Button>
+          )}
         </div>
       )}
 
