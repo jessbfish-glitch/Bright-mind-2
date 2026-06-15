@@ -369,14 +369,18 @@ async def analyze_conversation(session_id: str, history: List[Dict], content: st
                                 participants: Optional[List[dict]] = None,
                                 relationship: Optional[str] = None,
                                 user_role: Optional[str] = None,
-                                extra_context: Optional[str] = None) -> str:
-    """Analyze a pasted conversation / email / message and return structured markdown.
+                                extra_context: Optional[str] = None,
+                                images_b64: Optional[List[str]] = None) -> str:
+    """Analyze a pasted conversation / email / message OR one or more SCREENSHOTS
+    of a text-message thread and return structured markdown.
 
     Context fields make output more specific to the user's actual situation:
       - participants: list of {label, name, description}
       - relationship: e.g. "romantic partners (2 years, living together)"
       - user_role: which participant is the user themselves
       - extra_context: any additional background
+      - images_b64: optional list of base64-encoded screenshots; the model
+        will OCR + analyze them in a single multimodal pass.
 
     Conversation memory is preserved so follow-up questions keep context.
     """
@@ -415,17 +419,123 @@ async def analyze_conversation(session_id: str, history: List[Dict], content: st
 
     ctx_block = ('\n'.join(ctx_lines) + '\n\n') if ctx_lines else ''
 
+    has_images = bool(images_b64)
+    has_text = bool(content and content.strip())
+
+    if has_images and has_text:
+        body = (
+            "I'm sharing both screenshot(s) of the conversation AND additional "
+            "typed context below. Read the messages in the image(s) carefully "
+            "(left/right bubble alignment = different speakers, timestamps, "
+            "names visible at the top of the thread) and combine them with the "
+            "typed context for your analysis.\n\n"
+            "---BEGIN TYPED CONTENT---\n"
+            f"{content.strip()}\n"
+            "---END TYPED CONTENT---"
+        )
+    elif has_images:
+        body = (
+            "Read the messages from the attached screenshot(s). Treat bubble "
+            "alignment (left vs right) as a strong signal for who said what, "
+            "and use any visible timestamps and names to reconstruct the "
+            "conversation in order. Then deliver your full structured analysis."
+        )
+    else:
+        body = (
+            "---BEGIN CONTENT---\n"
+            f"{(content or '').strip()}\n"
+            "---END CONTENT---"
+        )
+
     wrapped = (
         f"{ctx_block}"
         "Please analyze the following conversation / email / message and respond "
-        "in the structured format. Use the participant labels and relationship context "
-        "above (if provided) to make your analysis specific. Quote brief evidence using "
-        "> blockquotes.\n\n"
-        "---BEGIN CONTENT---\n"
-        f"{content.strip()}\n"
-        "---END CONTENT---"
+        "in the structured format. Use the participant labels and relationship "
+        "context above (if provided) to make your analysis specific. Quote brief "
+        "evidence using > blockquotes.\n\n"
+        f"{body}"
     )
-    resp = await chat.send_message(UserMessage(text=wrapped))
+
+    file_contents = []
+    if images_b64:
+        for b64 in images_b64:
+            if b64:
+                file_contents.append(ImageContent(b64))
+    msg = UserMessage(text=wrapped, file_contents=file_contents or None)
+    resp = await chat.send_message(msg)
+    return resp
+
+
+# ──────────────────────────────────────────────────────────────────────────
+# Analyze follow-up — conversational chat ABOUT an existing analysis.
+# The model auto-detects whether the user is (a) asking a question,
+# (b) issuing a short correction, or (c) pasting a corrected transcript.
+# ──────────────────────────────────────────────────────────────────────────
+
+ANALYZE_FOLLOWUP_SYSTEM = (
+    "You are BrightMind's relationship/conversation analyst, talking with the "
+    "user about an analysis you've already given them earlier in this "
+    "conversation. They might:\n\n"
+    "1. **Ask a question** about your analysis (\"why did you say her tone "
+    "   was defensive?\", \"what would you do in my shoes?\"). Answer it "
+    "   directly, referring back to specific evidence from the original "
+    "   transcript or screenshots when you can. Stay warm, specific, and "
+    "   honest.\n"
+    "2. **Issue a short correction** about who said what (\"oops, that was "
+    "   actually my brother\" / \"the third bubble was me, not her\"). DO "
+    "   NOT silently re-run the whole analysis. Ask a tight clarifying "
+    "   question to find out exactly what changed (which message, which "
+    "   person, anything else?), THEN offer: \"Want me to redo just that "
+    "   section, or the whole reading?\" Wait for their answer before "
+    "   regenerating anything.\n"
+    "3. **Paste a new or corrected transcript** (clearly multi-line, looks "
+    "   like a conversation with name: text patterns, or a long block). In "
+    "   this case, silently re-analyze it from scratch using the same "
+    "   structured format you used the first time. Open with one line like "
+    "   \"Here's the updated read with the new transcript:\" and then "
+    "   deliver the full analysis.\n"
+    "4. **Drop in more screenshots** (you'll see image attachments). Treat "
+    "   them as either additional messages to add to your reading OR a "
+    "   corrected version — use your judgement and ask if it's ambiguous.\n\n"
+    "RULES:\n"
+    "- Never lecture. Talk like a sharp friend who's already done the work.\n"
+    "- When in doubt about intent, ask ONE clarifying question; don't guess "
+    "  and re-analyze.\n"
+    "- If you do re-analyze, use the same structured headings as before so "
+    "  the user can compare side-by-side.\n"
+    "- Keep your continuity: remember everything from earlier in this "
+    "  conversation. The user shouldn't have to repeat context.\n"
+)
+
+
+async def chat_analyze_followup(session_id: str, history: List[Dict],
+                                  user_text: str,
+                                  images_b64: Optional[List[str]] = None,
+                                  model_key: Optional[str] = None) -> str:
+    """Conversational follow-up turn for the Analyze studio.
+
+    Used AFTER an initial analysis exists in the conversation. The model
+    decides whether the user is asking a question, correcting something,
+    or supplying a new transcript — and acts accordingly.
+    """
+    provider, model = _resolve_model(model_key, 'gpt-5.1')
+    chat = LlmChat(
+        api_key=API_KEY,
+        session_id=session_id,
+        system_message=ANALYZE_FOLLOWUP_SYSTEM + SUGGESTIONS_INSTRUCTION,
+    ).with_model(provider, model)
+    for msg in history:
+        if msg.get('role') in ('user', 'assistant') and msg.get('content'):
+            chat.messages.append({'role': msg['role'], 'content': msg['content']})
+
+    text = (user_text or '').strip() or '(no text — see attached image(s))'
+    file_contents = []
+    if images_b64:
+        for b64 in images_b64:
+            if b64:
+                file_contents.append(ImageContent(b64))
+    msg = UserMessage(text=text, file_contents=file_contents or None)
+    resp = await chat.send_message(msg)
     return resp
 
 

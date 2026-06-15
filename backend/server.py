@@ -24,6 +24,7 @@ import os
 from emergentintegrations.llm.chat import LlmChat, UserMessage
 import uuid
 import base64
+import json
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import List, Optional, Tuple
@@ -55,6 +56,7 @@ from admin import (
 from llm_service import (
     analyze_conversation,
     chat_ad,
+    chat_analyze_followup,
     chat_journal,
     chat_music_video,
     chat_pdf,
@@ -436,49 +438,172 @@ async def post_image_gen(conv_id: str, body: ImageGenReq, user=Depends(get_curre
 
 
 @api.post('/conversations/{conv_id}/analyze')
-async def post_analyze(conv_id: str, body: AnalyzeReq, user=Depends(get_current_user)):
+async def post_analyze(
+    conv_id: str,
+    text: str = Form(''),
+    model: str = Form('gpt-5.1'),
+    participants_json: str = Form(''),       # JSON-encoded list of {label,name,description}
+    relationship: str = Form(''),
+    user_role: str = Form(''),
+    extra_context: str = Form(''),
+    images: List[UploadFile] = File(default_factory=list),
+    user=Depends(get_current_user),
+):
+    """Analyze a pasted conversation OR up to 12 screenshots of a thread.
+
+    Multipart form so screenshots can ride along. Either ``text`` OR at least
+    one image is required.
+    """
     conv = await _user_owns_conv(user['id'], conv_id)
-    if not body.text.strip():
-        raise HTTPException(400, 'Empty content to analyze')
-    if len(body.text) > 50000:
+
+    text = text or ''
+    if not text.strip() and not images:
+        raise HTTPException(400, 'Add some text or attach screenshot(s) to analyze')
+    if len(text) > 50000:
         raise HTTPException(400, 'Content too long (max ~50k characters)')
+    if images and len(images) > 12:
+        raise HTTPException(400, 'Max 12 screenshots at once')
+
+    # Parse JSON participants if present
+    participants_payload: Optional[List[dict]] = None
+    if participants_json:
+        try:
+            parsed = json.loads(participants_json)
+            if isinstance(parsed, list):
+                participants_payload = [
+                    {
+                        'label': (p.get('label') or '').strip(),
+                        'name': (p.get('name') or '').strip(),
+                        'description': (p.get('description') or '').strip(),
+                    }
+                    for p in parsed if isinstance(p, dict)
+                ]
+                if not participants_payload:
+                    participants_payload = None
+        except Exception:
+            raise HTTPException(400, 'Invalid participants_json')
+
+    # Read images
+    image_bytes: List[bytes] = []
+    image_attachments: List[dict] = []
+    if images:
+        for img in images:
+            if not img or not img.filename:
+                continue
+            raw = await img.read()
+            if not raw:
+                continue
+            if len(raw) > 8 * 1024 * 1024:
+                raise HTTPException(400, f'Image too large (max 8MB each): {img.filename}')
+            image_bytes.append(raw)
+            b64 = base64.b64encode(raw).decode('utf-8')
+            data_uri = f'data:{img.content_type or "image/png"};base64,{b64}'
+            image_attachments.append({
+                'kind': 'image',
+                'name': img.filename,
+                'data_uri': data_uri,
+            })
+
     history = await _load_history(conv_id)
 
-    # Build a user-facing display block for the saved user message
+    # Build display block for the saved user message
     display_lines = []
-    if body.participants:
-        for p in body.participants:
-            row = f"• {p.label}"
-            if p.name:
-                row += f" ({p.name})"
-            if p.description:
-                row += f" — {p.description}"
+    if participants_payload:
+        for p in participants_payload:
+            row = f"• {p.get('label') or '?'}"
+            if p.get('name'):
+                row += f" ({p['name']})"
+            if p.get('description'):
+                row += f" — {p['description']}"
             display_lines.append(row)
-    if body.relationship:
-        display_lines.append(f"Relationship: {body.relationship}")
-    if body.user_role:
-        display_lines.append(f"You are: {body.user_role}")
-    if body.extra_context:
-        display_lines.append(f"Context: {body.extra_context}")
+    if relationship:
+        display_lines.append(f"Relationship: {relationship}")
+    if user_role:
+        display_lines.append(f"You are: {user_role}")
+    if extra_context:
+        display_lines.append(f"Context: {extra_context}")
+    if image_attachments and not text.strip():
+        display_lines.append(f"Attached {len(image_attachments)} screenshot(s) of the conversation")
     header = ('\n'.join(display_lines) + '\n\n---\n\n') if display_lines else ''
-    saved_user_text = header + body.text
+    saved_user_text = header + text
 
-    user_msg = await _save_message(conv_id, 'user', saved_user_text, mode='analyze', model=body.model)
+    user_msg = await _save_message(
+        conv_id, 'user', saved_user_text,
+        attachments=image_attachments,
+        mode='analyze', model=model,
+    )
     try:
-        participants_payload = [p.dict() for p in body.participants] if body.participants else None
+        images_b64 = [base64.b64encode(b).decode('utf-8') for b in image_bytes] if image_bytes else None
         reply = await analyze_conversation(
-            conv_id, history, body.text, model_key=body.model,
+            conv_id, history, text, model_key=model,
             participants=participants_payload,
-            relationship=body.relationship,
-            user_role=body.user_role,
-            extra_context=body.extra_context,
+            relationship=relationship or None,
+            user_role=user_role or None,
+            extra_context=extra_context or None,
+            images_b64=images_b64,
         )
     except Exception as e:
         logger.exception('analyze failed')
         raise HTTPException(500, f'Analyze error: {e}')
-    assistant_msg = await _save_message(conv_id, 'assistant', reply, model=body.model, mode='analyze')
-    snippet = (body.text or '').strip().split('\n')[0][:60]
+    assistant_msg = await _save_message(conv_id, 'assistant', reply, model=model, mode='analyze')
+    snippet = (text or '').strip().split('\n')[0][:60] or (f'{len(image_attachments)} screenshot' + ('s' if len(image_attachments) != 1 else ''))
     await _autotitle_if_needed(conv, f'Analyze: {snippet}' if snippet else 'Conversation analysis')
+    return {'user': _serialize_msg(user_msg), 'assistant': _serialize_msg(assistant_msg)}
+
+
+@api.post('/conversations/{conv_id}/analyze_followup')
+async def post_analyze_followup(
+    conv_id: str,
+    text: str = Form(''),
+    model: str = Form('gpt-5.1'),
+    images: List[UploadFile] = File(default_factory=list),
+    user=Depends(get_current_user),
+):
+    """Conversational follow-up turn in an existing Analyze conversation.
+
+    The model auto-detects whether the user is asking a question, correcting
+    something small, or supplying a new transcript — and reacts accordingly
+    (see ANALYZE_FOLLOWUP_SYSTEM in llm_service.py).
+    """
+    await _user_owns_conv(user['id'], conv_id)
+    if not (text and text.strip()) and not images:
+        raise HTTPException(400, 'Type a question or attach screenshots')
+    if images and len(images) > 12:
+        raise HTTPException(400, 'Max 12 screenshots at once')
+
+    image_bytes: List[bytes] = []
+    image_attachments: List[dict] = []
+    if images:
+        for img in images:
+            if not img or not img.filename:
+                continue
+            raw = await img.read()
+            if not raw:
+                continue
+            if len(raw) > 8 * 1024 * 1024:
+                raise HTTPException(400, f'Image too large (max 8MB each): {img.filename}')
+            image_bytes.append(raw)
+            b64 = base64.b64encode(raw).decode('utf-8')
+            data_uri = f'data:{img.content_type or "image/png"};base64,{b64}'
+            image_attachments.append({'kind': 'image', 'name': img.filename, 'data_uri': data_uri})
+
+    user_msg = await _save_message(
+        conv_id, 'user', text or '(image only)',
+        attachments=image_attachments,
+        mode='analyze', model=model,
+    )
+    history = await _load_history(conv_id)
+    try:
+        images_b64 = [base64.b64encode(b).decode('utf-8') for b in image_bytes] if image_bytes else None
+        reply = await chat_analyze_followup(
+            conv_id, history, text or '',
+            images_b64=images_b64,
+            model_key=model,
+        )
+    except Exception as e:
+        logger.exception('analyze followup failed')
+        raise HTTPException(500, f'Analyze follow-up error: {e}')
+    assistant_msg = await _save_message(conv_id, 'assistant', reply, model=model, mode='analyze')
     return {'user': _serialize_msg(user_msg), 'assistant': _serialize_msg(assistant_msg)}
 
 

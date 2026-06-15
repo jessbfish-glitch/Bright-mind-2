@@ -333,28 +333,36 @@ export default function ChatPage() {
     [messages]
   );
 
-  const performAnalyze = async (text, ctx) => {
+  const performAnalyze = async (text, ctx, images = []) => {
     if (sending) return;
-    if (!text?.trim()) { toast.error('Paste a conversation to analyze'); return; }
+    if (!text?.trim() && (!images || images.length === 0)) {
+      toast.error('Paste a conversation or attach a screenshot to analyze'); return;
+    }
     setSending(true);
     try {
       const id = await ensureConv();
+      const optimisticAtts = (images || []).map((f) => ({
+        kind: 'image', name: f.name, data_uri: URL.createObjectURL(f),
+      }));
       const optimistic = {
         id: `tmp-${Date.now()}`,
         role: 'user',
-        text: (ctx ? _buildContextHeader(ctx) : '') + text,
-        attachments: [],
+        text: (ctx ? _buildContextHeader(ctx) : '') + (text || ''),
+        attachments: optimisticAtts,
         mode: 'analyze',
         created_at: new Date().toISOString(),
         optimistic: true,
       };
       setMessages((prev) => [...prev, optimistic]);
-      const payload = { text, model };
+      const payload = {
+        text, model,
+        images: images || [],
+      };
       if (ctx) {
         if (ctx.participants?.length) payload.participants = ctx.participants;
         if (ctx.relationship) payload.relationship = ctx.relationship;
-        if (ctx.userRole) payload.user_role = ctx.userRole;
-        if (ctx.extraContext) payload.extra_context = ctx.extraContext;
+        if (ctx.userRole) payload.userRole = ctx.userRole;
+        if (ctx.extraContext) payload.extraContext = ctx.extraContext;
       }
       const res = await ConvAPI.analyze(id, payload);
       const { user: userMsg, assistant } = res.data;
@@ -376,8 +384,48 @@ export default function ChatPage() {
     }
   };
 
-  const sendMessage = async ({ text, file, pdf }) => {
+  const performAnalyzeFollowup = async (text, images = []) => {
     if (sending) return;
+    if (!text?.trim() && (!images || images.length === 0)) return;
+    setSending(true);
+    try {
+      const id = await ensureConv();
+      const optimisticAtts = (images || []).map((f) => ({
+        kind: 'image', name: f.name, data_uri: URL.createObjectURL(f),
+      }));
+      const optimistic = {
+        id: `tmp-${Date.now()}`,
+        role: 'user',
+        text: text || '(image only)',
+        attachments: optimisticAtts,
+        mode: 'analyze',
+        created_at: new Date().toISOString(),
+        optimistic: true,
+      };
+      setMessages((prev) => [...prev, optimistic]);
+      const res = await ConvAPI.analyzeFollowup(id, { text, model, images: images || [] });
+      const { user: userMsg, assistant } = res.data;
+      setMessages((prev) => {
+        const noTmp = prev.filter((m) => !m.optimistic);
+        const ids = new Set(noTmp.map((m) => m.id));
+        const next = [...noTmp];
+        if (!ids.has(userMsg.id)) next.push(userMsg);
+        if (!ids.has(assistant.id)) next.push(assistant);
+        return next;
+      });
+      refreshConvs();
+    } catch (e) {
+      const msg = e?.response?.data?.detail || e?.message || 'Follow-up failed';
+      toast.error(String(msg));
+      setMessages((prev) => prev.filter((m) => !m.optimistic));
+    } finally {
+      setSending(false);
+    }
+  };
+
+  const sendMessage = async ({ text, file, pdf, images }) => {
+    if (sending) return;
+    const imgs = Array.isArray(images) ? images : [];
     if (!['image', 'analyze', 'ad', 'music_video'].includes(mode) && !text?.trim() && !file && !pdf) return;
     if ((mode === 'ad' || mode === 'music_video') && !text?.trim() && !file) {
       toast.error(mode === 'ad' ? 'Tell me about the brand, audience, or vibe' : 'Tell me the song — title, lyrics, or vibe');
@@ -386,10 +434,20 @@ export default function ChatPage() {
     if (mode === 'vision' && !file) { toast.error('Attach an image first'); return; }
     if (mode === 'pdf' && !file) { toast.error('Attach a PDF first'); return; }
     if (mode === 'image' && !text?.trim()) { toast.error('Enter a prompt'); return; }
-    if (mode === 'analyze' && !text?.trim()) { toast.error('Paste a conversation to analyze'); return; }
+    if (mode === 'analyze' && !text?.trim() && imgs.length === 0) {
+      toast.error('Paste a conversation or attach a screenshot to analyze'); return;
+    }
 
     if (mode === 'analyze') {
-      setPendingAnalyze({ text });
+      // After at least one analysis exists in this conversation, subsequent
+      // turns become conversational follow-ups (questions / corrections /
+      // new transcripts). The first analysis still goes through the context
+      // dialog so the model knows who's who.
+      if (hasAnalysis) {
+        await performAnalyzeFollowup(text, imgs);
+        return;
+      }
+      setPendingAnalyze({ text, images: imgs });
       setContextDialogOpen(true);
       return;
     }
@@ -574,6 +632,7 @@ export default function ChatPage() {
           onOpenAudio={() => setAudioDialogOpen(true)}
           storyGenre={storyGenre}
           seed={composerSeed}
+          isAnalyzeFollowup={mode === 'analyze' && hasAnalysis}
           aboveInput={
             mode === 'story' && cast.length > 0 ? (
               <SceneCastPicker
@@ -600,7 +659,7 @@ export default function ChatPage() {
         onConfirm={(ctx) => {
           setAnalyzeContext(ctx);
           if (pendingAnalyze) {
-            performAnalyze(pendingAnalyze.text, ctx);
+            performAnalyze(pendingAnalyze.text, ctx, pendingAnalyze.images || []);
             setPendingAnalyze(null);
           }
         }}

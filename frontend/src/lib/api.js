@@ -54,7 +54,40 @@ export const ConvAPI = {
     return api.post(`/conversations/${id}/pdf`, fd, { headers: { 'Content-Type': 'multipart/form-data' } });
   },
   imageGen: (id, prompt, provider) => api.post(`/conversations/${id}/image`, { prompt, provider }),
-  analyze: (id, payload) => api.post(`/conversations/${id}/analyze`, payload),
+  analyze: (id, { text, model, participants, relationship, userRole, extraContext, images }) => {
+    const fd = new FormData();
+    fd.append('text', text || '');
+    fd.append('model', model || 'gpt-5.1');
+    if (participants && Array.isArray(participants) && participants.length > 0) {
+      fd.append('participants_json', JSON.stringify(participants));
+    }
+    if (relationship) fd.append('relationship', relationship);
+    if (userRole) fd.append('user_role', userRole);
+    if (extraContext) fd.append('extra_context', extraContext);
+    if (Array.isArray(images)) {
+      for (const f of images) {
+        if (f) fd.append('images', f);
+      }
+    }
+    return api.post(`/conversations/${id}/analyze`, fd, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+      timeout: 180000,
+    });
+  },
+  analyzeFollowup: (id, { text, model, images }) => {
+    const fd = new FormData();
+    fd.append('text', text || '');
+    fd.append('model', model || 'gpt-5.1');
+    if (Array.isArray(images)) {
+      for (const f of images) {
+        if (f) fd.append('images', f);
+      }
+    }
+    return api.post(`/conversations/${id}/analyze_followup`, fd, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+      timeout: 180000,
+    });
+  },
   journal: (id, { text, file, pdf, model }) => {
     const fd = new FormData();
     fd.append('text', text || '');

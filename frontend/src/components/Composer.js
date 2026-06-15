@@ -1,6 +1,7 @@
 import { useRef, useState, useEffect } from 'react';
 import {
   Send, Mic, MicOff, Paperclip, X, AudioLines, FileText, Image as ImageIcon,
+  ImagePlus,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { toast } from 'sonner';
@@ -11,23 +12,29 @@ const PLACEHOLDERS = {
   vision: 'What do you want to know about this image?',
   pdf: 'Ask a question about your PDF, or leave blank for a summary',
   image: 'Describe the image you want to generate\u2026',
-  analyze: 'Paste a conversation, email, or message\u2026',
+  analyze: 'Paste a conversation, attach screenshots, or both\u2026',
   journal: 'Today I\u2026 (text, mic, photo, or document)',
   story: 'Open the scene, paste what you have, or describe what you want next\u2026',
   ad: 'Describe the brand, audience, format, or vibe\u2026 (e.g. \u201c30s TikTok script for an indie coffee brand\u201d)',
   music_video: 'Tell me the song \u2014 title, genre, BPM, lyrics, or just the vibe\u2026',
 };
 
-const ANALYZE_ACCEPT = '.txt,.eml,.md,text/plain,message/rfc822';
+const ANALYZE_FOLLOWUP_PLACEHOLDER =
+  'Ask about this analysis, paste a correction, or drop more screenshots\u2026';
+
+const ANALYZE_ACCEPT = '.txt,.eml,.md,text/plain,message/rfc822,image/*';
 
 const BIG_MODES = ['analyze', 'journal', 'story', 'ad', 'music_video'];
+const ANALYZE_MAX_IMAGES = 12;
 
 export default function Composer({
   mode, sending, onSend, onOpenAudio, storyGenre, seed, aboveInput = null,
+  isAnalyzeFollowup = false,
 }) {
   const [text, setText] = useState('');
   const [file, setFile] = useState(null);
   const [pdfFile, setPdfFile] = useState(null);
+  const [images, setImages] = useState([]); // analyze multi-image attachments
   const [listening, setListening] = useState(false);
   const fileInputRef = useRef(null);
   const pdfInputRef = useRef(null);
@@ -62,14 +69,42 @@ export default function Composer({
   }, [seed?.key]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Reset attachments on mode change
-  useEffect(() => { setFile(null); setPdfFile(null); }, [mode]);
+  useEffect(() => { setFile(null); setPdfFile(null); setImages([]); }, [mode]);
+
+  const addAnalyzeImages = (files) => {
+    if (!files || files.length === 0) return;
+    const next = [...images];
+    let added = 0;
+    let rejected = 0;
+    for (const f of files) {
+      if (!f || !f.type || !f.type.startsWith('image/')) { rejected += 1; continue; }
+      if (next.length >= ANALYZE_MAX_IMAGES) { rejected += 1; continue; }
+      if (f.size > 8 * 1024 * 1024) {
+        toast.error(`${f.name} is over 8MB`);
+        rejected += 1;
+        continue;
+      }
+      // De-dup by name+size+lastModified
+      const key = `${f.name}-${f.size}-${f.lastModified || 0}`;
+      if (next.some((x) => `${x.name}-${x.size}-${x.lastModified || 0}` === key)) {
+        rejected += 1;
+        continue;
+      }
+      next.push(f);
+      added += 1;
+    }
+    setImages(next.slice(0, ANALYZE_MAX_IMAGES));
+    if (added > 0) toast.success(`Added ${added} screenshot${added > 1 ? 's' : ''}`);
+    if (rejected > 0 && added === 0) toast.error('Could not add those files');
+  };
 
   const handleSend = () => {
     if (sending) return;
-    onSend({ text: text.trim(), file, pdf: pdfFile });
+    onSend({ text: text.trim(), file, pdf: pdfFile, images });
     setText('');
     setFile(null);
     setPdfFile(null);
+    setImages([]);
     if (taRef.current) taRef.current.style.height = 'auto';
   };
 
@@ -100,6 +135,24 @@ export default function Composer({
     }
     e.target.value = '';
   };
+
+  const onPaste = (e) => {
+    if (mode !== 'analyze') return;
+    const cb = e.clipboardData;
+    if (!cb) return;
+    const imageFiles = [];
+    for (const item of Array.from(cb.items || [])) {
+      if (item.kind === 'file') {
+        const f = item.getAsFile();
+        if (f && f.type && f.type.startsWith('image/')) imageFiles.push(f);
+      }
+    }
+    if (imageFiles.length > 0) {
+      e.preventDefault();
+      addAnalyzeImages(imageFiles);
+    }
+  };
+
   const onPdfChange = (e) => {
     const f = e.target.files?.[0];
     if (!f) return;
@@ -140,7 +193,7 @@ export default function Composer({
   const attachLabel =
     mode === 'vision' ? 'Attach image' :
     mode === 'pdf' ? 'Attach PDF' :
-    mode === 'analyze' ? 'Attach .txt / .eml' :
+    mode === 'analyze' ? `Attach screenshots or .txt / .eml (max ${ANALYZE_MAX_IMAGES})` :
     mode === 'journal' ? 'Attach photo' :
     mode === 'story' ? 'Reference image' :
     mode === 'ad' ? 'Reference image (product, mood board)' :
@@ -154,7 +207,7 @@ export default function Composer({
 
   const sendLabel =
     mode === 'image' ? 'Generate' :
-    mode === 'analyze' ? 'Analyze' :
+    mode === 'analyze' ? (isAnalyzeFollowup ? 'Send' : 'Analyze') :
     mode === 'journal' ? 'Save entry' :
     mode === 'story' ? 'Write' :
     mode === 'ad' ? 'Write ad' :
@@ -192,6 +245,42 @@ export default function Composer({
             </button>
           </div>
         )}
+        {mode === 'analyze' && images.length > 0 && (
+          <div className="mb-2 flex flex-wrap gap-2" data-testid="composer-analyze-images">
+            {images.map((f, i) => {
+              const url = URL.createObjectURL(f);
+              return (
+                <div
+                  key={`${f.name}-${i}-${f.lastModified || 0}`}
+                  className="relative group rounded-lg overflow-hidden border border-border bg-card"
+                  data-testid={`composer-analyze-image-${i}`}
+                >
+                  <img
+                    src={url}
+                    alt={f.name}
+                    className="block h-16 w-16 object-cover"
+                    onLoad={() => URL.revokeObjectURL(url)}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setImages((prev) => prev.filter((_, idx) => idx !== i))}
+                    aria-label={`Remove ${f.name}`}
+                    className="absolute top-0.5 right-0.5 h-5 w-5 rounded-full bg-black/70 text-white inline-flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
+                    data-testid={`composer-analyze-image-remove-${i}`}
+                  >
+                    <X className="h-3 w-3" />
+                  </button>
+                </div>
+              );
+            })}
+            <div
+              className="h-16 px-3 rounded-lg border-2 border-dashed border-border text-[11px] text-muted-foreground flex items-center justify-center"
+              data-testid="composer-analyze-images-count"
+            >
+              {images.length}/{ANALYZE_MAX_IMAGES}
+            </div>
+          </div>
+        )}
         {pdfFile && mode === 'journal' && (
           <div className="mb-2 inline-flex items-center gap-2 bg-secondary border border-border rounded-xl px-3 py-1.5 text-sm" data-testid="composer-pdf-chip">
             <FileText className="h-3.5 w-3.5" />
@@ -207,12 +296,13 @@ export default function Composer({
           {showAttach && (
             <>
               <input ref={fileInputRef} type="file" accept={accept}
+                     multiple={mode === 'analyze'}
                      onChange={onFileChange} className="hidden" data-testid="composer-file-input" />
               <Button variant="ghost" size="icon" className="h-10 w-10 shrink-0"
                       onClick={() => fileInputRef.current?.click()}
                       aria-label={attachLabel} title={attachLabel}
                       data-testid="composer-attach-button">
-                <Paperclip className="h-4 w-4" />
+                {mode === 'analyze' ? <ImagePlus className="h-4 w-4" /> : <Paperclip className="h-4 w-4" />}
               </Button>
             </>
           )}
@@ -233,7 +323,12 @@ export default function Composer({
             value={text}
             onChange={(e) => setText(e.target.value)}
             onKeyDown={onKey}
-            placeholder={PLACEHOLDERS[mode]}
+            onPaste={onPaste}
+            placeholder={
+              mode === 'analyze' && isAnalyzeFollowup
+                ? ANALYZE_FOLLOWUP_PLACEHOLDER
+                : PLACEHOLDERS[mode]
+            }
             rows={BIG_MODES.includes(mode) ? 3 : 1}
             className="flex-1 resize-none bg-transparent outline-none px-2 py-2 text-[15px] leading-[1.55] min-h-[40px] max-h-[360px]"
             data-testid="composer-textarea"
