@@ -1,16 +1,16 @@
 /* Tight, modern palette: black/white base + shimmering gold + deep lime + deep red + a touch of teal.
    No bright rainbow.
 
-   Color assignment (9 modes, 4 accent groups):
+   Color assignment (10 modes, 4 accent groups):
      - Chat, Imagine  → GOLD (shimmer)
      - Journal, Vision → DEEP LIME (calm, generative)
-     - Story, Ad, Music Video → DEEP RED (creative output, punchy)
+     - Story, Ad, Music Video, Tarot → DEEP RED (creative output, punchy)
      - Analyze, PDF → DEEP TEAL (analytical; teal used sparingly)
 */
 
 import {
   MessageSquare, BookOpen, Feather, HeartHandshake, Eye, FileText, Sparkles,
-  Megaphone, Film,
+  Megaphone, Film, Moon,
 } from 'lucide-react';
 
 const GOLD = {
@@ -49,6 +49,7 @@ export const MODES = [
   { key: 'vision',      label: 'Vision',      short: 'Analyze an image',         icon: Eye,             accent: 'lime',  cls: LIME },
   { key: 'pdf',         label: 'PDF',         short: 'Read a document',          icon: FileText,        accent: 'teal',  cls: TEAL },
   { key: 'image',       label: 'Imagine',     short: 'Generate an image',        icon: Sparkles,        accent: 'gold',  cls: GOLD_BRIGHT },
+  { key: 'tarot',       label: 'Tarot',       short: 'Learn & read the cards',   icon: Moon,            accent: 'red',   cls: RED },
 ];
 
 export const MODE_BY_KEY = Object.fromEntries(MODES.map((m) => [m.key, m]));

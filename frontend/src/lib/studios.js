@@ -7,7 +7,7 @@
 */
 import {
   MessageSquare, Feather, Megaphone, Film, HeartHandshake, Sparkles,
-  BookOpen, Eye, FileText, Image as ImageIcon, ScrollText,
+  BookOpen, Eye, FileText, Image as ImageIcon, ScrollText, Moon,
 } from 'lucide-react';
 
 const CHAT_PROMPTS = [
@@ -276,6 +276,22 @@ export const STUDIOS = [
     subModes: [
       { key: 'image', label: 'Generate', mode: 'image', genre: null, icon: ImageIcon, prompts: IMAGINE_PROMPTS },
     ],
+  },
+  {
+    key: 'tarot',
+    label: 'Tarot Studio',
+    tagline: 'Learn · Pull a reading · Interpret your pull',
+    description: 'Study the Rider–Waite–Smith deck, pull spreads with AI interpretation, or enter cards you drew IRL.',
+    icon: Moon,
+    accentVar: 'pop-red',
+    shimmer: false,
+    convModes: ['tarot'],
+    // Tarot Studio is a custom page (not the generic StudioPage prompt list),
+    // so we use a single placeholder subMode here just so filters work.
+    subModes: [
+      { key: 'tarot', label: 'Tarot', mode: 'tarot', genre: null, icon: Moon, prompts: [] },
+    ],
+    customRoute: '/studio/tarot',
   },
 ];
 

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, useCallback, useMemo } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { toast } from 'sonner';
-import { ConvAPI, PromptsAPI, CastAPI, RelationsAPI } from '@/lib/api';
+import { ConvAPI, PromptsAPI, CastAPI, RelationsAPI, TarotAPI } from '@/lib/api';
 import { useAuth } from '@/contexts/AuthContext';
 import { usePrefs } from '@/contexts/PrefsContext';
 import Sidebar from '@/components/Sidebar';
@@ -150,6 +150,13 @@ export default function ChatPage() {
       .finally(() => { if (!cancel) setLoadingMsgs(false); });
     return () => { cancel = true; };
   }, [activeId]);
+
+  // Sync the active mode from the conversation record when it loads / changes.
+  useEffect(() => {
+    if (!activeId) return;
+    const conv = conversations.find((c) => c.id === activeId);
+    if (conv?.mode) setMode(conv.mode);
+  }, [activeId, conversations]);
 
   // Scroll to bottom when new message arrives
   useEffect(() => {
@@ -428,6 +435,8 @@ export default function ChatPage() {
         res = await ConvAPI.ad(id, { text, file, model });
       } else if (mode === 'music_video') {
         res = await ConvAPI.musicVideo(id, { text, file, model });
+      } else if (mode === 'tarot') {
+        res = await TarotAPI.read(id, { question: text, follow_up: true, voice: 'mystical', model });
       }
       const { user: userMsg, assistant } = res.data;
       setMessages((prev) => {

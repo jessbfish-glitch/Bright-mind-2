@@ -137,6 +137,13 @@ export const SharedAPI = {
   get: (token) => axios.get(`${API_BASE}/shared/${token}`, { timeout: 30000 }),
 };
 
+export const TarotAPI = {
+  learn: () => axios.get(`${API_BASE}/tarot/learn`, { timeout: 20000 }),
+  draw: (spreadId, allowReversed = true) =>
+    api.post('/tarot/draw', { spread_id: spreadId, allow_reversed: allowReversed }),
+  read: (convId, body) => api.post(`/conversations/${convId}/tarot`, body, { timeout: 180000 }),
+};
+
 export const TemplatesAPI = {
   list: () => api.get('/analyze-templates'),
   create: (payload) => api.post('/analyze-templates', payload),

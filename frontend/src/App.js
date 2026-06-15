@@ -9,6 +9,7 @@ import SharedView from '@/pages/SharedView';
 import AdminPage from '@/pages/AdminPage';
 import StudiosHome from '@/pages/StudiosHome';
 import StudioPage from '@/pages/StudioPage';
+import TarotStudio from '@/pages/TarotStudio';
 import '@/App.css';
 
 const RequireAuth = ({ children }) => {
@@ -34,6 +35,7 @@ function App() {
               <Route path="/admin" element={<AdminPage />} />
               <Route path="/auth" element={<RedirectIfAuthed><AuthPage /></RedirectIfAuthed>} />
               <Route path="/" element={<RequireAuth><StudiosHome /></RequireAuth>} />
+              <Route path="/studio/tarot" element={<RequireAuth><TarotStudio /></RequireAuth>} />
               <Route path="/studio/:key" element={<RequireAuth><StudioPage /></RequireAuth>} />
               <Route path="/c/:convId" element={<RequireAuth><ChatPage /></RequireAuth>} />
               <Route path="*" element={<Navigate to="/" replace />} />

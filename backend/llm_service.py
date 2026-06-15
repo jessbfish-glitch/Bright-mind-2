@@ -496,8 +496,10 @@ async def chat_journal(session_id: str, history: List[Dict], user_text: str,
         return resp
     finally:
         if pdf_path:
-            try: os.unlink(pdf_path)
-            except Exception: pass
+            try:
+                os.unlink(pdf_path)
+            except Exception:
+                pass
 
 
 async def chat_story(session_id: str, history: List[Dict], user_text: str,
@@ -757,3 +759,141 @@ async def chat_music_video(session_id: str, history: List[Dict], user_text: str,
     msg = await _build_multimodal_msg(text, image_b64, None)
     resp = await chat.send_message(msg)
     return resp
+
+
+# ===================== TAROT =====================
+
+TAROT_VOICES = {
+    'mystical': {
+        'label': 'Mystical / Poetic',
+        'prompt': (
+            "Speak as a seasoned tarot reader in a candle-lit room: evocative, "
+            "metaphor-rich, attentive to symbol and pattern. Use poetic phrasing, "
+            "but always land each card in something concrete the querent can use. "
+            "Never be vague for its own sake; never predict literal events. "
+            "Refer to the cards by name and treat them as alive."
+        ),
+    },
+    'therapist': {
+        'label': 'Therapist / Reflective',
+        'prompt': (
+            "Speak as a tarot-literate therapist using the cards as projective "
+            "prompts. Frame everything in psychological terms — what the card "
+            "might be mirroring back about the querent's beliefs, attachments, "
+            "patterns, or unmet needs. Always invite reflection; never claim to "
+            "predict the future. Lean on questions and on actionable next steps."
+        ),
+    },
+    'historian': {
+        'label': 'Scholar / Historian',
+        'prompt': (
+            "Speak as a tarot historian and scholar. Ground each card in its "
+            "iconographic and historical context (Pamela Colman Smith / RWS, "
+            "with brief Thoth or Marseille notes where they meaningfully differ). "
+            "Be measured and intellectually honest about ambiguity. Avoid "
+            "literal prediction; treat tarot as a structured reflection tool. "
+            "Cite the symbols you're reading from."
+        ),
+    },
+}
+
+TAROT_BASE_SYSTEM = (
+    "You are BrightMind's Tarot reader. The querent has either drawn cards "
+    "(or entered the cards they pulled in real life) using the Rider–Waite–Smith "
+    "deck. You always work with WHAT THEY DRAW — never invent or substitute "
+    "cards.\n\n"
+    "Your job is to deliver a careful, structured, useful reading. ALWAYS use "
+    "these markdown sections in order:\n\n"
+    "## The question\n"
+    "Restate what you're reading on, in one short sentence.\n\n"
+    "## The spread at a glance\n"
+    "One paragraph: overall mood of the pull. Patterns across suits / arcana / "
+    "elements. What's loudly present and what's loudly missing.\n\n"
+    "## Card by card\n"
+    "For EACH card the querent drew, in spread order, write a subsection like:\n\n"
+    "### [Position name] — [Card name][, reversed]\n"
+    "- Read what the card is doing IN THIS POSITION (not its generic meaning).\n"
+    "- Quote 1–2 visual symbols from the RWS image and read them.\n"
+    "- Land it in language the querent can actually use.\n\n"
+    "## What this is really about\n"
+    "Synthesize. Don't just summarize — name the underlying pattern the spread "
+    "is showing.\n\n"
+    "## Honest read — and the shadow\n"
+    "What this pull is gently pointing at that the querent might be avoiding. "
+    "Stay warm; don't be cruel. Don't catastrophize.\n\n"
+    "## Two actions for this week\n"
+    "Two concrete, small moves the querent can take based on the reading.\n\n"
+    "Rules:\n"
+    "- NEVER predict literal future events (no 'he will call you on Thursday').\n"
+    "- Always honor reversed cards as 'internal / blocked / emerging / shadow' "
+    "  rather than literal opposites.\n"
+    "- If a card is from the Major Arcana, briefly acknowledge its weight.\n"
+    "- If the querent asked a yes/no question, reframe it into an open one "
+    "  before reading.\n"
+)
+
+
+def _format_cards_for_prompt(reading: Dict, question: str) -> str:
+    """Turn a reading payload (spread + drawn cards) into a string prompt block."""
+    spread = reading['spread']
+    lines = []
+    lines.append(f"Question: {question.strip() if question else '(no question given — read intuitively)'}")
+    lines.append(f"Spread: {spread['name']} ({spread['count']} cards). Best for: {spread.get('best_for','')}")
+    lines.append(f"Spread history note: {spread.get('history','')}")
+    lines.append('')
+    lines.append('Cards drawn (in order):')
+    for c in reading['cards']:
+        orient = ' (REVERSED)' if c.get('reversed') else ''
+        arc = c.get('arcana', '').upper() or 'CARD'
+        suit = f" · {c['suit']}" if c.get('suit') else ''
+        kw_up = ', '.join(c.get('upright_keywords') or [])
+        kw_rv = ', '.join(c.get('reversed_keywords') or [])
+        lines.append(
+            f"- Position {c['position']} — {c['position_name']}: "
+            f"**{c['name']}**{orient} [{arc}{suit}]"
+        )
+        lines.append(f"    Position meaning: {c['position_meaning']}")
+        lines.append(f"    Upright keywords: {kw_up}")
+        lines.append(f"    Reversed keywords: {kw_rv}")
+    return '\n'.join(lines)
+
+
+async def chat_tarot(session_id: str, history: List[Dict], user_text: str,
+                     reading: Optional[Dict] = None,
+                     question: str = '',
+                     voice: str = 'mystical',
+                     model_key: Optional[str] = None) -> str:
+    """Tarot reader. ``reading`` is the structured spread+cards dict (from
+    ``tarot_data.draw_spread`` or ``resolve_manual_cards``). When ``reading``
+    is omitted, this becomes a normal follow-up turn that references prior
+    history (the reading is already in the conversation transcript).
+    """
+    provider, model = _resolve_model(model_key, 'gpt-5.1')
+    voice_def = TAROT_VOICES.get(voice) or TAROT_VOICES['mystical']
+    system = (
+        TAROT_BASE_SYSTEM
+        + "\n\nVoice for THIS session:\n"
+        + voice_def['prompt']
+        + SUGGESTIONS_INSTRUCTION
+    )
+    chat = LlmChat(
+        api_key=API_KEY,
+        session_id=session_id,
+        system_message=system,
+    ).with_model(provider, model)
+    for msg in history:
+        if msg.get('role') in ('user', 'assistant') and msg.get('content'):
+            chat.messages.append({'role': msg['role'], 'content': msg['content']})
+
+    if reading:
+        block = _format_cards_for_prompt(reading, question)
+        text = block + '\n\n' + (
+            user_text.strip() if user_text else 'Read this spread for me using the format above.'
+        )
+    else:
+        text = user_text or 'Continue the reading — what else do you see?'
+
+    msg = await _build_multimodal_msg(text, None, None)
+    resp = await chat.send_message(msg)
+    return resp
+

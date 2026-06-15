@@ -40,6 +40,8 @@ export default function ModeSwitcher({
       vision: enabledFeatures.vision,
       pdf: enabledFeatures.pdf,
       image: enabledFeatures.image_gen,
+      // Tarot has its own studio route — always enabled (no admin toggle yet).
+      tarot: enabledFeatures.tarot !== false,
     };
     return map[key] !== false;
   };

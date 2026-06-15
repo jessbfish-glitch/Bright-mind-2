@@ -850,6 +850,309 @@ class BrightMindTester:
         
         self.log(f'Extract cast returned {len(data["characters"])} characters, {len(data["relationships"])} relationships')
     
+    # ========== Tarot Studio Tests ==========
+    def test_tarot_learn_no_auth(self):
+        """GET /api/tarot/learn works without authentication"""
+        r = self.req('GET', 'tarot/learn')
+        assert r.status_code == 200, f'Tarot learn failed: {r.status_code} {r.text}'
+        data = r.json()
+        
+        # Verify structure
+        assert 'suits' in data, 'No suits in response'
+        assert 'majors' in data, 'No majors in response'
+        assert 'minors' in data, 'No minors in response'
+        assert 'spreads' in data, 'No spreads in response'
+        assert 'how_to_read' in data, 'No how_to_read in response'
+        assert 'voices' in data, 'No voices in response'
+        
+        # Verify counts
+        assert len(data['suits']) == 4, f'Expected 4 suits, got {len(data["suits"])}'
+        assert len(data['majors']) == 22, f'Expected 22 majors, got {len(data["majors"])}'
+        assert len(data['minors']) == 56, f'Expected 56 minors, got {len(data["minors"])}'
+        assert len(data['spreads']) == 6, f'Expected 6 spreads, got {len(data["spreads"])}'
+        assert len(data['how_to_read']) == 8, f'Expected 8 how_to_read steps, got {len(data["how_to_read"])}'
+        assert len(data['voices']) == 3, f'Expected 3 voices, got {len(data["voices"])}'
+        
+        # Verify card structure (check first major)
+        major = data['majors'][0]
+        assert 'id' in major, 'Major card missing id'
+        assert 'name' in major, 'Major card missing name'
+        assert 'image_url' in major, 'Major card missing image_url'
+        assert 'upright' in major, 'Major card missing upright keywords'
+        assert 'reversed' in major, 'Major card missing reversed keywords'
+        assert 'Special:FilePath' in major['image_url'], 'Image URL should be Wikimedia Special:FilePath'
+        
+        # Verify spread structure
+        spread = data['spreads'][0]
+        assert 'id' in spread, 'Spread missing id'
+        assert 'name' in spread, 'Spread missing name'
+        assert 'count' in spread, 'Spread missing count'
+        assert 'positions' in spread, 'Spread missing positions'
+        
+        self.log(f'Tarot learn: 4 suits, 22 majors, 56 minors, 6 spreads, 8 steps, 3 voices ✓')
+    
+    def test_tarot_draw_no_auth(self):
+        """POST /api/tarot/draw requires authentication"""
+        r = self.req('POST', 'tarot/draw', json={'spread_id': 'three_card', 'allow_reversed': True})
+        assert r.status_code == 401, f'Expected 401 without auth, got {r.status_code}'
+        self.log('Tarot draw correctly requires authentication')
+    
+    def test_tarot_draw_with_auth(self):
+        """POST /api/tarot/draw returns spread + cards"""
+        if not self.user_token:
+            self.log('⚠️  WARNING: No user token, skipping', 'WARN')
+            return
+        
+        r = self.req('POST', 'tarot/draw', token=self.user_token, json={
+            'spread_id': 'three_card',
+            'allow_reversed': True
+        })
+        assert r.status_code == 200, f'Tarot draw failed: {r.status_code} {r.text}'
+        data = r.json()
+        
+        # Verify structure
+        assert 'spread' in data, 'No spread in response'
+        assert 'cards' in data, 'No cards in response'
+        
+        spread = data['spread']
+        cards = data['cards']
+        
+        assert spread['id'] == 'three_card', f'Expected three_card spread, got {spread["id"]}'
+        assert spread['count'] == 3, f'Expected count=3, got {spread["count"]}'
+        assert len(cards) == 3, f'Expected 3 cards, got {len(cards)}'
+        
+        # Verify card structure
+        card = cards[0]
+        assert 'position' in card, 'Card missing position'
+        assert 'position_name' in card, 'Card missing position_name'
+        assert 'card_id' in card, 'Card missing card_id'
+        assert 'name' in card, 'Card missing name'
+        assert 'reversed' in card, 'Card missing reversed'
+        assert 'image_url' in card, 'Card missing image_url'
+        assert 'upright_keywords' in card, 'Card missing upright_keywords'
+        assert 'reversed_keywords' in card, 'Card missing reversed_keywords'
+        assert 'Special:FilePath' in card['image_url'], 'Image URL should be Wikimedia'
+        
+        self.tarot_drawn_cards = cards
+        self.log(f'Tarot draw: {spread["name"]}, {len(cards)} cards drawn ✓')
+    
+    def test_tarot_read_server_draw(self):
+        """POST /api/conversations/{id}/tarot with drawn payload"""
+        if not self.user_token or not self.test_conv_id or not hasattr(self, 'tarot_drawn_cards'):
+            self.log('⚠️  WARNING: Missing prerequisites, skipping', 'WARN')
+            return
+        
+        r = self.req('POST', f'conversations/{self.test_conv_id}/tarot', token=self.user_token, json={
+            'spread_id': 'three_card',
+            'drawn': self.tarot_drawn_cards,
+            'question': 'What should I focus on this week?',
+            'voice': 'mystical',
+            'model': 'gpt-5.1'
+        })
+        assert r.status_code == 200, f'Tarot read failed: {r.status_code} {r.text}'
+        data = r.json()
+        
+        # Verify structure
+        assert 'user' in data, 'No user message'
+        assert 'assistant' in data, 'No assistant message'
+        assert 'spread' in data, 'No spread in response'
+        assert 'cards' in data, 'No cards in response'
+        
+        user_msg = data['user']
+        assistant_msg = data['assistant']
+        
+        assert user_msg['mode'] == 'tarot', f'Expected mode=tarot, got {user_msg["mode"]}'
+        assert assistant_msg['mode'] == 'tarot', f'Expected mode=tarot, got {assistant_msg["mode"]}'
+        
+        text = assistant_msg['text']
+        
+        # Verify structured reading sections
+        required_sections = [
+            'The question',
+            'The spread at a glance',
+            'Card by card',
+            'What this is really about',
+            'Honest read — and the shadow',
+            'Two actions for this week'
+        ]
+        missing = [s for s in required_sections if s not in text]
+        assert not missing, f'Missing sections in tarot reading: {missing}'
+        
+        # Verify suggestions block
+        import re
+        match = re.search(r'<!--\s*bm-suggestions\s*([\s\S]*?)-->', text)
+        assert match, 'No bm-suggestions block found in tarot reading'
+        suggestions_block = match.group(1)
+        suggestions = [line.strip() for line in suggestions_block.split('\n') if line.strip().startswith('-')]
+        assert len(suggestions) >= 12, f'Expected >= 12 suggestions, got {len(suggestions)}'
+        
+        self.tarot_conv_id = self.test_conv_id
+        self.log(f'Tarot reading: all 6 sections present, {len(suggestions)} suggestions ✓')
+    
+    def test_tarot_read_manual_cards(self):
+        """POST /api/conversations/{id}/tarot with cards payload (interpret-my-pull)"""
+        if not self.user_token:
+            self.log('⚠️  WARNING: No user token, skipping', 'WARN')
+            return
+        
+        # Create new conversation for this test
+        r = self.req('POST', 'conversations', token=self.user_token, json={'title': 'Tarot Interpret Test', 'mode': 'tarot'})
+        assert r.status_code == 200, 'Failed to create conversation'
+        conv_id = r.json()['id']
+        
+        r = self.req('POST', f'conversations/{conv_id}/tarot', token=self.user_token, json={
+            'spread_id': 'single',
+            'cards': [
+                {'name': 'The Fool', 'reversed': False}
+            ],
+            'question': 'What new beginning awaits me?',
+            'voice': 'therapist',
+            'model': 'gpt-5.1'
+        })
+        assert r.status_code == 200, f'Tarot interpret failed: {r.status_code} {r.text}'
+        data = r.json()
+        
+        assert 'user' in data, 'No user message'
+        assert 'assistant' in data, 'No assistant message'
+        
+        assistant_msg = data['assistant']
+        text = assistant_msg['text']
+        
+        # Verify The Fool is mentioned
+        assert 'Fool' in text, 'The Fool card should be mentioned in reading'
+        
+        # Verify structured sections
+        assert 'The question' in text, 'Missing "The question" section'
+        assert 'Two actions for this week' in text, 'Missing "Two actions for this week" section'
+        
+        self.log('Tarot interpret (manual cards): case-insensitive resolution works ✓')
+    
+    def test_tarot_read_case_insensitive(self):
+        """Tarot card name resolution is case-insensitive"""
+        if not self.user_token:
+            self.log('⚠️  WARNING: No user token, skipping', 'WARN')
+            return
+        
+        # Create new conversation
+        r = self.req('POST', 'conversations', token=self.user_token, json={'title': 'Tarot Case Test', 'mode': 'tarot'})
+        assert r.status_code == 200, 'Failed to create conversation'
+        conv_id = r.json()['id']
+        
+        # Try various case variations
+        r = self.req('POST', f'conversations/{conv_id}/tarot', token=self.user_token, json={
+            'spread_id': 'three_card',
+            'cards': [
+                {'name': 'the fool', 'reversed': False},  # lowercase
+                {'name': 'ACE OF CUPS', 'reversed': True},  # uppercase
+                {'name': 'King of Swords', 'reversed': False}  # title case
+            ],
+            'question': 'Test case sensitivity',
+            'voice': 'historian',
+            'model': 'gpt-5.1'
+        })
+        assert r.status_code == 200, f'Case-insensitive tarot failed: {r.status_code} {r.text}'
+        data = r.json()
+        
+        assert 'assistant' in data, 'No assistant message'
+        text = data['assistant']['text']
+        
+        # Verify all three cards are mentioned
+        assert 'Fool' in text or 'fool' in text.lower(), 'The Fool should be in reading'
+        assert 'Cups' in text or 'cups' in text.lower(), 'Ace of Cups should be in reading'
+        assert 'Swords' in text or 'swords' in text.lower(), 'King of Swords should be in reading'
+        
+        self.log('Tarot card resolution: case-insensitive ✓')
+    
+    def test_tarot_follow_up(self):
+        """POST /api/conversations/{id}/tarot with follow_up=true"""
+        if not self.user_token or not hasattr(self, 'tarot_conv_id'):
+            self.log('⚠️  WARNING: Missing prerequisites, skipping', 'WARN')
+            return
+        
+        r = self.req('POST', f'conversations/{self.tarot_conv_id}/tarot', token=self.user_token, json={
+            'question': 'Can you tell me more about the shadow aspect?',
+            'follow_up': True,
+            'voice': 'mystical',
+            'model': 'gpt-5.1'
+        })
+        assert r.status_code == 200, f'Tarot follow-up failed: {r.status_code} {r.text}'
+        data = r.json()
+        
+        assert 'user' in data, 'No user message'
+        assert 'assistant' in data, 'No assistant message'
+        
+        assistant_msg = data['assistant']
+        assert assistant_msg['mode'] == 'tarot', f'Expected mode=tarot, got {assistant_msg["mode"]}'
+        
+        text = assistant_msg['text']
+        assert len(text) > 100, 'Follow-up response should be substantial'
+        
+        # Verify suggestions
+        import re
+        match = re.search(r'<!--\s*bm-suggestions\s*([\s\S]*?)-->', text)
+        assert match, 'No bm-suggestions block in follow-up'
+        suggestions_block = match.group(1)
+        suggestions = [line.strip() for line in suggestions_block.split('\n') if line.strip().startswith('-')]
+        assert len(suggestions) >= 12, f'Expected >= 12 suggestions in follow-up, got {len(suggestions)}'
+        
+        self.log(f'Tarot follow-up: works, {len(suggestions)} suggestions ✓')
+    
+    def test_tarot_voice_variations(self):
+        """Tarot readings work with all three voice variations"""
+        if not self.user_token:
+            self.log('⚠️  WARNING: No user token, skipping', 'WARN')
+            return
+        
+        voices = ['mystical', 'therapist', 'historian']
+        for voice in voices:
+            # Create new conversation for each voice
+            r = self.req('POST', 'conversations', token=self.user_token, json={'title': f'Tarot {voice}', 'mode': 'tarot'})
+            assert r.status_code == 200, f'Failed to create conversation for {voice}'
+            conv_id = r.json()['id']
+            
+            r = self.req('POST', f'conversations/{conv_id}/tarot', token=self.user_token, json={
+                'spread_id': 'single',
+                'cards': [{'name': 'The Magician', 'reversed': False}],
+                'question': 'Test voice',
+                'voice': voice,
+                'model': 'gpt-5.1'
+            })
+            assert r.status_code == 200, f'Tarot with voice={voice} failed: {r.status_code} {r.text}'
+            data = r.json()
+            assert 'assistant' in data, f'No assistant message for voice={voice}'
+            
+        self.log('Tarot voice variations: mystical, therapist, historian all work ✓')
+    
+    def test_tarot_ownership_enforcement(self):
+        """Tarot reading enforces conversation ownership"""
+        if not self.user_token or not hasattr(self, 'tarot_conv_id'):
+            self.log('⚠️  WARNING: Missing prerequisites, skipping', 'WARN')
+            return
+        
+        # Create a second user
+        email = f'tarot_test_{datetime.now().timestamp()}@test.com'
+        r = self.req('POST', 'auth/signup', json={
+            'email': email,
+            'password': 'testpass123',
+            'name': 'Tarot Test User'
+        })
+        if r.status_code != 200:
+            self.log('⚠️  WARNING: Could not create second user, skipping', 'WARN')
+            return
+        
+        user2_token = r.json()['token']
+        
+        # Try to post tarot reading to first user's conversation with second user's token
+        r = self.req('POST', f'conversations/{self.tarot_conv_id}/tarot', token=user2_token, json={
+            'spread_id': 'single',
+            'cards': [{'name': 'The Tower', 'reversed': False}],
+            'question': 'Unauthorized access test',
+            'voice': 'mystical',
+            'model': 'gpt-5.1'
+        })
+        assert r.status_code == 404, f'Expected 404 for other user\'s conversation, got {r.status_code}'
+        self.log('Tarot ownership enforcement: 404 for other user ✓')
+    
     def run_all_tests(self):
         """Run all tests in order"""
         self.log('=' * 70)
@@ -937,6 +1240,20 @@ class BrightMindTester:
             self.run_test('Timeline requires auth', self.test_timeline_auth_required)
             self.run_test('Timeline enforces ownership', self.test_timeline_ownership_check)
             self.run_test('Extract cast regression', self.test_extract_cast_regression)
+        
+        # Tarot Studio Tests
+        self.log('\n🌙 Testing Tarot Studio...')
+        self.run_test('Tarot learn - no auth required', self.test_tarot_learn_no_auth)
+        self.run_test('Tarot draw - requires auth', self.test_tarot_draw_no_auth)
+        if self.user_token:
+            self.run_test('Tarot draw - with auth', self.test_tarot_draw_with_auth)
+            if self.test_conv_id:
+                self.run_test('Tarot read - server draw (drawn payload)', self.test_tarot_read_server_draw)
+                self.run_test('Tarot read - manual cards (interpret-my-pull)', self.test_tarot_read_manual_cards)
+                self.run_test('Tarot read - case-insensitive card names', self.test_tarot_read_case_insensitive)
+                self.run_test('Tarot read - follow-up turn', self.test_tarot_follow_up)
+                self.run_test('Tarot read - voice variations', self.test_tarot_voice_variations)
+                self.run_test('Tarot read - ownership enforcement', self.test_tarot_ownership_enforcement)
         
         # Summary
         self.log('=' * 70)

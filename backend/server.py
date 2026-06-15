@@ -59,12 +59,26 @@ from llm_service import (
     chat_music_video,
     chat_pdf,
     chat_story,
+    chat_tarot,
     chat_text,
     chat_vision,
     generate_image_gemini,
     generate_image_openai,
     random_prompt,
 )
+
+# Tarot data + spreads + 78-card deck (Rider–Waite–Smith primary)
+from tarot_data import (
+    ALL_CARDS as TAROT_ALL_CARDS,
+    SPREADS as TAROT_SPREADS,
+    SUITS as TAROT_SUITS,
+    HOW_TO_READ as TAROT_HOW_TO_READ,
+    MAJORS as TAROT_MAJORS,
+    MINORS as TAROT_MINORS,
+    draw_spread as tarot_draw_spread,
+    resolve_manual_cards as tarot_resolve_manual,
+)
+from llm_service import TAROT_VOICES
 
 # -------- DB --------
 mongo_url = os.environ['MONGO_URL']
@@ -1431,6 +1445,185 @@ async def admin_put_settings(payload: AppSettings, admin=Depends(require_admin))
         upsert=True,
     )
     return await _get_settings_doc()
+
+
+# -------- Tarot Studio --------
+
+def _public_card(c: dict) -> dict:
+    """Frontend-friendly card payload."""
+    return {
+        'id': c['id'],
+        'name': c['name'],
+        'arcana': c['arcana'],
+        'suit': c.get('suit'),
+        'number': c.get('number'),
+        'image_url': c['image_url'],
+        'upright': c.get('upright', []),
+        'reversed': c.get('reversed', []),
+        'themes': c.get('themes'),
+        'thoth_note': c.get('thoth_note'),
+        'marseille_note': c.get('marseille_note'),
+    }
+
+
+@api.get('/tarot/learn')
+async def tarot_learn():
+    """Public curriculum payload — suits, all 78 cards, spreads, how-to-read.
+
+    Intentionally unauthenticated so the Learn tab works for browsing.
+    """
+    return {
+        'suits': TAROT_SUITS,
+        'majors': [_public_card({**c, 'arcana': 'major', 'image_url': c.get('image_url') or ''})
+                   for c in TAROT_ALL_CARDS if c['arcana'] == 'major'],
+        'minors': [_public_card(c) for c in TAROT_ALL_CARDS if c['arcana'] == 'minor'],
+        'spreads': TAROT_SPREADS,
+        'how_to_read': TAROT_HOW_TO_READ,
+        'voices': [
+            {'id': k, 'label': v['label']} for k, v in TAROT_VOICES.items()
+        ],
+    }
+
+
+class TarotDrawBody(BaseModel):
+    spread_id: str
+    allow_reversed: bool = True
+
+
+@api.post('/tarot/draw')
+async def tarot_draw(body: TarotDrawBody, user=Depends(get_current_user)):
+    """Server-side randomized draw. Auth-required so we can attribute reads."""
+    try:
+        reading = tarot_draw_spread(body.spread_id, allow_reversed=body.allow_reversed)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    return reading
+
+
+class TarotManualCardEntry(BaseModel):
+    name: Optional[str] = None
+    id: Optional[str] = None
+    reversed: bool = False
+
+
+class TarotReadBody(BaseModel):
+    spread_id: Optional[str] = None
+    cards: Optional[List[TarotManualCardEntry]] = None  # for interpret-my-pull
+    drawn: Optional[List[dict]] = None                  # cards previously drawn via /tarot/draw
+    question: str = ''
+    voice: str = 'mystical'
+    model: str = 'gpt-5.1'
+    follow_up: bool = False  # plain follow-up turn (no spread / no new cards)
+
+
+@api.post('/conversations/{conv_id}/tarot')
+async def post_tarot(conv_id: str, body: TarotReadBody, user=Depends(get_current_user)):
+    """Read a spread for a conversation. Saves the user prompt + AI reading as
+    messages so follow-ups continue naturally in /c/:convId."""
+    await _user_owns_conv(user['id'], conv_id)
+
+    # ── Follow-up turn (no new spread) ────────────────────────────────────
+    if body.follow_up or (not body.spread_id and not body.cards and not body.drawn):
+        user_text = (body.question or '').strip() or '(continue the reading)'
+        user_msg = await _save_message(
+            conv_id, 'user', user_text,
+            mode='tarot', model=body.model,
+            extra={'tarot_voice': body.voice},
+        )
+        history = await _load_history(conv_id)
+        try:
+            reply = await chat_tarot(
+                conv_id, history, user_text,
+                reading=None, question=body.question,
+                voice=body.voice, model_key=body.model,
+            )
+        except Exception as e:
+            logger.exception('chat_tarot follow-up failed: %s', e)
+            raise HTTPException(500, 'Reading failed. Try again.')
+        asst = await _save_message(
+            conv_id, 'assistant', reply,
+            mode='tarot', model=body.model,
+            extra={'tarot_voice': body.voice},
+        )
+        await convs_col.update_one(
+            {'id': conv_id},
+            {'$set': {'mode': 'tarot', 'updated_at': now_iso()}},
+        )
+        return {
+            'user': _serialize_msg(user_msg),
+            'assistant': _serialize_msg(asst),
+        }
+
+    # Resolve the spread + cards
+    if body.cards:
+        try:
+            reading = tarot_resolve_manual(
+                body.spread_id,
+                [c.dict() for c in body.cards],
+            )
+        except ValueError as e:
+            raise HTTPException(400, str(e))
+    elif body.drawn:
+        # Re-use a server draw the client already received
+        spread = next((s for s in TAROT_SPREADS if s['id'] == body.spread_id), None)
+        if not spread:
+            raise HTTPException(400, f'Unknown spread {body.spread_id}')
+        if len(body.drawn) != spread['count']:
+            raise HTTPException(
+                400,
+                f'Spread {body.spread_id} expects {spread["count"]} cards, '
+                f'got {len(body.drawn)}'
+            )
+        reading = {'spread': spread, 'cards': body.drawn}
+    else:
+        # No cards provided → draw now
+        try:
+            reading = tarot_draw_spread(body.spread_id)
+        except ValueError as e:
+            raise HTTPException(400, str(e))
+
+    voice = body.voice if body.voice in TAROT_VOICES else 'mystical'
+
+    # Persist the user turn (with the actual cards as attachments for replay)
+    user_text = (body.question or '').strip() or '(no question — read intuitively)'
+    user_msg = await _save_message(
+        conv_id, 'user', user_text,
+        mode='tarot', model=body.model,
+        extra={
+            'tarot_spread_id': body.spread_id,
+            'tarot_cards': reading['cards'],
+            'tarot_voice': voice,
+        },
+    )
+    history = await _load_history(conv_id)
+    try:
+        reply = await chat_tarot(
+            conv_id, history, user_text,
+            reading=reading, question=body.question,
+            voice=voice, model_key=body.model,
+        )
+    except Exception as e:
+        logger.exception('chat_tarot failed: %s', e)
+        raise HTTPException(500, 'Reading failed. Try again.')
+    asst = await _save_message(
+        conv_id, 'assistant', reply,
+        mode='tarot', model=body.model,
+        extra={
+            'tarot_spread_id': body.spread_id,
+            'tarot_cards': reading['cards'],
+            'tarot_voice': voice,
+        },
+    )
+    await convs_col.update_one(
+        {'id': conv_id},
+        {'$set': {'mode': 'tarot', 'updated_at': now_iso()}},
+    )
+    return {
+        'user': _serialize_msg(user_msg),
+        'assistant': _serialize_msg(asst),
+        'spread': reading['spread'],
+        'cards': reading['cards'],
+    }
 
 
 # -------- Mount --------

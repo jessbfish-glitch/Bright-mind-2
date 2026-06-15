@@ -1,18 +1,38 @@
 [
   {
-    "content": "Phase 9 (Extract Cast + Security)",
+    "content": "Build tarot_data.py",
     "status": "completed"
   },
   {
-    "content": "Phase 10 (Continuity Dashboard)",
+    "content": "Add chat_tarot()",
     "status": "completed"
   },
   {
-    "content": "Phase 11 (Scene Scope)",
+    "content": "Backend endpoints: learn / draw / read",
     "status": "completed"
   },
   {
-    "content": "fal.ai key acquisition guide for user",
+    "content": "Register tarot mode + studio tile",
     "status": "completed"
+  },
+  {
+    "content": "TarotStudio.js with Learn / Pull / Interpret tabs + TarotCard",
+    "status": "completed"
+  },
+  {
+    "content": "Wire ChatPage tarot follow-up flow",
+    "status": "completed"
+  },
+  {
+    "content": "Fix ConvAPI.create signature mismatch + mode sync from conversation record",
+    "status": "completed"
+  },
+  {
+    "content": "Backend + frontend screenshot verification - all features working",
+    "status": "completed"
+  },
+  {
+    "content": "Run testing_agent for Phase 12 backend + frontend coverage",
+    "status": "in_progress"
   }
 ]
