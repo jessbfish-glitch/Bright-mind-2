@@ -1,38 +1,34 @@
 [
   {
-    "content": "Build tarot_data.py",
+    "content": "Phase 13 Analyze v2 - DONE (image paste + smart follow-ups)",
     "status": "completed"
   },
   {
-    "content": "Add chat_tarot()",
-    "status": "completed"
-  },
-  {
-    "content": "Backend endpoints: learn / draw / read",
-    "status": "completed"
-  },
-  {
-    "content": "Register tarot mode + studio tile",
-    "status": "completed"
-  },
-  {
-    "content": "TarotStudio.js with Learn / Pull / Interpret tabs + TarotCard",
-    "status": "completed"
-  },
-  {
-    "content": "Wire ChatPage tarot follow-up flow",
-    "status": "completed"
-  },
-  {
-    "content": "Fix ConvAPI.create signature mismatch + mode sync from conversation record",
-    "status": "completed"
-  },
-  {
-    "content": "Backend + frontend screenshot verification - all features working",
-    "status": "completed"
-  },
-  {
-    "content": "Run testing_agent for Phase 12 backend + frontend coverage",
+    "content": "Phase 14: Build songwriting_data.py (genres, eras, moods, poetry forms, lyrics structures, transformations)",
     "status": "in_progress"
+  },
+  {
+    "content": "Phase 14: Add chat_songwriting() to llm_service.py",
+    "status": "pending"
+  },
+  {
+    "content": "Phase 14: Backend endpoints: /api/songwriting/options + /api/conversations/{id}/songwriting",
+    "status": "pending"
+  },
+  {
+    "content": "Phase 14: Register songwriting mode + studio tile",
+    "status": "pending"
+  },
+  {
+    "content": "Phase 14: SongwritingStudio.js setup page (Poetry / Lyrics tabs + brief form)",
+    "status": "pending"
+  },
+  {
+    "content": "Phase 14: Wire Transform chips above composer for follow-up refinements",
+    "status": "pending"
+  },
+  {
+    "content": "Phase 14: Run testing_agent for both Phase 13 + Phase 14",
+    "status": "pending"
   }
 ]

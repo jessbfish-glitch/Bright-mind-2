@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, useCallback, useMemo } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { toast } from 'sonner';
-import { ConvAPI, PromptsAPI, CastAPI, RelationsAPI, TarotAPI } from '@/lib/api';
+import { ConvAPI, PromptsAPI, CastAPI, RelationsAPI, TarotAPI, SongwritingAPI } from '@/lib/api';
 import { useAuth } from '@/contexts/AuthContext';
 import { usePrefs } from '@/contexts/PrefsContext';
 import Sidebar from '@/components/Sidebar';
@@ -21,6 +21,7 @@ import RenameThroughoutPopover from '@/components/RenameThroughoutPopover';
 import CharacterSheetDrawer from '@/components/CharacterSheetDrawer';
 import ContinuityDrawer from '@/components/ContinuityDrawer';
 import SceneCastPicker from '@/components/SceneCastPicker';
+import SongwritingTransformBar from '@/components/SongwritingTransformBar';
 import { useAppSettings } from '@/contexts/AppSettingsContext';
 import { Sheet, SheetContent } from '@/components/ui/sheet';
 
@@ -61,6 +62,7 @@ export default function ChatPage() {
   const [cast, setCast] = useState([]);
   const [sceneCastIds, setSceneCastIds] = useState([]);
   const [continuityOpen, setContinuityOpen] = useState(false);
+  const [songwritingTransform, setSongwritingTransform] = useState(null);
   const [renameThroughout, setRenameThroughout] = useState({ open: false, find: '', anchor: null });
   const [composerSeed, setComposerSeed] = useState({ text: null, focus: false, key: 0 });
   const [pendingAnalyze, setPendingAnalyze] = useState(null);
@@ -332,6 +334,10 @@ export default function ChatPage() {
     () => messages.some((m) => m.mode === 'analyze' && m.role === 'assistant'),
     [messages]
   );
+  const hasAssistantMessage = useMemo(
+    () => messages.some((m) => m.role === 'assistant'),
+    [messages]
+  );
 
   const performAnalyze = async (text, ctx, images = []) => {
     if (sending) return;
@@ -495,6 +501,19 @@ export default function ChatPage() {
         res = await ConvAPI.musicVideo(id, { text, file, model });
       } else if (mode === 'tarot') {
         res = await TarotAPI.read(id, { question: text, follow_up: true, voice: 'mystical', model });
+      } else if (mode === 'songwriting') {
+        // Pull the kind from prior turns (set when the studio first created the conversation).
+        const priorKind =
+          messages.find((m) => m.songwriting_kind)?.songwriting_kind ||
+          'lyrics';
+        res = await SongwritingAPI.write(id, {
+          kind: priorKind,
+          text: text || '',
+          transformation_id: songwritingTransform || null,
+          model,
+        });
+        // Clear transform after sending — one-shot, not sticky
+        if (songwritingTransform) setSongwritingTransform(null);
       }
       const { user: userMsg, assistant } = res.data;
       setMessages((prev) => {
@@ -639,6 +658,12 @@ export default function ChatPage() {
                 cast={cast}
                 value={sceneCastIds}
                 onChange={setSceneCastIds}
+                disabled={sending}
+              />
+            ) : mode === 'songwriting' && hasAssistantMessage ? (
+              <SongwritingTransformBar
+                value={songwritingTransform}
+                onChange={setSongwritingTransform}
                 disabled={sending}
               />
             ) : null

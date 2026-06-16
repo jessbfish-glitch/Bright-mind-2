@@ -59,6 +59,7 @@ from llm_service import (
     chat_analyze_followup,
     chat_journal,
     chat_music_video,
+    chat_songwriting,
     chat_pdf,
     chat_story,
     chat_tarot,
@@ -81,6 +82,7 @@ from tarot_data import (
     resolve_manual_cards as tarot_resolve_manual,
 )
 from llm_service import TAROT_VOICES
+from songwriting_data import all_options as songwriting_options
 
 # -------- DB --------
 mongo_url = os.environ['MONGO_URL']
@@ -156,7 +158,7 @@ async def _save_message(conv_id: str, role: str, text: str = '',
 
 
 def _serialize_msg(m: dict) -> dict:
-    return {
+    out = {
         'id': m['id'],
         'conversation_id': m['conversation_id'],
         'role': m['role'],
@@ -167,6 +169,17 @@ def _serialize_msg(m: dict) -> dict:
         'created_at': m.get('created_at'),
         'edited_at': m.get('edited_at'),
     }
+    # Pass through optional studio-specific metadata so the frontend can
+    # branch follow-up behavior (e.g. songwriting kind, tarot voice, story
+    # scene cast).
+    for key in (
+        'songwriting_kind', 'songwriting_params',
+        'tarot_spread_id', 'tarot_cards', 'tarot_voice',
+        'scene_cast_ids',
+    ):
+        if key in m:
+            out[key] = m[key]
+    return out
 
 
 # -------- Schemas --------
@@ -1749,6 +1762,114 @@ async def post_tarot(conv_id: str, body: TarotReadBody, user=Depends(get_current
         'spread': reading['spread'],
         'cards': reading['cards'],
     }
+
+
+# -------- Songwriting Studio (Poetry + Lyrics) --------
+
+@api.get('/songwriting/options')
+async def songwriting_get_options():
+    """Public registry of genres, eras, moods, poetry forms, lyrics structures,
+    and transformations. Unauthenticated so the studio's setup page can load
+    fast.
+    """
+    return songwriting_options()
+
+
+class SongwritingBody(BaseModel):
+    kind: str = 'lyrics'                       # 'poetry' | 'lyrics'
+    text: str = ''                             # user direction / draft / prompt
+    form_id: Optional[str] = None              # for poetry
+    structure_id: Optional[str] = None         # for lyrics
+    genre_id: Optional[str] = None             # for lyrics
+    era_id: Optional[str] = None
+    mood_id: Optional[str] = None
+    transformation_id: Optional[str] = None    # used on follow-up turns
+    reference_lyrics: Optional[str] = None
+    model: str = 'gpt-5.1'
+
+
+@api.post('/conversations/{conv_id}/songwriting')
+async def post_songwriting(conv_id: str, body: SongwritingBody,
+                            user=Depends(get_current_user)):
+    """Songwriting turn (poetry or lyrics). Used both for the initial write
+    and for every follow-up refinement. The conversation history carries
+    context so the model knows what to refine.
+    """
+    conv = await _user_owns_conv(user['id'], conv_id)
+    if body.kind not in ('poetry', 'lyrics'):
+        raise HTTPException(400, 'kind must be poetry or lyrics')
+
+    history = await _load_history(conv_id)
+
+    # Save user turn — include a display summary of the params so the user
+    # can see what they asked for when they scroll back through history.
+    summary_bits: List[str] = []
+    if body.kind == 'poetry' and body.form_id:
+        summary_bits.append(f"Form: {body.form_id}")
+    if body.kind == 'lyrics':
+        if body.structure_id:
+            summary_bits.append(f"Structure: {body.structure_id}")
+        if body.genre_id:
+            summary_bits.append(f"Genre: {body.genre_id}")
+    if body.era_id:
+        summary_bits.append(f"Era: {body.era_id}")
+    if body.mood_id:
+        summary_bits.append(f"Mood: {body.mood_id}")
+    if body.transformation_id:
+        summary_bits.append(f"Transform: {body.transformation_id}")
+    if body.reference_lyrics:
+        summary_bits.append("Reference song attached")
+    header = ('• ' + '\n• '.join(summary_bits) + '\n\n---\n\n') if summary_bits else ''
+    displayed = header + (body.text or '').strip()
+
+    user_msg = await _save_message(
+        conv_id, 'user', displayed or '(refine using the parameters above)',
+        mode='songwriting', model=body.model,
+        extra={
+            'songwriting_kind': body.kind,
+            'songwriting_params': {
+                'form_id': body.form_id,
+                'structure_id': body.structure_id,
+                'genre_id': body.genre_id,
+                'era_id': body.era_id,
+                'mood_id': body.mood_id,
+                'transformation_id': body.transformation_id,
+                'has_reference': bool(body.reference_lyrics),
+            },
+        },
+    )
+
+    try:
+        reply = await chat_songwriting(
+            conv_id, history, body.text,
+            kind=body.kind,
+            form_id=body.form_id,
+            structure_id=body.structure_id,
+            genre_id=body.genre_id,
+            era_id=body.era_id,
+            mood_id=body.mood_id,
+            transformation_id=body.transformation_id,
+            reference_lyrics=body.reference_lyrics,
+            model_key=body.model,
+        )
+    except Exception as e:
+        logger.exception('chat_songwriting failed')
+        raise HTTPException(500, f'Songwriting error: {e}')
+
+    asst = await _save_message(
+        conv_id, 'assistant', reply,
+        mode='songwriting', model=body.model,
+        extra={'songwriting_kind': body.kind},
+    )
+    await convs_col.update_one(
+        {'id': conv_id},
+        {'$set': {'mode': 'songwriting', 'updated_at': now_iso()}},
+    )
+    # Auto-title from first turn if needed
+    title_snippet = (body.text or '').strip().split('\n')[0][:50]
+    label = 'Poem' if body.kind == 'poetry' else 'Song'
+    await _autotitle_if_needed(conv, f'{label}: {title_snippet}' if title_snippet else label)
+    return {'user': _serialize_msg(user_msg), 'assistant': _serialize_msg(asst)}
 
 
 # -------- Mount --------

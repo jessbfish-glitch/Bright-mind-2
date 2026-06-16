@@ -10,7 +10,7 @@
 
 import {
   MessageSquare, BookOpen, Feather, HeartHandshake, Eye, FileText, Sparkles,
-  Megaphone, Film, Moon,
+  Megaphone, Film, Moon, Music,
 } from 'lucide-react';
 
 const GOLD = {
@@ -50,6 +50,7 @@ export const MODES = [
   { key: 'pdf',         label: 'PDF',         short: 'Read a document',          icon: FileText,        accent: 'teal',  cls: TEAL },
   { key: 'image',       label: 'Imagine',     short: 'Generate an image',        icon: Sparkles,        accent: 'gold',  cls: GOLD_BRIGHT },
   { key: 'tarot',       label: 'Tarot',       short: 'Learn & read the cards',   icon: Moon,            accent: 'red',   cls: RED },
+  { key: 'songwriting', label: 'Songwriting', short: 'Poetry & lyrics studio',   icon: Music,           accent: 'red',   cls: RED },
 ];
 
 export const MODE_BY_KEY = Object.fromEntries(MODES.map((m) => [m.key, m]));

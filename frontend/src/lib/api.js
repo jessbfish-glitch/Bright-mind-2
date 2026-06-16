@@ -177,6 +177,11 @@ export const TarotAPI = {
   read: (convId, body) => api.post(`/conversations/${convId}/tarot`, body, { timeout: 180000 }),
 };
 
+export const SongwritingAPI = {
+  options: () => axios.get(`${API_BASE}/songwriting/options`, { timeout: 20000 }),
+  write: (convId, body) => api.post(`/conversations/${convId}/songwriting`, body, { timeout: 180000 }),
+};
+
 export const TemplatesAPI = {
   list: () => api.get('/analyze-templates'),
   create: (payload) => api.post('/analyze-templates', payload),

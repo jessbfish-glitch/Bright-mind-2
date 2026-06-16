@@ -10,6 +10,7 @@ import AdminPage from '@/pages/AdminPage';
 import StudiosHome from '@/pages/StudiosHome';
 import StudioPage from '@/pages/StudioPage';
 import TarotStudio from '@/pages/TarotStudio';
+import SongwritingStudio from '@/pages/SongwritingStudio';
 import '@/App.css';
 
 const RequireAuth = ({ children }) => {
@@ -36,6 +37,7 @@ function App() {
               <Route path="/auth" element={<RedirectIfAuthed><AuthPage /></RedirectIfAuthed>} />
               <Route path="/" element={<RequireAuth><StudiosHome /></RequireAuth>} />
               <Route path="/studio/tarot" element={<RequireAuth><TarotStudio /></RequireAuth>} />
+              <Route path="/studio/songwriting" element={<RequireAuth><SongwritingStudio /></RequireAuth>} />
               <Route path="/studio/:key" element={<RequireAuth><StudioPage /></RequireAuth>} />
               <Route path="/c/:convId" element={<RequireAuth><ChatPage /></RequireAuth>} />
               <Route path="*" element={<Navigate to="/" replace />} />

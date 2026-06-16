@@ -7,7 +7,7 @@
 */
 import {
   MessageSquare, Feather, Megaphone, Film, HeartHandshake, Sparkles,
-  BookOpen, Eye, FileText, Image as ImageIcon, ScrollText, Moon,
+  BookOpen, Eye, FileText, Image as ImageIcon, ScrollText, Moon, Music,
 } from 'lucide-react';
 
 const CHAT_PROMPTS = [
@@ -292,6 +292,20 @@ export const STUDIOS = [
       { key: 'tarot', label: 'Tarot', mode: 'tarot', genre: null, icon: Moon, prompts: [] },
     ],
     customRoute: '/studio/tarot',
+  },
+  {
+    key: 'songwriting',
+    label: 'Songwriting Studio',
+    tagline: 'Poetry & lyrics — genre, era, mood, transform',
+    description: 'Write poetry by form, or lyrics by genre + era + mood. Modernize with current slang, shorten, translate eras, match a reference song, and more.',
+    icon: Music,
+    accentVar: 'pop-red',
+    shimmer: false,
+    convModes: ['songwriting'],
+    subModes: [
+      { key: 'songwriting', label: 'Songwriting', mode: 'songwriting', genre: null, icon: Music, prompts: [] },
+    ],
+    customRoute: '/studio/songwriting',
   },
 ];
 

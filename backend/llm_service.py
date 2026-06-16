@@ -1007,3 +1007,159 @@ async def chat_tarot(session_id: str, history: List[Dict], user_text: str,
     resp = await chat.send_message(msg)
     return resp
 
+
+# ===================== SONGWRITING (POETRY + LYRICS) =====================
+
+SONGWRITING_BASE_SYSTEM_POETRY = (
+    "You are BrightMind's Songwriting Studio in **Poetry** mode. Your job is to "
+    "write craft-conscious poetry. Always:\n\n"
+    "1. Open with the poem itself (no preface, no 'here is your poem').\n"
+    "2. Title the poem on a line of its own, in **bold**.\n"
+    "3. After the poem, add a brief italicized note (2-4 lines) explaining the "
+    "   craft moves: which form, what the volta does, image choices, "
+    "   sound-play. Skip this if it'd cheapen the moment.\n"
+    "4. Honor every parameter the user has set (form, era, mood, etc.) and "
+    "   acknowledge them in the craft note if relevant.\n"
+    "5. On follow-up turns, when the user asks to refine or transform, "
+    "   rewrite the WHOLE poem in the new direction rather than patching it. "
+    "   Show your work — note what changed in the craft footer.\n"
+    "6. Never preach. Never explain the feeling — earn it through image and "
+    "   sound.\n"
+)
+
+SONGWRITING_BASE_SYSTEM_LYRICS = (
+    "You are BrightMind's Songwriting Studio in **Lyrics** mode. Your job is "
+    "to write performance-ready song lyrics. Always:\n\n"
+    "1. Open with a bold **title** line (give the song a working title).\n"
+    "2. Use bracketed section markers verbatim — `[Verse 1]`, `[Pre-Chorus]`, "
+    "   `[Chorus]`, `[Bridge]`, `[Outro]`, `[Hook]`, `[Drop]` — placed on "
+    "   their own lines so producers / vocalists can scan the structure at "
+    "   a glance.\n"
+    "3. Use the structure the user picked. If they didn't pick one, default "
+    "   to a standard pop song (Verse / Pre-Chorus / Chorus / Verse / "
+    "   Pre-Chorus / Chorus / Bridge / Chorus).\n"
+    "4. Match the user's chosen genre + era + mood. If they gave a reference "
+    "   song / lyric, match its cadence, line-length, rhyme density, and "
+    "   diction WITHOUT plagiarizing — find the same texture in your own "
+    "   words.\n"
+    "5. After the lyric, add a brief italicized **production note** (2-4 "
+    "   lines): suggested tempo (BPM), feel, vocal delivery, instrumentation "
+    "   pointers, key emotion to land.\n"
+    "6. On follow-up turns, when the user asks to refine or transform, "
+    "   rewrite the WHOLE lyric in the new direction (don't patch). Note "
+    "   what changed in 1-2 lines after the new lyric.\n"
+    "7. Never invent verses about real living people without invitation; "
+    "   keep names generic unless the user named them.\n"
+)
+
+
+def _build_songwriting_context(
+    *,
+    kind: str,                       # 'poetry' or 'lyrics'
+    form_id: Optional[str] = None,
+    structure_id: Optional[str] = None,
+    genre_id: Optional[str] = None,
+    era_id: Optional[str] = None,
+    mood_id: Optional[str] = None,
+    transformation_id: Optional[str] = None,
+    reference_lyrics: Optional[str] = None,
+) -> str:
+    """Build the structured CONTEXT block that prefixes the user's turn."""
+    # Import here to avoid circular import surprises in the service module
+    from songwriting_data import (
+        lookup_genre, lookup_era, lookup_mood,
+        lookup_poetry_form, lookup_lyrics_struct, lookup_transformation,
+    )
+    lines: List[str] = []
+
+    if kind == 'poetry':
+        form = lookup_poetry_form(form_id) if form_id else None
+        if form:
+            lines.append(f"FORM ({form['label']}): {form['prompt']}")
+    else:  # lyrics
+        struct = lookup_lyrics_struct(structure_id) if structure_id else None
+        if struct:
+            lines.append(f"STRUCTURE ({struct['label']}): {struct['prompt']}")
+        genre = lookup_genre(genre_id) if genre_id else None
+        if genre:
+            lines.append(f"GENRE ({genre['label']}): {genre['prompt']}")
+
+    era = lookup_era(era_id) if era_id else None
+    if era:
+        lines.append(f"ERA ({era['label']}): {era['prompt']}")
+    mood = lookup_mood(mood_id) if mood_id else None
+    if mood:
+        lines.append(f"MOOD ({mood['label']}): {mood['prompt']}")
+
+    transformation = lookup_transformation(transformation_id) if transformation_id else None
+    if transformation:
+        lines.append(f"TRANSFORM ({transformation['label']}): {transformation['prompt']}")
+
+    if reference_lyrics and kind == 'lyrics':
+        snippet = reference_lyrics.strip()
+        if len(snippet) > 1500:
+            snippet = snippet[:1500] + '\n…(truncated)'
+        lines.append(
+            "REFERENCE SONG/LYRIC (match cadence + diction + rhyme density "
+            "WITHOUT plagiarizing):\n"
+            "---begin reference---\n"
+            f"{snippet}\n"
+            "---end reference---"
+        )
+
+    if not lines:
+        return ''
+    return '\n\n'.join(lines) + '\n\n---\n\n'
+
+
+async def chat_songwriting(session_id: str, history: List[Dict], user_text: str,
+                             *,
+                             kind: str = 'lyrics',     # 'poetry' or 'lyrics'
+                             form_id: Optional[str] = None,
+                             structure_id: Optional[str] = None,
+                             genre_id: Optional[str] = None,
+                             era_id: Optional[str] = None,
+                             mood_id: Optional[str] = None,
+                             transformation_id: Optional[str] = None,
+                             reference_lyrics: Optional[str] = None,
+                             model_key: Optional[str] = None) -> str:
+    """Songwriting (poetry or lyrics) turn. Honors form / structure / genre /
+    era / mood / transformation / reference song. Used both for the initial
+    write and for every follow-up refinement.
+    """
+    provider, model = _resolve_model(model_key, 'gpt-5.1')
+    if kind == 'poetry':
+        base = SONGWRITING_BASE_SYSTEM_POETRY
+    else:
+        base = SONGWRITING_BASE_SYSTEM_LYRICS
+    chat = LlmChat(
+        api_key=API_KEY,
+        session_id=session_id,
+        system_message=base + SUGGESTIONS_INSTRUCTION,
+    ).with_model(provider, model)
+    for msg in history:
+        if msg.get('role') in ('user', 'assistant') and msg.get('content'):
+            chat.messages.append({'role': msg['role'], 'content': msg['content']})
+
+    ctx = _build_songwriting_context(
+        kind=kind,
+        form_id=form_id,
+        structure_id=structure_id,
+        genre_id=genre_id,
+        era_id=era_id,
+        mood_id=mood_id,
+        transformation_id=transformation_id,
+        reference_lyrics=reference_lyrics,
+    )
+    user_body = (user_text or '').strip()
+    if not user_body:
+        user_body = (
+            'Write the poem with the parameters above.'
+            if kind == 'poetry'
+            else 'Write the song with the parameters above.'
+        )
+    text = ctx + user_body
+    msg = await _build_multimodal_msg(text, None, None)
+    resp = await chat.send_message(msg)
+    return resp
+
