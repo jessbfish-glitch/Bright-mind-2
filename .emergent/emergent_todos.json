@@ -1,34 +1,46 @@
 [
   {
-    "content": "Phase 13 Analyze v2 - DONE (image paste + smart follow-ups)",
+    "content": "Phase 14 Songwriting Studio - DONE & verified",
     "status": "completed"
   },
   {
-    "content": "Phase 14: Build songwriting_data.py (genres, eras, moods, poetry forms, lyrics structures, transformations)",
+    "content": "Phase 15a: Install pyswisseph + timezonefinder + geopy",
     "status": "in_progress"
   },
   {
-    "content": "Phase 14: Add chat_songwriting() to llm_service.py",
+    "content": "Phase 15b: Build natal_chart.py (Swiss Ephemeris wrapper - planets, houses, aspects)",
     "status": "pending"
   },
   {
-    "content": "Phase 14: Backend endpoints: /api/songwriting/options + /api/conversations/{id}/songwriting",
+    "content": "Phase 15c: Build archetypes_data.py (120 archetypes with MBTI affinities)",
     "status": "pending"
   },
   {
-    "content": "Phase 14: Register songwriting mode + studio tile",
+    "content": "Phase 15d: Build animals_data.py (75 animal guides with totem meanings)",
     "status": "pending"
   },
   {
-    "content": "Phase 14: SongwritingStudio.js setup page (Poetry / Lyrics tabs + brief form)",
+    "content": "Phase 15e: Build quiz_data.py (25 MBTI-influenced questions + scoring)",
     "status": "pending"
   },
   {
-    "content": "Phase 14: Wire Transform chips above composer for follow-up refinements",
+    "content": "Phase 15f: Backend endpoints (chart compute, quiz scoring, profile save)",
     "status": "pending"
   },
   {
-    "content": "Phase 14: Run testing_agent for both Phase 13 + Phase 14",
+    "content": "Phase 15g: Frontend — Star Chart tab in TarotStudio with SVG chart wheel",
+    "status": "pending"
+  },
+  {
+    "content": "Phase 15h: Frontend — Spirit Quiz tab with progressive questions + results page",
+    "status": "pending"
+  },
+  {
+    "content": "Phase 15i: Wire profile context into tarot readings, journal, story prompts",
+    "status": "pending"
+  },
+  {
+    "content": "Phase 15j: Test + screenshot end-to-end",
     "status": "pending"
   }
 ]

@@ -182,6 +182,14 @@ export const SongwritingAPI = {
   write: (convId, body) => api.post(`/conversations/${convId}/songwriting`, body, { timeout: 180000 }),
 };
 
+export const AstroAPI = {
+  quizGet: () => axios.get(`${API_BASE}/astro/quiz`, { timeout: 15000 }),
+  quizSubmit: (answers) => api.post('/astro/quiz', { answers }, { timeout: 30000 }),
+  chart: (body) => api.post('/astro/chart', body, { timeout: 60000 }),
+  geocode: (city) => api.post('/astro/geocode', { city }, { timeout: 15000 }),
+  profile: () => api.get('/astro/profile', { timeout: 15000 }),
+};
+
 export const TemplatesAPI = {
   list: () => api.get('/analyze-templates'),
   create: (payload) => api.post('/analyze-templates', payload),

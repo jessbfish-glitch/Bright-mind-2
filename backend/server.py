@@ -83,6 +83,14 @@ from tarot_data import (
 )
 from llm_service import TAROT_VOICES
 from songwriting_data import all_options as songwriting_options
+from natal_chart import compute_chart as natal_compute_chart, geocode as natal_geocode
+from spiritual_data import (
+    QUIZ_QUESTIONS as SPIRIT_QUIZ_QUESTIONS,
+    score_quiz as spirit_score_quiz,
+    ARCHETYPES as SPIRIT_ARCHETYPES,
+    ANIMAL_GUIDES as SPIRIT_ANIMALS,
+    MBTI_TYPES as SPIRIT_MBTI,
+)
 
 # -------- DB --------
 mongo_url = os.environ['MONGO_URL']
@@ -1870,6 +1878,87 @@ async def post_songwriting(conv_id: str, body: SongwritingBody,
     label = 'Poem' if body.kind == 'poetry' else 'Song'
     await _autotitle_if_needed(conv, f'{label}: {title_snippet}' if title_snippet else label)
     return {'user': _serialize_msg(user_msg), 'assistant': _serialize_msg(asst)}
+
+
+# -------- Astrology + Spirit Quiz (Phase 15) --------
+
+@api.get('/astro/quiz')
+async def astro_quiz_get():
+    """Public — returns the quiz questions for frontend rendering."""
+    return {
+        'questions': [{'q': q['q'], 'a': [{'t': o['t']} for o in q['a']]} for q in SPIRIT_QUIZ_QUESTIONS],
+        'total': len(SPIRIT_QUIZ_QUESTIONS),
+    }
+
+
+class GeocodeBody(BaseModel):
+    city: str
+
+
+@api.post('/astro/geocode')
+async def astro_geocode(body: GeocodeBody, user=Depends(get_current_user)):
+    g = natal_geocode(body.city)
+    if not g:
+        raise HTTPException(404, 'Could not find that city — try a more specific name (e.g. "Nashville, TN")')
+    return g
+
+
+class NatalChartBody(BaseModel):
+    birth_date: str   # YYYY-MM-DD
+    birth_time: str   # HH:MM (24h, local)
+    city: Optional[str] = None
+    lat: Optional[float] = None
+    lon: Optional[float] = None
+
+
+@api.post('/astro/chart')
+async def astro_chart(body: NatalChartBody, user=Depends(get_current_user)):
+    lat, lon, place_label = body.lat, body.lon, body.city
+    if (lat is None or lon is None) and body.city:
+        g = natal_geocode(body.city)
+        if not g:
+            raise HTTPException(404, 'Could not geocode that city')
+        lat, lon, place_label = g['lat'], g['lon'], g['display']
+    if lat is None or lon is None:
+        raise HTTPException(400, 'Provide city OR lat+lon')
+    try:
+        chart = natal_compute_chart(body.birth_date, body.birth_time, lat, lon)
+    except Exception as e:
+        raise HTTPException(400, f'Could not compute chart: {e}')
+    chart['birth']['place'] = place_label
+    # Save to user profile
+    await users_col.update_one(
+        {'id': user['id']},
+        {'$set': {'natal_chart': chart, 'natal_updated_at': now_iso()}},
+    )
+    return chart
+
+
+class SpiritQuizBody(BaseModel):
+    answers: List[int]
+
+
+@api.post('/astro/quiz')
+async def astro_quiz_submit(body: SpiritQuizBody, user=Depends(get_current_user)):
+    try:
+        result = spirit_score_quiz(body.answers)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    await users_col.update_one(
+        {'id': user['id']},
+        {'$set': {'spirit_profile': result, 'spirit_updated_at': now_iso()}},
+    )
+    return result
+
+
+@api.get('/astro/profile')
+async def astro_get_profile(user=Depends(get_current_user)):
+    """Fetch the saved natal chart + spirit profile for the logged-in user."""
+    fresh = await users_col.find_one({'id': user['id']}, {'_id': 0, 'natal_chart': 1, 'spirit_profile': 1})
+    return {
+        'natal_chart':    (fresh or {}).get('natal_chart'),
+        'spirit_profile': (fresh or {}).get('spirit_profile'),
+    }
 
 
 # -------- Mount --------

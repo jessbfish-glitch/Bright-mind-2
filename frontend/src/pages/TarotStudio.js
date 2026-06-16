@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  Moon, Sparkles, ArrowLeft, BookOpen, Hand, Wand2,
+  Moon, Sparkles, ArrowLeft, BookOpen, Hand, Wand2, Star, PawPrint,
   Loader2, RefreshCw, ChevronRight,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -21,7 +21,7 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { Skeleton } from '@/components/ui/skeleton';
 import { toast } from 'sonner';
 import { useAuth } from '@/contexts/AuthContext';
-import { TarotAPI, ConvAPI } from '@/lib/api';
+import { TarotAPI, ConvAPI, AstroAPI } from '@/lib/api';
 import TarotCard from '@/components/TarotCard';
 
 const VOICE_LABELS = {
@@ -119,15 +119,21 @@ export default function TarotStudio() {
       {/* Tabs */}
       <section className="max-w-6xl mx-auto px-5 sm:px-8 pb-16">
         <Tabs value={tab} onValueChange={setTab} className="w-full">
-          <TabsList className="grid grid-cols-3 w-full max-w-xl mb-6" data-testid="tarot-tabs">
+          <TabsList className="grid grid-cols-5 w-full max-w-3xl mb-6" data-testid="tarot-tabs">
             <TabsTrigger value="learn" data-testid="tarot-tab-learn" className="gap-1.5">
               <BookOpen className="h-3.5 w-3.5" /> Learn
             </TabsTrigger>
             <TabsTrigger value="pull" data-testid="tarot-tab-pull" className="gap-1.5">
-              <Wand2 className="h-3.5 w-3.5" /> Pull a reading
+              <Wand2 className="h-3.5 w-3.5" /> Pull
             </TabsTrigger>
             <TabsTrigger value="interpret" data-testid="tarot-tab-interpret" className="gap-1.5">
-              <Hand className="h-3.5 w-3.5" /> Interpret my pull
+              <Hand className="h-3.5 w-3.5" /> Interpret
+            </TabsTrigger>
+            <TabsTrigger value="chart" data-testid="tarot-tab-chart" className="gap-1.5">
+              <Star className="h-3.5 w-3.5" /> Star Chart
+            </TabsTrigger>
+            <TabsTrigger value="quiz" data-testid="tarot-tab-quiz" className="gap-1.5">
+              <PawPrint className="h-3.5 w-3.5" /> Spirit Quiz
             </TabsTrigger>
           </TabsList>
 
@@ -139,6 +145,12 @@ export default function TarotStudio() {
           </TabsContent>
           <TabsContent value="interpret" className="m-0">
             <InterpretTab learn={learn} loading={loadingLearn} voice={voice} userId={user?.id} />
+          </TabsContent>
+          <TabsContent value="chart" className="m-0">
+            <StarChartTab />
+          </TabsContent>
+          <TabsContent value="quiz" className="m-0">
+            <SpiritQuizTab />
           </TabsContent>
         </Tabs>
       </section>
@@ -759,3 +771,274 @@ function InterpretTab({ learn, loading, voice }) {
     </div>
   );
 }
+
+// ─── STAR CHART TAB ───────────────────────────────────────────────────────
+function StarChartTab() {
+  const [date, setDate] = useState('');
+  const [time, setTime] = useState('12:00');
+  const [city, setCity] = useState('');
+  const [chart, setChart] = useState(null);
+  const [busy, setBusy] = useState(false);
+
+  // Load saved chart from profile
+  useEffect(() => {
+    AstroAPI.profile().then(({ data }) => {
+      if (data?.natal_chart) setChart(data.natal_chart);
+    }).catch(() => {});
+  }, []);
+
+  const submit = async () => {
+    if (!date || !time || !city.trim()) {
+      toast.error('Need birth date, time, and city');
+      return;
+    }
+    setBusy(true);
+    try {
+      const { data } = await AstroAPI.chart({ birth_date: date, birth_time: time, city: city.trim() });
+      setChart(data);
+      toast.success('Chart computed & saved to your profile');
+    } catch (e) {
+      toast.error(e?.response?.data?.detail || 'Could not compute chart');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <Card className="lg:col-span-1" data-testid="chart-form">
+        <CardHeader>
+          <CardTitle className="font-display text-xl">Birth data</CardTitle>
+          <CardDescription>The more precise the birth time, the more accurate your Ascendant and houses.</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          <div>
+            <label className="text-[11px] uppercase tracking-wider text-muted-foreground mb-1.5 block">Birth date</label>
+            <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} data-testid="chart-date-input" />
+          </div>
+          <div>
+            <label className="text-[11px] uppercase tracking-wider text-muted-foreground mb-1.5 block">Birth time (local)</label>
+            <Input type="time" value={time} onChange={(e) => setTime(e.target.value)} data-testid="chart-time-input" />
+          </div>
+          <div>
+            <label className="text-[11px] uppercase tracking-wider text-muted-foreground mb-1.5 block">Birth city</label>
+            <Input
+              placeholder="e.g. Nashville, TN or Paris, France"
+              value={city}
+              onChange={(e) => setCity(e.target.value)}
+              data-testid="chart-city-input"
+            />
+          </div>
+          <Button onClick={submit} disabled={busy} className="w-full bg-[hsl(var(--pop-red))] text-white hover:bg-[hsl(var(--pop-red))]/90 gap-2 h-11" data-testid="chart-submit">
+            {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Star className="h-4 w-4" />}
+            {busy ? 'Computing…' : chart ? 'Recompute' : 'Compute my chart'}
+          </Button>
+          <p className="text-[11px] text-muted-foreground leading-snug">
+            Powered by Swiss Ephemeris — the same astronomical engine professional astrologers use. Chart is saved to your profile so the AI can reference it in tarot readings, journal prompts, and story work.
+          </p>
+        </CardContent>
+      </Card>
+
+      <Card className="lg:col-span-2" data-testid="chart-result">
+        <CardHeader>
+          <CardTitle className="font-display text-xl">Your chart</CardTitle>
+          <CardDescription>
+            {chart ? `${chart.birth?.place || ''} · ${chart.birth?.date} ${chart.birth?.time} (${chart.birth?.tz})` : 'Fill in your birth data to compute.'}
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          {!chart && (
+            <div className="rounded-2xl border-2 border-dashed border-border p-10 text-center text-muted-foreground">
+              <Star className="h-7 w-7 mx-auto mb-2" />
+              <p className="text-sm">Your natal chart will appear here.</p>
+            </div>
+          )}
+          {chart && (
+            <div className="space-y-4" data-testid="chart-rendered">
+              {/* Big three */}
+              <div className="grid grid-cols-3 gap-2">
+                <ChartBigStat label="Sun"    sign={chart.sun_sign}    color="gold-bright" />
+                <ChartBigStat label="Moon"   sign={chart.moon_sign}   color="pop-teal"   />
+                <ChartBigStat label="Rising" sign={chart.rising_sign} color="pop-red"    />
+              </div>
+              {/* Planets table */}
+              <div>
+                <h4 className="text-[11px] uppercase tracking-wider text-muted-foreground mb-1.5">Planets & points</h4>
+                <div className="rounded-xl border border-border divide-y divide-border text-sm">
+                  {chart.planets.map((p) => (
+                    <div key={p.name} className="flex items-center justify-between px-3 py-1.5" data-testid={`chart-planet-${p.name.replace(/\s/g, '-').toLowerCase()}`}>
+                      <span className="font-medium">{p.name}</span>
+                      <span className="text-muted-foreground">
+                        {p.sign} {p.degree}°{p.house ? ` · H${p.house}` : ''}{p.retrograde ? ' Rx' : ''}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+              {/* Houses */}
+              <div>
+                <h4 className="text-[11px] uppercase tracking-wider text-muted-foreground mb-1.5">Houses (Placidus)</h4>
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5 text-xs">
+                  {chart.houses.map((h) => (
+                    <div key={h.house} className="rounded-md border border-border px-2 py-1 flex justify-between" data-testid={`chart-house-${h.house}`}>
+                      <span className="font-medium">H{h.house}</span>
+                      <span className="text-muted-foreground">{h.sign}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+              {/* Aspects */}
+              <div>
+                <h4 className="text-[11px] uppercase tracking-wider text-muted-foreground mb-1.5">Major aspects ({chart.aspects.length})</h4>
+                <div className="flex flex-wrap gap-1.5">
+                  {chart.aspects.slice(0, 30).map((a, i) => (
+                    <Badge key={i} variant="outline" className="text-[10px]">
+                      {a.a} {a.type} {a.b} · {a.orb}°
+                    </Badge>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
+function ChartBigStat({ label, sign, color }) {
+  return (
+    <div className="rounded-xl border-2 border-border p-3 text-center" style={{ borderColor: `hsl(var(--${color}))` }}>
+      <div className="text-[10px] uppercase tracking-[0.18em] text-muted-foreground">{label}</div>
+      <div className="font-display text-2xl font-bold mt-0.5" style={{ color: `hsl(var(--${color}))` }}>{sign || '—'}</div>
+    </div>
+  );
+}
+
+// ─── SPIRIT QUIZ TAB ──────────────────────────────────────────────────────
+function SpiritQuizTab() {
+  const [questions, setQuestions] = useState(null);
+  const [idx, setIdx] = useState(0);
+  const [answers, setAnswers] = useState([]);
+  const [result, setResult] = useState(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    AstroAPI.quizGet().then(({ data }) => setQuestions(data.questions)).catch(() => toast.error('Could not load quiz'));
+    AstroAPI.profile().then(({ data }) => { if (data?.spirit_profile) setResult(data.spirit_profile); }).catch(() => {});
+  }, []);
+
+  const pickAnswer = async (ai) => {
+    const next = [...answers, ai];
+    setAnswers(next);
+    if (next.length < questions.length) {
+      setIdx(idx + 1);
+    } else {
+      // Submit
+      setBusy(true);
+      try {
+        const { data } = await AstroAPI.quizSubmit(next);
+        setResult(data);
+        toast.success('Saved to your profile');
+      } catch (e) {
+        toast.error('Could not score quiz');
+      } finally {
+        setBusy(false);
+      }
+    }
+  };
+
+  const restart = () => { setIdx(0); setAnswers([]); setResult(null); };
+
+  if (!questions) return <Skeleton className="h-96 w-full" />;
+
+  if (result) {
+    return (
+      <Card data-testid="quiz-result">
+        <CardHeader>
+          <CardTitle className="font-display text-2xl flex items-center gap-2">
+            <PawPrint className="h-5 w-5 text-[hsl(var(--pop-red))]" /> Your spirit profile
+          </CardTitle>
+          <CardDescription>Based on your quiz answers + MBTI-inspired scoring.</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-5">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className="rounded-xl border-2 border-[hsl(var(--gold))]/50 p-4 text-center">
+              <div className="text-[10px] uppercase tracking-[0.18em] text-muted-foreground">MBTI</div>
+              <div className="font-display text-3xl font-bold bm-gold-text mt-1" data-testid="quiz-mbti">{result.mbti}</div>
+              <div className="text-sm font-semibold mt-1">{result.mbti_meta?.name}</div>
+              {result.mbti_meta?.flag === 'rarest' && (
+                <Badge variant="outline" className="mt-1 text-[9px] border-[hsl(var(--gold))] text-[hsl(var(--gold-bright))]">RAREST · ~1.5% of people</Badge>
+              )}
+              <p className="text-[11px] text-muted-foreground mt-2 leading-snug">{result.mbti_meta?.desc}</p>
+            </div>
+            <div className="rounded-xl border-2 border-[hsl(var(--pop-red))]/50 p-4 text-center">
+              <div className="text-[10px] uppercase tracking-[0.18em] text-muted-foreground">Primary archetype</div>
+              <div className="font-display text-2xl font-bold text-[hsl(var(--pop-red))] mt-1" data-testid="quiz-archetype">{result.primary_archetype.name}</div>
+              <p className="text-[11px] text-muted-foreground mt-2 leading-snug">{result.primary_archetype.meaning}</p>
+            </div>
+            <div className="rounded-xl border-2 border-[hsl(var(--pop-teal))]/50 p-4 text-center">
+              <div className="text-[10px] uppercase tracking-[0.18em] text-muted-foreground">Animal guide</div>
+              <div className="font-display text-2xl font-bold text-[hsl(var(--pop-teal))] mt-1" data-testid="quiz-animal">{result.animal_guide.name}</div>
+              <p className="text-[11px] text-muted-foreground mt-2 leading-snug">{result.animal_guide.meaning}</p>
+            </div>
+          </div>
+          {result.supporting_archetypes?.length > 0 && (
+            <div>
+              <h4 className="text-[11px] uppercase tracking-wider text-muted-foreground mb-1.5">Supporting archetypes</h4>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                {result.supporting_archetypes.map((a, i) => (
+                  <div key={i} className="rounded-lg border border-border p-2.5" data-testid={`quiz-supporting-${i}`}>
+                    <div className="font-semibold text-sm">{a.name}</div>
+                    <div className="text-[11px] text-muted-foreground leading-snug">{a.meaning}</div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+          <Button onClick={restart} variant="outline" className="gap-1.5" data-testid="quiz-restart">
+            <RefreshCw className="h-3.5 w-3.5" /> Take it again
+          </Button>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  const q = questions[idx];
+  const progress = Math.round(((idx) / questions.length) * 100);
+
+  return (
+    <Card data-testid="quiz-active">
+      <CardHeader>
+        <div className="flex items-center justify-between mb-2">
+          <Badge variant="outline" data-testid="quiz-progress">Question {idx + 1} of {questions.length}</Badge>
+          <span className="text-[11px] text-muted-foreground">{progress}%</span>
+        </div>
+        <div className="h-1.5 rounded-full bg-muted overflow-hidden">
+          <div className="h-full bg-[hsl(var(--pop-red))]" style={{ width: `${progress}%` }} />
+        </div>
+        <CardTitle className="font-display text-xl mt-3" data-testid="quiz-question-text">{q.q}</CardTitle>
+        <CardDescription>Pick the one that's most you — gut answer, not the "correct" one.</CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-2">
+        {q.a.map((opt, i) => (
+          <button
+            key={i}
+            onClick={() => pickAnswer(i)}
+            disabled={busy}
+            data-testid={`quiz-answer-${i}`}
+            className="w-full text-left rounded-xl border-2 border-border hover:border-[hsl(var(--pop-red))] hover:bg-[hsl(var(--pop-red))]/5 px-4 py-3 text-sm leading-snug transition-colors disabled:opacity-50"
+          >
+            {opt.t}
+          </button>
+        ))}
+        {busy && (
+          <div className="text-center pt-3 text-muted-foreground text-sm">
+            <Loader2 className="h-4 w-4 animate-spin inline mr-1" /> Scoring your soul…
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
