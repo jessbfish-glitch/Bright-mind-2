@@ -1276,3 +1276,122 @@ async def interpret_spirit_profile(session_id: str, profile: Dict, model_key: Op
     text = ("Interpret the following Spirit Quiz result deeply, factually, authentically, and "
             "personally using the structured format.\n\n```\n" + '\n'.join(lines) + "\n```")
     return await chat.send_message(UserMessage(text=text))
+
+
+
+# ─── Phase 17: Studio Canvas Refinement (back-and-forth chat per studio output) ──────
+
+STUDIO_REFINE_KIND_LABELS = {
+    'star_chart':     ('your natal chart interpretation', 'reflective astrology'),
+    'spirit_quiz':    ('your Spirit Quiz / MBTI / archetype rundown', 'reflective archetypal psychology'),
+    'tarot_pull':     ('your tarot reading', 'tarot symbolism (Rider–Waite–Smith primary)'),
+    'tarot_interpret':('your manually-entered tarot interpretation', 'tarot symbolism (Rider–Waite–Smith primary)'),
+    'song_poetry':    ('your poem draft', 'poetic form, voice, and craft'),
+    'song_lyrics':    ('your song lyrics draft', 'songwriting craft (era, genre, mood, structure, prosody)'),
+    'journal':        ('your journal entry', 'reflective journaling'),
+    'story':          ('your story passage', 'fiction craft'),
+    'analyze':        ('your conversation analysis', 'trauma-informed communication analysis'),
+    'ad':             ('your ad concept', 'advertising craft'),
+    'music_video':    ('your music-video treatment', 'directorial treatment craft'),
+    'chat':           ('the assistant\'s prior reply', 'general assistance'),
+}
+
+
+def _build_studio_refine_system(kind: str) -> str:
+    label, domain = STUDIO_REFINE_KIND_LABELS.get(
+        kind, ('the user\'s working draft', 'general assistance')
+    )
+    framing = ''
+    if kind in ('star_chart', 'spirit_quiz', 'tarot_pull', 'tarot_interpret'):
+        framing = (
+            'Frame all astrological / archetypal / tarot content as reflective and symbolic, '
+            'never as scientific fact or guaranteed prediction. Stay deeply faithful to the '
+            'systems being used (Hellenistic/Renaissance/modern astrology, MBTI cognitive '
+            'functions, Jungian archetypes, Rider–Waite–Smith symbolism).\n'
+        )
+    return (
+        f"You are BrightMind, the user's writing partner inside a Studio. The user is "
+        f"actively editing {label}. Your job is to help them refine it through dialogue.\n\n"
+        f"Domain: {domain}.\n"
+        f"{framing}\n"
+        "RULES:\n"
+        "1. Treat the CANVAS as the source of truth — the user's current working draft.\n"
+        "2. When the user asks a question, answer directly without rewriting the canvas.\n"
+        "3. When the user asks for a change/edit/rewrite/expansion of the canvas, "
+        "produce the FULL revised canvas inside a fenced block tagged ```canvas. "
+        "Optionally include a short explanation OUTSIDE the canvas block.\n"
+        "4. Never invent the user's intent. If unsure, ask one focused clarifying question.\n"
+        "5. Keep the user's voice and stylistic choices unless they ask you to change them.\n"
+        "6. Be honest, specific, and concrete. Avoid vague flattery.\n"
+        "7. Use markdown formatting for clarity (headings, lists), but only when it helps.\n"
+        "8. Keep replies focused — no unnecessary preamble or sign-offs.\n\n"
+        "FORMAT WHEN PROPOSING A REVISION:\n"
+        "  Short note (1–3 sentences) describing what you changed.\n"
+        "  ```canvas\n"
+        "  <FULL revised canvas markdown here>\n"
+        "  ```\n"
+        "  (If you only want to suggest edits, you can describe them in prose without the "
+        "```canvas block; the user will apply them manually.)\n"
+    )
+
+
+def _parse_studio_refine_reply(reply: str) -> Tuple[str, Optional[str]]:
+    """Extract optional ```canvas ... ``` block from an assistant reply.
+    Returns (assistant_message_for_chat, updated_canvas_or_None).
+    """
+    import re
+    if not reply:
+        return ('', None)
+    # Match ```canvas ... ``` (case-insensitive on language tag, multiline)
+    pattern = re.compile(r"```canvas\s*\n(.*?)```", re.IGNORECASE | re.DOTALL)
+    m = pattern.search(reply)
+    if not m:
+        return (reply.strip(), None)
+    canvas = m.group(1).rstrip()
+    # Replace the canvas block in the chat message with a short tag so it doesn't
+    # repeat the whole content in the chat thread (the canvas itself shows it).
+    chat_only = pattern.sub('\n\n*(Revised version proposed — use "Apply to canvas" to accept.)*\n', reply).strip()
+    return (chat_only, canvas)
+
+
+async def chat_studio_refine(
+    session_id: str,
+    kind: str,
+    canvas_text: str,
+    history: List[Dict],
+    user_message: str,
+    model_key: Optional[str] = None,
+) -> Tuple[str, Optional[str]]:
+    """Refine a studio canvas through a back-and-forth chat.
+
+    Args:
+        session_id: stable per-canvas session id
+        kind: studio kind (see STUDIO_REFINE_KIND_LABELS)
+        canvas_text: current canvas markdown
+        history: prior refine-thread turns [{role, text}]
+        user_message: new user instruction/question
+        model_key: optional override
+
+    Returns:
+        (assistant_message, updated_canvas_or_None)
+    """
+    provider, model = _resolve_model(model_key, 'gpt-5.1')
+    system = _build_studio_refine_system(kind)
+    chat = LlmChat(api_key=API_KEY, session_id=session_id,
+                   system_message=system).with_model(provider, model)
+
+    # Build prior-turn context as a single primer message so the LLM sees the
+    # canvas + thread without us managing multi-turn state inside the lib.
+    primer_lines = ["CURRENT CANVAS:\n```canvas\n" + (canvas_text or '(empty)') + "\n```\n"]
+    if history:
+        primer_lines.append("\nPRIOR CHAT (most recent last):")
+        for m in history[-20:]:
+            role = m.get('role', 'user').upper()
+            text = (m.get('text') or m.get('content') or '').strip()
+            if text:
+                primer_lines.append(f"[{role}]: {text}")
+    primer_lines.append("\nNEW USER MESSAGE:\n" + (user_message or '').strip())
+    primer = "\n".join(primer_lines)
+
+    reply = await chat.send_message(UserMessage(text=primer))
+    return _parse_studio_refine_reply(reply)

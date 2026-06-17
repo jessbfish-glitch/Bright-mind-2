@@ -192,6 +192,10 @@ export const AstroAPI = {
   interpretProfile: () => api.post('/astro/quiz/interpret', {}, { timeout: 180000 }),
 };
 
+export const StudioAPI = {
+  refine: (body) => api.post('/studio/refine', body, { timeout: 180000 }),
+};
+
 export const TemplatesAPI = {
   list: () => api.get('/analyze-templates'),
   create: (payload) => api.post('/analyze-templates', payload),

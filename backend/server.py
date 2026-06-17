@@ -83,6 +83,7 @@ from tarot_data import (
 )
 from llm_service import TAROT_VOICES
 from llm_service import interpret_natal_chart, interpret_spirit_profile
+from llm_service import chat_studio_refine
 from songwriting_data import all_options as songwriting_options
 from natal_chart import compute_chart as natal_compute_chart, geocode as natal_geocode
 from spiritual_data import (
@@ -1997,6 +1998,53 @@ async def astro_quiz_interpret(user=Depends(get_current_user)):
 
 
 # -------- Astrology + Spirit Quiz (Phase 15) --------
+
+
+# -------- Studio Canvas Refinement (Phase 17) --------
+
+class StudioRefineMessage(BaseModel):
+    role: str  # 'user' | 'assistant'
+    text: str
+
+class StudioRefineBody(BaseModel):
+    kind: str  # see STUDIO_REFINE_KIND_LABELS in llm_service
+    canvas_text: str
+    messages: List[StudioRefineMessage] = []
+    user_message: str
+    session_id: Optional[str] = None  # stable per-canvas session id (optional)
+
+
+@api.post('/studio/refine')
+async def studio_refine(body: StudioRefineBody, user=Depends(get_current_user)):
+    """Refine any studio canvas via back-and-forth chat.
+
+    Returns:
+        - assistant_message: text reply (markdown)
+        - updated_canvas: optional revised canvas markdown (if assistant proposed a revision)
+    """
+    if not body.user_message or not body.user_message.strip():
+        raise HTTPException(400, 'user_message is required')
+    if not body.kind:
+        raise HTTPException(400, 'kind is required')
+
+    session_id = body.session_id or f"{user['id']}:studio:{body.kind}"
+    history = [{'role': m.role, 'text': m.text} for m in (body.messages or [])]
+    try:
+        assistant_message, updated_canvas = await chat_studio_refine(
+            session_id=session_id,
+            kind=body.kind,
+            canvas_text=body.canvas_text or '',
+            history=history,
+            user_message=body.user_message,
+        )
+    except Exception as e:
+        logger.exception('studio refine failed')
+        raise HTTPException(500, f'Refine failed: {e}')
+
+    return {
+        'assistant_message': assistant_message,
+        'updated_canvas': updated_canvas,
+    }
 
 
 # -------- Mount --------

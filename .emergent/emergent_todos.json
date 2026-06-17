@@ -1,26 +1,42 @@
 [
   {
-    "content": "Test Phase 16 backend endpoints (/api/astro/interpret-chart, /api/astro/interpret-quiz)",
-    "status": "completed"
-  },
-  {
-    "content": "Add missing Deep Interpretation UI to StarChartTab and SpiritQuizTab in TarotStudio.js",
+    "content": "Phase 17.A: Backend - add chat_studio_refine in llm_service.py",
     "status": "in_progress"
   },
   {
-    "content": "Test Phase 16 frontend (BrightMind branding + deep interpretation UI in TarotStudio)",
+    "content": "Phase 17.B: Backend - add /api/studio/refine endpoint in server.py",
     "status": "pending"
   },
   {
-    "content": "Phase D: Stability pass - fix React hook deps, localStorage security, refactor giant files",
+    "content": "Phase 17.C: Frontend - create StudioCanvasChat reusable component",
     "status": "pending"
   },
   {
-    "content": "Phase C: AI-narrated chart audio (voice playback of interpretations)",
+    "content": "Phase 17.D: Wire StudioCanvasChat into StarChartTab interpretation",
     "status": "pending"
   },
   {
-    "content": "New feature: Editable text + back-and-forth chat in all studios",
+    "content": "Phase 17.E: Wire StudioCanvasChat into SpiritQuizTab interpretation",
+    "status": "pending"
+  },
+  {
+    "content": "Phase 17.F: Wire StudioCanvasChat into Tarot PullTab + InterpretTab",
+    "status": "pending"
+  },
+  {
+    "content": "Phase 17.G: Wire StudioCanvasChat into Songwriting Poetry + Lyrics",
+    "status": "pending"
+  },
+  {
+    "content": "Phase 17.H: Test Phase 17 end-to-end",
+    "status": "pending"
+  },
+  {
+    "content": "Phase 18: Stability pass (D) - hooks, localStorage, refactor",
+    "status": "pending"
+  },
+  {
+    "content": "Phase 19: AI-narrated chart audio (C)",
     "status": "pending"
   }
 ]

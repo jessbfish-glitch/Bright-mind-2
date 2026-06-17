@@ -1153,6 +1153,374 @@ class BrightMindTester:
         assert r.status_code == 404, f'Expected 404 for other user\'s conversation, got {r.status_code}'
         self.log('Tarot ownership enforcement: 404 for other user ✓')
     
+    # ========== Phase 16: Astrology (Natal Chart + Spirit Quiz) Tests ==========
+    def test_astro_chart_with_city(self):
+        """POST /api/astro/chart with city computes natal chart using Swiss Ephemeris + cascading geocoder"""
+        if not self.user_token:
+            self.log('⚠️  WARNING: No user token, skipping', 'WARN')
+            return
+        
+        r = self.req('POST', 'astro/chart', token=self.user_token, json={
+            'birth_date': '1990-05-15',
+            'birth_time': '14:30',
+            'city': 'Nashville, TN'
+        })
+        assert r.status_code == 200, f'Astro chart failed: {r.status_code} {r.text}'
+        data = r.json()
+        
+        # Verify structure
+        assert 'sun_sign' in data, 'No sun_sign in response'
+        assert 'moon_sign' in data, 'No moon_sign in response'
+        assert 'rising_sign' in data, 'No rising_sign in response'
+        assert 'planets' in data, 'No planets in response'
+        assert 'houses' in data, 'No houses in response'
+        assert 'aspects' in data, 'No aspects in response'
+        assert 'birth' in data, 'No birth info in response'
+        assert 'angles' in data, 'No angles in response'
+        
+        # Verify birth info includes geocoding result
+        birth = data['birth']
+        assert 'lat' in birth, 'No latitude in birth info'
+        assert 'lon' in birth, 'No longitude in birth info'
+        assert 'tz' in birth, 'No timezone in birth info'
+        assert birth['date'] == '1990-05-15', f'Date mismatch: {birth["date"]}'
+        assert birth['time'] == '14:30', f'Time mismatch: {birth["time"]}'
+        
+        # Verify planets (should have Sun, Moon, Mercury, Venus, Mars, Jupiter, Saturn, Uranus, Neptune, Pluto, Chiron, N/S Nodes, Lilith)
+        planets = data['planets']
+        assert len(planets) >= 13, f'Expected >= 13 planets, got {len(planets)}'
+        planet_names = [p['name'] for p in planets]
+        required_planets = ['Sun', 'Moon', 'Mercury', 'Venus', 'Mars', 'Jupiter', 'Saturn', 'Uranus', 'Neptune', 'Pluto', 'Chiron', 'North Node', 'South Node']
+        for pname in required_planets:
+            assert pname in planet_names, f'Missing planet: {pname}'
+        
+        # Verify houses (12 houses with Placidus)
+        houses = data['houses']
+        assert len(houses) == 12, f'Expected 12 houses, got {len(houses)}'
+        
+        # Verify angles (Ascendant, Midheaven, Descendant, IC)
+        angles = data['angles']
+        assert 'ascendant' in angles, 'No ascendant in angles'
+        assert 'midheaven' in angles, 'No midheaven in angles'
+        assert 'descendant' in angles, 'No descendant in angles'
+        assert 'imum_coeli' in angles, 'No IC in angles'
+        
+        # Verify aspects
+        aspects = data['aspects']
+        assert isinstance(aspects, list), 'aspects should be a list'
+        if len(aspects) > 0:
+            aspect = aspects[0]
+            assert 'a' in aspect, 'Aspect missing planet a'
+            assert 'b' in aspect, 'Aspect missing planet b'
+            assert 'type' in aspect, 'Aspect missing type'
+            assert 'orb' in aspect, 'Aspect missing orb'
+        
+        self.astro_chart = data
+        self.log(f'Astro chart: {data["sun_sign"]} Sun, {data["moon_sign"]} Moon, {data["rising_sign"]} Rising, {len(planets)} planets, {len(aspects)} aspects ✓')
+    
+    def test_astro_chart_interpret(self):
+        """POST /api/astro/chart/interpret returns deep markdown interpretation"""
+        if not self.user_token or not hasattr(self, 'astro_chart'):
+            self.log('⚠️  WARNING: Missing prerequisites, skipping', 'WARN')
+            return
+        
+        r = self.req('POST', 'astro/chart/interpret', token=self.user_token, json={
+            'chart': self.astro_chart,
+            'model': 'gpt-5.1'
+        })
+        assert r.status_code == 200, f'Astro chart interpret failed: {r.status_code} {r.text}'
+        data = r.json()
+        
+        assert 'interpretation' in data, 'No interpretation in response'
+        text = data['interpretation']
+        
+        # Verify structured sections
+        required_sections = [
+            'The big three',
+            'Planet by planet',
+            'The houses — your life areas',
+            'Key aspects',
+            'What this chart wants you to do'
+        ]
+        missing = [s for s in required_sections if s not in text]
+        assert not missing, f'Missing sections in chart interpretation: {missing}'
+        
+        # Verify it mentions the actual signs from the chart
+        assert self.astro_chart['sun_sign'] in text, f'Sun sign {self.astro_chart["sun_sign"]} not mentioned'
+        assert self.astro_chart['moon_sign'] in text, f'Moon sign {self.astro_chart["moon_sign"]} not mentioned'
+        assert self.astro_chart['rising_sign'] in text, f'Rising sign {self.astro_chart["rising_sign"]} not mentioned'
+        
+        self.log(f'Astro chart interpretation: all 5 sections present, {len(text)} chars ✓')
+    
+    def test_astro_quiz(self):
+        """POST /api/astro/quiz with 25 answers returns MBTI + archetypes + animal guide"""
+        if not self.user_token:
+            self.log('⚠️  WARNING: No user token, skipping', 'WARN')
+            return
+        
+        # Generate 25 answers (0-3 for each question)
+        import random
+        answers = [random.randint(0, 3) for _ in range(25)]
+        
+        r = self.req('POST', 'astro/quiz', token=self.user_token, json={
+            'answers': answers
+        })
+        assert r.status_code == 200, f'Astro quiz failed: {r.status_code} {r.text}'
+        data = r.json()
+        
+        # Verify structure
+        assert 'mbti' in data, 'No mbti in response'
+        assert 'mbti_meta' in data, 'No mbti_meta in response'
+        assert 'primary_archetype' in data, 'No primary_archetype in response'
+        assert 'supporting_archetypes' in data, 'No supporting_archetypes in response'
+        assert 'animal_guide' in data, 'No animal_guide in response'
+        
+        # Verify MBTI is 4 letters
+        mbti = data['mbti']
+        assert len(mbti) == 4, f'MBTI should be 4 letters, got {mbti}'
+        assert all(c in 'EINSTFJP' for c in mbti), f'Invalid MBTI letters: {mbti}'
+        
+        # Verify mbti_meta
+        mbti_meta = data['mbti_meta']
+        assert 'name' in mbti_meta, 'No name in mbti_meta'
+        assert 'rarity' in mbti_meta, 'No rarity in mbti_meta'
+        assert 'desc' in mbti_meta, 'No desc in mbti_meta'
+        
+        # Verify primary archetype
+        primary = data['primary_archetype']
+        assert 'name' in primary, 'No name in primary_archetype'
+        assert 'meaning' in primary, 'No meaning in primary_archetype'
+        
+        # Verify supporting archetypes (should be 2-3)
+        supporting = data['supporting_archetypes']
+        assert isinstance(supporting, list), 'supporting_archetypes should be a list'
+        assert len(supporting) >= 2, f'Expected >= 2 supporting archetypes, got {len(supporting)}'
+        
+        # Verify animal guide
+        animal = data['animal_guide']
+        assert 'name' in animal, 'No name in animal_guide'
+        assert 'meaning' in animal, 'No meaning in animal_guide'
+        
+        self.spirit_profile = data
+        self.log(f'Spirit quiz: {mbti} ({mbti_meta["name"]}), {primary["name"]}, {animal["name"]} ✓')
+    
+    def test_astro_quiz_interpret(self):
+        """POST /api/astro/quiz/interpret returns deep markdown interpretation"""
+        if not self.user_token or not hasattr(self, 'spirit_profile'):
+            self.log('⚠️  WARNING: Missing prerequisites, skipping', 'WARN')
+            return
+        
+        r = self.req('POST', 'astro/quiz/interpret', token=self.user_token, json={
+            'profile': self.spirit_profile,
+            'model': 'gpt-5.1'
+        })
+        assert r.status_code == 200, f'Astro quiz interpret failed: {r.status_code} {r.text}'
+        data = r.json()
+        
+        assert 'interpretation' in data, 'No interpretation in response'
+        text = data['interpretation']
+        
+        # Verify structured sections
+        required_sections = [
+            'Your type',
+            'Your primary archetype',
+            'Your supporting archetypes',
+            'Your animal guide',
+            'How these three layers integrate',
+            'Two practices for this season'
+        ]
+        missing = [s for s in required_sections if s not in text]
+        assert not missing, f'Missing sections in quiz interpretation: {missing}'
+        
+        # Verify it mentions the actual MBTI type
+        assert self.spirit_profile['mbti'] in text, f'MBTI {self.spirit_profile["mbti"]} not mentioned'
+        
+        # Verify it mentions the primary archetype
+        assert self.spirit_profile['primary_archetype']['name'] in text, f'Primary archetype not mentioned'
+        
+        # Verify it mentions the animal guide
+        assert self.spirit_profile['animal_guide']['name'] in text, f'Animal guide not mentioned'
+        
+        self.log(f'Spirit quiz interpretation: all 6 sections present, {len(text)} chars ✓')
+    
+    # ========== Phase 17: Studio Canvas Refinement Tests ==========
+    def test_studio_refine_no_auth(self):
+        """POST /api/studio/refine requires authentication"""
+        r = self.req('POST', 'studio/refine', json={
+            'kind': 'song_poetry',
+            'canvas_text': 'Test poem',
+            'messages': [],
+            'user_message': 'Make it darker'
+        })
+        assert r.status_code == 401, f'Expected 401 without auth, got {r.status_code}'
+        self.log('Studio refine correctly requires authentication ✓')
+    
+    def test_studio_refine_validation_empty_user_message(self):
+        """POST /api/studio/refine returns 400 when user_message is empty"""
+        if not self.user_token:
+            self.log('⚠️  WARNING: No user token, skipping', 'WARN')
+            return
+        
+        r = self.req('POST', 'studio/refine', token=self.user_token, json={
+            'kind': 'song_poetry',
+            'canvas_text': 'Test poem',
+            'messages': [],
+            'user_message': ''
+        })
+        assert r.status_code == 400, f'Expected 400 for empty user_message, got {r.status_code}'
+        assert 'user_message' in r.text.lower() or 'empty' in r.text.lower(), 'Error should mention user_message'
+        self.log('Studio refine validation: empty user_message returns 400 ✓')
+    
+    def test_studio_refine_validation_empty_kind(self):
+        """POST /api/studio/refine returns 400 when kind is empty"""
+        if not self.user_token:
+            self.log('⚠️  WARNING: No user token, skipping', 'WARN')
+            return
+        
+        r = self.req('POST', 'studio/refine', token=self.user_token, json={
+            'kind': '',
+            'canvas_text': 'Test poem',
+            'messages': [],
+            'user_message': 'Make it darker'
+        })
+        assert r.status_code == 400, f'Expected 400 for empty kind, got {r.status_code}'
+        assert 'kind' in r.text.lower() or 'empty' in r.text.lower(), 'Error should mention kind'
+        self.log('Studio refine validation: empty kind returns 400 ✓')
+    
+    def test_studio_refine_song_poetry_rewrite(self):
+        """POST /api/studio/refine with kind=song_poetry asking for tone change returns updated_canvas"""
+        if not self.user_token:
+            self.log('⚠️  WARNING: No user token, skipping', 'WARN')
+            return
+        
+        canvas_text = """**Autumn Walk**
+
+The leaves fall gently,
+Golden and bright,
+Dancing in the breeze,
+A peaceful sight."""
+        
+        r = self.req('POST', 'studio/refine', token=self.user_token, json={
+            'kind': 'song_poetry',
+            'canvas_text': canvas_text,
+            'messages': [],
+            'user_message': 'Make this poem darker and more melancholic',
+            'model': 'gpt-5.1'
+        })
+        assert r.status_code == 200, f'Studio refine failed: {r.status_code} {r.text}'
+        data = r.json()
+        
+        # Verify structure
+        assert 'assistant_message' in data, 'No assistant_message in response'
+        assert 'updated_canvas' in data, 'No updated_canvas in response'
+        
+        assistant_msg = data['assistant_message']
+        updated_canvas = data['updated_canvas']
+        
+        # Verify assistant_message is non-empty
+        assert assistant_msg, 'assistant_message should not be empty'
+        assert len(assistant_msg) > 50, f'assistant_message too short: {len(assistant_msg)} chars'
+        
+        # Verify updated_canvas is non-null and different from original
+        assert updated_canvas is not None, 'updated_canvas should not be null for rewrite request'
+        assert updated_canvas != canvas_text, 'updated_canvas should be different from original'
+        assert len(updated_canvas) > 20, f'updated_canvas too short: {len(updated_canvas)} chars'
+        
+        # Verify the tone changed (should contain darker words)
+        darker_keywords = ['dark', 'shadow', 'cold', 'grey', 'gray', 'fade', 'wither', 'fall', 'dying', 'death', 'sorrow', 'melanchol']
+        found_darker = any(kw in updated_canvas.lower() for kw in darker_keywords)
+        assert found_darker, f'Updated canvas should have darker tone, got: {updated_canvas[:100]}'
+        
+        self.log(f'Studio refine (song_poetry rewrite): updated_canvas is non-null and different ({len(updated_canvas)} chars) ✓')
+    
+    def test_studio_refine_star_chart_question(self):
+        """POST /api/studio/refine with kind=star_chart asking a question returns null updated_canvas"""
+        if not self.user_token or not hasattr(self, 'astro_chart'):
+            self.log('⚠️  WARNING: Missing prerequisites, skipping', 'WARN')
+            return
+        
+        # First get an interpretation to use as canvas_text
+        r = self.req('POST', 'astro/chart/interpret', token=self.user_token, json={
+            'chart': self.astro_chart,
+            'model': 'gpt-5.1'
+        })
+        if r.status_code != 200:
+            self.log('⚠️  WARNING: Could not get chart interpretation, skipping', 'WARN')
+            return
+        
+        canvas_text = r.json()['interpretation']
+        
+        # Now ask a question (no rewrite)
+        r = self.req('POST', 'studio/refine', token=self.user_token, json={
+            'kind': 'star_chart',
+            'canvas_text': canvas_text,
+            'messages': [],
+            'user_message': 'What does my Moon in Taurus mean for my relationships?',
+            'model': 'gpt-5.1'
+        })
+        assert r.status_code == 200, f'Studio refine failed: {r.status_code} {r.text}'
+        data = r.json()
+        
+        # Verify structure
+        assert 'assistant_message' in data, 'No assistant_message in response'
+        assert 'updated_canvas' in data, 'No updated_canvas in response'
+        
+        assistant_msg = data['assistant_message']
+        updated_canvas = data['updated_canvas']
+        
+        # Verify assistant_message is non-empty
+        assert assistant_msg, 'assistant_message should not be empty'
+        assert len(assistant_msg) > 50, f'assistant_message too short: {len(assistant_msg)} chars'
+        
+        # Verify updated_canvas is null (no rewrite requested, just a question)
+        assert updated_canvas is None, 'updated_canvas should be null for question (no rewrite)'
+        
+        self.log(f'Studio refine (star_chart question): updated_canvas is null (no rewrite) ✓')
+    
+    def test_studio_refine_spirit_quiz_question(self):
+        """POST /api/studio/refine with kind=spirit_quiz asking a question returns null updated_canvas"""
+        if not self.user_token or not hasattr(self, 'spirit_profile'):
+            self.log('⚠️  WARNING: Missing prerequisites, skipping', 'WARN')
+            return
+        
+        # First get an interpretation to use as canvas_text
+        r = self.req('POST', 'astro/quiz/interpret', token=self.user_token, json={
+            'profile': self.spirit_profile,
+            'model': 'gpt-5.1'
+        })
+        if r.status_code != 200:
+            self.log('⚠️  WARNING: Could not get quiz interpretation, skipping', 'WARN')
+            return
+        
+        canvas_text = r.json()['interpretation']
+        
+        # Now ask a question (no rewrite)
+        r = self.req('POST', 'studio/refine', token=self.user_token, json={
+            'kind': 'spirit_quiz',
+            'canvas_text': canvas_text,
+            'messages': [],
+            'user_message': 'Can you explain more about my primary archetype?',
+            'model': 'gpt-5.1'
+        })
+        assert r.status_code == 200, f'Studio refine failed: {r.status_code} {r.text}'
+        data = r.json()
+        
+        # Verify structure
+        assert 'assistant_message' in data, 'No assistant_message in response'
+        assert 'updated_canvas' in data, 'No updated_canvas in response'
+        
+        assistant_msg = data['assistant_message']
+        updated_canvas = data['updated_canvas']
+        
+        # Verify assistant_message is non-empty
+        assert assistant_msg, 'assistant_message should not be empty'
+        assert len(assistant_msg) > 50, f'assistant_message too short: {len(assistant_msg)} chars'
+        
+        # Verify updated_canvas is null (no rewrite requested, just a question)
+        assert updated_canvas is None, 'updated_canvas should be null for question (no rewrite)'
+        
+        self.log(f'Studio refine (spirit_quiz question): updated_canvas is null (no rewrite) ✓')
+    
     def run_all_tests(self):
         """Run all tests in order"""
         self.log('=' * 70)
@@ -1254,6 +1622,24 @@ class BrightMindTester:
                 self.run_test('Tarot read - follow-up turn', self.test_tarot_follow_up)
                 self.run_test('Tarot read - voice variations', self.test_tarot_voice_variations)
                 self.run_test('Tarot read - ownership enforcement', self.test_tarot_ownership_enforcement)
+        
+        # Phase 16: Astrology Tests
+        self.log('\n🌟 Testing Phase 16: Astrology (Natal Chart + Spirit Quiz)...')
+        if self.user_token:
+            self.run_test('Astro chart - with city (Swiss Ephemeris + cascading geocoder)', self.test_astro_chart_with_city)
+            self.run_test('Astro chart - interpret (deep markdown)', self.test_astro_chart_interpret)
+            self.run_test('Astro quiz - 25 answers (MBTI + archetypes + animal)', self.test_astro_quiz)
+            self.run_test('Astro quiz - interpret (deep markdown)', self.test_astro_quiz_interpret)
+        
+        # Phase 17: Studio Canvas Refinement Tests
+        self.log('\n✨ Testing Phase 17: Studio Canvas Refinement...')
+        self.run_test('Studio refine - requires auth (401)', self.test_studio_refine_no_auth)
+        if self.user_token:
+            self.run_test('Studio refine - validation: empty user_message (400)', self.test_studio_refine_validation_empty_user_message)
+            self.run_test('Studio refine - validation: empty kind (400)', self.test_studio_refine_validation_empty_kind)
+            self.run_test('Studio refine - song_poetry rewrite (updated_canvas non-null)', self.test_studio_refine_song_poetry_rewrite)
+            self.run_test('Studio refine - star_chart question (updated_canvas null)', self.test_studio_refine_star_chart_question)
+            self.run_test('Studio refine - spirit_quiz question (updated_canvas null)', self.test_studio_refine_spirit_quiz_question)
         
         # Summary
         self.log('=' * 70)
