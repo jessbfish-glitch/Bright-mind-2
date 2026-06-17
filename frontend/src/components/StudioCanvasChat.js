@@ -58,7 +58,7 @@ export function StudioCanvasChat({
     [kind, storageKey],
   );
 
-  // Load persisted thread once
+  // Load persisted thread once when storageKey changes
   useEffect(() => {
     if (!storageKey) return;
     try {
@@ -67,8 +67,9 @@ export function StudioCanvasChat({
         const parsed = JSON.parse(raw);
         if (Array.isArray(parsed?.messages)) setMessages(parsed.messages);
       }
-    } catch {}
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    } catch (err) {
+      // ignore parse / storage errors silently
+    }
   }, [storageKey]);
 
   // Persist thread when it changes
@@ -76,7 +77,9 @@ export function StudioCanvasChat({
     if (!storageKey) return;
     try {
       localStorage.setItem(`scc:${storageKey}`, JSON.stringify({ messages }));
-    } catch {}
+    } catch (err) {
+      // ignore quota / storage errors silently
+    }
   }, [messages, storageKey]);
 
   // Keep draft in sync when canvas changes from outside

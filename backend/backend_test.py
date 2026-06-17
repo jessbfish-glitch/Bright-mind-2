@@ -86,7 +86,8 @@ class BrightMindTester:
         try:
             from PIL import Image
         except ImportError:
-            os.system("pip install Pillow >/dev/null 2>&1")
+            import subprocess
+            subprocess.run(['pip', 'install', '--quiet', 'Pillow'], check=False, capture_output=True)
             from PIL import Image
         img = Image.new('RGB', (64, 64), color=(100, 150, 200))
         buf = io.BytesIO()
@@ -98,7 +99,8 @@ class BrightMindTester:
         try:
             from reportlab.pdfgen import canvas
         except ImportError:
-            os.system("pip install reportlab >/dev/null 2>&1")
+            import subprocess
+            subprocess.run(['pip', 'install', '--quiet', 'reportlab'], check=False, capture_output=True)
             from reportlab.pdfgen import canvas
         buf = io.BytesIO()
         c = canvas.Canvas(buf)
