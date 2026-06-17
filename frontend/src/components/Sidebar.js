@@ -60,7 +60,7 @@ export default function Sidebar({
           </div>
           <div>
             <div className="font-display text-base font-semibold leading-tight" data-testid="sidebar-app-name">{settings?.app_name || 'BrightMind'}</div>
-            <div className="text-[10px] text-muted-foreground tracking-[0.14em] uppercase" data-testid="sidebar-app-tagline">{settings?.tagline || 'Luxury AI'}</div>
+            <div className="text-[10px] text-muted-foreground tracking-[0.14em] uppercase" data-testid="sidebar-app-tagline">{settings?.tagline || 'Uniquely You'}</div>
           </div>
         </div>
         <Button

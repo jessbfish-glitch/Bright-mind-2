@@ -82,6 +82,7 @@ from tarot_data import (
     resolve_manual_cards as tarot_resolve_manual,
 )
 from llm_service import TAROT_VOICES
+from llm_service import interpret_natal_chart, interpret_spirit_profile
 from songwriting_data import all_options as songwriting_options
 from natal_chart import compute_chart as natal_compute_chart, geocode as natal_geocode
 from spiritual_data import (
@@ -1954,11 +1955,48 @@ async def astro_quiz_submit(body: SpiritQuizBody, user=Depends(get_current_user)
 @api.get('/astro/profile')
 async def astro_get_profile(user=Depends(get_current_user)):
     """Fetch the saved natal chart + spirit profile for the logged-in user."""
-    fresh = await users_col.find_one({'id': user['id']}, {'_id': 0, 'natal_chart': 1, 'spirit_profile': 1})
+    fresh = await users_col.find_one({'id': user['id']}, {'_id': 0, 'natal_chart': 1, 'spirit_profile': 1, 'chart_interpretation': 1, 'profile_interpretation': 1})
     return {
         'natal_chart':    (fresh or {}).get('natal_chart'),
         'spirit_profile': (fresh or {}).get('spirit_profile'),
+        'chart_interpretation':   (fresh or {}).get('chart_interpretation'),
+        'profile_interpretation': (fresh or {}).get('profile_interpretation'),
     }
+
+
+@api.post('/astro/chart/interpret')
+async def astro_chart_interpret(user=Depends(get_current_user)):
+    """Generate a deep LLM-narrated interpretation of the user's saved natal chart."""
+    doc = await users_col.find_one({'id': user['id']}, {'_id': 0, 'natal_chart': 1})
+    chart = (doc or {}).get('natal_chart')
+    if not chart:
+        raise HTTPException(400, 'Compute your chart first')
+    try:
+        text = await interpret_natal_chart(user['id'] + ':chart', chart)
+    except Exception as e:
+        logger.exception('chart interpret failed')
+        raise HTTPException(500, f'Interpretation failed: {e}')
+    await users_col.update_one({'id': user['id']}, {'$set': {'chart_interpretation': text, 'chart_interpretation_at': now_iso()}})
+    return {'interpretation': text}
+
+
+@api.post('/astro/quiz/interpret')
+async def astro_quiz_interpret(user=Depends(get_current_user)):
+    """Generate a deep LLM-narrated interpretation of the user's Spirit Quiz profile."""
+    doc = await users_col.find_one({'id': user['id']}, {'_id': 0, 'spirit_profile': 1})
+    profile = (doc or {}).get('spirit_profile')
+    if not profile:
+        raise HTTPException(400, 'Take the Spirit Quiz first')
+    try:
+        text = await interpret_spirit_profile(user['id'] + ':spirit', profile)
+    except Exception as e:
+        logger.exception('spirit interpret failed')
+        raise HTTPException(500, f'Interpretation failed: {e}')
+    await users_col.update_one({'id': user['id']}, {'$set': {'profile_interpretation': text, 'profile_interpretation_at': now_iso()}})
+    return {'interpretation': text}
+
+
+# -------- Astrology + Spirit Quiz (Phase 15) --------
 
 
 # -------- Mount --------

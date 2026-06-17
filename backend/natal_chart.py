@@ -13,12 +13,21 @@ import swisseph as swe
 from datetime import datetime
 from typing import Dict, List, Optional, Tuple
 from timezonefinder import TimezoneFinder
-from geopy.geocoders import Nominatim
+from geopy.geocoders import Nominatim, ArcGIS, Photon
 import pytz
 import math
+import logging
+
+logger = logging.getLogger(__name__)
 
 _tf = TimezoneFinder()
-_geo = Nominatim(user_agent='brightmind-astro')
+# Cascading geocoders — try Nominatim first (most accurate for cities),
+# then ArcGIS (no API key, lenient), then Photon (Komoot's OSM-based service).
+_geocoders = [
+    ('nominatim', Nominatim(user_agent='brightmind-astro-1.0')),
+    ('arcgis',    ArcGIS(timeout=10)),
+    ('photon',    Photon(user_agent='brightmind-astro-1.0', timeout=10)),
+]
 
 
 SIGNS = ['Aries','Taurus','Gemini','Cancer','Leo','Virgo',
@@ -58,13 +67,20 @@ def _sign_and_degree(longitude: float) -> Tuple[str, float]:
 
 
 def geocode(city: str) -> Optional[Dict]:
-    try:
-        loc = _geo.geocode(city, timeout=8)
-        if not loc:
-            return None
-        return {'lat': loc.latitude, 'lon': loc.longitude, 'display': loc.address}
-    except Exception:
-        return None
+    """Try multiple geocoding services in order. Returns first success."""
+    last_err = None
+    for name, g in _geocoders:
+        try:
+            loc = g.geocode(city, timeout=10)
+            if loc:
+                return {'lat': loc.latitude, 'lon': loc.longitude, 'display': loc.address, 'provider': name}
+        except Exception as e:
+            last_err = e
+            logger.warning(f'Geocoder {name} failed for {city!r}: {e}')
+            continue
+    if last_err:
+        logger.error(f'All geocoders failed for {city!r}; last error: {last_err}')
+    return None
 
 
 def compute_chart(birth_date: str, birth_time: str, lat: float, lon: float) -> Dict:

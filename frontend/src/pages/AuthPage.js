@@ -41,7 +41,7 @@ export default function AuthPage() {
             </div>
             <div>
               <div className="font-display text-xl font-semibold">BrightMind</div>
-              <div className="text-xs text-muted-foreground tracking-wide uppercase">All-in-one AI · Luxury edition</div>
+              <div className="text-xs text-muted-foreground tracking-wide uppercase">All-in-one AI · Uniquely You</div>
             </div>
           </div>
 
@@ -72,7 +72,7 @@ export default function AuthPage() {
             </div>
             <div>
               <div className="font-display text-lg font-semibold">BrightMind</div>
-              <div className="text-xs text-muted-foreground tracking-wide uppercase">Luxury AI</div>
+              <div className="text-xs text-muted-foreground tracking-wide uppercase">BrightMind · Uniquely You</div>
             </div>
           </div>
           <h2 className="font-display text-2xl font-semibold mb-1">

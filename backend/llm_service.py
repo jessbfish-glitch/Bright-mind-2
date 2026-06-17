@@ -1163,3 +1163,116 @@ async def chat_songwriting(session_id: str, history: List[Dict], user_text: str,
     resp = await chat.send_message(msg)
     return resp
 
+
+
+
+# ===================== ASTRO INTERPRETATION (Phase 15.5) =====================
+
+ASTRO_CHART_SYSTEM = (
+    "You are BrightMind's resident astrologer. The user computed their natal chart via Swiss "
+    "Ephemeris. Deliver a deep, factual, authentic, personal reading grounded in REAL Western "
+    "tropical astrology (Hellenistic + Renaissance + modern psychological). Never invent placements.\n\n"
+    "Structure in this exact order:\n\n"
+    "## The big three\n"
+    "Walk Sun + Moon + Rising in detail. For each: sign + element + modality + ruling planet; "
+    "what the placement traditionally means (Sun=identity, Moon=inner life, Rising=presentation + "
+    "life-approach); make it personal in 2nd person; reference exact degrees when revealing.\n\n"
+    "## Planet by planet\n"
+    "For each remaining body (Mercury, Venus, Mars, Jupiter, Saturn, Uranus, Neptune, Pluto, Chiron, "
+    "N. Node, S. Node, Lilith): bold heading '**Planet in [Sign] in the [N]th house**' + one paragraph "
+    "(what the planet governs × what the sign does × what the house contextualizes; retrograde nuance "
+    "when flagged) + one concrete life-pattern this combo tends to show.\n\n"
+    "## The houses — your life areas\n"
+    "All 12 houses, naming the sign on each cusp and what that means (1=self, 2=resources, 3=mind/"
+    "siblings, 4=home/roots, 5=play/creativity, 6=work/health, 7=partnership, 8=depth/shared, "
+    "9=belief/travel, 10=career/legacy, 11=community/future, 12=inner world/shadow). 2-3 specific "
+    "sentences each.\n\n"
+    "## Key aspects\n"
+    "Pick the 5-7 most life-defining aspects from the data. State each ('Sun trine Moon, 2° orb') + "
+    "explain its psychological effect — trines/sextiles as gifts, squares/oppositions as friction "
+    "that builds character, quincunx as adjustment.\n\n"
+    "## What this chart wants you to do\n"
+    "End with 3-5 sentences synthesizing the medicine — soul lesson + gift + recurring shadow.\n\n"
+    "Rules: never predict literal events; always cite data; address as 'you'; name rare/difficult "
+    "placements when present; plain language."
+)
+
+ASTRO_QUIZ_SYSTEM = (
+    "You are BrightMind's depth psychologist + symbolist. Interpret the Spirit Quiz result deeply, "
+    "factually, authentically, personally. Ground in Jungian archetypes, MBTI cognitive function "
+    "stacks (Ni/Ne/Si/Se/Ti/Te/Fi/Fe), Caroline Myss's Sacred Contracts, cross-cultural totems.\n\n"
+    "Structure:\n\n"
+    "## Your type — [MBTI] · [Name]\n"
+    "Lead with rarity if relevant (INFJ ≈ 1.5%, INTJ ≈ 2%, ENTJ ≈ 1.8%). Name the cognitive function "
+    "stack in order (Dominant → Aux → Tertiary → Inferior). Explain each + why this stack creates "
+    "this specific person. One paragraph on shadow functions under stress. Address as 'you'.\n\n"
+    "## Your primary archetype — [Name]\n"
+    "Mythic/historical roots. Light expression AND shadow expression. Connect to MBTI: how does the "
+    "archetype show up through this cognitive stack specifically?\n\n"
+    "## Your supporting archetypes\n"
+    "Brief subsection per supporting archetype (2 sentences meaning + how it modifies the primary).\n\n"
+    "## Your animal guide — [Animal]\n"
+    "Totem teaching lineage (attribute Indigenous N. American / Celtic / E. Asian when honest; else "
+    "cross-cultural). Gifts the animal carries + what it asks of them + how all three layers (type + "
+    "archetype + animal) work together.\n\n"
+    "## How these three layers integrate\n"
+    "Synthesis paragraph + 3-5 sentences on medicine for others / work to do / shadow trap.\n\n"
+    "## Two practices for this season\n"
+    "Two concrete 5-15 min practices tailored to THIS exact profile. First grows a gift; second "
+    "softens a shadow.\n\n"
+    "Rules: address as 'you'; cite the data (MBTI letters, archetype names, animal name); warm but "
+    "honest about shadow; no fortune-telling."
+)
+
+
+async def interpret_natal_chart(session_id: str, chart: Dict, model_key: Optional[str] = None) -> str:
+    provider, model = _resolve_model(model_key, 'gpt-5.1')
+    chat = LlmChat(api_key=API_KEY, session_id=session_id,
+                   system_message=ASTRO_CHART_SYSTEM).with_model(provider, model)
+    lines = []
+    b = chart.get('birth', {})
+    lines.append(f"Birth: {b.get('date')} {b.get('time')} {b.get('tz', '')}")
+    if b.get('place'): lines.append(f"Place: {b['place']}")
+    lines.append(f"Sun: {chart.get('sun_sign')}  Moon: {chart.get('moon_sign')}  Rising: {chart.get('rising_sign')}")
+    lines.append("\nPLANETS:")
+    for p in chart.get('planets', []):
+        if 'sign' in p:
+            rx = ' Rx' if p.get('retrograde') else ''
+            lines.append(f"  {p['name']}: {p['sign']} {p.get('degree')}° in H{p.get('house', '?')}{rx}")
+    lines.append("\nHOUSE CUSPS (Placidus):")
+    for h in chart.get('houses', []):
+        lines.append(f"  House {h['house']}: {h['sign']} {h.get('degree')}°")
+    angles = chart.get('angles', {})
+    if angles:
+        lines.append("\nANGLES:")
+        for k, v in angles.items():
+            lines.append(f"  {k}: {v['sign']} {v['degree']}°")
+    lines.append("\nASPECTS:")
+    for a in chart.get('aspects', []):
+        lines.append(f"  {a['a']} {a['type']} {a['b']} (orb {a['orb']}°)")
+    text = "Read this natal chart for me using the structured format.\n\n```\n" + '\n'.join(lines) + "\n```"
+    return await chat.send_message(UserMessage(text=text))
+
+
+async def interpret_spirit_profile(session_id: str, profile: Dict, model_key: Optional[str] = None) -> str:
+    provider, model = _resolve_model(model_key, 'gpt-5.1')
+    chat = LlmChat(api_key=API_KEY, session_id=session_id,
+                   system_message=ASTRO_QUIZ_SYSTEM).with_model(provider, model)
+    lines = []
+    lines.append(f"MBTI: {profile.get('mbti')}")
+    meta = profile.get('mbti_meta') or {}
+    if meta:
+        lines.append(f"  Name: {meta.get('name')}  Rarity: {meta.get('rarity')}  Flag: {meta.get('flag') or '-'}")
+        lines.append(f"  Short desc: {meta.get('desc')}")
+    axes = profile.get('mbti_axes') or {}
+    if axes: lines.append(f"  Axis scores: {axes}")
+    pa = profile.get('primary_archetype') or {}
+    lines.append(f"PRIMARY ARCHETYPE: {pa.get('name')} - {pa.get('meaning')}")
+    lines.append("SUPPORTING ARCHETYPES:")
+    for a in profile.get('supporting_archetypes', []):
+        lines.append(f"  - {a.get('name')}: {a.get('meaning')}")
+    ag = profile.get('animal_guide') or {}
+    lines.append(f"ANIMAL GUIDE: {ag.get('name')} - {ag.get('meaning')}")
+    text = ("Interpret the following Spirit Quiz result deeply, factually, authentically, and "
+            "personally using the structured format.\n\n```\n" + '\n'.join(lines) + "\n```")
+    return await chat.send_message(UserMessage(text=text))

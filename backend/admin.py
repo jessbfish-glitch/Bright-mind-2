@@ -54,7 +54,7 @@ class FeatureFlags(BaseModel):
 class AppSettings(BaseModel):
     """Global, runtime-tunable settings exposed to all clients."""
     app_name: str = 'BrightMind'
-    tagline: str = 'Luxury AI'
+    tagline: str = 'Uniquely You'
     default_mode: str = 'chat'  # chat | journal | story | analyze | vision | pdf | image
     features: FeatureFlags = Field(default_factory=FeatureFlags)
     # Optional per-mode accent overrides in HSL "H S% L%" notation.

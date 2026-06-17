@@ -1,46 +1,26 @@
 [
   {
-    "content": "Phase 14 Songwriting Studio - DONE & verified",
+    "content": "Test Phase 16 backend endpoints (/api/astro/interpret-chart, /api/astro/interpret-quiz)",
     "status": "completed"
   },
   {
-    "content": "Phase 15a: Install pyswisseph + timezonefinder + geopy",
+    "content": "Add missing Deep Interpretation UI to StarChartTab and SpiritQuizTab in TarotStudio.js",
     "status": "in_progress"
   },
   {
-    "content": "Phase 15b: Build natal_chart.py (Swiss Ephemeris wrapper - planets, houses, aspects)",
+    "content": "Test Phase 16 frontend (BrightMind branding + deep interpretation UI in TarotStudio)",
     "status": "pending"
   },
   {
-    "content": "Phase 15c: Build archetypes_data.py (120 archetypes with MBTI affinities)",
+    "content": "Phase D: Stability pass - fix React hook deps, localStorage security, refactor giant files",
     "status": "pending"
   },
   {
-    "content": "Phase 15d: Build animals_data.py (75 animal guides with totem meanings)",
+    "content": "Phase C: AI-narrated chart audio (voice playback of interpretations)",
     "status": "pending"
   },
   {
-    "content": "Phase 15e: Build quiz_data.py (25 MBTI-influenced questions + scoring)",
-    "status": "pending"
-  },
-  {
-    "content": "Phase 15f: Backend endpoints (chart compute, quiz scoring, profile save)",
-    "status": "pending"
-  },
-  {
-    "content": "Phase 15g: Frontend — Star Chart tab in TarotStudio with SVG chart wheel",
-    "status": "pending"
-  },
-  {
-    "content": "Phase 15h: Frontend — Spirit Quiz tab with progressive questions + results page",
-    "status": "pending"
-  },
-  {
-    "content": "Phase 15i: Wire profile context into tarot readings, journal, story prompts",
-    "status": "pending"
-  },
-  {
-    "content": "Phase 15j: Test + screenshot end-to-end",
+    "content": "New feature: Editable text + back-and-forth chat in all studios",
     "status": "pending"
   }
 ]

@@ -1,8 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import {
-  Moon, Sparkles, ArrowLeft, BookOpen, Hand, Wand2, Star, PawPrint,
-  Loader2, RefreshCw, ChevronRight,
+import { Moon, Sparkles, ArrowLeft, BookOpen, Hand, Wand2, Star, PawPrint,
+  Loader2, RefreshCw, ChevronRight, BrainCircuit, Volume2, Pause, MessageCircle,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
@@ -23,6 +22,7 @@ import { toast } from 'sonner';
 import { useAuth } from '@/contexts/AuthContext';
 import { TarotAPI, ConvAPI, AstroAPI } from '@/lib/api';
 import TarotCard from '@/components/TarotCard';
+import { Markdown } from '@/components/Markdown';
 
 const VOICE_LABELS = {
   mystical: 'Mystical / Poetic',
@@ -780,10 +780,15 @@ function StarChartTab() {
   const [chart, setChart] = useState(null);
   const [busy, setBusy] = useState(false);
 
-  // Load saved chart from profile
+  // Deep AI interpretation state
+  const [interpretation, setInterpretation] = useState('');
+  const [interpreting, setInterpreting] = useState(false);
+
+  // Load saved chart + interpretation from profile
   useEffect(() => {
     AstroAPI.profile().then(({ data }) => {
       if (data?.natal_chart) setChart(data.natal_chart);
+      if (data?.chart_interpretation) setInterpretation(data.chart_interpretation);
     }).catch(() => {});
   }, []);
 
@@ -796,6 +801,7 @@ function StarChartTab() {
     try {
       const { data } = await AstroAPI.chart({ birth_date: date, birth_time: time, city: city.trim() });
       setChart(data);
+      setInterpretation(''); // clear old interpretation when chart changes
       toast.success('Chart computed & saved to your profile');
     } catch (e) {
       toast.error(e?.response?.data?.detail || 'Could not compute chart');
@@ -804,7 +810,21 @@ function StarChartTab() {
     }
   };
 
+  const generateInterpretation = async () => {
+    setInterpreting(true);
+    try {
+      const { data } = await AstroAPI.interpretChart();
+      setInterpretation(data.interpretation || '');
+      toast.success('Your deep chart reading is ready');
+    } catch (e) {
+      toast.error(e?.response?.data?.detail || 'Could not generate interpretation');
+    } finally {
+      setInterpreting(false);
+    }
+  };
+
   return (
+    <div className="space-y-6">
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
       <Card className="lg:col-span-1" data-testid="chart-form">
         <CardHeader>
@@ -903,6 +923,55 @@ function StarChartTab() {
         </CardContent>
       </Card>
     </div>
+
+    {/* Deep AI interpretation */}
+    {chart && (
+      <Card data-testid="chart-interpretation-card">
+        <CardHeader>
+          <div className="flex items-start justify-between gap-3 flex-wrap">
+            <div>
+              <CardTitle className="font-display text-xl flex items-center gap-2">
+                <BrainCircuit className="h-5 w-5 text-[hsl(var(--gold-bright))]" />
+                Deep AI interpretation
+              </CardTitle>
+              <CardDescription>
+                A reflective, in-depth rundown of your unique placements — symbolic, not predictive. Generated from your exact chart.
+              </CardDescription>
+            </div>
+            <Button
+              onClick={generateInterpretation}
+              disabled={interpreting}
+              className="bg-[hsl(var(--gold-bright))] text-black hover:bg-[hsl(var(--gold-bright))]/90 gap-2 h-10"
+              data-testid="chart-interpret-button"
+            >
+              {interpreting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
+              {interpreting ? 'Reading your sky…' : interpretation ? 'Regenerate' : 'Generate deep interpretation'}
+            </Button>
+          </div>
+        </CardHeader>
+        <CardContent>
+          {!interpretation && !interpreting && (
+            <div className="rounded-2xl border-2 border-dashed border-border p-10 text-center text-muted-foreground" data-testid="chart-interpretation-empty">
+              <BrainCircuit className="h-7 w-7 mx-auto mb-2" />
+              <p className="text-sm">Click "Generate deep interpretation" for a personalized rundown of your Sun, Moon, Rising, planets, houses, and aspects.</p>
+              <p className="text-[11px] mt-2">Takes 30–90 seconds. Saved to your profile.</p>
+            </div>
+          )}
+          {interpreting && !interpretation && (
+            <div className="rounded-2xl border border-border p-10 text-center text-muted-foreground">
+              <Loader2 className="h-7 w-7 mx-auto mb-2 animate-spin text-[hsl(var(--gold-bright))]" />
+              <p className="text-sm">Reading your sky — synthesizing placements, aspects, and house themes…</p>
+            </div>
+          )}
+          {interpretation && (
+            <div className="prose prose-sm max-w-none dark:prose-invert leading-relaxed" data-testid="chart-interpretation-content">
+              <Markdown content={interpretation} />
+            </div>
+          )}
+        </CardContent>
+      </Card>
+    )}
+    </div>
   );
 }
 
@@ -923,9 +992,16 @@ function SpiritQuizTab() {
   const [result, setResult] = useState(null);
   const [busy, setBusy] = useState(false);
 
+  // Deep AI profile interpretation
+  const [interpretation, setInterpretation] = useState('');
+  const [interpreting, setInterpreting] = useState(false);
+
   useEffect(() => {
     AstroAPI.quizGet().then(({ data }) => setQuestions(data.questions)).catch(() => toast.error('Could not load quiz'));
-    AstroAPI.profile().then(({ data }) => { if (data?.spirit_profile) setResult(data.spirit_profile); }).catch(() => {});
+    AstroAPI.profile().then(({ data }) => {
+      if (data?.spirit_profile) setResult(data.spirit_profile);
+      if (data?.profile_interpretation) setInterpretation(data.profile_interpretation);
+    }).catch(() => {});
   }, []);
 
   const pickAnswer = async (ai) => {
@@ -939,6 +1015,7 @@ function SpiritQuizTab() {
       try {
         const { data } = await AstroAPI.quizSubmit(next);
         setResult(data);
+        setInterpretation(''); // clear stale interpretation when retaking
         toast.success('Saved to your profile');
       } catch (e) {
         toast.error('Could not score quiz');
@@ -948,12 +1025,26 @@ function SpiritQuizTab() {
     }
   };
 
-  const restart = () => { setIdx(0); setAnswers([]); setResult(null); };
+  const restart = () => { setIdx(0); setAnswers([]); setResult(null); setInterpretation(''); };
+
+  const generateInterpretation = async () => {
+    setInterpreting(true);
+    try {
+      const { data } = await AstroAPI.interpretProfile();
+      setInterpretation(data.interpretation || '');
+      toast.success('Your deep spirit reading is ready');
+    } catch (e) {
+      toast.error(e?.response?.data?.detail || 'Could not generate interpretation');
+    } finally {
+      setInterpreting(false);
+    }
+  };
 
   if (!questions) return <Skeleton className="h-96 w-full" />;
 
   if (result) {
     return (
+      <div className="space-y-6">
       <Card data-testid="quiz-result">
         <CardHeader>
           <CardTitle className="font-display text-2xl flex items-center gap-2">
@@ -1001,6 +1092,53 @@ function SpiritQuizTab() {
           </Button>
         </CardContent>
       </Card>
+
+      {/* Deep AI spirit profile interpretation */}
+      <Card data-testid="quiz-interpretation-card">
+        <CardHeader>
+          <div className="flex items-start justify-between gap-3 flex-wrap">
+            <div>
+              <CardTitle className="font-display text-xl flex items-center gap-2">
+                <BrainCircuit className="h-5 w-5 text-[hsl(var(--gold-bright))]" />
+                Deep AI rundown
+              </CardTitle>
+              <CardDescription>
+                A reflective, in-depth synthesis of your MBTI cognitive stack, archetypes, and animal guide — symbolic, not predictive.
+              </CardDescription>
+            </div>
+            <Button
+              onClick={generateInterpretation}
+              disabled={interpreting}
+              className="bg-[hsl(var(--gold-bright))] text-black hover:bg-[hsl(var(--gold-bright))]/90 gap-2 h-10"
+              data-testid="quiz-interpret-button"
+            >
+              {interpreting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
+              {interpreting ? 'Reading your spirit…' : interpretation ? 'Regenerate' : 'Generate deep rundown'}
+            </Button>
+          </div>
+        </CardHeader>
+        <CardContent>
+          {!interpretation && !interpreting && (
+            <div className="rounded-2xl border-2 border-dashed border-border p-10 text-center text-muted-foreground" data-testid="quiz-interpretation-empty">
+              <BrainCircuit className="h-7 w-7 mx-auto mb-2" />
+              <p className="text-sm">Click "Generate deep rundown" for a personalized synthesis of how your type, archetypes, and totem actually show up in your life.</p>
+              <p className="text-[11px] mt-2">Takes 30–90 seconds. Saved to your profile.</p>
+            </div>
+          )}
+          {interpreting && !interpretation && (
+            <div className="rounded-2xl border border-border p-10 text-center text-muted-foreground">
+              <Loader2 className="h-7 w-7 mx-auto mb-2 animate-spin text-[hsl(var(--gold-bright))]" />
+              <p className="text-sm">Reading your spirit — weaving MBTI cognition with archetypal patterns…</p>
+            </div>
+          )}
+          {interpretation && (
+            <div className="prose prose-sm max-w-none dark:prose-invert leading-relaxed" data-testid="quiz-interpretation-content">
+              <Markdown content={interpretation} />
+            </div>
+          )}
+        </CardContent>
+      </Card>
+      </div>
     );
   }
 

@@ -3,7 +3,7 @@ import { SettingsAPI } from '@/lib/api';
 
 const DEFAULTS = {
   app_name: 'BrightMind',
-  tagline: 'Luxury AI',
+  tagline: 'Uniquely You',
   default_mode: 'chat',
   features: {
     image_gen: true,

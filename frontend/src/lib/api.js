@@ -188,6 +188,8 @@ export const AstroAPI = {
   chart: (body) => api.post('/astro/chart', body, { timeout: 60000 }),
   geocode: (city) => api.post('/astro/geocode', { city }, { timeout: 15000 }),
   profile: () => api.get('/astro/profile', { timeout: 15000 }),
+  interpretChart: () => api.post('/astro/chart/interpret', {}, { timeout: 180000 }),
+  interpretProfile: () => api.post('/astro/quiz/interpret', {}, { timeout: 180000 }),
 };
 
 export const TemplatesAPI = {
