@@ -1,42 +1,18 @@
 [
   {
-    "content": "Phase 17.A: Backend - add chat_studio_refine in llm_service.py",
-    "status": "in_progress"
+    "content": "Phase 18.1: localStorage → httpOnly cookies",
+    "status": "completed"
   },
   {
-    "content": "Phase 17.B: Backend - add /api/studio/refine endpoint in server.py",
-    "status": "pending"
+    "content": "Phase 18.2: Refactor TarotStudio.js + extract llm_studio.py",
+    "status": "completed"
   },
   {
-    "content": "Phase 17.C: Frontend - create StudioCanvasChat reusable component",
-    "status": "pending"
+    "content": "Phase 18.2: Refactor server.py - DEFERRED (low value, high risk)",
+    "status": "cancelled"
   },
   {
-    "content": "Phase 17.D: Wire StudioCanvasChat into StarChartTab interpretation",
-    "status": "pending"
-  },
-  {
-    "content": "Phase 17.E: Wire StudioCanvasChat into SpiritQuizTab interpretation",
-    "status": "pending"
-  },
-  {
-    "content": "Phase 17.F: Wire StudioCanvasChat into Tarot PullTab + InterpretTab",
-    "status": "pending"
-  },
-  {
-    "content": "Phase 17.G: Wire StudioCanvasChat into Songwriting Poetry + Lyrics",
-    "status": "pending"
-  },
-  {
-    "content": "Phase 17.H: Test Phase 17 end-to-end",
-    "status": "pending"
-  },
-  {
-    "content": "Phase 18: Stability pass (D) - hooks, localStorage, refactor",
-    "status": "pending"
-  },
-  {
-    "content": "Phase 19: AI-narrated chart audio (C)",
-    "status": "pending"
+    "content": "Phase 19: Browser-native TTS for any studio canvas (Read aloud + voice + speed)",
+    "status": "completed"
   }
 ]

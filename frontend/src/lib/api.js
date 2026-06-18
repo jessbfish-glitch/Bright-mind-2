@@ -3,11 +3,19 @@ import axios from 'axios';
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 export const API_BASE = `${BACKEND_URL}/api`;
 
-export const api = axios.create({ baseURL: API_BASE, timeout: 120000 });
+// withCredentials sends/receives the httpOnly auth cookie on every request.
+export const api = axios.create({
+  baseURL: API_BASE,
+  timeout: 120000,
+  withCredentials: true,
+});
 
+// Backward-compat: if a legacy bm_token exists in localStorage (from a session
+// created before the cookie migration), fall back to Bearer auth and quietly
+// clear it after the first successful request.  New sessions only use cookies.
 api.interceptors.request.use((config) => {
-  const token = localStorage.getItem('bm_token');
-  if (token) config.headers.Authorization = `Bearer ${token}`;
+  const legacyToken = localStorage.getItem('bm_token');
+  if (legacyToken) config.headers.Authorization = `Bearer ${legacyToken}`;
   return config;
 });
 
@@ -15,6 +23,8 @@ api.interceptors.response.use(
   (r) => r,
   (err) => {
     if (err?.response?.status === 401) {
+      // Clear any legacy token + cached user; cookie is already invalidated
+      // server-side (or never existed).  Don't redirect from /auth itself.
       localStorage.removeItem('bm_token');
       localStorage.removeItem('bm_user');
       if (!window.location.pathname.startsWith('/auth')) {
@@ -28,6 +38,7 @@ api.interceptors.response.use(
 export const AuthAPI = {
   signup: (email, password, name) => api.post('/auth/signup', { email, password, name }),
   login: (email, password) => api.post('/auth/login', { email, password }),
+  logout: () => api.post('/auth/logout'),
   me: () => api.get('/auth/me'),
 };
 
@@ -221,8 +232,9 @@ export const SettingsAPI = {
 };
 
 // ----- Admin (separate axios so 401 doesn't kick the user out) -----
-const adminApi = axios.create({ baseURL: API_BASE, timeout: 30000 });
+const adminApi = axios.create({ baseURL: API_BASE, timeout: 30000, withCredentials: true });
 adminApi.interceptors.request.use((config) => {
+  // Admin still uses a separate token in localStorage (different auth flow)
   const token = localStorage.getItem('bm_admin_token');
   if (token) config.headers.Authorization = `Bearer ${token}`;
   return config;

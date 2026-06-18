@@ -30,7 +30,7 @@ from pathlib import Path
 from typing import List, Optional, Tuple
 
 from dotenv import load_dotenv
-from fastapi import APIRouter, Depends, FastAPI, File, Form, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, FastAPI, File, Form, HTTPException, Response, UploadFile
 from motor.motor_asyncio import AsyncIOMotorClient
 from pydantic import BaseModel, EmailStr, Field
 from starlette.middleware.cors import CORSMiddleware
@@ -43,6 +43,8 @@ from auth import (
     get_current_user,
     hash_password,
     verify_password,
+    set_auth_cookie,
+    clear_auth_cookie,
 )
 from admin import (
     AdminLoginReq,
@@ -263,7 +265,7 @@ async def root():
 
 # -------- Auth --------
 @api.post('/auth/signup', response_model=AuthResp)
-async def signup(body: SignupReq):
+async def signup(body: SignupReq, response: Response):
     existing = await users_col.find_one({'email': body.email.lower()})
     if existing:
         raise HTTPException(400, 'Email already registered')
@@ -276,16 +278,25 @@ async def signup(body: SignupReq):
     }
     await users_col.insert_one(dict(user))
     token = create_token(user['id'], user['email'])
+    set_auth_cookie(response, token)
     return {'token': token, 'user': {'id': user['id'], 'email': user['email'], 'name': user['name']}}
 
 
 @api.post('/auth/login', response_model=AuthResp)
-async def login(body: LoginReq):
+async def login(body: LoginReq, response: Response):
     user = await users_col.find_one({'email': body.email.lower()})
     if not user or not verify_password(body.password, user['password_hash']):
         raise HTTPException(401, 'Invalid credentials')
     token = create_token(user['id'], user['email'])
+    set_auth_cookie(response, token)
     return {'token': token, 'user': {'id': user['id'], 'email': user['email'], 'name': user.get('name')}}
+
+
+@api.post('/auth/logout')
+async def logout(response: Response):
+    """Clear the auth cookie."""
+    clear_auth_cookie(response)
+    return {'ok': True}
 
 
 @api.get('/auth/me')

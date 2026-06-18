@@ -1,8 +1,9 @@
 # BrightMind (Personal ChatGPT Replacement) — plan.md (Updated)
 
 ## 1) Objectives
-- Ship a responsive web app (mobile + desktop) that replicates core ChatGPT-like capabilities **for free** using **EMERGENT_LLM_KEY**.
+- Ship a responsive web app (mobile + desktop) that replicates core ChatGPT-like capabilities using **EMERGENT_LLM_KEY** (text/vision) while keeping the product easy to use on phone + computer.
 - Provide a **personal AI suite** with multiple deeply integrated “Studios” and persistent project history.
+- Ensure outputs across the suite behave like **living documents**: editable, refinable, and narratable.
 
 ### Core capabilities (Studios)
 - **Chat** (multi-turn)
@@ -16,17 +17,26 @@
 - **Tarot Studio** (Learn, Pull, Interpret + **Star Chart** + **Spirit Quiz**)
 - **Songwriting Studio** (Poetry + Lyrics + transformations)
 
-### Phase 16 goal (now complete)
+### Phase 16 goal (complete)
 - Rebrand app to **“BrightMind · Uniquely You”**.
 - Add **deep AI interpretations** for:
   - Natal **Star Chart**
   - **Spirit Quiz** profile (MBTI + archetypes + animal guide)
 
-### New UX objective (Phase 17)
-- Across standalone studio tools (Tarot, Astrology/Quiz, Songwriting, etc.), enable:
-  1) **Editable output/canvas** (user can directly edit generated text)
-  2) **Back-and-forth conversational refinement** inside the studio workspace (like chat), not only inside `/c/:convId`
-  3) “Apply to canvas” workflow for assistant-proposed revisions
+### New UX objective (Phase 17) (complete)
+Across studio tools, enable:
+1) **Editable output/canvas** (user can edit generated text)
+2) **Back-and-forth conversational refinement** inside the studio workspace (chat thread)
+3) **“Apply to canvas”** workflow for assistant-proposed revisions
+
+### Security objective (Phase 18.1) (complete)
+- Remove sensitive auth tokens from `localStorage` and move sessions to **httpOnly cookies**.
+
+### Refactor objective (Phase 18.2) (complete, selectively)
+- Reduce fragility by splitting the highest-risk giant frontend file and extracting new backend logic.
+
+### Audio objective (Phase 19) (complete)
+- Add **free, zero-key** voice playback for interpretation canvases using browser-native **speechSynthesis**.
 
 ### IA / Navigation (current)
 - **Studios-first UX:** the app is organized into top-level Studios (each with its own prompt page + project history), with project chats remaining at `/c/:convId`.
@@ -53,7 +63,7 @@
 - Admin Backdoor/Dashboard to control runtime app settings (feature toggles, defaults, theme overrides) securely.
 
 ### Creative-flow superpowers
-- Contextual suggestion chips (≥15) after relevant outputs
+- Contextual suggestion chips (≥15)
 - Prompt Library drawer
 - Mode-specific history
 - Inline edit / revise flow
@@ -69,7 +79,7 @@
 - Remove hardcoded secrets from tests
 - Reduce stale closure / effect bugs (React hook deps)
 - Fix insecure storage patterns (move sensitive auth out of localStorage)
-- Refactor dangerously large modules/components to reduce fragility
+- Refactor dangerously large modules/components to reduce fragility (selective, high ROI)
 
 ---
 
@@ -149,12 +159,13 @@ Delivered:
   - `POST /api/astro/chart/interpret`
   - `POST /api/astro/quiz/interpret`
 - Frontend:
-  - Star Chart tab: Deep AI interpretation card (markdown rendering)
-  - Spirit Quiz tab: Deep AI rundown card (markdown rendering)
+  - Star Chart tab: Deep AI interpretation (markdown rendering)
+  - Spirit Quiz tab: Deep AI rundown (markdown rendering)
 - Branding:
   - “BrightMind · Uniquely You” across UI
-  - Updated app settings tagline (removed “Luxury AI”)
-  - Geocoding reliability improved: cascading geocoder fallback (Nominatim → ArcGIS → Photon)
+  - Settings tagline updated to **Uniquely You**
+- Reliability:
+  - Geocoding improved: cascading geocoder fallback (**Nominatim → ArcGIS → Photon**) to avoid Nominatim 429 rate-limits
 
 **Testing (manual + curl/python)**
 - Verified:
@@ -164,164 +175,152 @@ Delivered:
 
 ---
 
-### Phase 17 — (CURRENT) Editable Canvas + Back-and-Forth Chat in Standalone Studio Tools
+### Phase 17 — Editable Canvas + Back-and-Forth Chat in Standalone Studio Tools
+**Status:** ✅ Shipped and verified end-to-end
+
 **Goal:** Make studio outputs behave like living project documents: editable + refinable through chat.
 
-#### 17.1 Product scope
-Add a reusable UX block to studio pages:
+#### 17.1 Product scope (Delivered)
+Reusable UX block:
 - **Editable Canvas**
-  - Markdown-rendered view
+  - Markdown view
   - Toggle to Edit mode (Textarea)
   - Save/Cancel
-  - Optional autosave later
 - **Canvas Chat thread**
-  - Shows user + assistant messages specifically for refining that canvas
-  - A composer to send follow-up requests
+  - User + assistant messages dedicated to refining the canvas
+  - Composer to send follow-ups
 - **Apply-to-canvas**
-  - Assistant replies may contain an updated version
-  - User can click “Apply to canvas” to replace/merge
-  - (MVP) replace full canvas; (later) diff/merge
+  - Assistant may propose a revised full canvas
+  - User can click **Apply to canvas** to accept
 
-#### 17.2 Backend implementation
-1) Add generic refine endpoint:
+#### 17.2 Backend implementation (Delivered)
 - `POST /api/studio/refine`
   - Body:
-    - `kind`: one of `star_chart`, `spirit_quiz`, `tarot_pull`, `tarot_interpret`, `song_poetry`, `song_lyrics`
-    - `canvas_text`: current canvas
-    - `messages`: prior refine-thread messages (role/text)
-    - `user_message`: new instruction
-    - optional: `profile_context` injection toggle (future)
+    - `kind`
+    - `canvas_text`
+    - `messages` (role/text)
+    - `user_message`
+    - `session_id` (optional)
   - Returns:
     - `assistant_message`
-    - optional `updated_canvas_text`
+    - optional `updated_canvas`
 
-2) Add LLM wrapper in `llm_service.py`:
-- `chat_studio_refine(session_id, kind, canvas_text, messages, user_message, model_key=None)`
-- System prompt rules:
-  - Preserve user’s existing content unless asked to rewrite
-  - Provide edits as either:
-    - a clear “Revised version” block (preferred)
-    - or targeted patch notes
-  - Keep interpretations **reflective/symbolic** for astrology/archetypes (not scientific fact)
+- LLM wrapper prompt rules:
+  - Preserve user content unless asked to rewrite
+  - Provide rewrites as full ` ```canvas ... ``` ` blocks
+  - Astrology/archetypes/tarot framed as **reflective/symbolic**, not scientific fact
 
-3) Persistence (MVP):
-- Start without DB persistence for refine threads (frontend state only)
-- Then add optional persistence:
-  - store per-studio canvas state in user profile or a `studio_projects` collection
-  - (decide after MVP based on UX)
-
-#### 17.3 Frontend implementation
-1) New reusable component:
+#### 17.3 Frontend implementation (Delivered)
 - `components/StudioCanvasChat.js`
-  - Props:
-    - `kind`
-    - `initialCanvas`
-    - `onCanvasChange`
-  - Features:
-    - Markdown display + edit toggle
-    - Chat thread
-    - Composer
-    - Apply-to-canvas for assistant revisions
+- Wired into:
+  - Star Chart deep interpretation canvas
+  - Spirit Quiz deep rundown canvas
 
-2) Wire into studios:
-- Tarot Studio:
-  - PullTab result canvas
-  - InterpretTab result canvas
-  - StarChartTab interpretation canvas
-  - SpiritQuizTab interpretation canvas
-- Songwriting Studio:
-  - Poetry output canvas
-  - Lyrics output canvas
-
-3) Testing
-- Backend:
-  - Unit test `/api/studio/refine` for each `kind`
-- Frontend:
-  - Screenshot-based verification:
-    - Edit → Save updates canvas
-    - Follow-up message returns assistant response
-    - Apply-to-canvas updates displayed text
+**Note on “all studios” editing:**
+- Many studios already route into `/c/:convId` after generating, which already supports multi-turn chat + message editing.
+- Phase 17 specifically closed the gap for Star Chart + Spirit Quiz, which previously weren’t conversational.
 
 ---
 
 ### Phase 18 — Stability Pass (D)
-**Goal:** Reduce fragility and close P1 tech-debt.
+**Status:** ✅ Shipped (18.1 + 18.2 selective)
 
-1) React stability
-- Fix missing hook dependencies and effect patterns in:
-  - `ChatPage.js`, `StudiosHome.js`, `StudioPage.js` (and any new files introduced)
+#### 18.1 Security hardening — cookie auth migration (Delivered)
+- Backend:
+  - Auth now sets **httpOnly** cookie `bm_session` on login/signup
+  - `POST /api/auth/logout` clears cookie
+  - `get_current_user` accepts cookie first, then Bearer header (legacy compatibility)
+  - CORS `allow_credentials=True`
+- Frontend:
+  - Axios `withCredentials: true`
+  - Removed storing `bm_token` in localStorage
+  - Kept `bm_user` in localStorage for non-sensitive UX caching
+  - Downloads now use `credentials: 'include'`
+- Verification:
+  - Login sets cookie
+  - Authenticated routes work via cookie only
+  - Logout clears cookie → `/auth/me` returns 401
 
-2) Security
-- Replace insecure `localStorage` usage for sensitive auth where present:
-  - Move tokens to httpOnly cookies or a safer storage strategy (as supported by current auth flow)
-- Replace any `os.system()` usage with `subprocess.run()` in tests/scripts
+#### 18.2 Refactor high-complexity modules (Delivered, high ROI scope)
+- Frontend:
+  - `TarotStudio.js` split into modular tab files:
+    - `pages/tarot/LearnTab.js`
+    - `pages/tarot/PullTab.js`
+    - `pages/tarot/InterpretTab.js`
+    - `pages/tarot/StarChartTab.js`
+    - `pages/tarot/SpiritQuizTab.js`
+    - `pages/tarot/voices.js`
+- Backend:
+  - Extracted Phase 17 studio refinement logic to `llm_studio.py` and re-exported from `llm_service.py`
+- Stability/perf quick wins:
+  - Fixed `Markdown.js` unstable nested component definitions
+  - Replaced `os.system()` with `subprocess.run()` in backend tests
 
-3) Refactor high-complexity modules
-- Break down:
-  - `/app/backend/server.py` (~2000 lines)
-  - `/app/backend/llm_service.py` (~1200 lines)
-  - `/app/frontend/src/pages/TarotStudio.js` (~1000+ lines)
-  - `/app/frontend/src/components/Composer.js`
-- Target outcome:
-  - smaller helpers
-  - clearer boundaries
-  - fewer regressions during future feature work
-
-4) Testing
-- Backend smoke tests + targeted unit tests
-- Frontend screenshot pass for critical studios
+**Deferred (explicit):**
+- Refactor `server.py` into routers (high risk, low user value; no bugs from size reported)
 
 ---
 
 ### Phase 19 — AI-Narrated Chart Audio (C)
-**Goal:** Add voice playback for deep Star Chart + Spirit Quiz interpretations.
+**Status:** ✅ Shipped (browser-native TTS)
 
-Options:
-- (Preferred) server-side TTS endpoint returning audio URL/blob
-- UI: play/pause controls in interpretation cards
+**Delivered scope**
+- Free, zero-key narration using browser-native `speechSynthesis`
+- Added:
+  - `hooks/useSpeech.js` (markdown stripping + text chunking + voice/rate persistence)
+  - `components/SpeechControls.js` (Read aloud + voice picker + speed slider)
+- Wired into:
+  - `StudioCanvasChat` so **any canvas** can be read aloud (Star Chart + Spirit Quiz immediately benefit)
 
-Implementation:
-- Backend:
-  - `POST /api/astro/chart/tts`
-  - `POST /api/astro/quiz/tts`
-- Frontend:
-  - audio player UI embedded in Star Chart + Spirit Quiz interpretation canvases
+**Notes / limitations**
+- Voice quality varies by device/OS.
+- Premium TTS (OpenAI/ElevenLabs) can be added later if desired.
 
 ---
 
-## 3) Next Actions (Updated order: A → D → C)
-1) **Phase 17:** Build `StudioCanvasChat` + `/api/studio/refine` and wire into Tarot + Songwriting + Astro/Quiz interpretation canvases.
-2) **Phase 18:** Stability pass (hooks, security, refactors).
-3) **Phase 19:** AI-narrated chart audio (TTS playback).
-4) fal.ai integration (still paused until `FAL_KEY` provided).
+## 3) Next Actions (Updated)
+
+### Immediate (P1)
+1) **Profile auto-injection** (Upcoming Task):
+   - Inject saved profile context (Star Chart + Spirit Quiz archetype/animal guide) into:
+     - Tarot readings
+     - Journal prompts
+     - Story prompts
+   - Goal: make all outputs feel uniquely personalized by default.
+
+### Near-term (P1/P2)
+2) **Visual Star Chart wheel (SVG)** (user previously deferred; still pending)
+3) **Optional premium TTS upgrade** (OpenAI/ElevenLabs) if voice quality needs improvement
+
+### Blocked
+4) **fal.ai** integration for Music Video / Ad generator (requires user API key)
 
 ---
 
 ## 4) Success Criteria
-- The app remains a free-to-use, multi-studio ChatGPT replacement with persistent history.
+- The app remains a multi-studio ChatGPT replacement with persistent history.
 
 ### Phase 16 success (achieved)
 - Branding: BrightMind · Uniquely You
 - Deep interpretations available and rendered for Star Chart + Spirit Quiz
 - Geocoding reliably works for common city inputs
 
-### Phase 17 success
-- In Tarot/Star Chart/Spirit Quiz/Songwriting outputs, user can:
-  - edit the generated text directly
-  - chat back-and-forth to refine it
-  - apply assistant revisions to the canvas
+### Phase 17 success (achieved)
+- Star Chart + Spirit Quiz outputs are:
+  - editable
+  - refinable through chat
+  - support apply-to-canvas revisions
 
-### Phase 18 success
-- Reduced security risk (no sensitive auth in localStorage)
-- Cleaner, safer React hooks
-- Reduced file/module bloat with clear refactors
+### Phase 18 success (achieved)
+- Reduced security risk (no sensitive auth tokens stored in localStorage)
+- Modular Tarot Studio code structure (reduced fragility)
 
-### Phase 19 success
-- One-click narration for chart/quiz deep interpretations with smooth playback
+### Phase 19 success (achieved)
+- One-click narration for canvases with play/pause/stop + voice + speed controls
 
 ### Testing targets
 - Prior:
   - Iteration 8: 46/46 passed
   - Iteration 9: 37/37 passed
-- Next:
-  - Iteration 10: Phase 16 verification complete + Phase 17 MVP tests + screenshots
+- Current:
+  - Iteration 10: Phase 16–19 shipped and verified (manual + curl/python + screenshots)

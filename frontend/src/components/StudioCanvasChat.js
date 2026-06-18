@@ -28,6 +28,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Markdown } from '@/components/Markdown';
+import { SpeechControls } from '@/components/SpeechControls';
 import { StudioAPI } from '@/lib/api';
 
 const ROLE_LABEL = { user: 'You', assistant: 'BrightMind' };
@@ -175,7 +176,14 @@ export function StudioCanvasChat({
               Edit the text directly, or chat with BrightMind to refine it together.
             </CardDescription>
           </div>
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-1.5 flex-wrap">
+            {hasCanvas && !editing && (
+              <SpeechControls
+                text={canvas}
+                testId={`${testId}-speech`}
+                accentVar={accentVar}
+              />
+            )}
             {!editing && hasCanvas && (
               <Button
                 variant="outline"
