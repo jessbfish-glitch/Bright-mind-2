@@ -176,8 +176,8 @@ def compute_chart(birth_date: str, birth_time: str, lat: float, lon: float) -> D
             'lat': lat, 'lon': lon, 'tz': tz_name,
             'utc': utc_dt.isoformat(),
         },
-        'sun_sign':    next((p['sign'] for p in planets if p.get('name') == 'Sun'), None),
-        'moon_sign':   next((p['sign'] for p in planets if p.get('name') == 'Moon'), None),
+        'sun_sign':    next((pl['sign'] for pl in planets if pl.get('name') == 'Sun'), None),
+        'moon_sign':   next((pl['sign'] for pl in planets if pl.get('name') == 'Moon'), None),
         'rising_sign': asc_sign,
         'angles': {
             'ascendant':  {'sign': asc_sign, 'degree': round(asc_deg, 2)},

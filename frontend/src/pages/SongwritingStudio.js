@@ -212,7 +212,7 @@ function LyricsForm({ opts, loading }) {
             placeholder="No mood lock"
           />
           <div className="pt-2 text-[11px] text-muted-foreground space-y-1.5">
-            <p className="leading-snug">After the first draft lands, you'll get one-click <strong>Transforms</strong>: modernize, shorten, swap eras, swap genres, more dramatic, calm-aggressive, and more.</p>
+            <p className="leading-snug">After the first draft lands, you&apos;ll get one-click <strong>Transforms</strong>: modernize, shorten, swap eras, swap genres, more dramatic, calm-aggressive, and more.</p>
           </div>
         </CardContent>
       </Card>

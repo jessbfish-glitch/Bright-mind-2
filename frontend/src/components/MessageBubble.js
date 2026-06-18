@@ -263,7 +263,7 @@ export function MessageBubble({
         ) : null}
 
         {msg.attachments?.map((att, i) => (
-          <Attachment att={att} key={i} />
+          <Attachment att={att} key={att.id || att.data_uri || att.name || `att-${i}`} />
         ))}
 
         {/* Illustrate chips (story / journal) */}
@@ -271,7 +271,7 @@ export function MessageBubble({
           <div className="flex flex-wrap gap-1.5 max-w-full" data-testid="illustrate-chips">
             {promptsAvail.map((p, i) => (
               <button
-                key={i}
+                key={p || `prompt-${i}`}
                 onClick={() => triggerIllu(i, p)}
                 disabled={busyIdx !== null}
                 title={p}

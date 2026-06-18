@@ -104,7 +104,7 @@ export default function ExtractCastDialog({ open, onOpenChange, conversationId, 
             Characters from your draft
           </DialogTitle>
           <DialogDescription>
-            Review what the AI inferred from your conversation so far. Uncheck anything that's wrong, edit names or fields, then save.
+            Review what the AI inferred from your conversation so far. Uncheck anything that&apos;s wrong, edit names or fields, then save.
           </DialogDescription>
         </DialogHeader>
         <div className="flex-1 overflow-y-auto bm-scroll px-6 py-4 space-y-5">
@@ -126,12 +126,12 @@ export default function ExtractCastDialog({ open, onOpenChange, conversationId, 
                 </h3>
                 {characters.length === 0 ? (
                   <div className="rounded-2xl border-2 border-dashed border-border p-6 text-center text-sm text-muted-foreground">
-                    The AI didn't find any clear characters in this conversation yet.
+                    The AI didn&apos;t find any clear characters in this conversation yet.
                   </div>
                 ) : (
                   <div className="space-y-2">
                     {characters.map((c, i) => (
-                      <div key={i} className={`rounded-2xl border-2 ${c.already_exists ? 'border-border opacity-60' : c.selected ? 'border-[hsl(var(--pop-red))]/50' : 'border-border'} bg-card p-3`}
+                      <div key={c.id || c.name || `char-${i}`} className={`rounded-2xl border-2 ${c.already_exists ? 'border-border opacity-60' : c.selected ? 'border-[hsl(var(--pop-red))]/50' : 'border-border'} bg-card p-3`}
                            data-testid={`extract-character-${i}`}>
                         <div className="flex items-start gap-2 mb-2">
                           <Checkbox
@@ -174,7 +174,7 @@ export default function ExtractCastDialog({ open, onOpenChange, conversationId, 
                 ) : (
                   <div className="space-y-2">
                     {relationships.map((r, i) => (
-                      <div key={i} className={`rounded-2xl border-2 ${r.selected ? 'border-[hsl(var(--pop-red))]/50' : 'border-border'} bg-card p-3`}
+                      <div key={r.id || `${r.from}-${r.to}-${i}`} className={`rounded-2xl border-2 ${r.selected ? 'border-[hsl(var(--pop-red))]/50' : 'border-border'} bg-card p-3`}
                            data-testid={`extract-relationship-${i}`}>
                         <div className="flex items-start gap-2">
                           <Checkbox

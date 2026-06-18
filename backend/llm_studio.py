@@ -14,9 +14,9 @@ from typing import Dict, List, Optional, Tuple
 
 from emergentintegrations.llm.chat import LlmChat, UserMessage
 
-# Re-use the same LLM key + model resolution as the rest of the app so we
-# don't fork credential handling.
-from llm_service import API_KEY, _resolve_model  # noqa: E402
+# Pull API key + model resolution from the cycle-free common module, NOT from
+# llm_service (which itself imports from us at the end of its file).
+from llm_common import API_KEY, resolve_model as _resolve_model
 
 
 STUDIO_REFINE_KIND_LABELS: Dict[str, Tuple[str, str]] = {

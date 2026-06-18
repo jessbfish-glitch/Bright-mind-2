@@ -231,17 +231,19 @@ export const SettingsAPI = {
   get: () => axios.get(`${API_BASE}/settings`, { timeout: 15000 }),
 };
 
-// ----- Admin (separate axios so 401 doesn't kick the user out) -----
+// ----- Admin (cookie-auth via withCredentials; legacy bearer for prior sessions) -----
 const adminApi = axios.create({ baseURL: API_BASE, timeout: 30000, withCredentials: true });
 adminApi.interceptors.request.use((config) => {
-  // Admin still uses a separate token in localStorage (different auth flow)
-  const token = localStorage.getItem('bm_admin_token');
-  if (token) config.headers.Authorization = `Bearer ${token}`;
+  // Legacy: if a pre-cookie admin token still lives in localStorage, replay it
+  // once as a Bearer header. New sessions only use the bm_admin_session cookie.
+  const legacy = localStorage.getItem('bm_admin_token');
+  if (legacy) config.headers.Authorization = `Bearer ${legacy}`;
   return config;
 });
 
 export const AdminAPI = {
   login: (username, password) => adminApi.post('/admin/login', { username, password }),
+  logout: () => adminApi.post('/admin/logout'),
   me: () => adminApi.get('/admin/me'),
   getSettings: () => adminApi.get('/admin/settings'),
   saveSettings: (payload) => adminApi.put('/admin/settings', payload),

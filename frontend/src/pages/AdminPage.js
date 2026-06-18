@@ -46,23 +46,25 @@ const ACCENTS = [
 ];
 
 export default function AdminPage() {
-  const [authed, setAuthed] = useState(!!localStorage.getItem('bm_admin_token'));
-  const [bootChecking, setBootChecking] = useState(authed);
+  // No more localStorage token check — auth is purely cookie-based now.
+  // We start with `authed=null` (unknown) and flip to true/false after /admin/me.
+  const [authed, setAuthed] = useState(null);
+  const [bootChecking, setBootChecking] = useState(true);
 
   useEffect(() => {
-    if (!authed) return;
     let cancel = false;
     AdminAPI.me()
       .then(() => { if (!cancel) setAuthed(true); })
       .catch(() => {
         if (!cancel) {
-          localStorage.removeItem('bm_admin_token');
+          // Clear any legacy localStorage admin token from pre-cookie sessions.
+          try { localStorage.removeItem('bm_admin_token'); } catch { /* noop */ }
           setAuthed(false);
         }
       })
       .finally(() => { if (!cancel) setBootChecking(false); });
     return () => { cancel = true; };
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  }, []);
 
   if (bootChecking) {
     return (
@@ -71,8 +73,15 @@ export default function AdminPage() {
       </div>
     );
   }
+
+  const handleLogout = async () => {
+    try { await AdminAPI.logout(); } catch { /* clear-side anyway */ }
+    try { localStorage.removeItem('bm_admin_token'); } catch { /* noop */ }
+    setAuthed(false);
+  };
+
   return authed
-    ? <AdminDashboard onLogout={() => { localStorage.removeItem('bm_admin_token'); setAuthed(false); }} />
+    ? <AdminDashboard onLogout={handleLogout} />
     : <AdminLogin onSuccess={() => setAuthed(true)} />;
 }
 
@@ -89,8 +98,9 @@ function AdminLogin({ onSuccess }) {
     }
     setBusy(true);
     try {
-      const { data } = await AdminAPI.login(username.trim(), password);
-      localStorage.setItem('bm_admin_token', data.token);
+      await AdminAPI.login(username.trim(), password);
+      // Cookie is set server-side. No localStorage token needed anymore.
+      try { localStorage.removeItem('bm_admin_token'); } catch { /* noop */ }
       toast.success('Welcome, admin');
       onSuccess();
     } catch (e) {

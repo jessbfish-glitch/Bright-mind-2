@@ -68,14 +68,23 @@ function chunkText(s) {
   return chunks;
 }
 
+// Tiny helper for non-fatal failures (rare browser quirks, quota errors).
+function _logTTS(where, err) {
+  if (err && process.env.NODE_ENV !== 'production') {
+    console.warn(`[tts] ${where}:`, err);
+  }
+}
+
 export function useSpeech() {
   const synthAvailable = typeof window !== 'undefined' && 'speechSynthesis' in window;
   const [voices, setVoices]   = useState([]);
   const [voiceURI, setVoiceURI] = useState(() => {
-    try { return localStorage.getItem(VOICE_KEY) || ''; } catch { return ''; }
+    try { return localStorage.getItem(VOICE_KEY) || ''; }
+    catch (err) { _logTTS('read voice pref', err); return ''; }
   });
   const [rate, setRate] = useState(() => {
-    try { return parseFloat(localStorage.getItem(RATE_KEY) || '1') || 1; } catch { return 1; }
+    try { return parseFloat(localStorage.getItem(RATE_KEY) || '1') || 1; }
+    catch (err) { _logTTS('read rate pref', err); return 1; }
   });
   const [playing, setPlaying] = useState(false);
   const [paused, setPaused]   = useState(false);
@@ -98,12 +107,15 @@ export function useSpeech() {
     };
   }, [synthAvailable]);
 
-  // Persist voice / rate
+  // Persist voice / rate (best-effort — Safari private mode can throw)
   useEffect(() => {
-    try { if (voiceURI) localStorage.setItem(VOICE_KEY, voiceURI); } catch {} // eslint-disable-line no-empty
+    if (!voiceURI) return;
+    try { localStorage.setItem(VOICE_KEY, voiceURI); }
+    catch (err) { _logTTS('persist voice pref', err); }
   }, [voiceURI]);
   useEffect(() => {
-    try { localStorage.setItem(RATE_KEY, String(rate)); } catch {} // eslint-disable-line no-empty
+    try { localStorage.setItem(RATE_KEY, String(rate)); }
+    catch (err) { _logTTS('persist rate pref', err); }
   }, [rate]);
 
   // Try to default to an English natural voice if user hasn't picked one yet
@@ -131,7 +143,8 @@ export function useSpeech() {
   const stop = useCallback(() => {
     if (!synthAvailable) return;
     cancelledRef.current = true;
-    try { window.speechSynthesis.cancel(); } catch {} // eslint-disable-line no-empty
+    try { window.speechSynthesis.cancel(); }
+    catch (err) { _logTTS('cancel()', err); }
     queueRef.current = [];
     setPlaying(false);
     setPaused(false);
@@ -163,14 +176,12 @@ export function useSpeech() {
       u.onerror = (e) => {
         // 'interrupted' / 'canceled' are expected when we stop manually
         if (e?.error && !['interrupted', 'canceled'].includes(e.error)) {
-          // eslint-disable-next-line no-console
           console.warn('TTS error:', e.error);
         }
         idx += 1;
         next();
       };
       try { window.speechSynthesis.speak(u); } catch (err) {
-        // eslint-disable-next-line no-console
         console.warn('speak() failed:', err);
         idx += 1; next();
       }
@@ -180,12 +191,14 @@ export function useSpeech() {
 
   const pause = useCallback(() => {
     if (!synthAvailable) return;
-    try { window.speechSynthesis.pause(); setPaused(true); } catch {} // eslint-disable-line no-empty
+    try { window.speechSynthesis.pause(); setPaused(true); }
+    catch (err) { _logTTS('pause()', err); }
   }, [synthAvailable]);
 
   const resume = useCallback(() => {
     if (!synthAvailable) return;
-    try { window.speechSynthesis.resume(); setPaused(false); } catch {} // eslint-disable-line no-empty
+    try { window.speechSynthesis.resume(); setPaused(false); }
+    catch (err) { _logTTS('resume()', err); }
   }, [synthAvailable]);
 
   // Stop on unmount so audio doesn't keep playing after page nav

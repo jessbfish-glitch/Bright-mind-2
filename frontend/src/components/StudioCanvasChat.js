@@ -66,10 +66,22 @@ export function StudioCanvasChat({
       const raw = localStorage.getItem(`scc:${storageKey}`);
       if (raw) {
         const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed?.messages)) setMessages(parsed.messages);
+        if (Array.isArray(parsed?.messages)) {
+          // Back-fill stable ids for any older messages saved before this change
+          let counter = 0;
+          const ensureId = () => {
+            counter += 1;
+            return (typeof crypto !== 'undefined' && crypto.randomUUID)
+              ? crypto.randomUUID()
+              : `m-load-${Date.now()}-${counter}`;
+          };
+          setMessages(parsed.messages.map(m => m.id ? m : { ...m, id: ensureId() }));
+        }
       }
     } catch (err) {
-      // ignore parse / storage errors silently
+      if (process.env.NODE_ENV !== 'production') {
+        console.warn(`[canvas-chat] failed to load thread "${storageKey}":`, err);
+      }
     }
   }, [storageKey]);
 
@@ -79,7 +91,9 @@ export function StudioCanvasChat({
     try {
       localStorage.setItem(`scc:${storageKey}`, JSON.stringify({ messages }));
     } catch (err) {
-      // ignore quota / storage errors silently
+      if (process.env.NODE_ENV !== 'production') {
+        console.warn(`[canvas-chat] failed to persist thread "${storageKey}":`, err);
+      }
     }
   }, [messages, storageKey]);
 
@@ -106,11 +120,20 @@ export function StudioCanvasChat({
   };
 
   // ─── Chat actions ───────────────────────────────────────────
+  // Stable id generator for chat messages (used as React `key`).
+  // crypto.randomUUID is widely available; we fall back to a counter-based id.
+  const idCounterRef = useRef(0);
+  const makeMsgId = () => {
+    if (typeof crypto !== 'undefined' && crypto.randomUUID) return crypto.randomUUID();
+    idCounterRef.current += 1;
+    return `m-${Date.now()}-${idCounterRef.current}`;
+  };
+
   const sendMessage = async () => {
     const text = input.trim();
     if (!text) return;
     if (sending) return;
-    const nextUserMsg = { role: 'user', text };
+    const nextUserMsg = { id: makeMsgId(), role: 'user', text };
     setMessages((m) => [...m, nextUserMsg]);
     setInput('');
     setSending(true);
@@ -123,6 +146,7 @@ export function StudioCanvasChat({
         session_id: sessionId,
       });
       const assistantMsg = {
+        id: makeMsgId(),
         role: 'assistant',
         text: data.assistant_message || '',
         proposedCanvas: data.updated_canvas || null,
@@ -132,6 +156,7 @@ export function StudioCanvasChat({
       const detail = e?.response?.data?.detail || e?.message || 'Refine failed';
       toast.error(detail);
       setMessages((m) => [...m, {
+        id: makeMsgId(),
         role: 'assistant',
         text: `_Error: ${detail}_`,
       }]);
@@ -304,7 +329,7 @@ export function StudioCanvasChat({
                 )}
                 {messages.map((m, i) => (
                   <div
-                    key={i}
+                    key={m.id || `legacy-${i}`}
                     className={`flex flex-col ${m.role === 'user' ? 'items-end' : 'items-start'}`}
                     data-testid={`${testId}-msg-${i}`}
                   >

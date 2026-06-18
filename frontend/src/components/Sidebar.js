@@ -137,7 +137,7 @@ export default function Sidebar({
           )}
           {conversations.length > 0 && filtered.length === 0 && (
             <div className="px-3 py-6 text-sm text-muted-foreground text-center">
-              Nothing matches "<span className="text-foreground">{query || activeTag}</span>".
+              Nothing matches &ldquo;<span className="text-foreground">{query || activeTag}</span>&rdquo;.
             </div>
           )}
           {filtered.map((c) => {
@@ -207,7 +207,7 @@ export default function Sidebar({
                           <AlertDialogHeader>
                             <AlertDialogTitle>Delete this conversation?</AlertDialogTitle>
                             <AlertDialogDescription>
-                              This will permanently remove all messages in "{c.title}". This can't be undone.
+                              This will permanently remove all messages in &ldquo;{c.title}&rdquo;. This can&apos;t be undone.
                             </AlertDialogDescription>
                           </AlertDialogHeader>
                           <AlertDialogFooter>

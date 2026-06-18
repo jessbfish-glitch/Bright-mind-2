@@ -6,6 +6,7 @@ the app remains stateless per request while preserving multi-turn memory.
 import asyncio
 import base64
 import os
+import random
 import tempfile
 from typing import List, Dict, Optional, Tuple
 
@@ -17,25 +18,17 @@ from emergentintegrations.llm.chat import (
 )
 from emergentintegrations.llm.openai.image_generation import OpenAIImageGeneration
 
-API_KEY = os.environ.get('EMERGENT_LLM_KEY')
-
-DEFAULT_SYSTEM = (
-    "You are BrightMind, a helpful, accurate AI assistant. "
-    "Be concise yet thorough. Use markdown for formatting. "
-    "For code, always specify the language in fenced code blocks. "
-    "Be friendly, encouraging, and clear (helpful for ADHD users)."
+# Shared constants (model registry, API key, default system prompt) live in
+# llm_common.py so both this module and llm_studio.py can use them without
+# creating a circular import.
+from llm_common import (
+    API_KEY,
+    MODEL_MAP,
+    VISION_DEFAULT,
+    PDF_DEFAULT,
+    DEFAULT_SYSTEM,
+    resolve_model as _resolve_model,
 )
-
-MODEL_MAP = {
-    'gpt-5.1': ('openai', 'gpt-5.1'),
-    'gpt-5.2': ('openai', 'gpt-5.2'),
-    'claude-sonnet-4-5': ('anthropic', 'claude-sonnet-4-5-20250929'),
-    'gemini-2.5-pro': ('gemini', 'gemini-2.5-pro'),
-    'gemini-2.5-flash': ('gemini', 'gemini-2.5-flash'),
-}
-
-VISION_DEFAULT = 'gpt-5.1'  # OpenAI supports image content well
-PDF_DEFAULT = 'gemini-2.5-pro'  # Files only supported on gemini in emergent lib
 
 ANALYZE_SYSTEM = (    "You are a thoughtful, trauma-informed communication and behavior analyst. "
     "Given a conversation, email, or message the user provides, you analyze it "
@@ -251,13 +244,6 @@ STORY_PROMPTS_MEMOIR = [
 
 
 
-
-
-def _resolve_model(model_key: Optional[str], default: str) -> Tuple[str, str]:
-    key = model_key or default
-    if key not in MODEL_MAP:
-        key = default
-    return MODEL_MAP[key]
 
 
 def _build_chat(session_id: str, model_key: str, history: List[Dict],
@@ -540,9 +526,6 @@ async def chat_analyze_followup(session_id: str, history: List[Dict],
 
 
 
-import random
-
-
 def random_prompt(kind: str) -> str:
     """kind: 'journal' | 'fiction' | 'memoir' | 'ad' | 'music_video'"""
     if kind == 'journal':
@@ -553,7 +536,9 @@ def random_prompt(kind: str) -> str:
         bank = AD_PROMPTS
     elif kind in ('music_video', 'mv'):
         bank = MV_PROMPTS
-    else:  # fiction default
+    elif kind == 'fiction':
+        bank = STORY_PROMPTS_FICTION
+    else:  # any unknown kind falls back to fiction prompts
         bank = STORY_PROMPTS_FICTION
     return random.choice(bank)
 
@@ -1280,6 +1265,7 @@ async def interpret_spirit_profile(session_id: str, profile: Dict, model_key: Op
 
 
 # ─── Phase 17 (moved to llm_studio.py — re-exported here for backwards compat)
+# llm_studio imports from llm_common (not from us) so this is no longer a cycle.
 from llm_studio import (  # noqa: E402, F401
     STUDIO_REFINE_KIND_LABELS,
     chat_studio_refine,

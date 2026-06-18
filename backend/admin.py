@@ -10,7 +10,7 @@ from typing import Optional
 
 import bcrypt
 import jwt
-from fastapi import Depends, HTTPException, status
+from fastapi import Depends, HTTPException, Request, Response, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field
 
@@ -19,6 +19,13 @@ ADMIN_PASSWORD_HASH = os.environ.get('ADMIN_PASSWORD_HASH', '')
 JWT_SECRET = os.environ.get('JWT_SECRET', 'dev-secret-change-me-please-32chars-min')
 JWT_ALG = 'HS256'
 ADMIN_TOKEN_DAYS = 7
+
+# Admin httpOnly cookie config (mirrors the user-session cookie shape in auth.py)
+ADMIN_COOKIE_NAME = 'bm_admin_session'
+ADMIN_COOKIE_MAX_AGE = ADMIN_TOKEN_DAYS * 24 * 60 * 60
+ADMIN_COOKIE_SAMESITE = 'lax'
+ADMIN_COOKIE_SECURE = True
+ADMIN_COOKIE_HTTPONLY = True
 
 _bearer = HTTPBearer(auto_error=False)
 
@@ -98,14 +105,52 @@ def _decode_token(token: str) -> Optional[dict]:
         return None
 
 
+# ---------- Cookie helpers ----------
+
+def set_admin_cookie(response: Response, token: str) -> None:
+    response.set_cookie(
+        key=ADMIN_COOKIE_NAME,
+        value=token,
+        max_age=ADMIN_COOKIE_MAX_AGE,
+        httponly=ADMIN_COOKIE_HTTPONLY,
+        secure=ADMIN_COOKIE_SECURE,
+        samesite=ADMIN_COOKIE_SAMESITE,
+        path='/',
+    )
+
+
+def clear_admin_cookie(response: Response) -> None:
+    response.delete_cookie(
+        key=ADMIN_COOKIE_NAME,
+        path='/',
+        samesite=ADMIN_COOKIE_SAMESITE,
+        secure=ADMIN_COOKIE_SECURE,
+    )
+
+
 # ---------- Dependencies ----------
 
+def _extract_admin_token(
+    request: Request,
+    creds: Optional[HTTPAuthorizationCredentials],
+) -> Optional[str]:
+    # Prefer httpOnly cookie; fall back to Authorization: Bearer for legacy clients.
+    cookie_tok = request.cookies.get(ADMIN_COOKIE_NAME)
+    if cookie_tok:
+        return cookie_tok
+    if creds and creds.credentials:
+        return creds.credentials
+    return None
+
+
 async def require_admin(
+    request: Request,
     creds: Optional[HTTPAuthorizationCredentials] = Depends(_bearer),
 ) -> dict:
-    if not creds or not creds.credentials:
+    token = _extract_admin_token(request, creds)
+    if not token:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail='Missing admin token')
-    data = _decode_token(creds.credentials)
+    data = _decode_token(token)
     if not data or data.get('kind') != 'admin':
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail='Not an admin token')
     return {'username': data['sub']}

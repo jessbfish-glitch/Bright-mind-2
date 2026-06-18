@@ -54,6 +54,8 @@ from admin import (
     authenticate_admin,
     default_settings_doc,
     require_admin,
+    set_admin_cookie,
+    clear_admin_cookie,
 )
 from llm_service import (
     analyze_conversation,
@@ -663,6 +665,7 @@ async def post_transcribe(
     suffix = '.' + name.rsplit('.', 1)[-1].lower() if '.' in name else '.wav'
     if suffix not in ('.wav', '.mp3', '.m4a', '.ogg', '.webm', '.flac', '.aac', '.mp4'):
         suffix = '.wav'
+    result: dict = {}
     try:
         result = await transcribe_audio(raw, suffix=suffix, language=language)
     except Exception as e:
@@ -1578,9 +1581,17 @@ async def get_public_settings():
 
 
 @api.post('/admin/login', response_model=AdminLoginResp)
-async def admin_login(req: AdminLoginReq):
+async def admin_login(req: AdminLoginReq, response: Response):
     token = authenticate_admin(req)
+    set_admin_cookie(response, token)
     return AdminLoginResp(token=token)
+
+
+@api.post('/admin/logout')
+async def admin_logout(response: Response):
+    """Clear the admin cookie."""
+    clear_admin_cookie(response)
+    return {'ok': True}
 
 
 @api.get('/admin/me')
@@ -1652,6 +1663,7 @@ class TarotDrawBody(BaseModel):
 @api.post('/tarot/draw')
 async def tarot_draw(body: TarotDrawBody, user=Depends(get_current_user)):
     """Server-side randomized draw. Auth-required so we can attribute reads."""
+    reading: dict = {}
     try:
         reading = tarot_draw_spread(body.spread_id, allow_reversed=body.allow_reversed)
     except ValueError as e:
@@ -1714,6 +1726,7 @@ async def post_tarot(conv_id: str, body: TarotReadBody, user=Depends(get_current
         }
 
     # Resolve the spread + cards
+    reading: dict = {}
     if body.cards:
         try:
             reading = tarot_resolve_manual(
@@ -1934,6 +1947,7 @@ async def astro_chart(body: NatalChartBody, user=Depends(get_current_user)):
         lat, lon, place_label = g['lat'], g['lon'], g['display']
     if lat is None or lon is None:
         raise HTTPException(400, 'Provide city OR lat+lon')
+    chart: dict = {}
     try:
         chart = natal_compute_chart(body.birth_date, body.birth_time, lat, lon)
     except Exception as e:
@@ -1953,6 +1967,7 @@ class SpiritQuizBody(BaseModel):
 
 @api.post('/astro/quiz')
 async def astro_quiz_submit(body: SpiritQuizBody, user=Depends(get_current_user)):
+    result: dict = {}
     try:
         result = spirit_score_quiz(body.answers)
     except ValueError as e:
@@ -1983,6 +1998,7 @@ async def astro_chart_interpret(user=Depends(get_current_user)):
     chart = (doc or {}).get('natal_chart')
     if not chart:
         raise HTTPException(400, 'Compute your chart first')
+    text: str = ''
     try:
         text = await interpret_natal_chart(user['id'] + ':chart', chart)
     except Exception as e:
@@ -1999,6 +2015,7 @@ async def astro_quiz_interpret(user=Depends(get_current_user)):
     profile = (doc or {}).get('spirit_profile')
     if not profile:
         raise HTTPException(400, 'Take the Spirit Quiz first')
+    text: str = ''
     try:
         text = await interpret_spirit_profile(user['id'] + ':spirit', profile)
     except Exception as e:
@@ -2040,6 +2057,8 @@ async def studio_refine(body: StudioRefineBody, user=Depends(get_current_user)):
 
     session_id = body.session_id or f"{user['id']}:studio:{body.kind}"
     history = [{'role': m.role, 'text': m.text} for m in (body.messages or [])]
+    assistant_message: str = ''
+    updated_canvas: Optional[str] = None
     try:
         assistant_message, updated_canvas = await chat_studio_refine(
             session_id=session_id,

@@ -3,52 +3,72 @@ import { AuthAPI } from '@/lib/api';
 
 const AuthContext = createContext(null);
 
+// Tiny logger used only for non-critical client-side errors that we
+// deliberately swallow (storage write failures, JSON parse races, etc.).
+// Centralizing it makes intent explicit and gives us one place to plug
+// telemetry/Sentry later.
+function logSwallowed(where, err) {
+  if (err && process.env.NODE_ENV !== 'production') {
+    console.warn(`[auth] non-fatal: ${where}`, err);
+  }
+}
+
+function safeReadUser() {
+  try {
+    return JSON.parse(localStorage.getItem('bm_user') || 'null');
+  } catch (err) {
+    logSwallowed('parse bm_user', err);
+    return null;
+  }
+}
+
+function safeSet(key, value) {
+  try { localStorage.setItem(key, value); }
+  catch (err) { logSwallowed(`setItem ${key}`, err); }
+}
+
+function safeRemove(key) {
+  try { localStorage.removeItem(key); }
+  catch (err) { logSwallowed(`removeItem ${key}`, err); }
+}
+
 /**
  * Auth strategy after Phase 18.1:
- *   - The auth token is stored ONLY in an httpOnly cookie (set by the backend).
+ *   - Token lives ONLY in an httpOnly cookie set by the backend.
  *   - We keep a non-sensitive copy of the user profile (id, email, name) in
  *     localStorage under `bm_user` purely as a UX hint so the sidebar doesn't
  *     flash empty during the initial /auth/me round-trip.
- *   - On mount we always call /auth/me, which transparently uses the cookie.
- *   - On 401, AuthAPI.me throws → we clear cached user and the response
- *     interceptor in api.js redirects to /auth.
- *
- * Legacy: if the user has a stale `bm_token` from a pre-migration session, the
- * api.js request interceptor will replay it as a Bearer header once; the next
- * successful login replaces it with a cookie and we drop the legacy token.
  */
 export const AuthProvider = ({ children }) => {
-  const [user, setUser] = useState(() => {
-    try { return JSON.parse(localStorage.getItem('bm_user') || 'null'); } catch { return null; }
-  });
+  const [user, setUser] = useState(() => safeReadUser());
   const [loading, setLoading] = useState(false);
 
-  // Always validate the session on mount via the cookie (or legacy bearer).
+  // Always validate the session on mount via the cookie.
   useEffect(() => {
     AuthAPI.me()
       .then((r) => {
         setUser(r.data);
-        try { localStorage.setItem('bm_user', JSON.stringify(r.data)); } catch {} // eslint-disable-line no-empty
+        safeSet('bm_user', JSON.stringify(r.data));
         // Migration: drop any old localStorage token now that the cookie works.
-        try { localStorage.removeItem('bm_token'); } catch {} // eslint-disable-line no-empty
+        safeRemove('bm_token');
       })
-      .catch(() => {
-        // Not signed in (or session expired). Clear any stale cache.
-        try { localStorage.removeItem('bm_user'); } catch {} // eslint-disable-line no-empty
-        try { localStorage.removeItem('bm_token'); } catch {} // eslint-disable-line no-empty
+      .catch((err) => {
+        // 401 is expected for guests; treat anything else as a real client log
+        if (err?.response?.status && err.response.status !== 401) {
+          logSwallowed('/auth/me check', err);
+        }
+        safeRemove('bm_user');
+        safeRemove('bm_token');
         setUser(null);
       });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const login = async (email, password) => {
     setLoading(true);
     try {
       const { data } = await AuthAPI.login(email, password);
-      // Cookie is already set server-side via Set-Cookie. We only cache the
-      // public profile fields client-side (no token!).
-      try { localStorage.setItem('bm_user', JSON.stringify(data.user)); } catch {} // eslint-disable-line no-empty
-      try { localStorage.removeItem('bm_token'); } catch {} // eslint-disable-line no-empty
+      safeSet('bm_user', JSON.stringify(data.user));
+      safeRemove('bm_token');
       setUser(data.user);
       return data.user;
     } finally { setLoading(false); }
@@ -58,17 +78,18 @@ export const AuthProvider = ({ children }) => {
     setLoading(true);
     try {
       const { data } = await AuthAPI.signup(email, password, name);
-      try { localStorage.setItem('bm_user', JSON.stringify(data.user)); } catch {} // eslint-disable-line no-empty
-      try { localStorage.removeItem('bm_token'); } catch {} // eslint-disable-line no-empty
+      safeSet('bm_user', JSON.stringify(data.user));
+      safeRemove('bm_token');
       setUser(data.user);
       return data.user;
     } finally { setLoading(false); }
   };
 
   const logout = async () => {
-    try { await AuthAPI.logout(); } catch {} // eslint-disable-line no-empty
-    try { localStorage.removeItem('bm_user'); } catch {} // eslint-disable-line no-empty
-    try { localStorage.removeItem('bm_token'); } catch {} // eslint-disable-line no-empty
+    try { await AuthAPI.logout(); }
+    catch (err) { logSwallowed('/auth/logout', err); }
+    safeRemove('bm_user');
+    safeRemove('bm_token');
     setUser(null);
   };
 

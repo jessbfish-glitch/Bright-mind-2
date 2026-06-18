@@ -80,7 +80,7 @@ export default function SceneCastPicker({ cast = [], value = [], onChange, disab
       </div>
       {limited && (
         <p className="mt-1 text-[11px] text-muted-foreground">
-          AI will only feature the highlighted characters this turn. Others can be mentioned but won't appear on stage.
+          AI will only feature the highlighted characters this turn. Others can be mentioned but won&apos;t appear on stage.
         </p>
       )}
     </div>

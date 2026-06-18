@@ -89,7 +89,7 @@ export default function PromptLibraryDrawer({ open, onOpenChange, onUsePrompt })
                 ) : (
                   g.prompts.map((p, i) => (
                     <button
-                      key={i}
+                      key={p || `${g.key}-${i}`}
                       onClick={() => {
                         onUsePrompt && onUsePrompt({ prompt: p, mode: g.mode, genre: g.key === 'memoir' ? 'memoir' : (g.key === 'fiction' ? 'fiction' : undefined) });
                         onOpenChange(false);

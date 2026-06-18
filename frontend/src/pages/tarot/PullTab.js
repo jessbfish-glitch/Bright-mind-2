@@ -64,6 +64,23 @@ export default function PullTab({ learn, loading, voice }) {
     }
   };
 
+  // Memoize the transformed cards so TarotCard's `card` prop reference is stable
+  // across re-renders (and only changes when a new draw arrives).
+  const drawnCardsForRender = useMemo(() => {
+    if (!drawn?.cards) return [];
+    return drawn.cards.map((c) => ({
+      key: `${c.position}-${c.card_id}`,
+      card: {
+        id: c.card_id, name: c.name, image_url: c.image_url,
+        suit: c.suit, arcana: c.arcana, number: c.number,
+        upright: c.upright_keywords, reversed: c.reversed_keywords,
+      },
+      reversed: c.reversed,
+      position: c.position_name,
+      testid: `pull-card-${c.position}`,
+    }));
+  }, [drawn]);
+
   if (loading || !learn) {
     return <Skeleton className="h-96 w-full" />;
   }
@@ -167,18 +184,14 @@ export default function PullTab({ learn, loading, voice }) {
           )}
           {drawn && (
             <div className="flex flex-wrap gap-4 sm:gap-5 justify-center">
-              {drawn.cards.map((c) => (
+              {drawnCardsForRender.map((row) => (
                 <TarotCard
-                  key={`${c.position}-${c.card_id}`}
-                  card={{
-                    id: c.card_id, name: c.name, image_url: c.image_url,
-                    suit: c.suit, arcana: c.arcana, number: c.number,
-                    upright: c.upright_keywords, reversed: c.reversed_keywords,
-                  }}
-                  reversed={c.reversed}
-                  position={c.position_name}
+                  key={row.key}
+                  card={row.card}
+                  reversed={row.reversed}
+                  position={row.position}
                   size="md"
-                  testid={`pull-card-${c.position}`}
+                  testid={row.testid}
                 />
               ))}
             </div>

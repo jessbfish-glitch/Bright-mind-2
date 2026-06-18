@@ -107,7 +107,7 @@ export default function SpiritQuizTab() {
                 <h4 className="text-[11px] uppercase tracking-wider text-muted-foreground mb-1.5">Supporting archetypes</h4>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                   {result.supporting_archetypes.map((a, i) => (
-                    <div key={i} className="rounded-lg border border-border p-2.5" data-testid={`quiz-supporting-${i}`}>
+                    <div key={a.name || `arch-${i}`} className="rounded-lg border border-border p-2.5" data-testid={`quiz-supporting-${i}`}>
                       <div className="font-semibold text-sm">{a.name}</div>
                       <div className="text-[11px] text-muted-foreground leading-snug">{a.meaning}</div>
                     </div>
@@ -199,7 +199,7 @@ export default function SpiritQuizTab() {
       <CardContent className="space-y-2">
         {q.a.map((opt, i) => (
           <button
-            key={i}
+            key={`q${idx}-${opt.t || i}`}
             onClick={() => pickAnswer(i)}
             disabled={busy}
             data-testid={`quiz-answer-${i}`}

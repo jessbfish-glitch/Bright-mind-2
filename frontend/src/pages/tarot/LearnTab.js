@@ -254,7 +254,7 @@ function HowToReadBlock({ steps }) {
       <CardContent>
         <ol className="space-y-3">
           {steps.map((s, i) => (
-            <li key={i} className="text-sm" data-testid={`learn-howto-${i}`}>
+            <li key={s.title || `step-${i}`} className="text-sm" data-testid={`learn-howto-${i}`}>
               <div className="font-semibold leading-tight">{s.title}</div>
               <div className="text-muted-foreground leading-snug mt-0.5">{s.body}</div>
             </li>

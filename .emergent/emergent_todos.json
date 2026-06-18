@@ -1,18 +1,46 @@
 [
   {
-    "content": "Phase 18.1: localStorage → httpOnly cookies",
+    "content": "CRITICAL: Circular import resolved (llm_common.py extracted)",
     "status": "completed"
   },
   {
-    "content": "Phase 18.2: Refactor TarotStudio.js + extract llm_studio.py",
+    "content": "CRITICAL: Undefined-variable false positives - defensive inits added",
     "status": "completed"
   },
   {
-    "content": "Phase 18.2: Refactor server.py - DEFERRED (low value, high risk)",
+    "content": "CRITICAL: os.system() removed from test_core.py",
+    "status": "completed"
+  },
+  {
+    "content": "CRITICAL: Empty catch blocks now log non-fatal errors (AuthContext, useSpeech, ChatPage, StudioCanvasChat, AudioRecorder)",
+    "status": "completed"
+  },
+  {
+    "content": "CRITICAL: localStorage admin token migrated to httpOnly cookie (bm_admin_session)",
+    "status": "completed"
+  },
+  {
+    "content": "CRITICAL: React hook deps - 2 real warnings resolved, rest were false positives",
+    "status": "completed"
+  },
+  {
+    "content": "IMPORTANT: Array-index keys replaced with stable IDs (StudioCanvasChat messages, tarot tabs, AnalyzeContext, ExtractCast, MessageBubble, PromptLibrary)",
+    "status": "completed"
+  },
+  {
+    "content": "IMPORTANT: PullTab inline object memoized via useMemo",
+    "status": "completed"
+  },
+  {
+    "content": "IMPORTANT: 12+ unescaped JSX entities fixed (Sidebar, ContinuityDrawer, ShareDialog, ExtractCastDialog, AnalyzeContextDialog, SceneCastPicker, SongwritingStudio)",
+    "status": "completed"
+  },
+  {
+    "content": "DEFER: Composer/ChatPage/AudioRecorder full refactor (working & tested as-is)",
     "status": "cancelled"
   },
   {
-    "content": "Phase 19: Browser-native TTS for any studio canvas (Read aloud + voice + speed)",
+    "content": "Lint + frontend build + backend smoke test — ALL PASS",
     "status": "completed"
   }
 ]

@@ -148,7 +148,7 @@ export default function StarChartTab() {
                   <h4 className="text-[11px] uppercase tracking-wider text-muted-foreground mb-1.5">Major aspects ({chart.aspects.length})</h4>
                   <div className="flex flex-wrap gap-1.5">
                     {chart.aspects.slice(0, 30).map((a, i) => (
-                      <Badge key={i} variant="outline" className="text-[10px]">
+                      <Badge key={`${a.a}-${a.type}-${a.b}-${i}`} variant="outline" className="text-[10px]">
                         {a.a} {a.type} {a.b} · {a.orb}°
                       </Badge>
                     ))}

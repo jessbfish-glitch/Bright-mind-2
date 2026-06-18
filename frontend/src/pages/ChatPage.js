@@ -100,7 +100,11 @@ export default function ChatPage() {
       if (typeof seed.prompt === 'string' && seed.prompt) {
         setComposerSeed({ text: seed.prompt, focus: true, key: Date.now() });
       }
-    } catch { /* noop */ }
+    } catch (err) {
+      if (process.env.NODE_ENV !== 'production') {
+        console.warn('[chat] failed to read studio seed:', err);
+      }
+    }
   }, [convId]);
 
   // Refresh cast count when active conversation changes
@@ -763,7 +767,11 @@ export default function ChatPage() {
             try {
               const { data } = await ConvAPI.messages(activeId);
               setMessages(data);
-            } catch { /* noop */ }
+            } catch (err) {
+              if (process.env.NODE_ENV !== 'production') {
+                console.warn('[chat] reload after rename failed:', err);
+              }
+            }
           }
         }}
       />

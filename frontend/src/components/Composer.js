@@ -66,6 +66,9 @@ export default function Composer({
         }
       }, 50);
     }
+  // We intentionally depend ONLY on `seed?.key` so this fires once per
+  // "seed event" — not every time the parent re-renders the seed object with
+  // the same key. The seed.text/seed.focus are read at fire time, not tracked.
   }, [seed?.key]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Reset attachments on mode change

@@ -59,7 +59,7 @@ export default function ContinuityDrawer({ open, onOpenChange, conversationId })
             Continuity dashboard
           </SheetTitle>
           <SheetDescription>
-            Scene-by-scene character tracker. Helps you spot who's been missing — or overused.
+            Scene-by-scene character tracker. Helps you spot who&apos;s been missing — or overused.
           </SheetDescription>
           <div className="flex items-center gap-2 pt-2">
             <Badge variant="outline" data-testid="continuity-total-scenes">
@@ -205,7 +205,7 @@ export default function ContinuityDrawer({ open, onOpenChange, conversationId })
               <div className="rounded-2xl border-2 border-dashed border-border p-6 text-center">
                 <Clapperboard className="h-6 w-6 mx-auto mb-2 text-muted-foreground" />
                 <p className="text-sm text-muted-foreground">
-                  No scenes yet. Once the AI writes a scene, it'll show up here.
+                  No scenes yet. Once the AI writes a scene, it&apos;ll show up here.
                 </p>
               </div>
             )}

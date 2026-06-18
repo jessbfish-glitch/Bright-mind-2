@@ -125,7 +125,7 @@ export default function ShareDialog({ open, onOpenChange, conv, onConvUpdated })
                 <RefreshCw className="h-3 w-3" /> Regenerate link (old link stops working)
               </Button>
               <div className="text-xs text-muted-foreground rounded-lg bg-muted px-3 py-2">
-                <b>Heads up:</b> the link shows the conversation title, your display name, and all messages — including any pasted text or generated images. Don't share if it contains personal info you don't want public.
+                <b>Heads up:</b> the link shows the conversation title, your display name, and all messages — including any pasted text or generated images. Don&apos;t share if it contains personal info you don&apos;t want public.
               </div>
             </>
           )}

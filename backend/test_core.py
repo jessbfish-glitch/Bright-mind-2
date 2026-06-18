@@ -49,7 +49,11 @@ async def _make_sample_image_png() -> str:
     try:
         from PIL import Image, ImageDraw
     except ImportError:
-        os.system("pip install Pillow >/dev/null 2>&1")
+        import subprocess
+        subprocess.run(
+            ['pip', 'install', '--quiet', 'Pillow'],
+            check=False, capture_output=True,
+        )
         from PIL import Image, ImageDraw
 
     img = Image.new("RGB", (256, 256), color=(30, 144, 255))
@@ -69,7 +73,11 @@ def _make_sample_pdf() -> str:
     try:
         from reportlab.pdfgen import canvas
     except ImportError:
-        os.system("pip install reportlab >/dev/null 2>&1")
+        import subprocess
+        subprocess.run(
+            ['pip', 'install', '--quiet', 'reportlab'],
+            check=False, capture_output=True,
+        )
         from reportlab.pdfgen import canvas
 
     path = tempfile.mktemp(suffix=".pdf")

@@ -140,7 +140,7 @@ export default function AnalyzeContextDialog({ open, onOpenChange, initial, onCo
         <DialogHeader>
           <DialogTitle className="font-display text-2xl">Set the scene</DialogTitle>
           <DialogDescription>
-            Tell me who's who and how they relate. The more context you give, the more specific the analysis will be.
+            Tell me who&apos;s who and how they relate. The more context you give, the more specific the analysis will be.
             All fields are optional — skip to use generic labels.
           </DialogDescription>
         </DialogHeader>
@@ -200,7 +200,7 @@ export default function AnalyzeContextDialog({ open, onOpenChange, initial, onCo
             <Label className="text-sm font-medium">Participants</Label>
             <div className="space-y-2 mt-2">
               {participants.map((p, i) => (
-                <div key={i} className="rounded-xl border border-border bg-card p-3 space-y-2" data-testid={`analyze-participant-${i}`}>
+                <div key={p.id || `participant-${i}`} className="rounded-xl border border-border bg-card p-3 space-y-2" data-testid={`analyze-participant-${i}`}>
                   <div className="flex items-center gap-2">
                     <Input
                       value={p.label}
@@ -289,7 +289,7 @@ export default function AnalyzeContextDialog({ open, onOpenChange, initial, onCo
               </SelectTrigger>
               <SelectContent>
                 {participants.map((p, i) => (
-                  <SelectItem key={i} value={p.label || `Person ${String.fromCharCode(65 + i)}`}>
+                  <SelectItem key={p.id || p.label || `p-${i}`} value={p.label || `Person ${String.fromCharCode(65 + i)}`}>
                     {p.label || `Person ${String.fromCharCode(65 + i)}`}
                     {p.name ? ` (${p.name})` : ''}
                   </SelectItem>

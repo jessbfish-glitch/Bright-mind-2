@@ -55,13 +55,16 @@ export default function AudioRecorderDialog({ open, onOpenChange, onTranscribed 
   const timerRef = useRef(null);
   const startedAtRef = useRef(0);
   const fileInputRef = useRef(null);
+  // Mirror of audioUrl so the unmount cleanup can revoke the *current* URL
+  // without re-running the effect every time audioUrl changes.
+  const audioUrlRef = useRef('');
+  useEffect(() => { audioUrlRef.current = audioUrl; }, [audioUrl]);
 
   useEffect(() => {
     return () => {
       stopAll();
-      if (audioUrl) URL.revokeObjectURL(audioUrl);
+      if (audioUrlRef.current) URL.revokeObjectURL(audioUrlRef.current);
     };
-    // eslint-disable-next-line
   }, []);
 
   // Reset when dialog closes
@@ -74,13 +77,17 @@ export default function AudioRecorderDialog({ open, onOpenChange, onTranscribed 
       setFileSize(0);
       if (audioUrl) { URL.revokeObjectURL(audioUrl); setAudioUrl(''); }
     }
-    // eslint-disable-next-line
-  }, [open]);
+  }, [open, audioUrl]);
 
   const stopAll = () => {
     if (timerRef.current) { clearInterval(timerRef.current); timerRef.current = null; }
     if (mediaRef.current && mediaRef.current.state !== 'inactive') {
-      try { mediaRef.current.stop(); } catch {}
+      try { mediaRef.current.stop(); } catch (err) {
+        // MediaRecorder.stop() can throw if already stopped — non-fatal.
+        if (process.env.NODE_ENV !== 'production') {
+          console.warn('[recorder] stop() failed:', err);
+        }
+      }
     }
     if (streamRef.current) {
       streamRef.current.getTracks().forEach((t) => t.stop());
