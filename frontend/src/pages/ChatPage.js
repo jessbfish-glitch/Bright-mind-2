@@ -70,7 +70,8 @@ export default function ChatPage() {
   const listRef = useRef(null);
   const skipNextFetchRef = useRef(false);
 
-  // Load conversations
+  // Load conversations.  All referenced symbols (ConvAPI, setConversations,
+  // console) are stable module/setState refs — none belong in deps.
   const refreshConvs = useCallback(async () => {
     try {
       const { data } = await ConvAPI.list();
@@ -78,6 +79,7 @@ export default function ChatPage() {
     } catch (e) {
       console.error(e);
     }
+    // All referenced symbols are stable module/setState refs.
   }, []);
 
   useEffect(() => { refreshConvs(); }, [refreshConvs]);
@@ -87,7 +89,9 @@ export default function ChatPage() {
     setActiveId(convId || null);
   }, [convId]);
 
-  // Pick up a "seed" stored by StudioPage when starting a new project (mode + genre + prompt)
+  // Pick up a "seed" stored by StudioPage when starting a new project (mode + genre + prompt).
+  // All other symbols referenced inside (process.env, sessionStorage, console,
+  // setState refs) are stable globals; only `convId` should trigger re-runs.
   useEffect(() => {
     if (!convId) return;
     try {
@@ -105,6 +109,8 @@ export default function ChatPage() {
         console.warn('[chat] failed to read studio seed:', err);
       }
     }
+    // All other symbols (process.env, sessionStorage, console, setState refs)
+    // are stable globals; only `convId` should trigger re-runs.
   }, [convId]);
 
   // Refresh cast count when active conversation changes

@@ -22,7 +22,9 @@ export default function StarChartTab() {
   const [interpretation, setInterpretation] = useState('');
   const [interpreting, setInterpreting] = useState(false);
 
-  // Load saved chart + interpretation from profile
+  // Load saved chart + interpretation from profile on mount.
+  // AstroAPI is a stable module import; setChart / setInterpretation are
+  // stable setState refs — none belong in a deps array.
   useEffect(() => {
     AstroAPI.profile().then(({ data }) => {
       if (data?.natal_chart) setChart(data.natal_chart);
@@ -30,6 +32,7 @@ export default function StarChartTab() {
     }).catch(() => {
       // user has no chart yet; that's fine
     });
+    // (CRA's react-hooks/exhaustive-deps correctly does not flag this.)
   }, []);
 
   const submit = async () => {

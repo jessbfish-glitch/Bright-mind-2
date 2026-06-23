@@ -3,30 +3,22 @@ import axios from 'axios';
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 export const API_BASE = `${BACKEND_URL}/api`;
 
-// withCredentials sends/receives the httpOnly auth cookie on every request.
+// withCredentials sends/receives the httpOnly bm_session cookie on every request.
+// This is the ONLY auth mechanism for new sessions.  We no longer read or
+// write a token in localStorage.
 export const api = axios.create({
   baseURL: API_BASE,
   timeout: 120000,
   withCredentials: true,
 });
 
-// Backward-compat: if a legacy bm_token exists in localStorage (from a session
-// created before the cookie migration), fall back to Bearer auth and quietly
-// clear it after the first successful request.  New sessions only use cookies.
-api.interceptors.request.use((config) => {
-  const legacyToken = localStorage.getItem('bm_token');
-  if (legacyToken) config.headers.Authorization = `Bearer ${legacyToken}`;
-  return config;
-});
-
 api.interceptors.response.use(
   (r) => r,
   (err) => {
     if (err?.response?.status === 401) {
-      // Clear any legacy token + cached user; cookie is already invalidated
-      // server-side (or never existed).  Don't redirect from /auth itself.
-      localStorage.removeItem('bm_token');
-      localStorage.removeItem('bm_user');
+      // Cookie is invalid or absent; clear any cached display profile and
+      // bounce to /auth (unless we're already there).
+      try { localStorage.removeItem('bm_user'); } catch (_) { /* ignore */ }
       if (!window.location.pathname.startsWith('/auth')) {
         window.location.href = '/auth';
       }
@@ -231,15 +223,8 @@ export const SettingsAPI = {
   get: () => axios.get(`${API_BASE}/settings`, { timeout: 15000 }),
 };
 
-// ----- Admin (cookie-auth via withCredentials; legacy bearer for prior sessions) -----
+// ----- Admin (cookie-only auth via withCredentials) -----
 const adminApi = axios.create({ baseURL: API_BASE, timeout: 30000, withCredentials: true });
-adminApi.interceptors.request.use((config) => {
-  // Legacy: if a pre-cookie admin token still lives in localStorage, replay it
-  // once as a Bearer header. New sessions only use the bm_admin_session cookie.
-  const legacy = localStorage.getItem('bm_admin_token');
-  if (legacy) config.headers.Authorization = `Bearer ${legacy}`;
-  return config;
-});
 
 export const AdminAPI = {
   login: (username, password) => adminApi.post('/admin/login', { username, password }),

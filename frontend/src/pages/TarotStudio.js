@@ -28,6 +28,9 @@ export default function TarotStudio() {
   const [loadingLearn, setLoadingLearn] = useState(true);
   const [voice, setVoice] = useState('mystical');
 
+  // Mount-only: fetch the static tarot curriculum.  `alive` flag protects
+  // against state-after-unmount when the user navigates away during the
+  // fetch.  All referenced symbols (TarotAPI, toast, setState refs) are stable.
   useEffect(() => {
     let alive = true;
     setLoadingLearn(true);
@@ -36,6 +39,8 @@ export default function TarotStudio() {
       .catch(() => { if (alive) toast.error('Could not load tarot curriculum'); })
       .finally(() => { if (alive) setLoadingLearn(false); });
     return () => { alive = false; };
+    // (CRA's react-hooks/exhaustive-deps correctly does not flag this — all
+    // referenced symbols are stable module imports or setState refs.)
   }, []);
 
   return (

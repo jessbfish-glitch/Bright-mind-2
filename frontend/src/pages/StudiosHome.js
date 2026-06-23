@@ -29,6 +29,8 @@ export default function StudiosHome() {
   const [convs, setConvs] = useState([]);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
 
+  // Mount-only conversation list fetch.  ConvAPI is a stable module import,
+  // setConvs is a stable setState ref; nothing belongs in the deps array.
   useEffect(() => {
     ConvAPI.list().then(({ data }) => setConvs(data || [])).catch(() => {});
   }, []);

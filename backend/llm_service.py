@@ -527,7 +527,15 @@ async def chat_analyze_followup(session_id: str, history: List[Dict],
 
 
 def random_prompt(kind: str) -> str:
-    """kind: 'journal' | 'fiction' | 'memoir' | 'ad' | 'music_video'"""
+    """kind: 'journal' | 'fiction' | 'memoir' | 'ad' | 'music_video'
+
+    NOTE: `random` (not `secrets`) is intentional — these are creative writing
+    prompts, not cryptographic material.  Picking a journal prompt is the same
+    flavor of randomness as shuffling a tarot deck for the user's own reading;
+    there is no adversary to defend against.
+    """
+    # Explicit fallback ensures `bank` is always bound before use.
+    bank: list = STORY_PROMPTS_FICTION
     if kind == 'journal':
         bank = JOURNAL_PROMPTS
     elif kind == 'memoir':
@@ -536,10 +544,7 @@ def random_prompt(kind: str) -> str:
         bank = AD_PROMPTS
     elif kind in ('music_video', 'mv'):
         bank = MV_PROMPTS
-    elif kind == 'fiction':
-        bank = STORY_PROMPTS_FICTION
-    else:  # any unknown kind falls back to fiction prompts
-        bank = STORY_PROMPTS_FICTION
+    # else: 'fiction' or unknown → bank stays at the default fiction prompts.
     return random.choice(bank)
 
 
@@ -1217,7 +1222,8 @@ async def interpret_natal_chart(session_id: str, chart: Dict, model_key: Optiona
     lines = []
     b = chart.get('birth', {})
     lines.append(f"Birth: {b.get('date')} {b.get('time')} {b.get('tz', '')}")
-    if b.get('place'): lines.append(f"Place: {b['place']}")
+    if b.get('place'):
+        lines.append(f"Place: {b['place']}")
     lines.append(f"Sun: {chart.get('sun_sign')}  Moon: {chart.get('moon_sign')}  Rising: {chart.get('rising_sign')}")
     lines.append("\nPLANETS:")
     for p in chart.get('planets', []):
@@ -1250,7 +1256,8 @@ async def interpret_spirit_profile(session_id: str, profile: Dict, model_key: Op
         lines.append(f"  Name: {meta.get('name')}  Rarity: {meta.get('rarity')}  Flag: {meta.get('flag') or '-'}")
         lines.append(f"  Short desc: {meta.get('desc')}")
     axes = profile.get('mbti_axes') or {}
-    if axes: lines.append(f"  Axis scores: {axes}")
+    if axes:
+        lines.append(f"  Axis scores: {axes}")
     pa = profile.get('primary_archetype') or {}
     lines.append(f"PRIMARY ARCHETYPE: {pa.get('name')} - {pa.get('meaning')}")
     lines.append("SUPPORTING ARCHETYPES:")

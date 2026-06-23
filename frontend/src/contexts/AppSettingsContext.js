@@ -29,8 +29,12 @@ export function AppSettingsProvider({ children }) {
     try {
       const { data } = await SettingsAPI.get();
       setSettings({ ...DEFAULTS, ...data, features: { ...DEFAULTS.features, ...(data?.features || {}) } });
-    } catch {
-      // Keep defaults on failure — app still works.
+    } catch (err) {
+      // Keep defaults on failure — the app still works.  Log in dev so we
+      // don't silently mask a broken /settings endpoint.
+      if (process.env.NODE_ENV !== 'production') {
+        console.warn('[app-settings] /settings fetch failed; using defaults:', err);
+      }
     } finally {
       setLoading(false);
     }

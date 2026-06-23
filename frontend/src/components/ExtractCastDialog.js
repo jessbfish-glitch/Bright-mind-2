@@ -66,7 +66,12 @@ export default function ExtractCastDialog({ open, onOpenChange, conversationId, 
         try {
           const { data } = await CastAPI.create(conversationId, payload);
           nameToId[(c.name || '').toLowerCase()] = data.id;
-        } catch { /* skip */ }
+        } catch (charErr) {
+          // Skip this character but log so we can see partial-save issues.
+          if (process.env.NODE_ENV !== 'production') {
+            console.warn(`[cast] failed to save character "${c.name}":`, charErr);
+          }
+        }
       }
       // Then save selected relationships where BOTH names map to known characters
       // (either freshly saved or pre-existing in this conv)
@@ -83,7 +88,12 @@ export default function ExtractCastDialog({ open, onOpenChange, conversationId, 
             nature: r.nature || '', dynamic: r.dynamic || '', why: r.why || '',
           });
           relSaved += 1;
-        } catch { /* skip */ }
+        } catch (relErr) {
+          // Skip this relationship; log in dev for diagnosis.
+          if (process.env.NODE_ENV !== 'production') {
+            console.warn(`[cast] failed to save relationship ${r.character_a} ↔ ${r.character_b}:`, relErr);
+          }
+        }
       }
       toast.success(`Saved ${selectedChars.length} character${selectedChars.length === 1 ? '' : 's'}` + (relSaved ? ` + ${relSaved} relationship${relSaved === 1 ? '' : 's'}` : ''));
       onOpenChange(false);

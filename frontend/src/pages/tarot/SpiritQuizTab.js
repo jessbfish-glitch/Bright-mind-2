@@ -23,6 +23,8 @@ export default function SpiritQuizTab() {
   const [interpretation, setInterpretation] = useState('');
   const [interpreting, setInterpreting] = useState(false);
 
+  // Mount-only fetch: load quiz questions + any saved profile/result.
+  // AstroAPI is stable; toast is stable; setState refs are stable.
   useEffect(() => {
     AstroAPI.quizGet().then(({ data }) => setQuestions(data.questions)).catch(() => toast.error('Could not load quiz'));
     AstroAPI.profile().then(({ data }) => {
@@ -31,6 +33,7 @@ export default function SpiritQuizTab() {
     }).catch(() => {
       // user has no profile yet; that's fine
     });
+    // (CRA's react-hooks/exhaustive-deps correctly does not flag this.)
   }, []);
 
   const pickAnswer = async (ai) => {

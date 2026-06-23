@@ -1,46 +1,30 @@
 [
   {
-    "content": "CRITICAL: Circular import resolved (llm_common.py extracted)",
+    "content": "Fix hook deps in StarChartTab, SpiritQuizTab, TarotStudio, StudiosHome, ChatPage",
     "status": "completed"
   },
   {
-    "content": "CRITICAL: Undefined-variable false positives - defensive inits added",
+    "content": "Remove legacy bm_token/bm_admin_token localStorage code",
     "status": "completed"
   },
   {
-    "content": "CRITICAL: os.system() removed from test_core.py",
+    "content": "Fix empty catches in AdminPage, AppSettingsContext, ExtractCastDialog",
     "status": "completed"
   },
   {
-    "content": "CRITICAL: Empty catch blocks now log non-fatal errors (AuthContext, useSpeech, ChatPage, StudioCanvasChat, AudioRecorder)",
+    "content": "Verify undefined-var flags are false positives, document with type narrowing",
     "status": "completed"
   },
   {
-    "content": "CRITICAL: localStorage admin token migrated to httpOnly cookie (bm_admin_session)",
-    "status": "completed"
-  },
-  {
-    "content": "CRITICAL: React hook deps - 2 real warnings resolved, rest were false positives",
-    "status": "completed"
-  },
-  {
-    "content": "IMPORTANT: Array-index keys replaced with stable IDs (StudioCanvasChat messages, tarot tabs, AnalyzeContext, ExtractCast, MessageBubble, PromptLibrary)",
-    "status": "completed"
-  },
-  {
-    "content": "IMPORTANT: PullTab inline object memoized via useMemo",
-    "status": "completed"
-  },
-  {
-    "content": "IMPORTANT: 12+ unescaped JSX entities fixed (Sidebar, ContinuityDrawer, ShareDialog, ExtractCastDialog, AnalyzeContextDialog, SceneCastPicker, SongwritingStudio)",
-    "status": "completed"
-  },
-  {
-    "content": "DEFER: Composer/ChatPage/AudioRecorder full refactor (working & tested as-is)",
+    "content": "Convert chat_ad/music_video/songwriting/analyze args to dataclass - DEFERRED (low value)",
     "status": "cancelled"
   },
   {
-    "content": "Lint + frontend build + backend smoke test — ALL PASS",
+    "content": "Document false positives in finish summary",
+    "status": "completed"
+  },
+  {
+    "content": "Final lint + frontend build + backend smoke test - ALL PASS",
     "status": "completed"
   }
 ]

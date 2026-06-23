@@ -56,11 +56,7 @@ export default function AdminPage() {
     AdminAPI.me()
       .then(() => { if (!cancel) setAuthed(true); })
       .catch(() => {
-        if (!cancel) {
-          // Clear any legacy localStorage admin token from pre-cookie sessions.
-          try { localStorage.removeItem('bm_admin_token'); } catch { /* noop */ }
-          setAuthed(false);
-        }
+        if (!cancel) setAuthed(false);
       })
       .finally(() => { if (!cancel) setBootChecking(false); });
     return () => { cancel = true; };
@@ -75,8 +71,13 @@ export default function AdminPage() {
   }
 
   const handleLogout = async () => {
-    try { await AdminAPI.logout(); } catch { /* clear-side anyway */ }
-    try { localStorage.removeItem('bm_admin_token'); } catch { /* noop */ }
+    try { await AdminAPI.logout(); }
+    catch (err) {
+      // Logout failure is non-fatal — we still clear local state below.
+      if (process.env.NODE_ENV !== 'production') {
+        console.warn('[admin] logout request failed (clearing local state anyway):', err);
+      }
+    }
     setAuthed(false);
   };
 
@@ -99,8 +100,7 @@ function AdminLogin({ onSuccess }) {
     setBusy(true);
     try {
       await AdminAPI.login(username.trim(), password);
-      // Cookie is set server-side. No localStorage token needed anymore.
-      try { localStorage.removeItem('bm_admin_token'); } catch { /* noop */ }
+      // Cookie is set server-side. No client-side token storage needed.
       toast.success('Welcome, admin');
       onSuccess();
     } catch (e) {

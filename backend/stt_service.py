@@ -14,11 +14,17 @@ _model_size: str = os.environ.get('WHISPER_MODEL', 'tiny')  # 'tiny' multilingua
 
 
 def _get_model() -> WhisperModel:
+    """Lazy-load the Whisper model on first transcribe call.
+
+    `_model` is module-level (declared at top of file as Optional[WhisperModel] = None).
+    The `global` keyword makes the assignment below mutate that module variable.
+    """
     global _model
     if _model is None:
         logger.info(f'Loading Whisper model {_model_size!r} (cpu/int8)...')
         _model = WhisperModel(_model_size, device='cpu', compute_type='int8')
         logger.info('Whisper model loaded.')
+    assert _model is not None  # narrow type for the static analyzer
     return _model
 
 

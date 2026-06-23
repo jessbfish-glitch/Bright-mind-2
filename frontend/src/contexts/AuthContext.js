@@ -49,16 +49,13 @@ export const AuthProvider = ({ children }) => {
       .then((r) => {
         setUser(r.data);
         safeSet('bm_user', JSON.stringify(r.data));
-        // Migration: drop any old localStorage token now that the cookie works.
-        safeRemove('bm_token');
       })
       .catch((err) => {
-        // 401 is expected for guests; treat anything else as a real client log
+        // 401 is expected for guests; anything else gets logged.
         if (err?.response?.status && err.response.status !== 401) {
           logSwallowed('/auth/me check', err);
         }
         safeRemove('bm_user');
-        safeRemove('bm_token');
         setUser(null);
       });
   }, []);
@@ -68,7 +65,6 @@ export const AuthProvider = ({ children }) => {
     try {
       const { data } = await AuthAPI.login(email, password);
       safeSet('bm_user', JSON.stringify(data.user));
-      safeRemove('bm_token');
       setUser(data.user);
       return data.user;
     } finally { setLoading(false); }
@@ -79,7 +75,6 @@ export const AuthProvider = ({ children }) => {
     try {
       const { data } = await AuthAPI.signup(email, password, name);
       safeSet('bm_user', JSON.stringify(data.user));
-      safeRemove('bm_token');
       setUser(data.user);
       return data.user;
     } finally { setLoading(false); }
@@ -89,7 +84,6 @@ export const AuthProvider = ({ children }) => {
     try { await AuthAPI.logout(); }
     catch (err) { logSwallowed('/auth/logout', err); }
     safeRemove('bm_user');
-    safeRemove('bm_token');
     setUser(null);
   };
 

@@ -179,11 +179,8 @@ function _safe(s) {
 }
 
 function _downloadAuthed(url, filename) {
-  // Use the httpOnly session cookie via credentials:'include'. Falls back to
-  // a legacy Bearer header if a pre-migration token is still in localStorage.
-  const legacy = localStorage.getItem('bm_token');
-  const headers = legacy ? { Authorization: `Bearer ${legacy}` } : {};
-  fetch(url, { credentials: 'include', headers })
+  // Auth happens via the httpOnly session cookie (credentials:'include').
+  fetch(url, { credentials: 'include' })
     .then(async (r) => {
       if (!r.ok) {
         const t = await r.text().catch(() => '');
