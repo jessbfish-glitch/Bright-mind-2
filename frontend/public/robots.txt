@@ -1,0 +1,37 @@
+# robots.txt — BrightMind AI
+# https://mybrightmindai.com
+
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /admin
+Disallow: /admin/
+Disallow: /c/
+Disallow: /share/
+
+# Allow major AI/LLM crawlers to read public marketing content
+User-agent: GPTBot
+Allow: /
+Disallow: /api/
+Disallow: /admin
+Disallow: /c/
+
+User-agent: ClaudeBot
+Allow: /
+Disallow: /api/
+Disallow: /admin
+Disallow: /c/
+
+User-agent: Google-Extended
+Allow: /
+Disallow: /api/
+Disallow: /admin
+Disallow: /c/
+
+User-agent: PerplexityBot
+Allow: /
+Disallow: /api/
+Disallow: /admin
+Disallow: /c/
+
+Sitemap: https://mybrightmindai.com/sitemap.xml

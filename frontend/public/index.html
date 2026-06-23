@@ -4,7 +4,24 @@
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <meta name="theme-color" content="#000000" />
-        <meta name="description" content="BrightMind — uniquely you. Your personal AI suite for chat, journaling, story, tarot, astrology, songwriting, and more." />
+        <meta name="description" content="BrightMind is a personal AI suite that bundles ChatGPT-style chat, journaling, story and memoir writing, tarot, astrology, songwriting, ad and music-video brainstorming, image generation, PDF Q&amp;A, and Vision analysis in one friendly app for phone and desktop." />
+        <meta name="keywords" content="BrightMind, personal AI suite, ChatGPT alternative, AI journaling, AI story writing, AI songwriting, AI tarot, natal chart AI, ad copy AI, music video treatment AI, image generation, PDF Q&amp;A, vision AI" />
+        <meta name="author" content="BrightMind" />
+        <meta name="robots" content="index, follow, max-image-preview:large" />
+        <link rel="canonical" href="https://mybrightmindai.com/" />
+
+        <!-- Open Graph -->
+        <meta property="og:type" content="website" />
+        <meta property="og:site_name" content="BrightMind" />
+        <meta property="og:title" content="BrightMind · Uniquely You — Your Personal AI Suite" />
+        <meta property="og:description" content="Chat, journal, write stories, generate images, learn tarot, read your natal chart, draft ads and music-video treatments, write lyrics and poetry — all in one personal AI suite." />
+        <meta property="og:url" content="https://mybrightmindai.com/" />
+        <meta property="og:locale" content="en_US" />
+
+        <!-- Twitter -->
+        <meta name="twitter:card" content="summary_large_image" />
+        <meta name="twitter:title" content="BrightMind · Uniquely You — Your Personal AI Suite" />
+        <meta name="twitter:description" content="A personal AI suite for chat, journaling, story and memoir writing, tarot, astrology, songwriting, ads, music videos, image generation and document analysis." />
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
         <link href="https://fonts.googleapis.com/css2?family=Inter:wght@600&display=swap" rel="stylesheet" />
@@ -27,7 +44,86 @@
     </head>
     <body>
         <noscript>You need to enable JavaScript to run this app.</noscript>
-        <div id="root"></div>
+        <div id="root">
+            <!--
+              SEO fallback content. React replaces this DOM on mount, so end-users
+              never see it; crawlers (and JS-disabled clients) see a textual
+              representation of the homepage so the page is indexable and the
+              text-to-HTML ratio stays healthy.
+            -->
+            <main style="max-width: 880px; margin: 0 auto; padding: 32px 20px; font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; color: #111; line-height: 1.65;">
+                <header>
+                    <h1 style="font-size: 32px; margin: 0 0 8px;">BrightMind &middot; Uniquely You</h1>
+                    <p style="font-size: 18px; margin: 0 0 24px; color: #444;">
+                        A personal AI suite that does everything a modern chat
+                        assistant can do &mdash; and a great deal more &mdash; on
+                        your phone and computer, for free.
+                    </p>
+                </header>
+
+                <section>
+                    <h2>One app, every creative studio</h2>
+                    <p>
+                        BrightMind bundles a dozen AI-powered studios behind a
+                        single friendly interface, so you do not need to juggle
+                        ChatGPT, image generators, journaling apps, tarot apps,
+                        and writing tools separately. Sign in once, pick a
+                        studio, and pick up exactly where you left off thanks to
+                        persistent project history.
+                    </p>
+                </section>
+
+                <section>
+                    <h2>What you can do inside BrightMind</h2>
+                    <ul>
+                        <li><strong>Chat Studio</strong> &mdash; multi-turn conversations with frontier text models for everyday questions, planning, and research.</li>
+                        <li><strong>Writing Studio (Journal, Story, Memoir)</strong> &mdash; reflective journaling with voice dictation, plus longform fiction and memoir writing with character sheets, relationship maps, and scene continuity tooling.</li>
+                        <li><strong>Analyze Studio</strong> &mdash; paste or upload conversations, screenshots, and PDFs to get psychology, communication, and relationship breakdowns with optional follow-up questions.</li>
+                        <li><strong>Imagine Studio</strong> &mdash; text-to-image generation for moodboards, illustrations, and visual brainstorming.</li>
+                        <li><strong>Ad Studio</strong> &mdash; structured ad and campaign copy generated from a brief, with multiple variations per round.</li>
+                        <li><strong>Music Video Studio</strong> &mdash; full treatments, timed shot lists, and ready-to-use prompt packs for visual production.</li>
+                        <li><strong>Tarot Studio</strong> &mdash; learn the 78-card deck, pull spreads, generate a personalized natal star chart, and take a spirit-archetype quiz that informs all of your readings.</li>
+                        <li><strong>Songwriting Studio</strong> &mdash; poetry and lyric writing with form templates, rhyme tools, and an iterative refinement chat next to the canvas.</li>
+                        <li><strong>PDF &amp; Vision</strong> &mdash; upload documents or images for instant summaries, OCR, and natural-language Q&amp;A.</li>
+                    </ul>
+                </section>
+
+                <section>
+                    <h2>Designed to be deeply personal</h2>
+                    <p>
+                        BrightMind remembers what makes you <em>you</em>. The
+                        Tarot Studio integrates your saved natal chart and
+                        spirit-quiz archetype into every reading, the Writing
+                        Studio keeps continuity across scenes and characters,
+                        and every studio output lives in an editable canvas
+                        with a chat thread alongside it for back-and-forth
+                        refinement &mdash; so the AI feels like a creative
+                        partner, not a one-shot generator.
+                    </p>
+                </section>
+
+                <section>
+                    <h2>Built for phone and desktop</h2>
+                    <p>
+                        The interface is mobile-first and works equally well on
+                        a small screen or a large monitor. Authentication uses
+                        secure httpOnly cookies, all of your chats and creative
+                        work stay scoped to your account, and the entire suite
+                        is free to use with the included AI access.
+                    </p>
+                </section>
+
+                <nav>
+                    <h2>Get started</h2>
+                    <p>
+                        <a href="/auth">Create your BrightMind account</a> or
+                        <a href="/auth">sign in</a> to open the studios. Already
+                        signed in? Jump back into the <a href="/">studio home</a>
+                        and continue your latest project.
+                    </p>
+                </nav>
+            </main>
+        </div>
         <!--
       This HTML file is a template.
       If you open it directly in the browser, you will see an empty page.
