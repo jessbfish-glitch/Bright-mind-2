@@ -42,23 +42,34 @@ export function ThemedStudioShell({
 
   return (
     <div
-      className="min-h-screen"
+      className="min-h-screen relative"
       style={{
         ...cssVars,
         background: t.bg,
         color: t.text,
-        // Force the page into the correct light/dark scheme so existing
-        // form controls (inputs, selects) read it correctly.
         colorScheme: t.mode,
       }}
       data-testid={testId || `themed-${slug.replace('/', '-')}`}
     >
+      {/* Film-grain texture overlay — subtle, high-end magazine feel */}
+      {t.grain > 0 && (
+        <div
+          aria-hidden
+          className="pointer-events-none fixed inset-0 mix-blend-overlay"
+          style={{
+            opacity: t.grain,
+            backgroundImage:
+              'url("data:image/svg+xml;utf8,<svg xmlns=\'http://www.w3.org/2000/svg\' width=\'160\' height=\'160\'><filter id=\'n\'><feTurbulence type=\'fractalNoise\' baseFrequency=\'0.9\' numOctaves=\'2\' stitchTiles=\'stitch\'/><feColorMatrix values=\'0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.6 0\'/></filter><rect width=\'100%25\' height=\'100%25\' filter=\'url(%23n)\'/></svg>")',
+            zIndex: 1,
+          }}
+        />
+      )}
       {/* Sticky back nav */}
       <header
-        className="h-14 sticky top-0 z-30 flex items-center px-5 sm:px-8 border-b backdrop-blur"
+        className="h-14 sticky top-0 z-30 flex items-center px-5 sm:px-8 border-b backdrop-blur-md"
         style={{
           borderColor: t.border,
-          background: t.mode === 'dark' ? 'rgba(10,10,15,0.65)' : 'rgba(255,255,255,0.65)',
+          background: t.mode === 'dark' ? 'rgba(8,7,10,0.7)' : 'rgba(250,250,247,0.7)',
         }}
       >
         <Link
@@ -84,8 +95,9 @@ export function ThemedStudioShell({
       <motion.main
         initial={{ opacity: 0, y: 14 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.28, ease: [0.2, 0.7, 0.2, 1] }}
-        className="max-w-6xl mx-auto px-5 sm:px-8 pb-20"
+        transition={{ duration: 0.32, ease: [0.2, 0.7, 0.2, 1] }}
+        className="max-w-6xl mx-auto px-5 sm:px-8 pb-24 relative"
+        style={{ zIndex: 2 }}
       >
         {children}
       </motion.main>
