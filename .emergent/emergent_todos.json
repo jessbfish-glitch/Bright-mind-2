@@ -1,42 +1,30 @@
 [
   {
-    "content": "Run deployment_agent to identify production blockers",
+    "content": "Add JSON-LD structured data (Organization + WebSite + SoftwareApplication) to index.html",
     "status": "completed"
   },
   {
-    "content": "Inspect server.py startup, CORS, cookie & MongoDB connection logic",
+    "content": "Add Googlebot-explicit allow in robots.txt + verify sitemap discoverability",
     "status": "completed"
   },
   {
-    "content": "Fix #1: Defensive env handling for MONGO_URL/DB_NAME (no KeyError crash)",
+    "content": "Add web manifest.json (PWA metadata helps Google understand the app)",
     "status": "completed"
   },
   {
-    "content": "Fix #2: CORS — disallow credentials when origin is wildcard",
+    "content": "Add favicon + apple-touch-icon meta tags",
     "status": "completed"
   },
   {
-    "content": "Fix #3: Add /api/health endpoint (no DB touch) for deployment liveness",
+    "content": "Add Google Search Console verification meta tag placeholder",
     "status": "completed"
   },
   {
-    "content": "Fix #4: Add .limit() to unbounded conversation/message queries",
+    "content": "Verify all changes in preview (HTML parses, React still mounts)",
     "status": "completed"
   },
   {
-    "content": "Restart backend & verify preview still works",
+    "content": "Document Search Console submission steps for user",
     "status": "completed"
-  },
-  {
-    "content": "Re-run deployment_agent to confirm pass",
-    "status": "completed"
-  },
-  {
-    "content": "After prod healthy: Theme remaining studios (Story, Journal, Analyze, Ad, MV)",
-    "status": "pending"
-  },
-  {
-    "content": "After theming: Profile auto-injection into LLM prompts",
-    "status": "pending"
   }
 ]

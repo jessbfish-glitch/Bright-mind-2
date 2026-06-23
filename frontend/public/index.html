@@ -22,9 +22,74 @@
         <meta name="twitter:card" content="summary_large_image" />
         <meta name="twitter:title" content="BrightMind · Uniquely You — Your Personal AI Suite" />
         <meta name="twitter:description" content="A personal AI suite for chat, journaling, story and memoir writing, tarot, astrology, songwriting, ads, music videos, image generation and document analysis." />
+
+        <!--
+          Google Search Console domain verification.
+          Replace the content="" below with the token GSC gives you
+          (Settings → Ownership verification → HTML tag).
+        -->
+        <meta name="google-site-verification" content="" />
+
+        <!-- Favicons / PWA -->
+        <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+        <link rel="icon" type="image/x-icon" href="/favicon.ico" />
+        <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+        <link rel="manifest" href="/manifest.json" />
+
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
         <link href="https://fonts.googleapis.com/css2?family=Inter:wght@600&display=swap" rel="stylesheet" />
+
+        <!-- JSON-LD structured data: helps Google build a Knowledge Panel + rich results -->
+        <script type="application/ld+json">
+        {
+            "@context": "https://schema.org",
+            "@graph": [
+                {
+                    "@type": "Organization",
+                    "@id": "https://mybrightmindai.com/#organization",
+                    "name": "BrightMind",
+                    "alternateName": "BrightMind AI",
+                    "url": "https://mybrightmindai.com/",
+                    "logo": "https://mybrightmindai.com/apple-touch-icon.png",
+                    "description": "BrightMind is a personal AI suite that bundles chat, journaling, story and memoir writing, tarot, astrology, songwriting, ads, music videos, image generation and document analysis behind a single friendly app."
+                },
+                {
+                    "@type": "WebSite",
+                    "@id": "https://mybrightmindai.com/#website",
+                    "url": "https://mybrightmindai.com/",
+                    "name": "BrightMind · Uniquely You",
+                    "description": "A personal AI suite for chat, writing, tarot, astrology, songwriting, image generation and analysis.",
+                    "publisher": { "@id": "https://mybrightmindai.com/#organization" },
+                    "inLanguage": "en-US"
+                },
+                {
+                    "@type": "SoftwareApplication",
+                    "name": "BrightMind",
+                    "operatingSystem": "Web, iOS, Android",
+                    "applicationCategory": "ProductivityApplication",
+                    "url": "https://mybrightmindai.com/",
+                    "offers": {
+                        "@type": "Offer",
+                        "price": "0",
+                        "priceCurrency": "USD"
+                    },
+                    "description": "Free personal AI suite that does everything a modern chat assistant can do — chat, vision, PDF Q&A, image generation, journaling, story and memoir writing, tarot, natal chart astrology, songwriting, ads, and music-video treatments — in one app on phone or desktop.",
+                    "featureList": [
+                        "Multi-turn AI chat",
+                        "Journaling with voice dictation",
+                        "Fiction and memoir writing with continuity tools",
+                        "Conversation, image and PDF analysis (Vision OCR)",
+                        "Text-to-image generation",
+                        "Ad and music-video brief studios",
+                        "Tarot Studio with personalized interpretations",
+                        "Natal star chart + spirit-archetype quiz",
+                        "Poetry and lyric writing"
+                    ]
+                }
+            ]
+        }
+        </script>
         <!--
         manifest.json provides metadata used when your web app is installed on a
         user's mobile device or desktop. See https://developers.google.com/web/fundamentals/web-app-manifest/
