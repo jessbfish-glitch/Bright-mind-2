@@ -1,30 +1,30 @@
 [
   {
-    "content": "Fix hook deps in StarChartTab, SpiritQuizTab, TarotStudio, StudiosHome, ChatPage",
+    "content": "studio-themes.js registry built (13 themes)",
     "status": "completed"
   },
   {
-    "content": "Remove legacy bm_token/bm_admin_token localStorage code",
+    "content": "ThemedStudioShell with fade+slide animation, dramatic hero, sticky back nav",
     "status": "completed"
   },
   {
-    "content": "Fix empty catches in AdminPage, AppSettingsContext, ExtractCastDialog",
+    "content": "Routes wired: /studio/tarot/{learn|pull|interpret|chart|quiz}",
     "status": "completed"
   },
   {
-    "content": "Verify undefined-var flags are false positives, document with type narrowing",
+    "content": "Routes wired: /studio/songwriting/{poetry|lyrics}",
     "status": "completed"
   },
   {
-    "content": "Convert chat_ad/music_video/songwriting/analyze args to dataclass - DEFERRED (low value)",
+    "content": "TarotHome + SongwritingHome themed landing pages with world-door grid",
+    "status": "completed"
+  },
+  {
+    "content": "Visually verified all 7 themed worlds render cleanly with no stereotypes",
+    "status": "completed"
+  },
+  {
+    "content": "Story/Memoir/Journal/Analyze/Ad/MV theming - STudioPage uses default theme, deferred (would require StudioPage rewrite)",
     "status": "cancelled"
-  },
-  {
-    "content": "Document false positives in finish summary",
-    "status": "completed"
-  },
-  {
-    "content": "Final lint + frontend build + backend smoke test - ALL PASS",
-    "status": "completed"
   }
 ]

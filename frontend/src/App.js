@@ -9,8 +9,21 @@ import SharedView from '@/pages/SharedView';
 import AdminPage from '@/pages/AdminPage';
 import StudiosHome from '@/pages/StudiosHome';
 import StudioPage from '@/pages/StudioPage';
-import TarotStudio from '@/pages/TarotStudio';
-import SongwritingStudio from '@/pages/SongwritingStudio';
+
+// Tarot Studio — themed landing + 5 themed sub-pages
+import TarotHome from '@/pages/tarot/TarotHome';
+import {
+  TarotLearnPage,
+  TarotPullPage,
+  TarotInterpretPage,
+  StarChartPage,
+  SpiritQuizPage,
+} from '@/pages/tarot/TarotSubPages';
+
+// Songwriting Studio — themed landing + 2 themed sub-pages
+import SongwritingHome from '@/pages/songwriting/SongwritingHome';
+import { PoetryPage, LyricsPage } from '@/pages/songwriting/SongwritingSubPages';
+
 import '@/App.css';
 
 const RequireAuth = ({ children }) => {
@@ -36,8 +49,20 @@ function App() {
               <Route path="/admin" element={<AdminPage />} />
               <Route path="/auth" element={<RedirectIfAuthed><AuthPage /></RedirectIfAuthed>} />
               <Route path="/" element={<RequireAuth><StudiosHome /></RequireAuth>} />
-              <Route path="/studio/tarot" element={<RequireAuth><TarotStudio /></RequireAuth>} />
-              <Route path="/studio/songwriting" element={<RequireAuth><SongwritingStudio /></RequireAuth>} />
+
+              {/* Tarot Studio: landing + themed sub-pages */}
+              <Route path="/studio/tarot"           element={<RequireAuth><TarotHome /></RequireAuth>} />
+              <Route path="/studio/tarot/learn"     element={<RequireAuth><TarotLearnPage /></RequireAuth>} />
+              <Route path="/studio/tarot/pull"      element={<RequireAuth><TarotPullPage /></RequireAuth>} />
+              <Route path="/studio/tarot/interpret" element={<RequireAuth><TarotInterpretPage /></RequireAuth>} />
+              <Route path="/studio/tarot/chart"     element={<RequireAuth><StarChartPage /></RequireAuth>} />
+              <Route path="/studio/tarot/quiz"      element={<RequireAuth><SpiritQuizPage /></RequireAuth>} />
+
+              {/* Songwriting Studio: landing + themed sub-pages */}
+              <Route path="/studio/songwriting"         element={<RequireAuth><SongwritingHome /></RequireAuth>} />
+              <Route path="/studio/songwriting/poetry"  element={<RequireAuth><PoetryPage /></RequireAuth>} />
+              <Route path="/studio/songwriting/lyrics"  element={<RequireAuth><LyricsPage /></RequireAuth>} />
+
               <Route path="/studio/:key" element={<RequireAuth><StudioPage /></RequireAuth>} />
               <Route path="/c/:convId" element={<RequireAuth><ChatPage /></RequireAuth>} />
               <Route path="*" element={<Navigate to="/" replace />} />

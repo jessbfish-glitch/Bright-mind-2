@@ -1,0 +1,212 @@
+/**
+ * ThemedStudioShell — wraps a studio sub-page in a "world" defined by a theme.
+ *
+ * What it does:
+ *   - Applies the theme's surface / text / accent colors as inline CSS
+ *     custom properties on the wrapper, so child components that read
+ *     `var(--studio-accent)` / `var(--studio-surface)` etc. auto-theme.
+ *   - Renders a dramatic header (`hero.kind` controls the visual treatment).
+ *   - Fades + slides the content in on mount (subtle, ~280ms).
+ *   - Provides a sticky back link and an optional sub-nav slot.
+ *
+ * Usage:
+ *   <ThemedStudioShell slug="tarot/pull" backTo="/studio/tarot" subnav={...}>
+ *     <YourTabContent />
+ *   </ThemedStudioShell>
+ */
+import { motion } from 'framer-motion';
+import { Link } from 'react-router-dom';
+import { ArrowLeft } from 'lucide-react';
+import { getTheme } from '@/lib/studio-themes';
+
+export function ThemedStudioShell({
+  slug,
+  children,
+  backTo = '/',
+  backLabel = 'Studios',
+  subnav,
+  testId,
+}) {
+  const t = getTheme(slug);
+
+  // CSS custom properties that scope this page's "world".
+  // Children components can read these via `style={{ background: 'var(--studio-accent)' }}`.
+  const cssVars = {
+    '--studio-accent':  t.accent,
+    '--studio-accent2': t.accent2,
+    '--studio-surface': t.surface,
+    '--studio-text':    t.text,
+    '--studio-muted':   t.muted,
+    '--studio-border':  t.border,
+  };
+
+  return (
+    <div
+      className="min-h-screen"
+      style={{
+        ...cssVars,
+        background: t.bg,
+        color: t.text,
+        // Force the page into the correct light/dark scheme so existing
+        // form controls (inputs, selects) read it correctly.
+        colorScheme: t.mode,
+      }}
+      data-testid={testId || `themed-${slug.replace('/', '-')}`}
+    >
+      {/* Sticky back nav */}
+      <header
+        className="h-14 sticky top-0 z-30 flex items-center px-5 sm:px-8 border-b backdrop-blur"
+        style={{
+          borderColor: t.border,
+          background: t.mode === 'dark' ? 'rgba(10,10,15,0.65)' : 'rgba(255,255,255,0.65)',
+        }}
+      >
+        <Link
+          to={backTo}
+          className="inline-flex items-center gap-1.5 text-xs uppercase tracking-[0.18em] hover:opacity-100 opacity-70 transition-opacity"
+          style={{ color: t.muted }}
+          data-testid="themed-back-link"
+        >
+          <ArrowLeft className="h-3.5 w-3.5" />
+          {backLabel}
+        </Link>
+        {subnav && (
+          <div className="ml-auto flex items-center gap-1">
+            {subnav}
+          </div>
+        )}
+      </header>
+
+      {/* Hero */}
+      <ThemedHero theme={t} />
+
+      {/* Animated body */}
+      <motion.main
+        initial={{ opacity: 0, y: 14 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.28, ease: [0.2, 0.7, 0.2, 1] }}
+        className="max-w-6xl mx-auto px-5 sm:px-8 pb-20"
+      >
+        {children}
+      </motion.main>
+    </div>
+  );
+}
+
+function ThemedHero({ theme: t }) {
+  const k = t.hero?.kind;
+  const glyph = t.hero?.glyph || '◆';
+  const label = t.hero?.label || t.label;
+
+  // All variants share base classes; we change typography / glyph weight per kind.
+  const isDark = t.mode === 'dark';
+
+  // Oversized-serif treatment for poetry: huge ¶ glyph as backdrop.
+  if (k === 'oversized-serif') {
+    return (
+      <section className="relative max-w-6xl mx-auto px-5 sm:px-8 pt-10 sm:pt-14 pb-6 overflow-hidden">
+        <div
+          aria-hidden
+          className="pointer-events-none absolute right-0 top-0 select-none leading-none"
+          style={{
+            fontFamily: 'Playfair Display, serif',
+            fontSize: 'clamp(14rem, 30vw, 28rem)',
+            color: t.accent,
+            opacity: 0.06,
+            transform: 'translateY(-15%)',
+          }}
+        >
+          {glyph}
+        </div>
+        <HeroLabel label={label} accent={t.accent} muted={t.muted} />
+        <HeroTitle title={t.label} subtitle={t.subtitle} text={t.text} muted={t.muted} accent={t.accent} serif />
+      </section>
+    );
+  }
+
+  // Cosmos / cinema / record-label / visualizer / spotlight — all dark, glyph as subtle medallion
+  if (isDark) {
+    return (
+      <section className="relative max-w-6xl mx-auto px-5 sm:px-8 pt-10 sm:pt-14 pb-6">
+        <div className="flex items-center gap-3 mb-5">
+          <div
+            className="h-10 w-10 rounded-full flex items-center justify-center text-lg shrink-0 ring-1"
+            style={{
+              background: `${t.accent}18`,
+              color: t.accent,
+              borderColor: `${t.accent}44`,
+              boxShadow: `0 0 28px ${t.accent}20`,
+            }}
+          >
+            {glyph}
+          </div>
+          <HeroLabel label={label} accent={t.accent} muted={t.muted} compact />
+        </div>
+        <HeroTitle title={t.label} subtitle={t.subtitle} text={t.text} muted={t.muted} accent={t.accent} />
+      </section>
+    );
+  }
+
+  // Light-mode treatments — editorial, meditative, intimate, poster — share a clean layout.
+  return (
+    <section className="relative max-w-6xl mx-auto px-5 sm:px-8 pt-10 sm:pt-14 pb-6">
+      <div className="flex items-center gap-3 mb-5">
+        <div
+          className="h-10 w-10 rounded-full flex items-center justify-center text-lg shrink-0 ring-1"
+          style={{
+            background: `${t.accent}10`,
+            color: t.accent,
+            borderColor: `${t.accent}33`,
+          }}
+        >
+          {glyph}
+        </div>
+        <HeroLabel label={label} accent={t.accent} muted={t.muted} compact />
+      </div>
+      <HeroTitle title={t.label} subtitle={t.subtitle} text={t.text} muted={t.muted} accent={t.accent} />
+    </section>
+  );
+}
+
+function HeroLabel({ label, accent, muted, compact }) {
+  return (
+    <div
+      className={`inline-flex items-center gap-2 text-[11px] uppercase tracking-[0.22em] font-medium ${compact ? '' : 'mb-4'}`}
+      style={{ color: accent }}
+    >
+      <span>{label}</span>
+      <span style={{ color: muted }}>·</span>
+      <span style={{ color: muted }} className="font-normal">brightmind</span>
+    </div>
+  );
+}
+
+function HeroTitle({ title, subtitle, text, muted, accent, serif }) {
+  return (
+    <div className="max-w-3xl">
+      <h1
+        className={`tracking-tight leading-[1.05] font-bold ${serif ? '' : ''}`}
+        style={{
+          color: text,
+          fontFamily: serif ? 'Playfair Display, serif' : undefined,
+          fontSize: 'clamp(2rem, 5.5vw, 3.75rem)',
+        }}
+      >
+        {title}
+      </h1>
+      <p
+        className="mt-3 text-base sm:text-lg leading-relaxed"
+        style={{ color: muted }}
+      >
+        {subtitle}
+      </p>
+      <div
+        aria-hidden
+        className="mt-5 h-px"
+        style={{ background: `linear-gradient(90deg, ${accent} 0%, ${accent}00 80%)` }}
+      />
+    </div>
+  );
+}
+
+export default ThemedStudioShell;

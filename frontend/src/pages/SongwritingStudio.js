@@ -344,3 +344,5 @@ function ParamSelect({ label, value, onChange, options, testid, placeholder }) {
     </div>
   );
 }
+
+export { LyricsForm, PoetryForm };
