@@ -1,30 +1,26 @@
 [
   {
-    "content": "studio-themes.js registry built (13 themes)",
-    "status": "completed"
+    "content": "Run deployment_agent to identify production blockers",
+    "status": "in_progress"
   },
   {
-    "content": "ThemedStudioShell with fade+slide animation, dramatic hero, sticky back nav",
-    "status": "completed"
+    "content": "Inspect server.py startup, CORS, cookie & MongoDB connection logic",
+    "status": "pending"
   },
   {
-    "content": "Routes wired: /studio/tarot/{learn|pull|interpret|chart|quiz}",
-    "status": "completed"
+    "content": "Apply fixes for production connection refused error",
+    "status": "pending"
   },
   {
-    "content": "Routes wired: /studio/songwriting/{poetry|lyrics}",
-    "status": "completed"
+    "content": "Re-run deployment_agent to confirm pass",
+    "status": "pending"
   },
   {
-    "content": "TarotHome + SongwritingHome themed landing pages with world-door grid",
-    "status": "completed"
+    "content": "After prod healthy: Theme remaining studios (Story, Journal, Analyze, Ad, MV)",
+    "status": "pending"
   },
   {
-    "content": "Visually verified all 7 themed worlds render cleanly with no stereotypes",
-    "status": "completed"
-  },
-  {
-    "content": "Story/Memoir/Journal/Analyze/Ad/MV theming - STudioPage uses default theme, deferred (would require StudioPage rewrite)",
-    "status": "cancelled"
+    "content": "After theming: Profile auto-injection into LLM prompts",
+    "status": "pending"
   }
 ]
