@@ -4,6 +4,7 @@
 - Ship a responsive web app (mobile + desktop) that replicates core ChatGPT-like capabilities using **EMERGENT_LLM_KEY** (text/vision) while keeping the product easy to use on phone + computer.
 - Provide a **personal AI suite** with multiple deeply integrated “Studios” and persistent project history.
 - Ensure outputs across the suite behave like **living documents**: editable, refinable, and narratable.
+- Maintain **production reliability** (clean boot, correct CORS/cookie behavior, health probes) so deployments don’t fail silently.
 
 ### Core capabilities (Studios)
 - **Chat** (multi-turn)
@@ -37,6 +38,10 @@ Across studio tools, enable:
 
 ### Audio objective (Phase 19) (complete)
 - Add **free, zero-key** voice playback for interpretation canvases using browser-native **speechSynthesis**.
+
+### Production reliability objective (Phase 20) (complete in code; requires user redeploy)
+- Ensure the backend reliably boots in production and is observable via health endpoints.
+- Ensure cookie auth works under CORS rules in production browsers.
 
 ### IA / Navigation (current)
 - **Studios-first UX:** the app is organized into top-level Studios (each with its own prompt page + project history), with project chats remaining at `/c/:convId`.
@@ -154,7 +159,7 @@ Delivered:
 ### Phase 16 — Rebrand + Deep AI Interpretations (Star Chart + Spirit Quiz)
 **Status:** ✅ Completed and verified in Preview
 
-**Delivered scope**
+Delivered scope
 - Backend endpoints:
   - `POST /api/astro/chart/interpret`
   - `POST /api/astro/quiz/interpret`
@@ -167,7 +172,7 @@ Delivered:
 - Reliability:
   - Geocoding improved: cascading geocoder fallback (**Nominatim → ArcGIS → Photon**) to avoid Nominatim 429 rate-limits
 
-**Testing (manual + curl/python)**
+Testing (manual + curl/python)
 - Verified:
   - chart compute + interpret returns rich, structured interpretation
   - quiz submit + interpret returns rich, structured profile rundown
@@ -178,122 +183,125 @@ Delivered:
 ### Phase 17 — Editable Canvas + Back-and-Forth Chat in Standalone Studio Tools
 **Status:** ✅ Shipped and verified end-to-end
 
-**Goal:** Make studio outputs behave like living project documents: editable + refinable through chat.
+Goal: Make studio outputs behave like living project documents: editable + refinable through chat.
 
-#### 17.1 Product scope (Delivered)
+17.1 Product scope (Delivered)
 Reusable UX block:
-- **Editable Canvas**
-  - Markdown view
-  - Toggle to Edit mode (Textarea)
-  - Save/Cancel
-- **Canvas Chat thread**
-  - User + assistant messages dedicated to refining the canvas
-  - Composer to send follow-ups
-- **Apply-to-canvas**
-  - Assistant may propose a revised full canvas
-  - User can click **Apply to canvas** to accept
+- Editable Canvas (Markdown view + Edit mode + Save/Cancel)
+- Canvas Chat thread
+- Apply-to-canvas revisions
 
-#### 17.2 Backend implementation (Delivered)
+17.2 Backend implementation (Delivered)
 - `POST /api/studio/refine`
-  - Body:
-    - `kind`
-    - `canvas_text`
-    - `messages` (role/text)
-    - `user_message`
-    - `session_id` (optional)
-  - Returns:
-    - `assistant_message`
-    - optional `updated_canvas`
+- LLM wrapper prompt rules (preserve user content; rewrites via ` ```canvas ... ``` `)
 
-- LLM wrapper prompt rules:
-  - Preserve user content unless asked to rewrite
-  - Provide rewrites as full ` ```canvas ... ``` ` blocks
-  - Astrology/archetypes/tarot framed as **reflective/symbolic**, not scientific fact
-
-#### 17.3 Frontend implementation (Delivered)
+17.3 Frontend implementation (Delivered)
 - `components/StudioCanvasChat.js`
-- Wired into:
-  - Star Chart deep interpretation canvas
-  - Spirit Quiz deep rundown canvas
-
-**Note on “all studios” editing:**
-- Many studios already route into `/c/:convId` after generating, which already supports multi-turn chat + message editing.
-- Phase 17 specifically closed the gap for Star Chart + Spirit Quiz, which previously weren’t conversational.
+- Wired into Star Chart + Spirit Quiz
 
 ---
 
 ### Phase 18 — Stability Pass (D)
 **Status:** ✅ Shipped (18.1 + 18.2 selective)
 
-#### 18.1 Security hardening — cookie auth migration (Delivered)
-- Backend:
-  - Auth now sets **httpOnly** cookie `bm_session` on login/signup
-  - `POST /api/auth/logout` clears cookie
-  - `get_current_user` accepts cookie first, then Bearer header (legacy compatibility)
-  - CORS `allow_credentials=True`
-- Frontend:
-  - Axios `withCredentials: true`
-  - Removed storing `bm_token` in localStorage
-  - Kept `bm_user` in localStorage for non-sensitive UX caching
-  - Downloads now use `credentials: 'include'`
-- Verification:
-  - Login sets cookie
-  - Authenticated routes work via cookie only
-  - Logout clears cookie → `/auth/me` returns 401
+18.1 Security hardening — cookie auth migration (Delivered)
+- Auth uses httpOnly cookie `bm_session` (cookie-first, header fallback)
+- Frontend uses `withCredentials: true`
 
-#### 18.2 Refactor high-complexity modules (Delivered, high ROI scope)
-- Frontend:
-  - `TarotStudio.js` split into modular tab files:
-    - `pages/tarot/LearnTab.js`
-    - `pages/tarot/PullTab.js`
-    - `pages/tarot/InterpretTab.js`
-    - `pages/tarot/StarChartTab.js`
-    - `pages/tarot/SpiritQuizTab.js`
-    - `pages/tarot/voices.js`
-- Backend:
-  - Extracted Phase 17 studio refinement logic to `llm_studio.py` and re-exported from `llm_service.py`
-- Stability/perf quick wins:
-  - Fixed `Markdown.js` unstable nested component definitions
-  - Replaced `os.system()` with `subprocess.run()` in backend tests
+18.2 Refactor high-complexity modules (Delivered, high ROI scope)
+- Tarot Studio split into modular tabs
+- Backend extraction: `llm_common.py`, `llm_studio.py` to reduce circular import risk
 
-**Deferred (explicit):**
-- Refactor `server.py` into routers (high risk, low user value; no bugs from size reported)
+Deferred:
+- Refactor `server.py` into routers (still large; defer unless bugs force it)
 
 ---
 
 ### Phase 19 — AI-Narrated Chart Audio (C)
 **Status:** ✅ Shipped (browser-native TTS)
 
-**Delivered scope**
-- Free, zero-key narration using browser-native `speechSynthesis`
-- Added:
-  - `hooks/useSpeech.js` (markdown stripping + text chunking + voice/rate persistence)
-  - `components/SpeechControls.js` (Read aloud + voice picker + speed slider)
-- Wired into:
-  - `StudioCanvasChat` so **any canvas** can be read aloud (Star Chart + Spirit Quiz immediately benefit)
+Delivered scope
+- `hooks/useSpeech.js` + `components/SpeechControls.js`
+- Wired into `StudioCanvasChat`
 
-**Notes / limitations**
-- Voice quality varies by device/OS.
-- Premium TTS (OpenAI/ElevenLabs) can be added later if desired.
+---
+
+### Phase 20 — Production Deployment Reliability Fix (P0)
+**Status:** ✅ Completed in code + verified in Preview; ⏳ **User redeploy required to apply in Production**
+
+Problem
+- Production was broken with Nginx upstream errors: `connect() failed (111: Connection refused)` to `127.0.0.1:8001`.
+
+Most likely root cause
+- Backend worker crash at import/startup due to missing environment variables (e.g., `MONGO_URL` / `DB_NAME` accessed via `os.environ[...]`), causing the server to never bind to port 8001.
+
+Delivered fixes (4 surgical updates to `/app/backend/server.py`)
+1) **Defensive env handling**
+   - `MONGO_URL`/`DB_NAME` now use `.get()` with safe defaults + warning logs (prevents KeyError crash).
+2) **CORS fix for cookie auth**
+   - Removed invalid combination of `allow_credentials=True` with wildcard origins.
+   - If `CORS_ORIGINS` is wildcard/unset, use `allow_origin_regex='.*'` so Starlette echoes request origin, enabling credentialed cookie requests.
+3) **Health endpoints**
+   - Added `GET /api/health` (no DB touch; liveness)
+   - Added `GET /api/health/db` (DB ping; readiness)
+4) **Query safety caps**
+   - Added `.limit(500)` to conversations list
+   - Added `.limit(2000)` to message list
+
+Verification
+- Backend restarts cleanly in Preview
+- `/api/health` and `/api/health/db` return 200
+- Admin cookie auth verified end-to-end
+- `deployment_agent` re-run returns **PASS**
+
+Release step required from user
+- Redeploy from Emergent dashboard to push the fixes to production.
 
 ---
 
 ## 3) Next Actions (Updated)
 
-### Immediate (P1)
-1) **Profile auto-injection** (Upcoming Task):
-   - Inject saved profile context (Star Chart + Spirit Quiz archetype/animal guide) into:
+### Immediate (P0)
+1) **User redeploy to Production**
+   - Action: redeploy the current code to production.
+   - Validate after deploy:
+     - `GET /api/health` returns 200
+     - `GET /api/health/db` returns 200
+     - Login + cookie session works in browser
+
+### Near-term (P1) — per user priority: “c then b”
+2) **Theme remaining studios using `ThemedStudioShell` (P1)**
+   - Apply the Tarot/Songwriting “Themed Worlds” pattern to:
+     - Story
+     - Journal
+     - Analyze
+     - Ad
+     - Music Video
+   - Likely work:
+     - Rewrite/replace `StudioPage.js` to adopt themed routing + shells
+     - Ensure subtle fade/slide entry transitions (`framer-motion`)
+     - Confirm each sub-page has a distinct theme mapping from `lib/studio-themes.js`
+
+3) **Profile auto-injection into prompts (P1)**
+   - Inject saved user profile context by default into:
      - Tarot readings
      - Journal prompts
      - Story prompts
-   - Goal: make all outputs feel uniquely personalized by default.
+   - Implement in `llm_service.py` (or shared helper):
+     - Load user profile (star chart + spirit quiz summary)
+     - Add a short “personal context” block to system/user prompt safely
+     - Keep astrology framed as reflective/symbolic
 
-### Near-term (P1/P2)
-2) **Visual Star Chart wheel (SVG)** (user previously deferred; still pending)
-3) **Optional premium TTS upgrade** (OpenAI/ElevenLabs) if voice quality needs improvement
+### Deferred / optional
+4) **Visual Star Chart wheel (SVG) (P1, deferred)**
+   - Render a proper chart wheel from computed natal chart data.
+
+5) **Optional premium TTS upgrade (P2)**
+   - OpenAI/ElevenLabs if browser voices aren’t sufficient.
 
 ### Blocked
-4) **fal.ai** integration for Music Video / Ad generator (requires user API key)
+6) **fal.ai integration for Music Video / Ad generator (P2)**
+   - Blocked until user provides API key.
 
 ---
 
@@ -306,17 +314,20 @@ Reusable UX block:
 - Geocoding reliably works for common city inputs
 
 ### Phase 17 success (achieved)
-- Star Chart + Spirit Quiz outputs are:
-  - editable
-  - refinable through chat
-  - support apply-to-canvas revisions
+- Star Chart + Spirit Quiz outputs are editable, refinable through chat, and support apply-to-canvas
 
 ### Phase 18 success (achieved)
 - Reduced security risk (no sensitive auth tokens stored in localStorage)
-- Modular Tarot Studio code structure (reduced fragility)
+- Modular Tarot Studio code structure
 
 ### Phase 19 success (achieved)
 - One-click narration for canvases with play/pause/stop + voice + speed controls
+
+### Phase 20 success (target: after redeploy)
+- Production no longer shows `111: Connection refused`
+- Backend binds reliably to port 8001
+- `/api/health` supports liveness checks; `/api/health/db` supports readiness
+- Cookie auth works in real browsers (CORS + credentials correct)
 
 ### Testing targets
 - Prior:
@@ -324,3 +335,9 @@ Reusable UX block:
   - Iteration 9: 37/37 passed
 - Current:
   - Iteration 10: Phase 16–19 shipped and verified (manual + curl/python + screenshots)
+- New:
+  - Post-redeploy smoke test checklist:
+    - Health endpoints
+    - Auth cookie login/logout
+    - One chat completion
+    - One themed studio page load (after Phase 2)
