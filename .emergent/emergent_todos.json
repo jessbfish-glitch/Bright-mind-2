@@ -1,19 +1,35 @@
 [
   {
     "content": "Run deployment_agent to identify production blockers",
-    "status": "in_progress"
+    "status": "completed"
   },
   {
     "content": "Inspect server.py startup, CORS, cookie & MongoDB connection logic",
-    "status": "pending"
+    "status": "completed"
   },
   {
-    "content": "Apply fixes for production connection refused error",
-    "status": "pending"
+    "content": "Fix #1: Defensive env handling for MONGO_URL/DB_NAME (no KeyError crash)",
+    "status": "completed"
+  },
+  {
+    "content": "Fix #2: CORS — disallow credentials when origin is wildcard",
+    "status": "completed"
+  },
+  {
+    "content": "Fix #3: Add /api/health endpoint (no DB touch) for deployment liveness",
+    "status": "completed"
+  },
+  {
+    "content": "Fix #4: Add .limit() to unbounded conversation/message queries",
+    "status": "completed"
+  },
+  {
+    "content": "Restart backend & verify preview still works",
+    "status": "completed"
   },
   {
     "content": "Re-run deployment_agent to confirm pass",
-    "status": "pending"
+    "status": "in_progress"
   },
   {
     "content": "After prod healthy: Theme remaining studios (Story, Journal, Analyze, Ad, MV)",

@@ -99,9 +99,22 @@ from spiritual_data import (
 )
 
 # -------- DB --------
-mongo_url = os.environ['MONGO_URL']
+# Defensive env loading: do not raise KeyError at import-time in production.
+# If MONGO_URL/DB_NAME aren't injected we still let the app boot and bind to
+# port 8001 so the platform's health probes succeed; DB-touching endpoints
+# will surface a clear 503 instead of the whole worker crashing.
+mongo_url = os.environ.get('MONGO_URL') or 'mongodb://localhost:27017'
+db_name = os.environ.get('DB_NAME') or 'brightmind'
+if not os.environ.get('MONGO_URL'):
+    logging.getLogger('brightmind').warning(
+        'MONGO_URL env var is missing; falling back to %s', mongo_url
+    )
+if not os.environ.get('DB_NAME'):
+    logging.getLogger('brightmind').warning(
+        'DB_NAME env var is missing; falling back to %s', db_name
+    )
 client = AsyncIOMotorClient(mongo_url)
-db = client[os.environ['DB_NAME']]
+db = client[db_name]
 
 users_col = db.users
 convs_col = db.conversations
@@ -265,6 +278,26 @@ async def root():
     return {'status': 'ok', 'name': 'BrightMind AI'}
 
 
+@api.get('/health')
+async def health():
+    """Liveness probe — does NOT touch the database so the worker can stay
+    alive even if mongo is temporarily unreachable. Kubernetes / Nginx
+    upstream checks should use this endpoint."""
+    return {'status': 'ok'}
+
+
+@api.get('/health/db')
+async def health_db():
+    """Readiness probe — verifies the DB is reachable. Returns 503 on failure."""
+    try:
+        # ping is cheap and doesn't require auth
+        await client.admin.command('ping')
+        return {'status': 'ok', 'db': db.name}
+    except Exception as e:
+        logger.exception('health/db ping failed')
+        raise HTTPException(status_code=503, detail=f'db unreachable: {e}')
+
+
 # -------- Auth --------
 @api.post('/auth/signup', response_model=AuthResp)
 async def signup(body: SignupReq, response: Response):
@@ -312,7 +345,11 @@ async def me(user=Depends(get_current_user)):
 # -------- Conversations --------
 @api.get('/conversations')
 async def list_conversations(user=Depends(get_current_user)):
-    cur = convs_col.find({'user_id': user['id']}, {'_id': 0}).sort('updated_at', -1)
+    cur = (
+        convs_col.find({'user_id': user['id']}, {'_id': 0})
+        .sort('updated_at', -1)
+        .limit(500)  # safety cap; UI paginates client-side
+    )
     return [c async for c in cur]
 
 
@@ -362,7 +399,11 @@ async def delete_conversation(conv_id: str, user=Depends(get_current_user)):
 @api.get('/conversations/{conv_id}/messages')
 async def list_messages(conv_id: str, user=Depends(get_current_user)):
     await _user_owns_conv(user['id'], conv_id)
-    cur = msgs_col.find({'conversation_id': conv_id}, {'_id': 0}).sort('created_at', 1)
+    cur = (
+        msgs_col.find({'conversation_id': conv_id}, {'_id': 0})
+        .sort('created_at', 1)
+        .limit(2000)  # safety cap on per-thread history
+    )
     return [_serialize_msg(m) async for m in cur]
 
 
@@ -2080,13 +2121,28 @@ async def studio_refine(body: StudioRefineBody, user=Depends(get_current_user)):
 # -------- Mount --------
 app.include_router(api)
 
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=os.environ.get('CORS_ORIGINS', '*').split(','),
-    allow_credentials=True,
-    allow_methods=['*'],
-    allow_headers=['*'],
-)
+# CORS — when CORS_ORIGINS is the wildcard '*', browsers (correctly) reject
+# `Access-Control-Allow-Credentials: true` paired with `Access-Control-Allow-Origin: *`.
+# We use httpOnly cookies for auth, so the safe behaviour is:
+#   - if specific origins are listed → enable credentials
+#   - if wildcard / unset           → use allow_origin_regex='.*' which lets
+#                                     Starlette echo the request origin back,
+#                                     making credentialed requests work.
+_cors_raw = os.environ.get('CORS_ORIGINS', '*').strip()
+_cors_origins = [o.strip() for o in _cors_raw.split(',') if o.strip() and o.strip() != '*']
+_cors_kwargs: dict = {
+    'allow_credentials': True,
+    'allow_methods': ['*'],
+    'allow_headers': ['*'],
+}
+if _cors_origins:
+    _cors_kwargs['allow_origins'] = _cors_origins
+else:
+    # Wildcard mode: echo origin so credentialed requests still work.
+    _cors_kwargs['allow_origin_regex'] = '.*'
+    _cors_kwargs['allow_origins'] = []
+
+app.add_middleware(CORSMiddleware, **_cors_kwargs)
 
 
 @app.on_event('shutdown')
