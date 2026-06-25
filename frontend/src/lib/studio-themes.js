@@ -11,79 +11,120 @@
 
 export const STUDIO_THEMES = {
   // ─── Tarot Studio ─────────────────────────────────────────────
+  // A single cohesive "Tarot world": mystical + cosmic. One family palette
+  // running across all five sub-pages — deep indigos, royal purples, midnight
+  // blues, and a lot of glittering, candlelit antique gold. No silver, no greys.
+  // Each sub-page is a different *room* in the same universe.
+
+  // ROOM 1 — "The Atlas": the cathedral library at dusk. Aged parchment,
+  // amethyst ink, foil-gold leaf. The most legible / readable room.
   'tarot/learn': {
     label: 'The Atlas',
     subtitle: 'Learn the deck — suits, majors, spreads, and how a reading actually flows.',
     mode: 'light',
-    accent:    '#831843',        // deep bordeaux ink (unexpected for "library")
-    accent2:   '#a16207',        // foil gold
-    surface:   '#f4ede4',        // raw bone / unbleached linen
-    text:      '#1c1310',        // espresso, not pure black
-    muted:     '#78645a',
-    border:    '#e4d8c8',
-    bg: 'radial-gradient(1100px 700px at 85% -10%, #e7d2c440 0%, transparent 60%), radial-gradient(800px 500px at -10% 110%, #c9a87830 0%, transparent 55%), #f4ede4',
+    accent:    '#5b21b6',        // royal amethyst ink
+    accent2:   '#b8860b',        // antique gold leaf
+    surface:   '#f3e9cf',        // aged parchment
+    text:      '#1a0f3a',        // deep amethyst ink (almost-black with violet)
+    muted:     '#6b5a7f',        // dusted plum
+    border:    '#e4d5b0',        // gilded edge
+    bg:
+      'radial-gradient(1100px 700px at 85% -10%, #e8d49a55 0%, transparent 60%), ' +
+      'radial-gradient(900px 600px at -10% 110%, #a78bfa30 0%, transparent 55%), ' +
+      'radial-gradient(500px 400px at 50% 50%, #fcd34d12 0%, transparent 70%), ' +
+      '#f3e9cf',
     hero: { kind: 'editorial', glyph: '✦', label: 'Tarot · Atlas' },
-    grain: 0.04,
+    grain: 0.05,
   },
 
+  // ROOM 2 — "The Draw": the candlelit séance table. Deepest velvet of the
+  // five rooms. A single drawn card lit by gold flame on indigo velvet.
   'tarot/pull': {
     label: 'The Draw',
     subtitle: 'Shuffle, draw, listen. A spread, a question, a reading.',
     mode: 'dark',
-    accent:    '#e8d5a6',        // champagne, not yellow gold
-    accent2:   '#9d174d',        // pomegranate bleed
-    surface:   '#08070a',        // pure obsidian
-    text:      '#f5f3ee',        // warm bone
-    muted:     '#7a7468',
-    border:    '#1a1820',
-    bg: 'radial-gradient(900px 700px at 50% -15%, #1a0f1c 0%, transparent 65%), radial-gradient(500px 400px at 85% 110%, #4c0519 0%, transparent 55%), #08070a',
+    accent:    '#fcd34d',        // glittering candle-flame gold
+    accent2:   '#7c3aed',        // royal purple velvet
+    surface:   '#0a0820',        // cosmic violet-black
+    text:      '#f5ecd9',        // candlelight cream
+    muted:     '#7a6fa0',        // moonlit lavender
+    border:    '#1f1b3d',        // velvet edge
+    bg:
+      'radial-gradient(900px 700px at 50% -15%, #2e1065 0%, transparent 65%), ' +
+      'radial-gradient(700px 500px at 12% 110%, #4c1d9560 0%, transparent 60%), ' +
+      'radial-gradient(500px 400px at 88% 100%, #b45309 0%, transparent 55%), ' +
+      'radial-gradient(300px 240px at 50% 40%, #fcd34d22 0%, transparent 70%), ' +
+      '#0a0820',
     hero: { kind: 'spotlight', glyph: '◐', label: 'Tarot · Draw' },
-    grain: 0.06,
+    grain: 0.07,
   },
 
+  // ROOM 3 — "The Reading": the reader's desk at twilight. The bridge room
+  // between the bright library and the candlelit table. Midnight indigo ink
+  // on moonlit linen, warm gold accents.
   'tarot/interpret': {
     label: 'The Reading',
     subtitle: 'Type the cards you already pulled. Get a precise reading from a voice you choose.',
     mode: 'light',
-    accent:    '#7c2d12',        // bordeaux ink
-    accent2:   '#854d0e',        // brushed brass
-    surface:   '#f6f1ea',        // porcelain
-    text:      '#1a120c',
-    muted:     '#7a6a5e',
-    border:    '#e6dccd',
-    bg: 'radial-gradient(900px 600px at 15% -10%, #efe1d040 0%, transparent 60%), radial-gradient(600px 400px at 100% 100%, #f3e5d260 0%, transparent 55%), #f6f1ea',
+    accent:    '#3730a3',        // deep indigo ink
+    accent2:   '#d4a017',        // warm antique gold
+    surface:   '#ede5d0',        // moonlit linen
+    text:      '#1e1b4b',        // midnight blue ink
+    muted:     '#6b6488',        // dusted twilight
+    border:    '#dccfae',
+    bg:
+      'radial-gradient(900px 600px at 15% -10%, #c7d2fe50 0%, transparent 60%), ' +
+      'radial-gradient(800px 500px at 100% 100%, #f3e5b260 0%, transparent 55%), ' +
+      'radial-gradient(400px 300px at 60% 40%, #a78bfa18 0%, transparent 70%), ' +
+      '#ede5d0',
     hero: { kind: 'editor', glyph: '✎', label: 'Tarot · Reading' },
-    grain: 0.04,
+    grain: 0.05,
   },
 
+  // ROOM 4 — "Star Chart": the cosmic observatory. The deepest, most spacious
+  // room of the five. Pure nebula. Constellation gold on midnight indigo with
+  // a deep amethyst aurora.
   'tarot/chart': {
     label: 'Star Chart',
     subtitle: 'Your natal chart from Swiss Ephemeris — sun, moon, rising, every planet, every house.',
     mode: 'dark',
-    accent:    '#bef264',        // unexpected chartreuse — data line on prussian
-    accent2:   '#f0abfc',        // orchid haze
-    surface:   '#0a0e1a',        // prussian void
-    text:      '#f1f5f9',
-    muted:     '#5a6378',
-    border:    '#1a1f30',
-    bg: 'radial-gradient(1200px 800px at 50% -15%, #1e1b4b50 0%, transparent 70%), radial-gradient(700px 500px at 80% 110%, #581c8740 0%, transparent 60%), radial-gradient(400px 300px at 10% 90%, #15803d20 0%, transparent 55%), #0a0e1a',
+    accent:    '#fbbf24',        // constellation gold
+    accent2:   '#c084fc',        // amethyst nebula
+    surface:   '#050418',        // deep cosmic void
+    text:      '#f5ecd9',        // starlight cream
+    muted:     '#6b6398',        // dusted lavender
+    border:    '#181539',
+    bg:
+      'radial-gradient(1200px 800px at 50% -15%, #1e1b4b 0%, transparent 70%), ' +
+      'radial-gradient(900px 600px at 85% 110%, #581c87 0%, transparent 60%), ' +
+      'radial-gradient(700px 500px at 8% 90%, #1e3a8a 0%, transparent 60%), ' +
+      'radial-gradient(380px 280px at 70% 25%, #fcd34d1f 0%, transparent 70%), ' +
+      'radial-gradient(280px 220px at 25% 60%, #f0abfc18 0%, transparent 70%), ' +
+      '#050418',
     hero: { kind: 'cosmos', glyph: '⊹', label: 'Astrology · Natal' },
-    grain: 0.05,
+    grain: 0.06,
   },
 
+  // ROOM 5 — "Spirit Quiz": the mystic's drawing room at twilight. Mid-dark.
+  // Heavy on amethyst and royal violet, with champagne-gold candleglow.
   'tarot/quiz': {
     label: 'Spirit Quiz',
     subtitle: 'MBTI cognition × Jungian archetype × animal guide — a soul fingerprint in 25 questions.',
-    mode: 'light',
-    accent:    '#3f6212',        // deep olive (not the obvious sage)
-    accent2:   '#a16207',        // ochre
-    surface:   '#ede5d3',        // dune sand
-    text:      '#1a1408',
-    muted:     '#7a6b50',
-    border:    '#d6c9af',
-    bg: 'radial-gradient(900px 600px at 10% -10%, #d9d09040 0%, transparent 60%), radial-gradient(700px 500px at 100% 110%, #c8be8540 0%, transparent 60%), #ede5d3',
+    mode: 'dark',
+    accent:    '#e8c468',        // champagne candleglow
+    accent2:   '#c084fc',        // amethyst light
+    surface:   '#15102e',        // twilight amethyst
+    text:      '#f5ecd9',        // candle cream
+    muted:     '#857bb0',        // misted lavender
+    border:    '#2a2354',
+    bg:
+      'radial-gradient(900px 600px at 12% -10%, #4c1d9560 0%, transparent 60%), ' +
+      'radial-gradient(800px 600px at 100% 110%, #6d28d950 0%, transparent 60%), ' +
+      'radial-gradient(500px 380px at 60% 30%, #b8860b1c 0%, transparent 70%), ' +
+      'radial-gradient(300px 240px at 30% 75%, #fcd34d18 0%, transparent 70%), ' +
+      '#15102e',
     hero: { kind: 'soft-gradient', glyph: '◈', label: 'Spirit · Quiz' },
-    grain: 0.05,
+    grain: 0.06,
   },
 
   // ─── Songwriting Studio ───────────────────────────────────────
