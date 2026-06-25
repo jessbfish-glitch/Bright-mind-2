@@ -1,30 +1,22 @@
 [
   {
-    "content": "Add JSON-LD structured data (Organization + WebSite + SoftwareApplication) to index.html",
+    "content": "Add missing themes (chat, imagine, vision, pdf) to studio-themes.js",
     "status": "completed"
   },
   {
-    "content": "Add Googlebot-explicit allow in robots.txt + verify sitemap discoverability",
+    "content": "Add slug-mapper helper (studioKey, subModeKey) → theme slug",
     "status": "completed"
   },
   {
-    "content": "Add web manifest.json (PWA metadata helps Google understand the app)",
+    "content": "Rewrite StudioPage.js to wrap content in ThemedStudioShell",
     "status": "completed"
   },
   {
-    "content": "Add favicon + apple-touch-icon meta tags",
+    "content": "Verify in preview: each studio (writing/journal, writing/fiction, writing/memoir, analysis/analyze, analysis/vision, analysis/pdf, ad, music_video, imagine, chat) renders themed",
     "status": "completed"
   },
   {
-    "content": "Add Google Search Console verification meta tag placeholder",
-    "status": "completed"
-  },
-  {
-    "content": "Verify all changes in preview (HTML parses, React still mounts)",
-    "status": "completed"
-  },
-  {
-    "content": "Document Search Console submission steps for user",
+    "content": "Lint + restart frontend",
     "status": "completed"
   }
 ]

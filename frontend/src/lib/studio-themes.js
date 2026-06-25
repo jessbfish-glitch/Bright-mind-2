@@ -243,8 +243,110 @@ export const STUDIO_THEMES = {
     hero: { kind: 'visualizer', glyph: '◢', label: 'Studio · Music Video' },
     grain: 0.06,
   },
+
+  // ─── Chat / Imagine / Vision / PDF (single-page studios) ─────
+  'chat': {
+    label: 'Chat',
+    subtitle: 'Ask anything — decisions, drafts, ideas. Your everyday AI workspace.',
+    mode: 'dark',
+    accent:    '#e8c468',          // candlelit gold
+    accent2:   '#2dd4bf',          // unexpected teal pulse
+    surface:   '#0a0907',          // warm obsidian (not pure black)
+    text:      '#fafaf7',
+    muted:     '#6b6155',
+    border:    '#1c1812',
+    bg:
+      'radial-gradient(900px 700px at 50% -15%, #44320c30 0%, transparent 65%), ' +
+      'radial-gradient(600px 500px at 12% 110%, #134e4a20 0%, transparent 60%), ' +
+      'radial-gradient(400px 320px at 88% 95%, #b8860b18 0%, transparent 65%), ' +
+      '#0a0907',
+    hero: { kind: 'spotlight', glyph: '◆', label: 'Studio · Chat' },
+    grain: 0.05,
+  },
+  'imagine': {
+    label: 'Imagine',
+    subtitle: 'Sketch a world. Light, color, mood — generate images with a printmaker\u2019s eye.',
+    mode: 'light',
+    accent:    '#a21caf',          // printmaker magenta ink
+    accent2:   '#b45309',          // brushed gold leaf
+    surface:   '#faf9f6',          // gallery white
+    text:      '#0a0a0a',
+    muted:     '#6b6b6b',
+    border:    '#e8e4dc',
+    bg:
+      'radial-gradient(1000px 700px at 90% -15%, #fce7f350 0%, transparent 60%), ' +
+      'radial-gradient(700px 500px at -10% 90%, #fef3c750 0%, transparent 60%), ' +
+      'radial-gradient(500px 380px at 50% 50%, #cffafe25 0%, transparent 70%), ' +
+      '#faf9f6',
+    hero: { kind: 'oversized-serif', glyph: '◬', label: 'Studio · Imagine' },
+    grain: 0.03,
+  },
+  'vision': {
+    label: 'Vision',
+    subtitle: 'Cinematographer\u2019s reading room — paste an image, get a precise read.',
+    mode: 'dark',
+    accent:    '#a3e635',          // data lime
+    accent2:   '#fb923c',          // warm warning amber
+    surface:   '#0a0d0a',          // deep cinema black
+    text:      '#f5f5ee',
+    muted:     '#6b7268',
+    border:    '#1a1f18',
+    bg:
+      'radial-gradient(900px 700px at 15% -10%, #14532d40 0%, transparent 65%), ' +
+      'radial-gradient(600px 500px at 100% 110%, #7c2d1230 0%, transparent 60%), ' +
+      'radial-gradient(400px 300px at 60% 50%, #84cc1612 0%, transparent 70%), ' +
+      '#0a0d0a',
+    hero: { kind: 'analytical', glyph: '◎', label: 'Analyze · Vision' },
+    grain: 0.06,
+  },
+  'pdf': {
+    label: 'Documents',
+    subtitle: 'The archive room — summaries, citations, and clean reads on long PDFs.',
+    mode: 'light',
+    accent:    '#0e7490',          // archival teal ink
+    accent2:   '#92400e',          // sienna stamp
+    surface:   '#f1ede0',          // archive linen
+    text:      '#0c1a1f',
+    muted:     '#6b6f70',
+    border:    '#d8d2bf',
+    bg:
+      'radial-gradient(900px 600px at 12% -10%, #cffafe40 0%, transparent 60%), ' +
+      'radial-gradient(700px 500px at 100% 110%, #fed7aa30 0%, transparent 60%), ' +
+      'radial-gradient(400px 300px at 60% 40%, #0e749010 0%, transparent 70%), ' +
+      '#f1ede0',
+    hero: { kind: 'editor', glyph: '§', label: 'Analyze · Documents' },
+    grain: 0.04,
+  },
 };
 
 export function getTheme(slug) {
   return STUDIO_THEMES[slug] || STUDIO_THEMES['tarot/learn'];
+}
+
+/**
+ * Resolve a theme slug for a given (studio key, sub-mode key).
+ *
+ * Studios with subModes (writing, analysis) use the sub-mode key (or a
+ * "{key}/{sub}" path for "story"). Single-mode studios just use the
+ * studio key.  Studios that already have dedicated themed routes
+ * (tarot, songwriting) return `null` so callers can skip wrapping.
+ */
+export function getStudioThemeSlug(studioKey, subModeKey) {
+  if (!studioKey) return null;
+  if (studioKey === 'tarot' || studioKey === 'songwriting') return null;
+  if (studioKey === 'writing') {
+    if (subModeKey === 'journal') return 'journal';
+    if (subModeKey === 'fiction') return 'story/fiction';
+    if (subModeKey === 'memoir')  return 'story/memoir';
+    return 'journal';
+  }
+  if (studioKey === 'analysis') {
+    if (subModeKey === 'analyze') return 'analyze';
+    if (subModeKey === 'vision')  return 'vision';
+    if (subModeKey === 'pdf')     return 'pdf';
+    return 'analyze';
+  }
+  // Single-mode studios — slug equals the studio key.
+  if (STUDIO_THEMES[studioKey]) return studioKey;
+  return null;
 }
