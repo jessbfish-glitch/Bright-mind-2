@@ -1,0 +1,250 @@
+/**
+ * StudioPromptsAndProjects — reusable "prompt grid + project history" body.
+ *
+ * Used by:
+ *   - The generic StudioPage (single-sub-mode studios like Chat, Ad, MV,
+ *     Imagine — tab switcher hidden).
+ *   - The dedicated themed sub-pages for Writing (journal/fiction/memoir)
+ *     and Analysis (analyze/vision/pdf) where the sub-mode is locked.
+ *
+ * It assumes it's rendered inside a `ThemedStudioShell` so the surrounding
+ * CSS custom properties (`--studio-accent`, `--studio-surface`, …) and the
+ * passed-in theme object are available.
+ */
+import { useEffect, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { toast } from 'sonner';
+import { Search, Plus, Clock, ArrowUpRight } from 'lucide-react';
+import { ConvAPI } from '@/lib/api';
+import { Input } from '@/components/ui/input';
+import { Button } from '@/components/ui/button';
+
+function formatRel(iso) {
+  if (!iso) return '—';
+  const d = new Date(iso);
+  const diff = (Date.now() - d.getTime()) / 1000;
+  if (diff < 60) return 'just now';
+  if (diff < 3600) return `${Math.floor(diff / 60)}m ago`;
+  if (diff < 86400) return `${Math.floor(diff / 3600)}h ago`;
+  if (diff < 86400 * 7) return `${Math.floor(diff / 86400)}d ago`;
+  return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+}
+
+function formatAbsolute(iso) {
+  if (!iso) return '';
+  try {
+    return new Date(iso).toLocaleString(undefined, {
+      year: 'numeric', month: 'short', day: 'numeric',
+      hour: 'numeric', minute: '2-digit',
+    });
+  } catch { return ''; }
+}
+
+export default function StudioPromptsAndProjects({ studio, subMode, theme }) {
+  const nav = useNavigate();
+  const [convs, setConvs] = useState([]);
+  const [query, setQuery] = useState('');
+  const [creating, setCreating] = useState(false);
+
+  useEffect(() => {
+    ConvAPI.list().then(({ data }) => setConvs(data || [])).catch(() => {});
+  }, []);
+
+  const filteredPrompts = useMemo(() => {
+    const list = subMode?.prompts || [];
+    if (!query.trim()) return list;
+    const q = query.toLowerCase();
+    return list.filter((p) => p.toLowerCase().includes(q));
+  }, [subMode, query]);
+
+  // When the sub-mode locks a single conversation mode (e.g. journal -> 'journal',
+  // fiction -> 'story' with genre 'fiction'), filter projects accordingly.
+  const projects = useMemo(() => {
+    if (!studio) return [];
+    const owned = convs.filter((c) => {
+      // If sub-mode has a genre, projects must match BOTH mode + genre.
+      if (subMode?.genre) {
+        return c.mode === subMode.mode && (c.genre || null) === subMode.genre;
+      }
+      if (subMode?.mode) {
+        return c.mode === subMode.mode;
+      }
+      return studio.convModes.includes(c.mode || 'chat');
+    });
+    return [...owned].sort((a, b) => (b.updated_at || '').localeCompare(a.updated_at || ''));
+  }, [convs, studio, subMode]);
+
+  const startWithPrompt = async (promptText) => {
+    if (creating || !subMode) return;
+    setCreating(true);
+    try {
+      const titleSeed = (promptText || subMode.label || studio.label).split('\n')[0].slice(0, 60);
+      const { data: conv } = await ConvAPI.create(titleSeed, subMode.mode);
+      sessionStorage.setItem(`bm-seed-${conv.id}`, JSON.stringify({
+        mode: subMode.mode,
+        genre: subMode.genre || null,
+        prompt: promptText || '',
+      }));
+      nav(`/c/${conv.id}`);
+    } catch (e) {
+      toast.error(e?.response?.data?.detail || 'Could not start a new project');
+    } finally {
+      setCreating(false);
+    }
+  };
+
+  const cardBg = theme?.mode === 'dark' ? 'rgba(255,255,255,0.03)' : 'rgba(255,255,255,0.6)';
+
+  return (
+    <div className="mt-4">
+      {/* Search + Start fresh */}
+      <div className="flex flex-wrap items-center gap-3 mb-6">
+        <div className="relative flex-1 min-w-[200px] max-w-md">
+          <Search
+            className="h-3.5 w-3.5 absolute left-3 top-1/2 -translate-y-1/2"
+            style={{ color: theme?.muted }}
+          />
+          <Input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search prompts in this studio…"
+            className="pl-8 h-10 border-0"
+            style={{
+              background: theme?.mode === 'dark' ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.04)',
+              color: theme?.text,
+            }}
+            data-testid="studio-prompt-search"
+          />
+        </div>
+        <Button
+          onClick={() => startWithPrompt('')}
+          disabled={creating}
+          className="h-10 ml-auto gap-1.5 border-0"
+          style={{
+            background: theme?.accent,
+            color: theme?.mode === 'dark' ? theme?.surface : '#fff',
+          }}
+          data-testid="studio-start-fresh-button"
+        >
+          <Plus className="h-4 w-4" /> Start fresh
+        </Button>
+      </div>
+
+      {/* Prompts grid */}
+      <section>
+        <div className="flex items-center justify-between mb-3">
+          <h2 className="text-[11px] tracking-[0.22em] uppercase font-medium" style={{ color: theme?.muted }}>
+            Prompt ideas
+            <span
+              className="ml-2 inline-flex items-center justify-center rounded-full px-2 py-0.5 text-[10px] font-bold"
+              style={{ background: `${theme?.accent}22`, color: theme?.accent }}
+            >
+              {subMode?.prompts?.length || 0}
+            </span>
+          </h2>
+          {query.trim() && (
+            <span className="text-[11px]" style={{ color: theme?.muted }}>
+              {filteredPrompts.length} match{filteredPrompts.length === 1 ? '' : 'es'}
+            </span>
+          )}
+        </div>
+        {filteredPrompts.length === 0 ? (
+          <div
+            className="rounded-2xl p-8 text-center text-sm border border-dashed"
+            style={{ borderColor: theme?.border, color: theme?.muted }}
+          >
+            No prompts matched.
+          </div>
+        ) : (
+          <div
+            className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"
+            data-testid={`studio-prompts-grid-${subMode?.key}`}
+          >
+            {(query.trim() ? filteredPrompts : subMode.prompts).map((p, i) => (
+              <button
+                key={i}
+                onClick={() => startWithPrompt(p)}
+                disabled={creating}
+                className="group text-left rounded-2xl p-4 transition-all hover:-translate-y-[1px] hover:shadow-lg"
+                style={{
+                  background: cardBg,
+                  border: `1px solid ${theme?.border}`,
+                  borderLeft: `4px solid ${theme?.accent}`,
+                  color: theme?.text,
+                  backdropFilter: 'blur(4px)',
+                }}
+                data-testid="studio-prompt-card"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <span className="text-sm leading-snug font-medium flex-1">{p}</span>
+                  <ArrowUpRight
+                    className="h-3.5 w-3.5 shrink-0 mt-0.5 opacity-50 group-hover:opacity-100 transition-opacity"
+                    style={{ color: theme?.accent }}
+                  />
+                </div>
+              </button>
+            ))}
+          </div>
+        )}
+      </section>
+
+      {/* Projects (history) */}
+      <section className="mt-10" data-testid="studio-projects-section">
+        <div className="flex items-center justify-between mb-3">
+          <h2 className="text-[11px] tracking-[0.22em] uppercase font-medium" style={{ color: theme?.muted }}>
+            Your projects
+            <span
+              className="ml-2 inline-flex items-center justify-center rounded-full px-2 py-0.5 text-[10px] font-bold"
+              style={{ background: `${theme?.accent}22`, color: theme?.accent }}
+            >
+              {projects.length}
+            </span>
+          </h2>
+        </div>
+        {projects.length === 0 ? (
+          <div
+            className="rounded-2xl p-8 text-center text-sm border border-dashed"
+            style={{ borderColor: theme?.border, color: theme?.muted }}
+          >
+            Nothing here yet. Tap a prompt above to begin — your work will save here automatically.
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            {projects.map((c) => (
+              <button
+                key={c.id}
+                onClick={() => nav(`/c/${c.id}`)}
+                className="group text-left rounded-2xl p-4 transition-all hover:-translate-y-[1px] hover:shadow-lg"
+                style={{
+                  background: cardBg,
+                  border: `1px solid ${theme?.border}`,
+                  color: theme?.text,
+                  backdropFilter: 'blur(4px)',
+                }}
+                data-testid="studio-project-card"
+                title={c.title || 'Untitled'}
+              >
+                <div className="flex items-start justify-between gap-2 mb-2">
+                  <span className="font-semibold text-sm leading-snug line-clamp-2 flex-1">
+                    {c.title || 'Untitled'}
+                  </span>
+                  <ArrowUpRight
+                    className="h-3.5 w-3.5 shrink-0 mt-0.5 opacity-50 group-hover:opacity-100"
+                    style={{ color: theme?.accent }}
+                  />
+                </div>
+                <div className="flex items-center gap-1.5 text-[11px]" style={{ color: theme?.muted }}>
+                  <Clock className="h-3 w-3" />
+                  <span>last touched</span>
+                  <span title={formatAbsolute(c.updated_at)} className="font-semibold" style={{ color: theme?.text }}>
+                    {formatRel(c.updated_at)}
+                  </span>
+                </div>
+              </button>
+            ))}
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}

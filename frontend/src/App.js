@@ -24,6 +24,22 @@ import {
 import SongwritingHome from '@/pages/songwriting/SongwritingHome';
 import { PoetryPage, LyricsPage } from '@/pages/songwriting/SongwritingSubPages';
 
+// Writing Studio — themed landing + 3 themed sub-pages
+import WritingHome from '@/pages/writing/WritingHome';
+import {
+  WritingJournalPage,
+  WritingFictionPage,
+  WritingMemoirPage,
+} from '@/pages/writing/WritingSubPages';
+
+// Analysis Studio — themed landing + 3 themed sub-pages
+import AnalysisHome from '@/pages/analysis/AnalysisHome';
+import {
+  AnalysisConversationsPage,
+  AnalysisImagesPage,
+  AnalysisDocumentsPage,
+} from '@/pages/analysis/AnalysisSubPages';
+
 import '@/App.css';
 
 const RequireAuth = ({ children }) => {
@@ -62,6 +78,18 @@ function App() {
               <Route path="/studio/songwriting"         element={<RequireAuth><SongwritingHome /></RequireAuth>} />
               <Route path="/studio/songwriting/poetry"  element={<RequireAuth><PoetryPage /></RequireAuth>} />
               <Route path="/studio/songwriting/lyrics"  element={<RequireAuth><LyricsPage /></RequireAuth>} />
+
+              {/* Writing Studio: landing + themed sub-pages */}
+              <Route path="/studio/writing"         element={<RequireAuth><WritingHome /></RequireAuth>} />
+              <Route path="/studio/writing/journal" element={<RequireAuth><WritingJournalPage /></RequireAuth>} />
+              <Route path="/studio/writing/fiction" element={<RequireAuth><WritingFictionPage /></RequireAuth>} />
+              <Route path="/studio/writing/memoir"  element={<RequireAuth><WritingMemoirPage /></RequireAuth>} />
+
+              {/* Analysis Studio: landing + themed sub-pages */}
+              <Route path="/studio/analysis"               element={<RequireAuth><AnalysisHome /></RequireAuth>} />
+              <Route path="/studio/analysis/conversations" element={<RequireAuth><AnalysisConversationsPage /></RequireAuth>} />
+              <Route path="/studio/analysis/images"        element={<RequireAuth><AnalysisImagesPage /></RequireAuth>} />
+              <Route path="/studio/analysis/documents"     element={<RequireAuth><AnalysisDocumentsPage /></RequireAuth>} />
 
               <Route path="/studio/:key" element={<RequireAuth><StudioPage /></RequireAuth>} />
               <Route path="/c/:convId" element={<RequireAuth><ChatPage /></RequireAuth>} />

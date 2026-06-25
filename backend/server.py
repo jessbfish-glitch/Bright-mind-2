@@ -159,6 +159,25 @@ async def _load_history(conv_id: str) -> List[dict]:
     return history
 
 
+async def _load_user_profile(user_id: str) -> dict:
+    """Fetch the user's saved natal chart + spirit profile so we can inject
+    them into LLM prompts that benefit from personalization (Tarot, Journal,
+    Story).  Returns ``{}`` if the user has neither saved.
+    """
+    doc = await users_col.find_one(
+        {'id': user_id},
+        {'_id': 0, 'natal_chart': 1, 'spirit_profile': 1},
+    )
+    if not doc:
+        return {}
+    out: dict = {}
+    if doc.get('natal_chart'):
+        out['natal_chart'] = doc['natal_chart']
+    if doc.get('spirit_profile'):
+        out['spirit_profile'] = doc['spirit_profile']
+    return out
+
+
 async def _save_message(conv_id: str, role: str, text: str = '',
                         attachments: Optional[List[dict]] = None,
                         model: Optional[str] = None,
@@ -798,10 +817,12 @@ async def post_journal(
         attachments=attachments, mode='journal', model=model,
     )
     try:
+        user_profile = await _load_user_profile(user['id'])
         reply = await chat_journal(
             conv_id, history, text,
             image_b64=image_b64, pdf_bytes=pdf_bytes, pdf_filename=pdf_name or 'document.pdf',
             model_key=model,
+            user_profile=user_profile,
         )
     except Exception as e:
         logger.exception('chat_journal failed')
@@ -844,10 +865,12 @@ async def post_story(
     )
     try:
         cast_block = await _build_cast_block(conv_id, scene_cast_ids=scene_cast_ids)
+        user_profile = await _load_user_profile(user['id'])
         reply = await chat_story(
             conv_id, history, text,
             genre=genre, image_b64=image_b64, model_key=model,
             cast_block=cast_block,
+            user_profile=user_profile,
         )
     except Exception as e:
         logger.exception('chat_story failed')
@@ -1744,10 +1767,12 @@ async def post_tarot(conv_id: str, body: TarotReadBody, user=Depends(get_current
         )
         history = await _load_history(conv_id)
         try:
+            user_profile = await _load_user_profile(user['id'])
             reply = await chat_tarot(
                 conv_id, history, user_text,
                 reading=None, question=body.question,
                 voice=body.voice, model_key=body.model,
+                user_profile=user_profile,
             )
         except Exception as e:
             logger.exception('chat_tarot follow-up failed: %s', e)
@@ -1810,10 +1835,12 @@ async def post_tarot(conv_id: str, body: TarotReadBody, user=Depends(get_current
     )
     history = await _load_history(conv_id)
     try:
+        user_profile = await _load_user_profile(user['id'])
         reply = await chat_tarot(
             conv_id, history, user_text,
             reading=reading, question=body.question,
             voice=voice, model_key=body.model,
+            user_profile=user_profile,
         )
     except Exception as e:
         logger.exception('chat_tarot failed: %s', e)

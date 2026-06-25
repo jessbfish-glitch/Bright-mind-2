@@ -1,22 +1,34 @@
 [
   {
-    "content": "Add missing themes (chat, imagine, vision, pdf) to studio-themes.js",
+    "content": "Split Writing studio: WritingHome + 3 sub-routes (journal/fiction/memoir)",
     "status": "completed"
   },
   {
-    "content": "Add slug-mapper helper (studioKey, subModeKey) → theme slug",
+    "content": "Split Analysis studio: AnalysisHome + 3 sub-routes (analyze/vision/pdf)",
     "status": "completed"
   },
   {
-    "content": "Rewrite StudioPage.js to wrap content in ThemedStudioShell",
+    "content": "Wire new routes in App.js",
     "status": "completed"
   },
   {
-    "content": "Verify in preview: each studio (writing/journal, writing/fiction, writing/memoir, analysis/analyze, analysis/vision, analysis/pdf, ad, music_video, imagine, chat) renders themed",
+    "content": "Verify route splitting in preview",
     "status": "completed"
   },
   {
-    "content": "Lint + restart frontend",
+    "content": "Backend: add helper to format user profile context (star chart + spirit archetype + animal guide)",
+    "status": "completed"
+  },
+  {
+    "content": "Backend: thread user profile into chat_tarot/chat_journal/chat_story system prompts",
+    "status": "completed"
+  },
+  {
+    "content": "Update server.py endpoints to pass profile to llm_service calls",
+    "status": "completed"
+  },
+  {
+    "content": "Verify profile injection: signup, save profile, make a request, check prompt context",
     "status": "completed"
   }
 ]

@@ -27,6 +27,7 @@ from llm_common import (
     VISION_DEFAULT,
     PDF_DEFAULT,
     DEFAULT_SYSTEM,
+    format_personal_context,
     resolve_model as _resolve_model,
 )
 
@@ -564,8 +565,14 @@ async def chat_journal(session_id: str, history: List[Dict], user_text: str,
                        image_b64: Optional[str] = None,
                        pdf_bytes: Optional[bytes] = None,
                        pdf_filename: str = 'document.pdf',
-                       model_key: Optional[str] = None) -> str:
-    """Journal mode: warm reflective companion. Accepts text + optional image + PDF."""
+                       model_key: Optional[str] = None,
+                       user_profile: Optional[Dict] = None) -> str:
+    """Journal mode: warm reflective companion. Accepts text + optional image + PDF.
+
+    When `user_profile` is provided (dict with optional `natal_chart` and
+    `spirit_profile` keys), a brief personal-context block is woven into the
+    system prompt so the model can subtly attune to the user.
+    """
     # If a PDF is attached, force Gemini (only provider that supports file in this lib)
     if pdf_bytes:
         provider, model = MODEL_MAP[PDF_DEFAULT]
@@ -576,10 +583,14 @@ async def chat_journal(session_id: str, history: List[Dict], user_text: str,
     else:
         provider, model = _resolve_model(model_key, 'gpt-5.1')
 
+    personal = format_personal_context(
+        (user_profile or {}).get('natal_chart'),
+        (user_profile or {}).get('spirit_profile'),
+    )
     chat = LlmChat(
         api_key=API_KEY,
         session_id=session_id,
-        system_message=JOURNAL_SYSTEM + SUGGESTIONS_INSTRUCTION,
+        system_message=JOURNAL_SYSTEM + personal + SUGGESTIONS_INSTRUCTION,
     ).with_model(provider, model)
     for msg in history:
         if msg.get('role') in ('user', 'assistant') and msg.get('content'):
@@ -606,12 +617,17 @@ async def chat_story(session_id: str, history: List[Dict], user_text: str,
                      genre: str = 'fiction',
                      image_b64: Optional[str] = None,
                      model_key: Optional[str] = None,
-                     cast_block: Optional[str] = None) -> str:
+                     cast_block: Optional[str] = None,
+                     user_profile: Optional[Dict] = None) -> str:
     """Story-writing collaborator. genre in {'fiction','memoir'}.
 
     When cast_block is non-empty, it is appended to the system prompt so the
     model honors character voices, relationships, and flags out-of-character
     moments. cast_block is produced by server._build_cast_block().
+
+    When `user_profile` is provided, a brief personal-context block is woven
+    into the system prompt so the model can attune the narrative voice and
+    thematic choices to the author (especially valuable for memoir).
     """
     if image_b64:
         provider, model = _resolve_model(model_key or VISION_DEFAULT, VISION_DEFAULT)
@@ -631,10 +647,14 @@ async def chat_story(session_id: str, history: List[Dict], user_text: str,
     )
     if cast_block:
         sys_msg = sys_msg + cast_block
+    personal = format_personal_context(
+        (user_profile or {}).get('natal_chart'),
+        (user_profile or {}).get('spirit_profile'),
+    )
     chat = LlmChat(
         api_key=API_KEY,
         session_id=session_id,
-        system_message=sys_msg + SUGGESTIONS_INSTRUCTION,
+        system_message=sys_msg + personal + SUGGESTIONS_INSTRUCTION,
     ).with_model(provider, model)
     for msg in history:
         if msg.get('role') in ('user', 'assistant') and msg.get('content'):
@@ -962,18 +982,38 @@ async def chat_tarot(session_id: str, history: List[Dict], user_text: str,
                      reading: Optional[Dict] = None,
                      question: str = '',
                      voice: str = 'mystical',
-                     model_key: Optional[str] = None) -> str:
+                     model_key: Optional[str] = None,
+                     user_profile: Optional[Dict] = None) -> str:
     """Tarot reader. ``reading`` is the structured spread+cards dict (from
     ``tarot_data.draw_spread`` or ``resolve_manual_cards``). When ``reading``
     is omitted, this becomes a normal follow-up turn that references prior
     history (the reading is already in the conversation transcript).
+
+    When ``user_profile`` is provided (dict with optional ``natal_chart`` and
+    ``spirit_profile`` keys), the querent's astrological + archetypal context
+    is folded into the system prompt so the reading is personally attuned
+    rather than generic. Tarot is where this matters most.
     """
     provider, model = _resolve_model(model_key, 'gpt-5.1')
     voice_def = TAROT_VOICES.get(voice) or TAROT_VOICES['mystical']
+    personal = format_personal_context(
+        (user_profile or {}).get('natal_chart'),
+        (user_profile or {}).get('spirit_profile'),
+    )
+    # In tarot we replace the default usage instruction with a tarot-specific
+    # one that explicitly permits resonance with the chart/archetype.
+    if personal:
+        personal = personal + (
+            '\n\nIn tarot specifically: feel free to draw subtle resonances between '
+            'a drawn card and the querent\u2019s sun/moon/rising or primary archetype '
+            'when the symbolism actually rhymes. Never force it. The cards lead — the '
+            'chart only colors the voice.'
+        )
     system = (
         TAROT_BASE_SYSTEM
         + "\n\nVoice for THIS session:\n"
         + voice_def['prompt']
+        + personal
         + SUGGESTIONS_INSTRUCTION
     )
     chat = LlmChat(
