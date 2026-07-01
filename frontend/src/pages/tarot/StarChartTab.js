@@ -126,7 +126,7 @@ export default function StarChartTab() {
                 <div>
                   <h4 className="text-[11px] uppercase tracking-wider text-muted-foreground mb-1.5">Planets &amp; points</h4>
                   <div className="rounded-xl border border-border divide-y divide-border text-sm">
-                    {chart.planets.map((p) => (
+                    {(chart.planets || []).map((p) => (
                       <div key={p.name} className="flex items-center justify-between px-3 py-1.5" data-testid={`chart-planet-${p.name.replace(/\s/g, '-').toLowerCase()}`}>
                         <span className="font-medium">{p.name}</span>
                         <span className="text-muted-foreground">
@@ -134,12 +134,17 @@ export default function StarChartTab() {
                         </span>
                       </div>
                     ))}
+                    {(!chart.planets || chart.planets.length === 0) && (
+                      <div className="px-3 py-2 text-xs text-muted-foreground italic">
+                        No planetary data on this saved chart — recompute above to refresh.
+                      </div>
+                    )}
                   </div>
                 </div>
                 <div>
                   <h4 className="text-[11px] uppercase tracking-wider text-muted-foreground mb-1.5">Houses (Placidus)</h4>
                   <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5 text-xs">
-                    {chart.houses.map((h) => (
+                    {(chart.houses || []).map((h) => (
                       <div key={h.house} className="rounded-md border border-border px-2 py-1 flex justify-between" data-testid={`chart-house-${h.house}`}>
                         <span className="font-medium">H{h.house}</span>
                         <span className="text-muted-foreground">{h.sign}</span>
@@ -148,9 +153,11 @@ export default function StarChartTab() {
                   </div>
                 </div>
                 <div>
-                  <h4 className="text-[11px] uppercase tracking-wider text-muted-foreground mb-1.5">Major aspects ({chart.aspects.length})</h4>
+                  <h4 className="text-[11px] uppercase tracking-wider text-muted-foreground mb-1.5">
+                    Major aspects ({(chart.aspects || []).length})
+                  </h4>
                   <div className="flex flex-wrap gap-1.5">
-                    {chart.aspects.slice(0, 30).map((a, i) => (
+                    {(chart.aspects || []).slice(0, 30).map((a, i) => (
                       <Badge key={`${a.a}-${a.type}-${a.b}-${i}`} variant="outline" className="text-[10px]">
                         {a.a} {a.type} {a.b} · {a.orb}°
                       </Badge>
