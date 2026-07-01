@@ -1,34 +1,30 @@
 [
   {
-    "content": "Split Writing studio: WritingHome + 3 sub-routes (journal/fiction/memoir)",
+    "content": "Refresh Writing palettes to amethyst/rose-gold/garnet/plum jewel tones",
     "status": "completed"
   },
   {
-    "content": "Split Analysis studio: AnalysisHome + 3 sub-routes (analyze/vision/pdf)",
+    "content": "Refresh Songwriting palettes to sapphire/teal/electric-violet/magenta",
     "status": "completed"
   },
   {
-    "content": "Wire new routes in App.js",
+    "content": "Add studioFamily field to themes (writing/music/tarot/default)",
     "status": "completed"
   },
   {
-    "content": "Verify route splitting in preview",
+    "content": "Remove all tan/parchment/cream/linen surfaces and warm gold/yellow gradient stops",
     "status": "completed"
   },
   {
-    "content": "Backend: add helper to format user profile context (star chart + spirit archetype + animal guide)",
+    "content": "Create MagicalBackground component with 4 ambient animations + prefers-reduced-motion",
     "status": "completed"
   },
   {
-    "content": "Backend: thread user profile into chat_tarot/chat_journal/chat_story system prompts",
+    "content": "Wire MagicalBackground into ThemedStudioShell",
     "status": "completed"
   },
   {
-    "content": "Update server.py endpoints to pass profile to llm_service calls",
-    "status": "completed"
-  },
-  {
-    "content": "Verify profile injection: signup, save profile, make a request, check prompt context",
+    "content": "Verify each family animation in preview (writing + music + tarot)",
     "status": "completed"
   }
 ]

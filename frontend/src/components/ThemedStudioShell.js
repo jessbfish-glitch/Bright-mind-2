@@ -18,6 +18,7 @@ import { motion } from 'framer-motion';
 import { Link } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
 import { getTheme } from '@/lib/studio-themes';
+import MagicalBackground from '@/components/MagicalBackground';
 
 export function ThemedStudioShell({
   slug,
@@ -51,6 +52,12 @@ export function ThemedStudioShell({
       }}
       data-testid={testId || `themed-${slug.replace('/', '-')}`}
     >
+      {/* Magical ambient background — twinkles, planets, paper, notes … */}
+      <MagicalBackground
+        family={t.studioFamily || 'default'}
+        accent={t.accent}
+        accent2={t.accent2}
+      />
       {/* Film-grain texture overlay — subtle, high-end magazine feel */}
       {t.grain > 0 && (
         <div

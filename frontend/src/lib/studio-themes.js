@@ -16,23 +16,24 @@ export const STUDIO_THEMES = {
   // blues, and a lot of glittering, candlelit antique gold. No silver, no greys.
   // Each sub-page is a different *room* in the same universe.
 
-  // ROOM 1 — "The Atlas": the cathedral library at dusk. Aged parchment,
-  // amethyst ink, foil-gold leaf. The most legible / readable room.
+  // ROOM 1 — "The Atlas": the cathedral library at dusk. Light amethyst
+  // vellum, royal amethyst ink, foil-gold leaf. The most legible / readable room.
   'tarot/learn': {
     label: 'The Atlas',
     subtitle: 'Learn the deck — suits, majors, spreads, and how a reading actually flows.',
     mode: 'light',
     accent:    '#5b21b6',        // royal amethyst ink
     accent2:   '#b8860b',        // antique gold leaf
-    surface:   '#f3e9cf',        // aged parchment
+    surface:   '#f4eef9',        // light amethyst vellum
     text:      '#1a0f3a',        // deep amethyst ink (almost-black with violet)
     muted:     '#6b5a7f',        // dusted plum
-    border:    '#e4d5b0',        // gilded edge
+    border:    '#e6d9f0',        // soft amethyst edge
+    studioFamily: 'tarot',
     bg:
-      'radial-gradient(1100px 700px at 85% -10%, #e8d49a55 0%, transparent 60%), ' +
-      'radial-gradient(900px 600px at -10% 110%, #a78bfa30 0%, transparent 55%), ' +
-      'radial-gradient(500px 400px at 50% 50%, #fcd34d12 0%, transparent 70%), ' +
-      '#f3e9cf',
+      'radial-gradient(1100px 700px at 85% -10%, #e9d5ff70 0%, transparent 60%), ' +
+      'radial-gradient(900px 600px at -10% 110%, #a78bfa40 0%, transparent 55%), ' +
+      'radial-gradient(500px 400px at 50% 50%, #f9a8d420 0%, transparent 70%), ' +
+      '#f4eef9',
     hero: { kind: 'editorial', glyph: '✦', label: 'Tarot · Atlas' },
     grain: 0.05,
   },
@@ -46,9 +47,10 @@ export const STUDIO_THEMES = {
     accent:    '#fcd34d',        // glittering candle-flame gold
     accent2:   '#7c3aed',        // royal purple velvet
     surface:   '#0a0820',        // cosmic violet-black
-    text:      '#f5ecd9',        // candlelight cream
+    text:      '#f5f0fb',        // candlelight cool-cream
     muted:     '#7a6fa0',        // moonlit lavender
     border:    '#1f1b3d',        // velvet edge
+    studioFamily: 'tarot',
     bg:
       'radial-gradient(900px 700px at 50% -15%, #2e1065 0%, transparent 65%), ' +
       'radial-gradient(700px 500px at 12% 110%, #4c1d9560 0%, transparent 60%), ' +
@@ -61,22 +63,23 @@ export const STUDIO_THEMES = {
 
   // ROOM 3 — "The Reading": the reader's desk at twilight. The bridge room
   // between the bright library and the candlelit table. Midnight indigo ink
-  // on moonlit linen, warm gold accents.
+  // on light sapphire-amethyst vellum, with violet accents.
   'tarot/interpret': {
     label: 'The Reading',
     subtitle: 'Type the cards you already pulled. Get a precise reading from a voice you choose.',
     mode: 'light',
     accent:    '#3730a3',        // deep indigo ink
     accent2:   '#d4a017',        // warm antique gold
-    surface:   '#ede5d0',        // moonlit linen
+    surface:   '#ecebf6',        // light sapphire-amethyst vellum
     text:      '#1e1b4b',        // midnight blue ink
     muted:     '#6b6488',        // dusted twilight
-    border:    '#dccfae',
+    border:    '#d8d4ec',
+    studioFamily: 'tarot',
     bg:
       'radial-gradient(900px 600px at 15% -10%, #c7d2fe50 0%, transparent 60%), ' +
-      'radial-gradient(800px 500px at 100% 100%, #f3e5b260 0%, transparent 55%), ' +
+      'radial-gradient(800px 500px at 100% 100%, #e9d5ff60 0%, transparent 55%), ' +
       'radial-gradient(400px 300px at 60% 40%, #a78bfa18 0%, transparent 70%), ' +
-      '#ede5d0',
+      '#ecebf6',
     hero: { kind: 'editor', glyph: '✎', label: 'Tarot · Reading' },
     grain: 0.05,
   },
@@ -91,9 +94,10 @@ export const STUDIO_THEMES = {
     accent:    '#fbbf24',        // constellation gold
     accent2:   '#c084fc',        // amethyst nebula
     surface:   '#050418',        // deep cosmic void
-    text:      '#f5ecd9',        // starlight cream
+    text:      '#f5f0fb',        // starlight cool-cream
     muted:     '#6b6398',        // dusted lavender
     border:    '#181539',
+    studioFamily: 'tarot',
     bg:
       'radial-gradient(1200px 800px at 50% -15%, #1e1b4b 0%, transparent 70%), ' +
       'radial-gradient(900px 600px at 85% 110%, #581c87 0%, transparent 60%), ' +
@@ -114,9 +118,10 @@ export const STUDIO_THEMES = {
     accent:    '#e8c468',        // champagne candleglow
     accent2:   '#c084fc',        // amethyst light
     surface:   '#15102e',        // twilight amethyst
-    text:      '#f5ecd9',        // candle cream
+    text:      '#f5f0fb',        // candle cool-cream
     muted:     '#857bb0',        // misted lavender
     border:    '#2a2354',
+    studioFamily: 'tarot',
     bg:
       'radial-gradient(900px 600px at 12% -10%, #4c1d9560 0%, transparent 60%), ' +
       'radial-gradient(800px 600px at 100% 110%, #6d28d950 0%, transparent 60%), ' +
@@ -127,18 +132,25 @@ export const STUDIO_THEMES = {
     grain: 0.06,
   },
 
-  // ─── Songwriting Studio ───────────────────────────────────────
+  // ─── Songwriting Studio (Music family) ───────────────────────
+  // Sapphire + teal jewel tones, with electric violet / magenta accents.
+  // Per the magical-jewel theme spec.
   'songwriting/poetry': {
     label: 'Poetry',
     subtitle: 'Sonnets, haiku, ghazals, free verse — 15 forms, your voice.',
     mode: 'light',
-    accent:    '#064e3b',        // deep emerald (not safe charcoal)
+    accent:    '#1e40af',        // deep sapphire ink
     accent2:   '#be185d',        // magenta serif mark
-    surface:   '#fafaf7',        // paper white
-    text:      '#0a0a0a',
-    muted:     '#6b7280',
-    border:    '#e4e4e7',
-    bg: 'radial-gradient(1100px 700px at 50% -15%, #ecfdf530 0%, transparent 60%), radial-gradient(400px 300px at 90% 90%, #fce7f330 0%, transparent 55%), #fafaf7',
+    surface:   '#f5f6fb',        // sapphire-tinted paper white
+    text:      '#0a1124',        // sapphire-black
+    muted:     '#5a6488',        // dusted blue
+    border:    '#dde2f0',
+    studioFamily: 'music',
+    bg:
+      'radial-gradient(1100px 700px at 50% -15%, #c7d2fe50 0%, transparent 60%), ' +
+      'radial-gradient(400px 300px at 90% 90%, #f5d0fe45 0%, transparent 55%), ' +
+      'radial-gradient(500px 380px at 10% 95%, #99f6e440 0%, transparent 60%), ' +
+      '#f5f6fb',
     hero: { kind: 'oversized-serif', glyph: '¶', label: 'Songwriting · Poetry' },
     grain: 0.03,
   },
@@ -147,29 +159,43 @@ export const STUDIO_THEMES = {
     label: 'Lyrics',
     subtitle: 'Era, genre, mood — write the song. Refine in chat. Run transforms.',
     mode: 'dark',
-    accent:    '#d9f99d',        // acid lime — 4AD / Warp Records energy
-    accent2:   '#f43f5e',        // hot coral mark
-    surface:   '#050505',        // pure black
-    text:      '#fafafa',
-    muted:     '#737373',
-    border:    '#1a1a1a',
-    bg: 'radial-gradient(600px 400px at 15% 20%, #1c1c1c 0%, transparent 50%), radial-gradient(500px 400px at 90% 80%, #14110820 0%, transparent 55%), #050505',
+    accent:    '#22d3ee',        // electric cyan — concert-light energy
+    accent2:   '#e879f9',        // magenta neon
+    surface:   '#050714',        // sapphire-black void
+    text:      '#f5f8ff',
+    muted:     '#7280a8',
+    border:    '#161a2e',
+    studioFamily: 'music',
+    bg:
+      'radial-gradient(900px 700px at 18% -15%, #1e3a8a 0%, transparent 65%), ' +
+      'radial-gradient(700px 500px at 95% 90%, #6b21a850 0%, transparent 60%), ' +
+      'radial-gradient(500px 400px at 50% 60%, #0e749030 0%, transparent 65%), ' +
+      'radial-gradient(280px 220px at 75% 30%, #22d3ee15 0%, transparent 70%), ' +
+      '#050714',
     hero: { kind: 'record-label', glyph: '◉', label: 'Songwriting · Lyrics' },
     grain: 0.07,
   },
 
-  // ─── Story / Memoir / Journal / Analyze / Ad / MV ────────────
+  // ─── Story / Memoir / Journal (Writing family) ───────────────
+  // Amethyst purple with rose-gold, garnet, and deep plum accents.
+  // Per the magical-jewel theme spec.
   'story/fiction': {
     label: 'Fiction',
     subtitle: 'Long-form, scene-by-scene fiction with character continuity and a director\u2019s eye.',
     mode: 'dark',
-    accent:    '#fcd34d',
-    accent2:   '#7c2d12',
-    surface:   '#0c0a09',
+    accent:    '#e879f9',        // magenta-violet jewel
+    accent2:   '#fbbf24',        // rose-gold counter
+    surface:   '#0e0820',        // deep amethyst void
     text:      '#fafaf9',
-    muted:     '#78716c',
-    border:    '#1c1917',
-    bg: 'radial-gradient(1100px 700px at 50% -10%, #44081950 0%, transparent 65%), radial-gradient(500px 300px at 85% 95%, #78350f40 0%, transparent 60%), #0c0a09',
+    muted:     '#9b8fc2',
+    border:    '#251a40',
+    studioFamily: 'writing',
+    bg:
+      'radial-gradient(1100px 700px at 50% -10%, #4c1d95 0%, transparent 65%), ' +
+      'radial-gradient(700px 500px at 92% 95%, #9d174d50 0%, transparent 60%), ' +
+      'radial-gradient(500px 380px at 8% 95%, #581c8740 0%, transparent 60%), ' +
+      'radial-gradient(300px 240px at 50% 45%, #fbbf2418 0%, transparent 70%), ' +
+      '#0e0820',
     hero: { kind: 'cinema', glyph: '▣', label: 'Story · Fiction' },
     grain: 0.05,
   },
@@ -177,13 +203,18 @@ export const STUDIO_THEMES = {
     label: 'Memoir',
     subtitle: 'Personal narrative — your real life, told the way you actually felt it.',
     mode: 'light',
-    accent:    '#9a3412',
-    accent2:   '#6b21a8',
-    surface:   '#f4ede4',
-    text:      '#1c1310',
-    muted:     '#78645a',
-    border:    '#e4d8c8',
-    bg: 'radial-gradient(900px 600px at 12% -10%, #fed7aa40 0%, transparent 60%), radial-gradient(700px 500px at 90% 110%, #f5d0fe25 0%, transparent 60%), #f4ede4',
+    accent:    '#7e22ce',        // royal amethyst
+    accent2:   '#be185d',        // garnet rose
+    surface:   '#f7f3fb',        // amethyst-tinted vellum
+    text:      '#1c1033',        // amethyst-ink
+    muted:     '#6e5a90',
+    border:    '#e6dcef',
+    studioFamily: 'writing',
+    bg:
+      'radial-gradient(900px 600px at 12% -10%, #d8b4fe60 0%, transparent 60%), ' +
+      'radial-gradient(700px 500px at 92% 105%, #f9a8d455 0%, transparent 60%), ' +
+      'radial-gradient(450px 320px at 55% 50%, #e9d5ff40 0%, transparent 70%), ' +
+      '#f7f3fb',
     hero: { kind: 'intimate', glyph: '◊', label: 'Story · Memoir' },
     grain: 0.04,
   },
@@ -191,13 +222,18 @@ export const STUDIO_THEMES = {
     label: 'Journal',
     subtitle: 'Reflective writing with prompts shaped to what you actually want to unblock.',
     mode: 'light',
-    accent:    '#166534',
-    accent2:   '#854d0e',
-    surface:   '#f0ede4',
-    text:      '#0c0a09',
-    muted:     '#4a5a4a',
-    border:    '#d4d0bf',
-    bg: 'radial-gradient(900px 600px at 80% -10%, #d1fae540 0%, transparent 60%), radial-gradient(700px 400px at 10% 110%, #fef3c740 0%, transparent 60%), #f0ede4',
+    accent:    '#6d28d9',        // amethyst purple
+    accent2:   '#b91c1c',        // garnet
+    surface:   '#f5f1fb',        // light amethyst-cream
+    text:      '#180c33',
+    muted:     '#6c5a8c',
+    border:    '#e2d8ee',
+    studioFamily: 'writing',
+    bg:
+      'radial-gradient(900px 600px at 80% -10%, #ddd6fe50 0%, transparent 60%), ' +
+      'radial-gradient(700px 400px at 10% 110%, #fbcfe855 0%, transparent 60%), ' +
+      'radial-gradient(420px 300px at 50% 50%, #e9d5ff45 0%, transparent 70%), ' +
+      '#f5f1fb',
     hero: { kind: 'meditative', glyph: '◌', label: 'Journal' },
     grain: 0.04,
   },
@@ -205,13 +241,13 @@ export const STUDIO_THEMES = {
     label: 'Analyze',
     subtitle: 'Decode conversations — paste a thread, get a trauma-informed read.',
     mode: 'light',
-    accent:    '#155e75',
-    accent2:   '#be123c',
-    surface:   '#f5f5f4',
-    text:      '#0c0a09',
-    muted:     '#6b6b6b',
-    border:    '#e4e4e4',
-    bg: 'radial-gradient(900px 600px at 10% -10%, #cffafe40 0%, transparent 60%), radial-gradient(700px 400px at 100% 110%, #fda4af20 0%, transparent 60%), #f5f5f4',
+    accent:    '#0e7490',          // teal jewel ink
+    accent2:   '#be123c',          // garnet
+    surface:   '#f3f7f9',          // cool teal-tinted neutral
+    text:      '#062029',
+    muted:     '#5c7b85',
+    border:    '#dde6eb',
+    bg: 'radial-gradient(900px 600px at 10% -10%, #cffafe55 0%, transparent 60%), radial-gradient(700px 400px at 100% 110%, #fbcfe830 0%, transparent 60%), #f3f7f9',
     hero: { kind: 'analytical', glyph: '⌬', label: 'Analyze' },
     grain: 0.04,
   },
@@ -219,13 +255,13 @@ export const STUDIO_THEMES = {
     label: 'Ad',
     subtitle: 'Brand-grade ad concepts — headline, hero, layout, copy. Built for screens.',
     mode: 'light',
-    accent:    '#9f1239',
-    accent2:   '#1e3a8a',
-    surface:   '#fafafa',
+    accent:    '#9f1239',          // garnet
+    accent2:   '#1e3a8a',          // sapphire
+    surface:   '#fafaff',          // cool sapphire-tinted white
     text:      '#0a0a0a',
-    muted:     '#6b6b6b',
-    border:    '#e4e4e4',
-    bg: 'radial-gradient(900px 600px at 80% -10%, #ffe4e640 0%, transparent 60%), radial-gradient(700px 400px at 10% 110%, #dbeafe30 0%, transparent 60%), #fafafa',
+    muted:     '#6b6b78',
+    border:    '#e2e3ec',
+    bg: 'radial-gradient(900px 600px at 80% -10%, #fecdd370 0%, transparent 60%), radial-gradient(700px 400px at 10% 110%, #c7d2fe50 0%, transparent 60%), #fafaff',
     hero: { kind: 'poster', glyph: '◧', label: 'Studio · Ad' },
     grain: 0.03,
   },
@@ -233,13 +269,17 @@ export const STUDIO_THEMES = {
     label: 'Music Video',
     subtitle: 'Director\u2019s treatment — shot list, mood, palette, performance arc.',
     mode: 'dark',
-    accent:    '#fda4af',           // dusty rose on void
-    accent2:   '#6ee7b7',           // mint pulse
-    surface:   '#08080c',
-    text:      '#fafafa',
-    muted:     '#737373',
-    border:    '#1a1a22',
-    bg: 'radial-gradient(800px 600px at 18% -10%, #4c1d9530 0%, transparent 60%), radial-gradient(700px 500px at 100% 110%, #0f766e30 0%, transparent 60%), #08080c',
+    accent:    '#e11d48',           // ruby jewel
+    accent2:   '#a855f7',           // amethyst pulse
+    surface:   '#0a0816',           // sapphire-black void
+    text:      '#faf7ff',
+    muted:     '#7c7390',
+    border:    '#1c1830',
+    bg:
+      'radial-gradient(800px 600px at 18% -10%, #4c1d9545 0%, transparent 60%), ' +
+      'radial-gradient(700px 500px at 100% 110%, #be123c40 0%, transparent 60%), ' +
+      'radial-gradient(400px 320px at 55% 45%, #a855f720 0%, transparent 70%), ' +
+      '#0a0816',
     hero: { kind: 'visualizer', glyph: '◢', label: 'Studio · Music Video' },
     grain: 0.06,
   },
@@ -249,17 +289,17 @@ export const STUDIO_THEMES = {
     label: 'Chat',
     subtitle: 'Ask anything — decisions, drafts, ideas. Your everyday AI workspace.',
     mode: 'dark',
-    accent:    '#e8c468',          // candlelit gold
-    accent2:   '#2dd4bf',          // unexpected teal pulse
-    surface:   '#0a0907',          // warm obsidian (not pure black)
-    text:      '#fafaf7',
-    muted:     '#6b6155',
-    border:    '#1c1812',
+    accent:    '#fbbf24',          // jewel topaz / citrine gold
+    accent2:   '#22d3ee',          // sapphire-cyan pulse
+    surface:   '#08081a',          // cool sapphire-black (no tan)
+    text:      '#f8f9ff',          // cool cool-white
+    muted:     '#7080a8',          // cool blue-grey
+    border:    '#161a30',
     bg:
-      'radial-gradient(900px 700px at 50% -15%, #44320c30 0%, transparent 65%), ' +
-      'radial-gradient(600px 500px at 12% 110%, #134e4a20 0%, transparent 60%), ' +
-      'radial-gradient(400px 320px at 88% 95%, #b8860b18 0%, transparent 65%), ' +
-      '#0a0907',
+      'radial-gradient(900px 700px at 50% -15%, #1e3a8a40 0%, transparent 65%), ' +
+      'radial-gradient(600px 500px at 12% 110%, #134e4a30 0%, transparent 60%), ' +
+      'radial-gradient(400px 320px at 88% 95%, #f59e0b15 0%, transparent 65%), ' +
+      '#08081a',
     hero: { kind: 'spotlight', glyph: '◆', label: 'Studio · Chat' },
     grain: 0.05,
   },
@@ -268,16 +308,16 @@ export const STUDIO_THEMES = {
     subtitle: 'Sketch a world. Light, color, mood — generate images with a printmaker\u2019s eye.',
     mode: 'light',
     accent:    '#a21caf',          // printmaker magenta ink
-    accent2:   '#b45309',          // brushed gold leaf
-    surface:   '#faf9f6',          // gallery white
+    accent2:   '#7e22ce',          // amethyst jewel
+    surface:   '#f9f6fc',          // gallery white (amethyst-tinted, no tan)
     text:      '#0a0a0a',
-    muted:     '#6b6b6b',
-    border:    '#e8e4dc',
+    muted:     '#6b6b78',
+    border:    '#ebe4f0',
     bg:
-      'radial-gradient(1000px 700px at 90% -15%, #fce7f350 0%, transparent 60%), ' +
-      'radial-gradient(700px 500px at -10% 90%, #fef3c750 0%, transparent 60%), ' +
-      'radial-gradient(500px 380px at 50% 50%, #cffafe25 0%, transparent 70%), ' +
-      '#faf9f6',
+      'radial-gradient(1000px 700px at 90% -15%, #fae8ff55 0%, transparent 60%), ' +
+      'radial-gradient(700px 500px at -10% 90%, #ddd6fe55 0%, transparent 60%), ' +
+      'radial-gradient(500px 380px at 50% 50%, #fce7f330 0%, transparent 70%), ' +
+      '#f9f6fc',
     hero: { kind: 'oversized-serif', glyph: '◬', label: 'Studio · Imagine' },
     grain: 0.03,
   },
@@ -285,17 +325,17 @@ export const STUDIO_THEMES = {
     label: 'Vision',
     subtitle: 'Cinematographer\u2019s reading room — paste an image, get a precise read.',
     mode: 'dark',
-    accent:    '#a3e635',          // data lime
-    accent2:   '#fb923c',          // warm warning amber
-    surface:   '#0a0d0a',          // deep cinema black
-    text:      '#f5f5ee',
-    muted:     '#6b7268',
-    border:    '#1a1f18',
+    accent:    '#10b981',          // emerald jewel
+    accent2:   '#22d3ee',          // sapphire-cyan pulse
+    surface:   '#04130d',          // deep emerald-black (no tan)
+    text:      '#eef9f3',          // cool emerald-white
+    muted:     '#6b8580',
+    border:    '#0e221c',
     bg:
-      'radial-gradient(900px 700px at 15% -10%, #14532d40 0%, transparent 65%), ' +
-      'radial-gradient(600px 500px at 100% 110%, #7c2d1230 0%, transparent 60%), ' +
-      'radial-gradient(400px 300px at 60% 50%, #84cc1612 0%, transparent 70%), ' +
-      '#0a0d0a',
+      'radial-gradient(900px 700px at 15% -10%, #064e3b50 0%, transparent 65%), ' +
+      'radial-gradient(600px 500px at 100% 110%, #1e40af40 0%, transparent 60%), ' +
+      'radial-gradient(400px 300px at 60% 50%, #10b98115 0%, transparent 70%), ' +
+      '#04130d',
     hero: { kind: 'analytical', glyph: '◎', label: 'Analyze · Vision' },
     grain: 0.06,
   },
@@ -303,17 +343,17 @@ export const STUDIO_THEMES = {
     label: 'Documents',
     subtitle: 'The archive room — summaries, citations, and clean reads on long PDFs.',
     mode: 'light',
-    accent:    '#0e7490',          // archival teal ink
-    accent2:   '#92400e',          // sienna stamp
-    surface:   '#f1ede0',          // archive linen
-    text:      '#0c1a1f',
-    muted:     '#6b6f70',
-    border:    '#d8d2bf',
+    accent:    '#0e7490',          // archival teal jewel ink
+    accent2:   '#1e3a8a',          // sapphire deep
+    surface:   '#eef5f8',          // light teal-tinted vellum (no tan)
+    text:      '#062029',
+    muted:     '#5c7b85',
+    border:    '#d4e1e8',
     bg:
-      'radial-gradient(900px 600px at 12% -10%, #cffafe40 0%, transparent 60%), ' +
-      'radial-gradient(700px 500px at 100% 110%, #fed7aa30 0%, transparent 60%), ' +
-      'radial-gradient(400px 300px at 60% 40%, #0e749010 0%, transparent 70%), ' +
-      '#f1ede0',
+      'radial-gradient(900px 600px at 12% -10%, #cffafe55 0%, transparent 60%), ' +
+      'radial-gradient(700px 500px at 100% 110%, #dbeafe55 0%, transparent 60%), ' +
+      'radial-gradient(400px 300px at 60% 40%, #0e749014 0%, transparent 70%), ' +
+      '#eef5f8',
     hero: { kind: 'editor', glyph: '§', label: 'Analyze · Documents' },
     grain: 0.04,
   },
