@@ -247,9 +247,9 @@ export default function StudioPage() {
               className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"
               data-testid={`studio-prompts-grid-${activeSub?.key}`}
             >
-              {(query.trim() ? filteredPrompts : activeSub.prompts).map((p, i) => (
+              {(query.trim() ? filteredPrompts : activeSub.prompts).map((p) => (
                 <button
-                  key={i}
+                  key={p}
                   onClick={() => startWithPrompt(activeSub, p)}
                   disabled={creating}
                   className="group text-left rounded-2xl p-4 transition-all hover:-translate-y-[1px] hover:shadow-lg"

@@ -8,6 +8,11 @@
  *   - markdown text needs stripping before TTS otherwise the synth reads "asterisk asterisk".
  *
  * Persists the user's chosen voice + rate in localStorage so settings stick.
+ *
+ * SECURITY NOTE: The two values stored (`bm_tts_voice` = a voice URI string,
+ * `bm_tts_rate` = a float 0.5..2) are non-sensitive UI preferences. No auth
+ * tokens, PII, or user content are ever written here. Auth uses httpOnly
+ * cookies (see AuthContext).
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 

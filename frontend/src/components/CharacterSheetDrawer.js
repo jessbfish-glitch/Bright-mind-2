@@ -497,6 +497,12 @@ function RelationshipsPanel({ conversationId, characters, relationships, onChang
 
 function RelationshipForm({ value, characters, onChange, onCancel, onSave, busy }) {
   const set = (k, v) => onChange({ ...value, [k]: v });
+  // Precompute the "Character B" list (everything except Character A) so the
+  // filter doesn't rerun inside JSX on every render.
+  const charactersForB = useMemo(
+    () => characters.filter((c) => c.id !== value.character_a_id),
+    [characters, value.character_a_id],
+  );
   return (
     <div className="rounded-2xl border-2 border-[hsl(var(--pop-red))]/50 bg-card p-4 space-y-3" data-testid="relationship-form">
       <div className="flex items-center justify-between">
@@ -520,7 +526,7 @@ function RelationshipForm({ value, characters, onChange, onCancel, onSave, busy 
           <Label className="text-xs">Character B</Label>
           <Select value={value.character_b_id} onValueChange={(v) => set('character_b_id', v)}>
             <SelectTrigger data-testid="relationship-form-b"><SelectValue placeholder="Pick one…" /></SelectTrigger>
-            <SelectContent>{characters.filter((c) => c.id !== value.character_a_id).map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}</SelectContent>
+            <SelectContent>{charactersForB.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}</SelectContent>
           </Select>
         </div>
       </div>

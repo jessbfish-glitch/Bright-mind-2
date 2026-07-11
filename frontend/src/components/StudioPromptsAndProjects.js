@@ -160,9 +160,9 @@ export default function StudioPromptsAndProjects({ studio, subMode, theme }) {
             className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"
             data-testid={`studio-prompts-grid-${subMode?.key}`}
           >
-            {(query.trim() ? filteredPrompts : subMode.prompts).map((p, i) => (
+            {(query.trim() ? filteredPrompts : subMode.prompts).map((p) => (
               <button
-                key={i}
+                key={p}
                 onClick={() => startWithPrompt(p)}
                 disabled={creating}
                 className="group text-left rounded-2xl p-4 transition-all hover:-translate-y-[1px] hover:shadow-lg"
