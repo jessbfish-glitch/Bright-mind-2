@@ -22,9 +22,9 @@ export const STUDIO_THEMES = {
     label: 'The Atlas',
     subtitle: 'Learn the deck — suits, majors, spreads, and how a reading actually flows.',
     mode: 'light',
-    accent:    '#5b21b6',        // royal amethyst ink
-    accent2:   '#b8860b',        // antique gold leaf
-    surface:   '#f4eef9',        // light amethyst vellum
+    accent:    '#7c3aed',        // saturated royal amethyst
+    accent2:   '#eab308',        // vibrant gold leaf
+    surface:   '#ede0f8',        // deep amethyst vellum
     text:      '#1a0f3a',        // deep amethyst ink (almost-black with violet)
     muted:     '#6b5a7f',        // dusted plum
     border:    '#e6d9f0',        // soft amethyst edge
@@ -68,9 +68,9 @@ export const STUDIO_THEMES = {
     label: 'The Reading',
     subtitle: 'Type the cards you already pulled. Get a precise reading from a voice you choose.',
     mode: 'light',
-    accent:    '#3730a3',        // deep indigo ink
-    accent2:   '#d4a017',        // warm antique gold
-    surface:   '#ecebf6',        // light sapphire-amethyst vellum
+    accent:    '#4338ca',        // saturated indigo
+    accent2:   '#eab308',        // vibrant gold
+    surface:   '#e0dff5',        // deep sapphire-amethyst vellum
     text:      '#1e1b4b',        // midnight blue ink
     muted:     '#6b6488',        // dusted twilight
     border:    '#d8d4ec',
@@ -222,9 +222,9 @@ export const STUDIO_THEMES = {
     label: 'Journal',
     subtitle: 'Reflective writing with prompts shaped to what you actually want to unblock.',
     mode: 'light',
-    accent:    '#6d28d9',        // amethyst purple
-    accent2:   '#b91c1c',        // garnet
-    surface:   '#f5f1fb',        // light amethyst-cream
+    accent:    '#7c3aed',        // saturated royal amethyst
+    accent2:   '#dc2626',        // vibrant garnet
+    surface:   '#ede0fa',        // deep amethyst cream
     text:      '#180c33',
     muted:     '#6c5a8c',
     border:    '#e2d8ee',

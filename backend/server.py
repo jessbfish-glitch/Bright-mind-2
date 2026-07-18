@@ -126,6 +126,14 @@ relationships_col = db.relationships
 
 # -------- App --------
 app = FastAPI(title='BrightMind AI')
+
+# Platform liveness/readiness probe (unprefixed) — Kubernetes/nginx hit /health
+# directly, not /api/health. Return 200 without touching the DB so the pod
+# stays alive even during transient mongo hiccups.
+@app.get('/health')
+def _root_health():
+    return {'status': 'ok'}
+
 api = APIRouter(prefix='/api')
 
 logging.basicConfig(level=logging.INFO, format='%(asctime)s %(levelname)s %(name)s :: %(message)s')

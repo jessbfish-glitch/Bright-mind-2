@@ -201,14 +201,22 @@ function HeroLabel({ label, accent, muted, compact }) {
 }
 
 function HeroTitle({ title, subtitle, text, muted, accent, serif }) {
+  // Compute a second accent by shifting hue; we blend accent → text → accent for
+  // the animated gradient shimmer.  Fallback works even when accent2 is missing.
   return (
     <div className="max-w-3xl">
       <h1
-        className={`tracking-tight leading-[1.05] font-bold ${serif ? '' : ''}`}
+        className={`tracking-tight leading-[1.05] font-bold themed-hero-shimmer ${serif ? '' : ''}`}
         style={{
-          color: text,
           fontFamily: serif ? 'Playfair Display, serif' : undefined,
           fontSize: 'clamp(2rem, 5.5vw, 3.75rem)',
+          backgroundImage: `linear-gradient(110deg, ${accent} 0%, ${text} 30%, ${accent} 50%, ${text} 70%, ${accent} 100%)`,
+          backgroundSize: '250% 100%',
+          WebkitBackgroundClip: 'text',
+          WebkitTextFillColor: 'transparent',
+          backgroundClip: 'text',
+          color: text,
+          filter: `drop-shadow(0 4px 20px ${accent}44)`,
         }}
       >
         {title}
@@ -221,9 +229,29 @@ function HeroTitle({ title, subtitle, text, muted, accent, serif }) {
       </p>
       <div
         aria-hidden
-        className="mt-5 h-px"
-        style={{ background: `linear-gradient(90deg, ${accent} 0%, ${accent}00 80%)` }}
+        className="mt-5 h-[2px] themed-hero-rule"
+        style={{
+          background: `linear-gradient(90deg, ${accent} 0%, ${accent}00 80%)`,
+          boxShadow: `0 0 12px ${accent}66`,
+        }}
       />
+      <style>{`
+        @keyframes themed-hero-shimmer {
+          0%   { background-position: 0% 50%; }
+          100% { background-position: -250% 50%; }
+        }
+        .themed-hero-shimmer {
+          animation: themed-hero-shimmer 8s linear infinite;
+        }
+        @keyframes themed-hero-rule-glow {
+          0%, 100% { opacity: 0.7; }
+          50%      { opacity: 1; }
+        }
+        .themed-hero-rule { animation: themed-hero-rule-glow 3.5s ease-in-out infinite; }
+        @media (prefers-reduced-motion: reduce) {
+          .themed-hero-shimmer, .themed-hero-rule { animation: none; }
+        }
+      `}</style>
     </div>
   );
 }

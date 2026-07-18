@@ -1,26 +1,22 @@
 [
   {
-    "content": "Python: fix `is` → `==` in server.py, stt_service.py, tarot_data.py",
-    "status": "completed"
+    "content": "MagicalBackground: pump up particle count + add slow-drifting aurora blobs + prismatic orbs",
+    "status": "in_progress"
   },
   {
-    "content": "Python: fix undefined `_model` in stt_service.py",
-    "status": "completed"
+    "content": "ThemedStudioShell: animated gradient shimmer on hero title + accent line pulse + cursor spotlight",
+    "status": "pending"
   },
   {
-    "content": "React: replace array-index keys in StudioPage.js and StudioPromptsAndProjects.js",
-    "status": "completed"
+    "content": "Prompt/project cards: shine-sweep on hover + glow + subtle tilt",
+    "status": "pending"
   },
   {
-    "content": "React: wrap filter/map-in-JSX in useMemo (CharacterSheetDrawer, ExtractCastDialog)",
-    "status": "completed"
+    "content": "Buttons: gradient fills + pulsing glow",
+    "status": "pending"
   },
   {
-    "content": "Audit localStorage usage — verified safe by design",
-    "status": "completed"
-  },
-  {
-    "content": "Lint clean + restart",
-    "status": "completed"
+    "content": "Lint + restart + screenshot",
+    "status": "pending"
   }
 ]

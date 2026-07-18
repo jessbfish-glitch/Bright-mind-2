@@ -97,6 +97,53 @@ export default function StudioPromptsAndProjects({ studio, subMode, theme }) {
 
   return (
     <div className="mt-4">
+      <style>{`
+        .magical-card {
+          position: relative;
+          overflow: hidden;
+          isolation: isolate;
+        }
+        .magical-card::before {
+          content: "";
+          position: absolute;
+          top: 0; left: -140%;
+          width: 60%; height: 100%;
+          background: linear-gradient(
+            110deg,
+            transparent 0%,
+            var(--mc-shine) 45%,
+            var(--mc-shine-b) 50%,
+            var(--mc-shine) 55%,
+            transparent 100%
+          );
+          transform: skewX(-18deg);
+          transition: left 0.9s cubic-bezier(0.2, 0.7, 0.2, 1);
+          pointer-events: none;
+          z-index: 1;
+        }
+        .magical-card:hover::before { left: 140%; }
+        .magical-card:hover {
+          transform: translateY(-3px);
+          box-shadow: 0 12px 32px var(--mc-glow), 0 0 0 1px var(--mc-accent) inset;
+        }
+        .magical-btn {
+          position: relative;
+          overflow: hidden;
+        }
+        .magical-btn::after {
+          content: "";
+          position: absolute; inset: 0;
+          background: radial-gradient(circle at var(--mx, 50%) var(--my, 50%), rgba(255,255,255,0.35), transparent 55%);
+          opacity: 0;
+          transition: opacity 0.3s ease;
+          pointer-events: none;
+        }
+        .magical-btn:hover::after { opacity: 1; }
+        .magical-btn:hover {
+          transform: translateY(-1px);
+          box-shadow: 0 8px 28px var(--mc-accent);
+        }
+      `}</style>
       {/* Search + Start fresh */}
       <div className="flex flex-wrap items-center gap-3 mb-6">
         <div className="relative flex-1 min-w-[200px] max-w-md">
