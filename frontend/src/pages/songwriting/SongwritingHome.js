@@ -4,32 +4,37 @@
  */
 import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { Pencil, Mic2 } from 'lucide-react';
+import { Pencil, Mic2, Wand2 } from 'lucide-react';
 import ThemedStudioShell from '@/components/ThemedStudioShell';
 import { STUDIO_THEMES } from '@/lib/studio-themes';
 
 const DOORS = [
   { slug: 'songwriting/poetry', to: '/studio/songwriting/poetry', Icon: Pencil },
   { slug: 'songwriting/lyrics', to: '/studio/songwriting/lyrics', Icon: Mic2 },
+  { slug: 'songwriting/lyrics', to: '/studio/songwriting/music',  Icon: Wand2,
+    override: { label: 'AI Music', subtitle: 'Turn your lyrics into a full song \u2014 pick genre, instruments, vocals, even your own voice.' } },
 ];
 
 export default function SongwritingHome() {
   const nav = useNavigate();
   return (
     <ThemedStudioShell slug="songwriting/poetry" backTo="/" backLabel="Studios" testId="songwriting-home">
-      <div className="mt-4 grid grid-cols-1 md:grid-cols-2 gap-5">
+      <div className="mt-4 grid grid-cols-1 md:grid-cols-3 gap-5">
         {DOORS.map((d, i) => {
           const t = STUDIO_THEMES[d.slug];
+          const label = d.override?.label ?? t.label;
+          const subtitle = d.override?.subtitle ?? t.subtitle;
+          const doorKey = d.to.split('/').pop();
           return (
             <motion.button
-              key={d.slug}
+              key={d.to}
               onClick={() => nav(d.to)}
-              data-testid={`songwriting-door-${d.slug.split('/')[1]}`}
+              data-testid={`songwriting-door-${doorKey}`}
               initial={{ opacity: 0, y: 14 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.34, delay: i * 0.06, ease: [0.2, 0.7, 0.2, 1] }}
               whileHover={{ y: -3 }}
-              className="group relative text-left rounded-2xl border overflow-hidden p-6 transition-shadow"
+              className="magical-card group relative text-left rounded-2xl border overflow-hidden p-6"
               style={{
                 background: t.mode === 'dark' ? '#0a0a0a' : '#ffffff',
                 borderColor: t.border,
@@ -50,8 +55,8 @@ export default function SongwritingHome() {
                     Enter
                   </div>
                 </div>
-                <div className="font-display text-3xl font-bold" style={{ color: t.text }}>{t.label}</div>
-                <p className="mt-2 text-sm leading-relaxed" style={{ color: t.muted }}>{t.subtitle}</p>
+                <div className="font-display text-3xl font-bold" style={{ color: t.text }}>{label}</div>
+                <p className="mt-2 text-sm leading-relaxed" style={{ color: t.muted }}>{subtitle}</p>
                 <div aria-hidden className="mt-5 h-px"
                      style={{ background: `linear-gradient(90deg, ${t.accent}aa 0%, ${t.accent}00 75%)` }} />
               </div>

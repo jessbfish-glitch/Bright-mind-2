@@ -52,6 +52,73 @@ export function ThemedStudioShell({
       }}
       data-testid={testId || `themed-${slug.replace('/', '-')}`}
     >
+      {/* Global magical CSS — applies shine/glow to any element with the class */}
+      <style>{`
+        /* Shine-sweep + lift on hover for prompt/project cards */
+        .magical-card {
+          position: relative;
+          overflow: hidden;
+          isolation: isolate;
+          transition: transform 0.35s cubic-bezier(0.2,0.7,0.2,1),
+                      box-shadow 0.35s ease,
+                      border-color 0.35s ease;
+        }
+        .magical-card::before {
+          content: "";
+          position: absolute;
+          top: 0; left: -160%;
+          width: 55%; height: 100%;
+          background: linear-gradient(
+            110deg,
+            transparent 0%,
+            ${t.accent}44 45%,
+            ${t.accent}aa 50%,
+            ${t.accent}44 55%,
+            transparent 100%
+          );
+          transform: skewX(-18deg);
+          transition: left 0.9s cubic-bezier(0.2,0.7,0.2,1);
+          pointer-events: none;
+          z-index: 1;
+        }
+        .magical-card:hover::before { left: 160%; }
+        .magical-card:hover {
+          transform: translateY(-4px) scale(1.01);
+          box-shadow:
+            0 20px 44px ${t.accent}55,
+            0 0 0 1px ${t.accent}88 inset,
+            0 0 60px ${t.accent2}33;
+          border-color: ${t.accent} !important;
+        }
+        /* Pulsing gradient glow buttons */
+        .magical-btn {
+          position: relative;
+          overflow: hidden;
+          background-image: linear-gradient(120deg, ${t.accent}, ${t.accent2}, ${t.accent}) !important;
+          background-size: 220% 100% !important;
+          animation: magical-btn-shift 6s ease-in-out infinite;
+          box-shadow: 0 8px 24px ${t.accent}55, 0 0 30px ${t.accent2}44;
+          transition: transform 0.25s ease, box-shadow 0.35s ease, filter 0.25s ease;
+          border: none !important;
+        }
+        .magical-btn:hover {
+          transform: translateY(-2px) scale(1.03);
+          filter: brightness(1.1) saturate(1.2);
+          box-shadow: 0 14px 40px ${t.accent}88, 0 0 60px ${t.accent2}88;
+        }
+        @keyframes magical-btn-shift {
+          0%, 100% { background-position: 0% 50%; }
+          50%      { background-position: 100% 50%; }
+        }
+        /* Glowing pill / label */
+        .magical-pill {
+          box-shadow: 0 0 20px ${t.accent}44;
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .magical-card, .magical-btn { animation: none; }
+          .magical-card::before { display: none; }
+        }
+      `}</style>
       {/* Magical ambient background — twinkles, planets, paper, notes … */}
       <MagicalBackground
         family={t.studioFamily || 'default'}

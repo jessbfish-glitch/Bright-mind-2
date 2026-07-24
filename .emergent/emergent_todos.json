@@ -1,22 +1,18 @@
 [
   {
-    "content": "MagicalBackground: pump up particle count + add slow-drifting aurora blobs + prismatic orbs",
-    "status": "in_progress"
+    "content": "Theme: crank particle sizes, boost saturation, add card shine + button glow globally",
+    "status": "completed"
   },
   {
-    "content": "ThemedStudioShell: animated gradient shimmer on hero title + accent line pulse + cursor spotlight",
-    "status": "pending"
+    "content": "Music: build Suno-style UI mock at /studio/songwriting/music with instrument/vocal pickers + voice upload",
+    "status": "completed"
   },
   {
-    "content": "Prompt/project cards: shine-sweep on hover + glow + subtle tilt",
-    "status": "pending"
+    "content": "Wire route + link from Lyrics page to the new Music page",
+    "status": "completed"
   },
   {
-    "content": "Buttons: gradient fills + pulsing glow",
-    "status": "pending"
-  },
-  {
-    "content": "Lint + restart + screenshot",
-    "status": "pending"
+    "content": "Lint + restart + verify",
+    "status": "completed"
   }
 ]

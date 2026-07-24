@@ -20,9 +20,10 @@ import {
   SpiritQuizPage,
 } from '@/pages/tarot/TarotSubPages';
 
-// Songwriting Studio — themed landing + 2 themed sub-pages
+// Songwriting Studio — themed landing + 2 themed sub-pages + Music mock
 import SongwritingHome from '@/pages/songwriting/SongwritingHome';
 import { PoetryPage, LyricsPage } from '@/pages/songwriting/SongwritingSubPages';
+import MusicStudio from '@/pages/songwriting/MusicStudio';
 
 // Writing Studio — themed landing + 3 themed sub-pages
 import WritingHome from '@/pages/writing/WritingHome';
@@ -78,6 +79,7 @@ function App() {
               <Route path="/studio/songwriting"         element={<RequireAuth><SongwritingHome /></RequireAuth>} />
               <Route path="/studio/songwriting/poetry"  element={<RequireAuth><PoetryPage /></RequireAuth>} />
               <Route path="/studio/songwriting/lyrics"  element={<RequireAuth><LyricsPage /></RequireAuth>} />
+              <Route path="/studio/songwriting/music"   element={<RequireAuth><MusicStudio /></RequireAuth>} />
 
               {/* Writing Studio: landing + themed sub-pages */}
               <Route path="/studio/writing"         element={<RequireAuth><WritingHome /></RequireAuth>} />

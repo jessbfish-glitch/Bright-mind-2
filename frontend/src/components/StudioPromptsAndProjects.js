@@ -166,11 +166,7 @@ export default function StudioPromptsAndProjects({ studio, subMode, theme }) {
         <Button
           onClick={() => startWithPrompt('')}
           disabled={creating}
-          className="h-10 ml-auto gap-1.5 border-0"
-          style={{
-            background: theme?.accent,
-            color: theme?.mode === 'dark' ? theme?.surface : '#fff',
-          }}
+          className="magical-btn h-10 ml-auto gap-1.5 border-0 text-white font-semibold"
           data-testid="studio-start-fresh-button"
         >
           <Plus className="h-4 w-4" /> Start fresh
@@ -212,7 +208,7 @@ export default function StudioPromptsAndProjects({ studio, subMode, theme }) {
                 key={p}
                 onClick={() => startWithPrompt(p)}
                 disabled={creating}
-                className="group text-left rounded-2xl p-4 transition-all hover:-translate-y-[1px] hover:shadow-lg"
+                className="magical-card group text-left rounded-2xl p-4"
                 style={{
                   background: cardBg,
                   border: `1px solid ${theme?.border}`,
@@ -261,7 +257,7 @@ export default function StudioPromptsAndProjects({ studio, subMode, theme }) {
               <button
                 key={c.id}
                 onClick={() => nav(`/c/${c.id}`)}
-                className="group text-left rounded-2xl p-4 transition-all hover:-translate-y-[1px] hover:shadow-lg"
+                className="magical-card group text-left rounded-2xl p-4"
                 style={{
                   background: cardBg,
                   border: `1px solid ${theme?.border}`,

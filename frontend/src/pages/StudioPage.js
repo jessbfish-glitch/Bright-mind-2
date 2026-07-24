@@ -206,11 +206,7 @@ export default function StudioPage() {
           <Button
             onClick={() => startWithPrompt(activeSub, '')}
             disabled={creating}
-            className="h-10 ml-auto gap-1.5 border-0"
-            style={{
-              background: theme?.accent,
-              color: theme?.mode === 'dark' ? theme?.surface : '#fff',
-            }}
+            className="magical-btn h-10 ml-auto gap-1.5 border-0 text-white font-semibold"
             data-testid="studio-start-fresh-button"
           >
             <Plus className="h-4 w-4" /> Start fresh
@@ -252,7 +248,7 @@ export default function StudioPage() {
                   key={p}
                   onClick={() => startWithPrompt(activeSub, p)}
                   disabled={creating}
-                  className="group text-left rounded-2xl p-4 transition-all hover:-translate-y-[1px] hover:shadow-lg"
+                  className="magical-card group text-left rounded-2xl p-4"
                   style={{
                     background: theme?.mode === 'dark'
                       ? 'rgba(255,255,255,0.03)'
@@ -303,7 +299,7 @@ export default function StudioPage() {
                 <button
                   key={c.id}
                   onClick={() => nav(`/c/${c.id}`)}
-                  className="group text-left rounded-2xl p-4 transition-all hover:-translate-y-[1px] hover:shadow-lg"
+                  className="magical-card group text-left rounded-2xl p-4"
                   style={{
                     background: theme?.mode === 'dark'
                       ? 'rgba(255,255,255,0.03)'
