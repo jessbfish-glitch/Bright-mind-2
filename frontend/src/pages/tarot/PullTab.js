@@ -8,14 +8,18 @@ import { useNavigate } from 'react-router-dom';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
+import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Loader2, Wand2, ChevronRight, RefreshCw, Moon } from 'lucide-react';
+import { Loader2, Wand2, ChevronRight, Sparkles, Plus, Minus, RefreshCw, Moon } from 'lucide-react';
 import { toast } from 'sonner';
 import TarotCard from '@/components/TarotCard';
 import { TarotAPI, ConvAPI } from '@/lib/api';
 import { VOICE_LABELS } from './voices';
+
+const CUSTOM_ID = 'custom';
+const clampCustomCount = (n) => Math.max(1, Math.min(21, Number(n) || 1));
 
 export default function PullTab({ learn, loading, voice }) {
   const nav = useNavigate();
@@ -26,16 +30,54 @@ export default function PullTab({ learn, loading, voice }) {
   const [drawing, setDrawing] = useState(false);
   const [reading, setReading] = useState(false);
 
+  // ── Custom spread state ────────────────────────────────────────────────
+  const [customCount, setCustomCount] = useState(3);
+  const [customPositions, setCustomPositions] = useState([
+    { name: 'Past',    meaning: 'What has been shaping you leading into this.' },
+    { name: 'Present', meaning: 'Where you actually stand right now.' },
+    { name: 'Future',  meaning: 'What is emerging if you keep this trajectory.' },
+  ]);
+
+  const setCustomCountSafe = (n) => {
+    const next = clampCustomCount(n);
+    setCustomCount(next);
+    setCustomPositions((prev) => {
+      const copy = [...prev];
+      while (copy.length < next) copy.push({ name: `Position ${copy.length + 1}`, meaning: '' });
+      copy.length = next;
+      return copy;
+    });
+    setDrawn(null);
+  };
+  const updateCustomPos = (i, key, value) => {
+    setCustomPositions((prev) => prev.map((p, j) => (j === i ? { ...p, [key]: value } : p)));
+    setDrawn(null);
+  };
+
   const spread = useMemo(
-    () => learn?.spreads?.find((s) => s.id === spreadId),
-    [learn, spreadId]
+    () => (spreadId === CUSTOM_ID
+      ? { id: CUSTOM_ID, name: 'Custom', count: customCount, best_for: 'Your own layout.' }
+      : learn?.spreads?.find((s) => s.id === spreadId)),
+    [learn, spreadId, customCount]
   );
 
   const doDraw = async () => {
     setDrawing(true);
     try {
-      const { data } = await TarotAPI.draw(spreadId, allowReversed);
-      setDrawn(data);
+      if (spreadId === CUSTOM_ID) {
+        for (const [i, p] of customPositions.entries()) {
+          if (!p.name?.trim()) {
+            toast.error(`Position #${i + 1} needs a name`);
+            setDrawing(false);
+            return;
+          }
+        }
+        const { data } = await TarotAPI.drawCustom(customCount, customPositions, allowReversed);
+        setDrawn(data);
+      } else {
+        const { data } = await TarotAPI.draw(spreadId, allowReversed);
+        setDrawn(data);
+      }
     } catch (e) {
       toast.error(e?.response?.data?.detail || 'Could not draw cards');
     } finally {
@@ -103,12 +145,84 @@ export default function PullTab({ learn, loading, voice }) {
                     {s.name} ({s.count})
                   </SelectItem>
                 ))}
+                <SelectItem key={CUSTOM_ID} value={CUSTOM_ID} data-testid="pull-spread-option-custom">
+                  ✦ Custom (you define positions)
+                </SelectItem>
               </SelectContent>
             </Select>
-            {spread && (
+            {spread && spreadId !== CUSTOM_ID && (
               <p className="mt-1.5 text-[11px] text-muted-foreground leading-snug">{spread.best_for}</p>
             )}
+            {spreadId === CUSTOM_ID && (
+              <p className="mt-1.5 text-[11px] text-muted-foreground leading-snug">
+                Choose how many cards to pull and label what each one is asking.
+              </p>
+            )}
           </div>
+
+          {/* Custom spread editor */}
+          {spreadId === CUSTOM_ID && (
+            <div className="space-y-3 rounded-lg border border-border p-3" data-testid="pull-custom-editor">
+              <div className="flex items-center justify-between">
+                <label className="text-[11px] uppercase tracking-wider text-muted-foreground">Cards</label>
+                <div className="flex items-center gap-1.5">
+                  <Button
+                    size="icon"
+                    variant="outline"
+                    className="h-7 w-7"
+                    onClick={() => setCustomCountSafe(customCount - 1)}
+                    disabled={customCount <= 1}
+                    data-testid="pull-custom-count-dec"
+                  >
+                    <Minus className="h-3 w-3" />
+                  </Button>
+                  <Input
+                    type="number"
+                    min={1}
+                    max={21}
+                    value={customCount}
+                    onChange={(e) => setCustomCountSafe(e.target.value)}
+                    className="h-7 w-14 text-center text-sm"
+                    data-testid="pull-custom-count-input"
+                  />
+                  <Button
+                    size="icon"
+                    variant="outline"
+                    className="h-7 w-7"
+                    onClick={() => setCustomCountSafe(customCount + 1)}
+                    disabled={customCount >= 21}
+                    data-testid="pull-custom-count-inc"
+                  >
+                    <Plus className="h-3 w-3" />
+                  </Button>
+                </div>
+              </div>
+              <div className="space-y-2 max-h-64 overflow-y-auto pr-1">
+                {customPositions.map((p, i) => (
+                  <div key={i} className="space-y-1 rounded-md bg-muted/40 p-2">
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-[10px] font-mono text-muted-foreground w-6">#{i + 1}</span>
+                      <Input
+                        value={p.name}
+                        onChange={(e) => updateCustomPos(i, 'name', e.target.value)}
+                        placeholder={`Position ${i + 1} name`}
+                        className="h-7 text-sm flex-1"
+                        data-testid={`pull-custom-name-${i}`}
+                      />
+                    </div>
+                    <Textarea
+                      value={p.meaning}
+                      onChange={(e) => updateCustomPos(i, 'meaning', e.target.value)}
+                      placeholder="What is this position telling you? e.g. 'What I need to release'"
+                      rows={2}
+                      className="text-xs resize-none"
+                      data-testid={`pull-custom-meaning-${i}`}
+                    />
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
           <div>
             <label className="text-[11px] uppercase tracking-wider text-muted-foreground mb-1.5 block">Your question</label>
             <Textarea

@@ -686,6 +686,73 @@ def resolve_manual_cards(spread_id: str,
     }
 
 
+def draw_custom_spread(count: int,
+                       positions: Iterable[Dict],
+                       allow_reversed: bool = True,
+                       seed: Optional[int] = None) -> Dict:
+    """Draw `count` unique cards for a user-defined spread.
+
+    ``positions`` is a list of ``{"name": str, "meaning": str}`` entries whose
+    length must equal ``count``. Returns the same shape as ``draw_spread`` so
+    downstream consumers (LLM prompt renderer, UI) don't need to branch.
+    """
+    positions = list(positions)
+    try:
+        count = int(count)
+    except (TypeError, ValueError):
+        raise ValueError('count must be an integer')
+    if count < 1 or count > 21:
+        raise ValueError('count must be between 1 and 21')
+    if len(positions) != count:
+        raise ValueError(f'Expected {count} position entries, got {len(positions)}')
+    for i, p in enumerate(positions):
+        if not (p.get('name') or '').strip():
+            raise ValueError(f'Position #{i + 1} needs a name')
+
+    rng = random.Random(seed) if seed is not None else random.Random()
+    indices = list(range(len(ALL_CARDS)))
+    rng.shuffle(indices)
+    drawn = []
+    normalized_positions = []
+    for i, idx in enumerate(indices[:count]):
+        card = ALL_CARDS[idx]
+        reversed_ = bool(rng.getrandbits(1)) if allow_reversed else False
+        p = positions[i]
+        pos_name = p['name'].strip()
+        pos_meaning = (p.get('meaning') or '').strip() or pos_name
+        normalized_positions.append({
+            'index': i + 1,
+            'name': pos_name,
+            'meaning': pos_meaning,
+        })
+        drawn.append({
+            'position': i + 1,
+            'position_name': pos_name,
+            'position_meaning': pos_meaning,
+            'card_id': card['id'],
+            'name': card['name'],
+            'arcana': card['arcana'],
+            'suit': card.get('suit'),
+            'number': card.get('number'),
+            'reversed': reversed_,
+            'image_url': card['image_url'],
+            'upright_keywords': card['upright'],
+            'reversed_keywords': card['reversed'],
+        })
+    return {
+        'spread': {
+            'id': 'custom',
+            'name': 'Custom Spread',
+            'count': count,
+            'history': 'User-defined layout \u2014 you choose how many cards and what each position asks.',
+            'best_for': "Bespoke questions that don\u2019t fit a classic spread.",
+            'positions': normalized_positions,
+        },
+        'cards': drawn,
+    }
+
+
+
 # ────────────────────────────────────────────────────────────────────────────
 # How-to-read content (used by the Learn tab)
 # ────────────────────────────────────────────────────────────────────────────

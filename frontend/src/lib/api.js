@@ -177,6 +177,12 @@ export const TarotAPI = {
   learn: () => axios.get(`${API_BASE}/tarot/learn`, { timeout: 20000 }),
   draw: (spreadId, allowReversed = true) =>
     api.post('/tarot/draw', { spread_id: spreadId, allow_reversed: allowReversed }),
+  drawCustom: (count, positions, allowReversed = true) =>
+    api.post('/tarot/draw_custom', {
+      count,
+      positions,
+      allow_reversed: allowReversed,
+    }),
   read: (convId, body) => api.post(`/conversations/${convId}/tarot`, body, { timeout: 180000 }),
 };
 

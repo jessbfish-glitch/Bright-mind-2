@@ -83,6 +83,7 @@ from tarot_data import (
     MAJORS as TAROT_MAJORS,
     MINORS as TAROT_MINORS,
     draw_spread as tarot_draw_spread,
+    draw_custom_spread as tarot_draw_custom,
     resolve_manual_cards as tarot_resolve_manual,
 )
 from llm_service import TAROT_VOICES
@@ -1743,6 +1744,32 @@ async def tarot_draw(body: TarotDrawBody, user=Depends(get_current_user)):
     return reading
 
 
+class TarotCustomPositionEntry(BaseModel):
+    name: str
+    meaning: str = ''
+
+
+class TarotDrawCustomBody(BaseModel):
+    count: int
+    positions: List[TarotCustomPositionEntry]
+    allow_reversed: bool = True
+
+
+@api.post('/tarot/draw_custom')
+async def tarot_draw_custom_endpoint(body: TarotDrawCustomBody, user=Depends(get_current_user)):
+    """User-defined spread: caller passes N + N position labels/meanings; the
+    server draws N unique cards and returns the same shape as /tarot/draw."""
+    try:
+        reading = tarot_draw_custom(
+            body.count,
+            [p.model_dump() for p in body.positions],
+            allow_reversed=body.allow_reversed,
+        )
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    return reading
+
+
 class TarotManualCardEntry(BaseModel):
     name: Optional[str] = None
     id: Optional[str] = None
@@ -1810,16 +1837,37 @@ async def post_tarot(conv_id: str, body: TarotReadBody, user=Depends(get_current
         except ValueError as e:
             raise HTTPException(400, str(e))
     elif body.drawn:
-        # Re-use a server draw the client already received
-        spread = next((s for s in TAROT_SPREADS if s['id'] == body.spread_id), None)
-        if not spread:
-            raise HTTPException(400, f'Unknown spread {body.spread_id}')
-        if len(body.drawn) != spread['count']:
-            raise HTTPException(
-                400,
-                f'Spread {body.spread_id} expects {spread["count"]} cards, '
-                f'got {len(body.drawn)}'
-            )
+        # Re-use a server draw the client already received.
+        # For custom spreads (`spread_id == 'custom'`), synthesise the spread
+        # dict from the position metadata embedded on each drawn card so the
+        # LLM prompt renderer gets the same shape as a preset spread.
+        if body.spread_id == 'custom':
+            synth_positions = [
+                {
+                    'index':   i + 1,
+                    'name':    c.get('position_name') or f'Position {i + 1}',
+                    'meaning': c.get('position_meaning') or (c.get('position_name') or ''),
+                }
+                for i, c in enumerate(body.drawn)
+            ]
+            spread = {
+                'id': 'custom',
+                'name': 'Custom Spread',
+                'count': len(body.drawn),
+                'history': 'User-defined layout.',
+                'best_for': "Bespoke questions that don't fit a classic spread.",
+                'positions': synth_positions,
+            }
+        else:
+            spread = next((s for s in TAROT_SPREADS if s['id'] == body.spread_id), None)
+            if not spread:
+                raise HTTPException(400, f'Unknown spread {body.spread_id}')
+            if len(body.drawn) != spread['count']:
+                raise HTTPException(
+                    400,
+                    f'Spread {body.spread_id} expects {spread["count"]} cards, '
+                    f'got {len(body.drawn)}'
+                )
         reading = {'spread': spread, 'cards': body.drawn}
     else:
         # No cards provided → draw now
