@@ -11,7 +11,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { toast } from 'sonner';
 import {
-  Search, Plus, Clock, ArrowUpRight, LogOut,
+  Search, Plus, Clock, ArrowUpRight, LogOut, Send, X, Check,
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { ConvAPI } from '@/lib/api';
@@ -19,6 +19,7 @@ import { STUDIO_BY_KEY } from '@/lib/studios';
 import { getStudioThemeSlug, getTheme } from '@/lib/studio-themes';
 import ThemedStudioShell from '@/components/ThemedStudioShell';
 import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
 import { Button } from '@/components/ui/button';
 
 function formatRel(iso) {
@@ -51,10 +52,29 @@ export default function StudioPage() {
   const [tab, setTab] = useState(studio?.subModes?.[0]?.key || 'chat');
   const [query, setQuery] = useState('');
   const [creating, setCreating] = useState(false);
+  // Multi-prompt composer state (stacks prompts + own text, sends together)
+  const [selected, setSelected] = useState(() => new Set());
+  const [customText, setCustomText] = useState('');
 
   useEffect(() => {
     ConvAPI.list().then(({ data }) => setConvs(data || [])).catch(() => {});
   }, []);
+
+  // Reset selection when the studio tab changes.
+  useEffect(() => {
+    setSelected(new Set());
+    setCustomText('');
+  }, [tab]);
+
+  const togglePrompt = (p) => setSelected((prev) => {
+    const next = new Set(prev);
+    if (next.has(p)) next.delete(p); else next.add(p);
+    return next;
+  });
+  const removeSelected = (p) => setSelected((prev) => {
+    const next = new Set(prev); next.delete(p); return next;
+  });
+  const clearAll = () => { setSelected(new Set()); setCustomText(''); };
 
   // Hooks MUST run unconditionally (no early returns before them).
   const activeSub = studio ? (studio.subModes.find((s) => s.key === tab) || studio.subModes[0]) : null;
@@ -75,6 +95,15 @@ export default function StudioPage() {
   // ThemedStudioShell wrapper sees the correct theme for the active tab.
   const themeSlug = getStudioThemeSlug(studio?.key, tab);
   const theme = themeSlug ? getTheme(themeSlug) : null;
+
+  // Composed message = selected prompts (in click order) + custom text
+  const composed = useMemo(() => {
+    const parts = Array.from(selected);
+    const own = customText.trim();
+    if (own) parts.push(own);
+    return parts.join('\n\n');
+  }, [selected, customText]);
+  const hasContent = selected.size > 0 || customText.trim().length > 0;
 
   if (!studio) {
     return (
@@ -206,11 +235,94 @@ export default function StudioPage() {
           <Button
             onClick={() => startWithPrompt(activeSub, '')}
             disabled={creating}
-            className="magical-btn h-10 ml-auto gap-1.5 border-0 text-white font-semibold"
+            variant="outline"
+            className="h-10 ml-auto gap-1.5 border"
+            style={{ borderColor: `${theme?.accent}55`, color: theme?.accent, background: 'transparent' }}
             data-testid="studio-start-fresh-button"
           >
-            <Plus className="h-4 w-4" /> Start fresh
+            <Plus className="h-4 w-4" /> Blank
           </Button>
+        </div>
+
+        {/* Multi-prompt composer */}
+        <div
+          className="mb-6 rounded-2xl p-4"
+          style={{
+            background: theme?.mode === 'dark' ? 'rgba(255,255,255,0.03)' : 'rgba(255,255,255,0.55)',
+            border: `1px solid ${theme?.accent}55`,
+            boxShadow: hasContent ? `0 0 24px ${theme?.accent}33` : 'none',
+            backdropFilter: 'blur(6px)',
+          }}
+          data-testid="studio-composer"
+        >
+          <div className="flex items-center justify-between mb-2">
+            <span
+              className="text-[10px] tracking-[0.22em] uppercase font-semibold"
+              style={{ color: theme?.accent }}
+            >
+              Compose · {selected.size} selected
+            </span>
+            {hasContent && (
+              <button
+                onClick={clearAll}
+                className="text-[10px] uppercase tracking-wider opacity-70 hover:opacity-100"
+                style={{ color: theme?.muted }}
+                data-testid="studio-composer-clear"
+              >
+                Clear
+              </button>
+            )}
+          </div>
+          {selected.size > 0 && (
+            <div className="flex flex-wrap gap-1.5 mb-3">
+              {Array.from(selected).map((p) => (
+                <span
+                  key={p}
+                  className="inline-flex items-start gap-1.5 rounded-full pl-3 pr-1.5 py-1 text-xs leading-snug max-w-full"
+                  style={{
+                    background: `${theme?.accent}22`,
+                    color: theme?.text,
+                    border: `1px solid ${theme?.accent}55`,
+                  }}
+                  data-testid="studio-composer-chip"
+                >
+                  <span className="line-clamp-2">{p}</span>
+                  <button
+                    onClick={() => removeSelected(p)}
+                    className="shrink-0 rounded-full h-4 w-4 inline-flex items-center justify-center hover:opacity-100 opacity-70"
+                    aria-label="Remove"
+                    style={{ background: `${theme?.accent}44`, color: theme?.text }}
+                  >
+                    <X className="h-2.5 w-2.5" />
+                  </button>
+                </span>
+              ))}
+            </div>
+          )}
+          <Textarea
+            value={customText}
+            onChange={(e) => setCustomText(e.target.value)}
+            placeholder={selected.size > 0
+              ? 'Add your own words to combine with the selected prompts…'
+              : 'Tap prompts below to stack them — and/or write your own here.'}
+            rows={3}
+            className="w-full resize-y border-0 bg-transparent text-sm"
+            style={{ color: theme?.text }}
+            data-testid="studio-composer-text"
+          />
+          <div className="flex items-center justify-between mt-3">
+            <span className="text-[10px]" style={{ color: theme?.muted }}>
+              {hasContent ? 'Send combined message to a new project.' : 'Nothing selected yet.'}
+            </span>
+            <Button
+              onClick={() => hasContent && startWithPrompt(activeSub, composed)}
+              disabled={creating || !hasContent}
+              className="magical-btn h-10 gap-1.5 border-0 text-white font-semibold px-5"
+              data-testid="studio-composer-send"
+            >
+              <Send className="h-4 w-4" /> Send
+            </Button>
+          </div>
         </div>
 
         {/* Prompts grid */}
@@ -243,32 +355,48 @@ export default function StudioPage() {
               className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"
               data-testid={`studio-prompts-grid-${activeSub?.key}`}
             >
-              {(query.trim() ? filteredPrompts : activeSub.prompts).map((p) => (
-                <button
-                  key={p}
-                  onClick={() => startWithPrompt(activeSub, p)}
-                  disabled={creating}
-                  className="magical-card group text-left rounded-2xl p-4"
-                  style={{
-                    background: theme?.mode === 'dark'
-                      ? 'rgba(255,255,255,0.03)'
-                      : 'rgba(255,255,255,0.6)',
-                    border: `1px solid ${theme?.border}`,
-                    borderLeft: `4px solid ${theme?.accent}`,
-                    color: theme?.text,
-                    backdropFilter: 'blur(4px)',
-                  }}
-                  data-testid="studio-prompt-card"
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <span className="text-sm leading-snug font-medium flex-1">{p}</span>
-                    <ArrowUpRight
-                      className="h-3.5 w-3.5 shrink-0 mt-0.5 opacity-50 group-hover:opacity-100 transition-opacity"
-                      style={{ color: theme?.accent }}
-                    />
-                  </div>
-                </button>
-              ))}
+              {(query.trim() ? filteredPrompts : activeSub.prompts).map((p) => {
+                const isSelected = selected.has(p);
+                return (
+                  <button
+                    key={p}
+                    onClick={() => togglePrompt(p)}
+                    disabled={creating}
+                    className="magical-card group text-left rounded-2xl p-4"
+                    style={{
+                      background: isSelected
+                        ? `${theme?.accent}18`
+                        : theme?.mode === 'dark'
+                          ? 'rgba(255,255,255,0.03)'
+                          : 'rgba(255,255,255,0.6)',
+                      border: `1px solid ${isSelected ? theme?.accent : theme?.border}`,
+                      borderLeft: `4px solid ${theme?.accent}`,
+                      color: theme?.text,
+                      backdropFilter: 'blur(4px)',
+                      boxShadow: isSelected ? `0 0 20px ${theme?.accent}44` : undefined,
+                    }}
+                    data-testid="studio-prompt-card"
+                    aria-pressed={isSelected}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <span className="text-sm leading-snug font-medium flex-1">{p}</span>
+                      {isSelected ? (
+                        <span
+                          className="inline-flex items-center justify-center rounded-full h-4 w-4 shrink-0 mt-0.5"
+                          style={{ background: theme?.accent, color: theme?.mode === 'dark' ? theme?.surface : '#fff' }}
+                        >
+                          <Check className="h-2.5 w-2.5" strokeWidth={3} />
+                        </span>
+                      ) : (
+                        <Plus
+                          className="h-3.5 w-3.5 shrink-0 mt-0.5 opacity-50 group-hover:opacity-100 transition-opacity"
+                          style={{ color: theme?.accent }}
+                        />
+                      )}
+                    </div>
+                  </button>
+                );
+              })}
             </div>
           )}
         </section>
