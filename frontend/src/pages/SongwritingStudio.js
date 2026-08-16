@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Music, Feather, ArrowLeft, Loader2, Wand2, BookOpen, Mic,
-  ChevronRight,
+  ChevronRight, Check, Plus,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
@@ -17,6 +17,23 @@ import { toast } from 'sonner';
 import { SongwritingAPI, ConvAPI } from '@/lib/api';
 
 const NONE = '__none__';
+
+// Song-seed prompts users can click to stack into their song description.
+// Combine multiple + add your own words in the textarea below them.
+const LYRIC_SEEDS = [
+  'A breakup song set on a Sunday drive at golden hour',
+  'A love letter to a place I miss but can\u2019t go back to',
+  'Regret dressed up as a lullaby',
+  'A hype song for finally leaving a job that ate me alive',
+  'A slow-burn duet between two people who never say the actual thing',
+  'What my younger self would say if she could sit with me tonight',
+  'A club track about being the funniest person at your own funeral',
+  'The moment right before someone says something they can\u2019t take back',
+  'A song for the friend who never texts back but always shows up',
+  'Riding the last train home after a night that didn\u2019t go the way I wanted',
+  'A gospel song for people who don\u2019t believe in anything anymore',
+  'The exact feeling of a memory you\u2019re not sure is real',
+];
 
 export default function SongwritingStudio() {
   const nav = useNavigate();
@@ -102,19 +119,36 @@ function LyricsForm({ opts, loading }) {
   const [moodId, setMoodId] = useState(NONE);
   const [reference, setReference] = useState('');
   const [busy, setBusy] = useState(false);
+  // Multi-select seeds — clicked chips combine with the text field on submit.
+  const [selectedSeeds, setSelectedSeeds] = useState(() => new Set());
+
+  const toggleSeed = (s) => setSelectedSeeds((prev) => {
+    const next = new Set(prev);
+    if (next.has(s)) next.delete(s); else next.add(s);
+    return next;
+  });
+
+  const buildCombinedSeed = () => {
+    const chips = Array.from(selectedSeeds);
+    const own = text.trim();
+    const parts = [...chips];
+    if (own) parts.push(own);
+    return parts.join('\n\n');
+  };
 
   const submit = async () => {
-    if (!text.trim() && genreId === NONE && structureId === NONE) {
-      toast.error('Describe the song or pick at least a genre/structure');
+    const combined = buildCombinedSeed();
+    if (!combined && genreId === NONE && structureId === NONE) {
+      toast.error('Pick some prompts, describe the song, or pick a genre/structure');
       return;
     }
     setBusy(true);
     try {
-      const title = text.trim().slice(0, 60) || 'Song';
+      const title = combined.slice(0, 60) || 'Song';
       const { data: conv } = await ConvAPI.create(title, 'songwriting');
       const { data: out } = await SongwritingAPI.write(conv.id, {
         kind: 'lyrics',
-        text: text.trim(),
+        text: combined,
         structure_id: structureId !== NONE ? structureId : null,
         genre_id: genreId !== NONE ? genreId : null,
         era_id: eraId !== NONE ? eraId : null,
@@ -142,10 +176,71 @@ function LyricsForm({ opts, loading }) {
           <CardDescription>Tell me what the song is about. The more specific, the better.</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
+          {/* Prompt inspirations — click multiple to stack them into your song */}
+          <div>
+            <div className="flex items-center justify-between mb-2">
+              <label className="text-[11px] uppercase tracking-wider text-muted-foreground">
+                Prompt inspirations
+                <span
+                  className="ml-2 inline-flex items-center justify-center rounded-full px-2 py-0.5 text-[10px] font-bold bg-[hsl(var(--pop-red))]/15 text-[hsl(var(--pop-red))]"
+                  data-testid="lyrics-seed-count"
+                >
+                  {selectedSeeds.size}
+                </span>
+              </label>
+              {selectedSeeds.size > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setSelectedSeeds(new Set())}
+                  className="text-[10px] uppercase tracking-wider text-muted-foreground hover:text-foreground"
+                  data-testid="lyrics-seed-clear"
+                >
+                  Clear
+                </button>
+              )}
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5" data-testid="lyrics-seed-grid">
+              {LYRIC_SEEDS.map((s) => {
+                const on = selectedSeeds.has(s);
+                return (
+                  <button
+                    key={s}
+                    type="button"
+                    onClick={() => toggleSeed(s)}
+                    data-testid="lyrics-seed-card"
+                    aria-pressed={on}
+                    className={`text-left rounded-lg px-3 py-2 text-xs leading-snug border transition-all hover:-translate-y-[1px] ${
+                      on
+                        ? 'border-[hsl(var(--pop-red))] bg-[hsl(var(--pop-red))]/10 shadow-[0_0_16px_hsl(var(--pop-red)/0.35)]'
+                        : 'border-border hover:border-[hsl(var(--pop-red))]/60'
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <span className={on ? 'font-medium' : ''}>{s}</span>
+                      {on ? (
+                        <span className="shrink-0 mt-0.5 inline-flex items-center justify-center h-4 w-4 rounded-full bg-[hsl(var(--pop-red))] text-white">
+                          <Check className="h-2.5 w-2.5" strokeWidth={3} />
+                        </span>
+                      ) : (
+                        <Plus className="h-3.5 w-3.5 shrink-0 mt-0.5 opacity-40" />
+                      )}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+            {selectedSeeds.size > 0 && (
+              <p className="mt-2 text-[10px] text-muted-foreground">
+                {selectedSeeds.size} prompt{selectedSeeds.size === 1 ? '' : 's'} + your words below will be combined into one song brief.
+              </p>
+            )}
+          </div>
           <Textarea
             value={text}
             onChange={(e) => setText(e.target.value)}
-            placeholder={'e.g. "A breakup song about realizing your ex was right all along, set on a Sunday morning drive."'}
+            placeholder={selectedSeeds.size > 0
+              ? 'Add your own words to combine with the selected prompts…'
+              : 'e.g. "A breakup song about realizing your ex was right all along, set on a Sunday morning drive."'}
             rows={5}
             data-testid="lyrics-text-input"
           />
