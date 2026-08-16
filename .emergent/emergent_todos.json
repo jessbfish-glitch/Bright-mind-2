@@ -1,18 +1,34 @@
 [
   {
-    "content": "Theme: crank particle sizes, boost saturation, add card shine + button glow globally",
+    "content": "Add global magical input CSS (frosted white + iridescent shimmer + typing glow)",
     "status": "completed"
   },
   {
-    "content": "Music: build Suno-style UI mock at /studio/songwriting/music with instrument/vocal pickers + voice upload",
+    "content": "Create SparkleCaret global component (sparkle particles at caret + border pulse on keystroke)",
     "status": "completed"
   },
   {
-    "content": "Wire route + link from Lyrics page to the new Music page",
+    "content": "Mount SparkleCaret in App.js",
     "status": "completed"
   },
   {
-    "content": "Lint + restart + verify",
+    "content": "Bump analyze photo upload limit from 12 to 20 (frontend Composer.js)",
+    "status": "completed"
+  },
+  {
+    "content": "Bump analyze photo upload limit from 12 to 20 (backend server.py — 2 endpoints)",
+    "status": "completed"
+  },
+  {
+    "content": "Add red to lyrics theme (accent, background glows, borders)",
+    "status": "completed"
+  },
+  {
+    "content": "Verify frontend build + screenshot magical inputs on login + lyrics pages",
+    "status": "completed"
+  },
+  {
+    "content": "Verify /api/conversations/{id}/analyze accepts 20 images / rejects 21 via curl",
     "status": "completed"
   }
 ]

@@ -213,6 +213,213 @@ code, pre, kbd, samp {
     animation: bm-sparkle 2.4s ease-in-out infinite;
 }
 
+/* ============================================================
+   MAGICAL INPUTS — glittery, pearl-white "spellbook" surfaces
+   Applies to every text input & textarea across the app.
+   Reads theme color from --studio-accent when inside a
+   ThemedStudioShell; falls back to gold outside studios.
+   ============================================================ */
+:root {
+    --magic-accent: hsl(var(--gold-bright));
+    --magic-accent-soft: hsla(45, 92%, 60%, 0.35);
+}
+[data-testid^="themed-"] {
+    /* Inside a themed studio, use the studio's accent for the aura. */
+    --magic-accent: var(--studio-accent, hsl(var(--gold-bright)));
+    --magic-accent-soft: color-mix(in oklab, var(--studio-accent, hsl(var(--gold-bright))) 55%, transparent);
+}
+
+/* Base: pearl white with theme-tinted glow ring. Excludes buttons,
+   checkboxes, radios, files, ranges, colors, hidden inputs. */
+.bm-magic-scope input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):not([type="color"]):not([type="submit"]):not([type="reset"]):not([type="button"]):not([type="image"]):not([type="hidden"]),
+.bm-magic-scope textarea,
+.bm-magic-scope [role="textbox"] {
+    background-color: rgba(255, 255, 255, 0.94) !important;
+    background-image:
+        radial-gradient(120% 140% at 0% 0%,
+            color-mix(in oklab, var(--magic-accent) 18%, transparent) 0%,
+            transparent 42%),
+        radial-gradient(140% 140% at 100% 100%,
+            color-mix(in oklab, var(--magic-accent) 12%, transparent) 0%,
+            transparent 45%);
+    color: #1a1720 !important;
+    border-color: color-mix(in oklab, var(--magic-accent) 55%, rgba(255,255,255,0.7)) !important;
+    box-shadow:
+        0 1px 0 rgba(255,255,255,0.9) inset,
+        0 0 0 1px color-mix(in oklab, var(--magic-accent) 22%, transparent),
+        0 6px 22px color-mix(in oklab, var(--magic-accent) 18%, transparent),
+        0 0 24px color-mix(in oklab, var(--magic-accent) 12%, transparent);
+    transition:
+        box-shadow 240ms cubic-bezier(0.2, 0.7, 0.2, 1),
+        border-color 240ms ease,
+        background-color 240ms ease,
+        transform 240ms ease;
+    caret-color: var(--magic-accent);
+}
+
+/* Placeholder — soft mystical grey */
+.bm-magic-scope input::placeholder,
+.bm-magic-scope textarea::placeholder {
+    color: rgba(43, 32, 56, 0.42) !important;
+    font-style: italic;
+    letter-spacing: 0.01em;
+}
+
+/* Text selection inside a magical input echoes the accent. */
+.bm-magic-scope input::selection,
+.bm-magic-scope textarea::selection {
+    background: color-mix(in oklab, var(--magic-accent) 45%, transparent);
+    color: #14101c;
+}
+
+/* Focus — intensified halo + iridescent border pulse */
+.bm-magic-scope input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):not([type="color"]):not([type="submit"]):not([type="reset"]):not([type="button"]):not([type="image"]):not([type="hidden"]):focus,
+.bm-magic-scope input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):not([type="color"]):not([type="submit"]):not([type="reset"]):not([type="button"]):not([type="image"]):not([type="hidden"]):focus-visible,
+.bm-magic-scope textarea:focus,
+.bm-magic-scope textarea:focus-visible,
+.bm-magic-scope [role="textbox"]:focus,
+.bm-magic-scope [role="textbox"]:focus-visible {
+    outline: none !important;
+    background-color: #ffffff !important;
+    border-color: var(--magic-accent) !important;
+    box-shadow:
+        0 1px 0 rgba(255,255,255,0.95) inset,
+        0 0 0 2px var(--magic-accent-soft),
+        0 0 0 4px color-mix(in oklab, var(--magic-accent) 22%, transparent),
+        0 10px 32px color-mix(in oklab, var(--magic-accent) 32%, transparent),
+        0 0 44px color-mix(in oklab, var(--magic-accent) 22%, transparent);
+    animation: bm-magic-focus-pulse 3.2s ease-in-out infinite;
+}
+
+@keyframes bm-magic-focus-pulse {
+    0%, 100% {
+        box-shadow:
+            0 1px 0 rgba(255,255,255,0.95) inset,
+            0 0 0 2px var(--magic-accent-soft),
+            0 0 0 4px color-mix(in oklab, var(--magic-accent) 20%, transparent),
+            0 10px 32px color-mix(in oklab, var(--magic-accent) 28%, transparent),
+            0 0 40px color-mix(in oklab, var(--magic-accent) 20%, transparent);
+    }
+    50% {
+        box-shadow:
+            0 1px 0 rgba(255,255,255,0.95) inset,
+            0 0 0 2px var(--magic-accent-soft),
+            0 0 0 5px color-mix(in oklab, var(--magic-accent) 30%, transparent),
+            0 14px 42px color-mix(in oklab, var(--magic-accent) 42%, transparent),
+            0 0 60px color-mix(in oklab, var(--magic-accent) 32%, transparent);
+    }
+}
+
+/* Actively typing — punchier keystroke pulse layered on top */
+.bm-magic-scope input.bm-typing,
+.bm-magic-scope textarea.bm-typing,
+.bm-magic-scope [role="textbox"].bm-typing {
+    animation: bm-magic-typing-pulse 480ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+@keyframes bm-magic-typing-pulse {
+    0% {
+        box-shadow:
+            0 1px 0 rgba(255,255,255,0.95) inset,
+            0 0 0 2px var(--magic-accent-soft),
+            0 0 0 3px color-mix(in oklab, var(--magic-accent) 24%, transparent),
+            0 8px 24px color-mix(in oklab, var(--magic-accent) 30%, transparent);
+    }
+    40% {
+        box-shadow:
+            0 1px 0 rgba(255,255,255,0.95) inset,
+            0 0 0 2px var(--magic-accent),
+            0 0 0 7px color-mix(in oklab, var(--magic-accent) 40%, transparent),
+            0 16px 46px color-mix(in oklab, var(--magic-accent) 55%, transparent),
+            0 0 70px color-mix(in oklab, var(--magic-accent) 45%, transparent);
+    }
+    100% {
+        box-shadow:
+            0 1px 0 rgba(255,255,255,0.95) inset,
+            0 0 0 2px var(--magic-accent-soft),
+            0 0 0 4px color-mix(in oklab, var(--magic-accent) 22%, transparent),
+            0 10px 32px color-mix(in oklab, var(--magic-accent) 32%, transparent),
+            0 0 44px color-mix(in oklab, var(--magic-accent) 22%, transparent);
+    }
+}
+
+/* Sparkle particles injected by SparkleCaret */
+.bm-spell-sparkle {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 10px;
+    height: 10px;
+    pointer-events: none;
+    z-index: 9999;
+    will-change: transform, opacity;
+    animation: bm-spell-sparkle-fly 900ms cubic-bezier(0.2, 0.7, 0.2, 1) forwards;
+}
+.bm-spell-sparkle::before,
+.bm-spell-sparkle::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: var(--sp-color, hsl(45, 92%, 68%));
+    border-radius: 50%;
+    filter: blur(0.5px)
+        drop-shadow(0 0 4px var(--sp-color, hsl(45, 92%, 68%)))
+        drop-shadow(0 0 10px var(--sp-color, hsl(45, 92%, 68%)));
+}
+.bm-spell-sparkle::after {
+    background: #ffffff;
+    filter: blur(0.5px) drop-shadow(0 0 6px #ffffff);
+    transform: scale(0.55);
+}
+@keyframes bm-spell-sparkle-fly {
+    0% {
+        opacity: 0;
+        transform:
+            translate(var(--sp-x, 0), var(--sp-y, 0))
+            scale(0.2)
+            rotate(0deg);
+    }
+    18% {
+        opacity: 1;
+        transform:
+            translate(
+                calc(var(--sp-x, 0px) + (var(--sp-dx, 0) * 0.3)),
+                calc(var(--sp-y, 0px) + (var(--sp-dy, 0) * 0.3))
+            )
+            scale(1)
+            rotate(80deg);
+    }
+    100% {
+        opacity: 0;
+        transform:
+            translate(
+                calc(var(--sp-x, 0px) + var(--sp-dx, 0)),
+                calc(var(--sp-y, 0px) + var(--sp-dy, 0))
+            )
+            scale(0.4)
+            rotate(220deg);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .bm-magic-scope input:focus,
+    .bm-magic-scope textarea:focus,
+    .bm-magic-scope [role="textbox"]:focus,
+    .bm-magic-scope input.bm-typing,
+    .bm-magic-scope textarea.bm-typing {
+        animation: none !important;
+    }
+    .bm-spell-sparkle { display: none !important; }
+}
+
+/* Dark backgrounds — keep the pearl white input (user requested WHITE) but
+   soften the reflection so it doesn't blast in dark studios. */
+.dark .bm-magic-scope input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):not([type="color"]):not([type="submit"]):not([type="reset"]):not([type="button"]):not([type="image"]):not([type="hidden"]),
+.dark .bm-magic-scope textarea,
+.dark .bm-magic-scope [role="textbox"] {
+    background-color: rgba(252, 250, 255, 0.96) !important;
+    color: #1a1421 !important;
+}
+
 /* Subtle gold glow on focused buttons */
 .bm-focus-glow:focus-visible {
     box-shadow: 0 0 0 3px hsl(var(--gold) / 0.4);

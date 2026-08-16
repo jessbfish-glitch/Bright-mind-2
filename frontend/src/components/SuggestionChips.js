@@ -56,11 +56,11 @@ export default function SuggestionChips({ suggestions = [], mode, onPick }) {
             key={`${i}-${s.slice(0, 12)}`}
             type="button"
             onClick={() => onPick && onPick(s)}
-            className={`group inline-flex items-center gap-1.5 max-w-full text-left rounded-full bg-card px-3 py-1.5 text-xs leading-snug transition-colors font-medium ${accentClass}`}
+            className={`group inline-flex items-center gap-1.5 max-w-full text-left rounded-2xl bg-card px-3 py-2 text-xs leading-snug transition-colors font-medium ${accentClass}`}
             data-testid="suggestion-chip"
           >
-            <span className="truncate">{s}</span>
-            <ChevronRight className="h-3 w-3 opacity-50 group-hover:opacity-100 shrink-0" />
+            <span className="whitespace-normal break-words flex-1">{s}</span>
+            <ChevronRight className="h-3 w-3 opacity-50 group-hover:opacity-100 shrink-0 mt-0.5" />
           </button>
         ))}
       </div>

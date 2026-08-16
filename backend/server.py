@@ -554,7 +554,7 @@ async def post_analyze(
     images: List[UploadFile] = File(default_factory=list),
     user=Depends(get_current_user),
 ):
-    """Analyze a pasted conversation OR up to 12 screenshots of a thread.
+    """Analyze a pasted conversation OR up to 20 screenshots of a thread.
 
     Multipart form so screenshots can ride along. Either ``text`` OR at least
     one image is required.
@@ -566,8 +566,8 @@ async def post_analyze(
         raise HTTPException(400, 'Add some text or attach screenshot(s) to analyze')
     if len(text) > 50000:
         raise HTTPException(400, 'Content too long (max ~50k characters)')
-    if images and len(images) > 12:
-        raise HTTPException(400, 'Max 12 screenshots at once')
+    if images and len(images) > 20:
+        raise HTTPException(400, 'Max 20 screenshots at once')
 
     # Parse JSON participants if present
     participants_payload: Optional[List[dict]] = None
@@ -673,8 +673,8 @@ async def post_analyze_followup(
     await _user_owns_conv(user['id'], conv_id)
     if not (text and text.strip()) and not images:
         raise HTTPException(400, 'Type a question or attach screenshots')
-    if images and len(images) > 12:
-        raise HTTPException(400, 'Max 12 screenshots at once')
+    if images and len(images) > 20:
+        raise HTTPException(400, 'Max 20 screenshots at once')
 
     image_bytes: List[bytes] = []
     image_attachments: List[dict] = []

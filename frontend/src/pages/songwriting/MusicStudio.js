@@ -112,7 +112,7 @@ export default function MusicStudio() {
             value={lyrics}
             onChange={(e) => setLyrics(e.target.value)}
             placeholder={`[Verse 1]\nSing me a story of...\n\n[Chorus]\nAnd the world will hear...`}
-            className="min-h-[420px] resize-y border-0 bg-transparent text-base leading-relaxed font-mono"
+            className="min-h-[220px] sm:min-h-[420px] resize-y border-0 bg-transparent text-base leading-relaxed font-mono"
             style={{ color: theme.text }}
             data-testid="music-studio-lyrics"
           />

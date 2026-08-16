@@ -41,6 +41,7 @@ import {
   AnalysisDocumentsPage,
 } from '@/pages/analysis/AnalysisSubPages';
 
+import SparkleCaret from '@/components/SparkleCaret';
 import '@/App.css';
 
 const RequireAuth = ({ children }) => {
@@ -61,6 +62,7 @@ function App() {
       <PrefsProvider>
         <AuthProvider>
           <BrowserRouter>
+            <SparkleCaret />
             <Routes>
               <Route path="/share/:token" element={<SharedView />} />
               <Route path="/admin" element={<AdminPage />} />

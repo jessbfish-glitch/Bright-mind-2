@@ -159,19 +159,20 @@ export const STUDIO_THEMES = {
     label: 'Lyrics',
     subtitle: 'Era, genre, mood — write the song. Refine in chat. Run transforms.',
     mode: 'dark',
-    accent:    '#22d3ee',        // electric cyan — concert-light energy
-    accent2:   '#e879f9',        // magenta neon
-    surface:   '#050714',        // sapphire-black void
-    text:      '#f5f8ff',
-    muted:     '#7280a8',
-    border:    '#161a2e',
+    accent:    '#ef4444',        // ruby-red — stage-blood energy
+    accent2:   '#22d3ee',        // electric cyan — concert-light counter-glow
+    surface:   '#0a0410',        // sapphire-black + garnet void
+    text:      '#fff5f5',
+    muted:     '#a68282',
+    border:    '#2a0f14',
     studioFamily: 'music',
     bg:
-      'radial-gradient(900px 700px at 18% -15%, #1e3a8a 0%, transparent 65%), ' +
-      'radial-gradient(700px 500px at 95% 90%, #6b21a850 0%, transparent 60%), ' +
-      'radial-gradient(500px 400px at 50% 60%, #0e749030 0%, transparent 65%), ' +
-      'radial-gradient(280px 220px at 75% 30%, #22d3ee15 0%, transparent 70%), ' +
-      '#050714',
+      'radial-gradient(900px 700px at 18% -15%, #7f1d1d 0%, transparent 65%), ' +
+      'radial-gradient(700px 500px at 95% 90%, #b91c1c60 0%, transparent 60%), ' +
+      'radial-gradient(620px 480px at 55% 55%, #dc262640 0%, transparent 65%), ' +
+      'radial-gradient(500px 400px at 8% 90%, #0e749040 0%, transparent 65%), ' +
+      'radial-gradient(280px 220px at 75% 30%, #22d3ee20 0%, transparent 70%), ' +
+      '#0a0410',
     hero: { kind: 'record-label', glyph: '◉', label: 'Songwriting · Lyrics' },
     grain: 0.07,
   },

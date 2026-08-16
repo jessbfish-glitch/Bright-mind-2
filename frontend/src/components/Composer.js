@@ -12,7 +12,7 @@ const PLACEHOLDERS = {
   vision: 'What do you want to know about this image?',
   pdf: 'Ask a question about your PDF, or leave blank for a summary',
   image: 'Describe the image you want to generate\u2026',
-  analyze: 'Paste a conversation, attach screenshots, or both\u2026',
+  analyze: 'Paste a conversation, attach up to 20 screenshots, or both\u2026',
   journal: 'Today I\u2026 (text, mic, photo, or document)',
   story: 'Open the scene, paste what you have, or describe what you want next\u2026',
   ad: 'Describe the brand, audience, format, or vibe\u2026 (e.g. \u201c30s TikTok script for an indie coffee brand\u201d)',
@@ -25,7 +25,7 @@ const ANALYZE_FOLLOWUP_PLACEHOLDER =
 const ANALYZE_ACCEPT = '.txt,.eml,.md,text/plain,message/rfc822,image/*';
 
 const BIG_MODES = ['analyze', 'journal', 'story', 'ad', 'music_video'];
-const ANALYZE_MAX_IMAGES = 12;
+const ANALYZE_MAX_IMAGES = 20;
 
 export default function Composer({
   mode, sending, onSend, onOpenAudio, storyGenre, seed, aboveInput = null,
