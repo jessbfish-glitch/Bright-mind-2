@@ -11,6 +11,7 @@ import { Loader2, Star, Sparkles, BrainCircuit } from 'lucide-react';
 import { toast } from 'sonner';
 import { AstroAPI } from '@/lib/api';
 import StudioCanvasChat from '@/components/StudioCanvasChat';
+import ChartWheel from '@/components/ChartWheel';
 
 export default function StarChartTab() {
   const [date, setDate] = useState('');
@@ -118,6 +119,24 @@ export default function StarChartTab() {
             )}
             {chart && (
               <div className="space-y-4" data-testid="chart-rendered">
+                <div
+                  className="rounded-2xl border p-3 sm:p-5 relative overflow-hidden"
+                  style={{
+                    borderColor: 'color-mix(in oklab, var(--studio-accent, hsl(45, 92%, 60%)) 40%, transparent)',
+                    background:
+                      'radial-gradient(140% 100% at 50% 0%, color-mix(in oklab, var(--studio-accent, hsl(45, 92%, 60%)) 8%, transparent), transparent 70%), ' +
+                      'radial-gradient(120% 100% at 50% 100%, color-mix(in oklab, var(--studio-accent, hsl(45, 92%, 60%)) 6%, transparent), transparent 70%), ' +
+                      'rgba(8, 6, 14, 0.55)',
+                  }}
+                >
+                  <ChartWheel chart={chart} size={560} />
+                  <div className="mt-3 grid grid-cols-2 sm:grid-cols-4 gap-2 text-[10px] text-muted-foreground">
+                    <LegendDot color="#f87171" label="Fire" />
+                    <LegendDot color="#4ade80" label="Earth" />
+                    <LegendDot color="#facc15" label="Air" />
+                    <LegendDot color="#22d3ee" label="Water" />
+                  </div>
+                </div>
                 <div className="grid grid-cols-3 gap-2">
                   <ChartBigStat label="Sun"    sign={chart.sun_sign}    color="gold-bright" />
                   <ChartBigStat label="Moon"   sign={chart.moon_sign}   color="pop-teal"   />
@@ -240,3 +259,16 @@ function ChartBigStat({ label, sign, color }) {
     </div>
   );
 }
+
+function LegendDot({ color, label }) {
+  return (
+    <div className="inline-flex items-center gap-1.5 uppercase tracking-[0.14em]">
+      <span
+        className="inline-block h-2 w-2 rounded-full"
+        style={{ background: color, boxShadow: `0 0 6px ${color}` }}
+      />
+      {label}
+    </div>
+  );
+}
+

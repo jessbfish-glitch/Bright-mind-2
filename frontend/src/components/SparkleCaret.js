@@ -117,6 +117,88 @@ function pulseTypingClass(el) {
   typingTimers.set(el, t);
 }
 
+const BURST_LIFETIME_MS = 1100;
+
+/**
+ * Explode a ring of sparkles from an element's center — used on send buttons
+ * to make each message "fly off" with matching magic sparks.
+ */
+function sparkleBurst(el, opts = {}) {
+  if (!el || typeof el.getBoundingClientRect !== 'function') return;
+  const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (reduced) return;
+
+  const rect = el.getBoundingClientRect();
+  if (rect.width <= 0 || rect.height <= 0) return;
+  const accent = opts.color || getAccentColor(el);
+  const count = opts.count || 16;
+  const cx = rect.left + rect.width / 2;
+  const cy = rect.top + rect.height / 2;
+  // Give the burst enough headroom without shooting off screen.
+  const spread = Math.max(80, Math.min(rect.width + 60, 220));
+
+  // 1) Radial ring shockwave
+  const ring = document.createElement('span');
+  ring.className = 'bm-spell-shockwave';
+  ring.style.setProperty('--sp-color', accent);
+  ring.style.left = `${cx}px`;
+  ring.style.top = `${cy}px`;
+  document.body.appendChild(ring);
+  setTimeout(() => ring.remove(), 780);
+
+  // 2) Fanned sparkle particles
+  for (let i = 0; i < count; i++) {
+    const s = document.createElement('span');
+    s.className = 'bm-spell-sparkle';
+    // Even angular distribution + small jitter, biased slightly upward.
+    const baseAngle = (i / count) * Math.PI * 2;
+    const angle = baseAngle + (Math.random() - 0.5) * 0.35;
+    const dist = spread * (0.6 + Math.random() * 0.8);
+    const dx = Math.cos(angle) * dist;
+    const dy = Math.sin(angle) * dist - 14; // gravity-defying lift
+    const size = 6 + Math.random() * 7;
+    s.style.setProperty('--sp-color', accent);
+    s.style.setProperty('--sp-x', `${cx}px`);
+    s.style.setProperty('--sp-y', `${cy}px`);
+    s.style.setProperty('--sp-dx', `${dx}px`);
+    s.style.setProperty('--sp-dy', `${dy}px`);
+    s.style.width = `${size}px`;
+    s.style.height = `${size}px`;
+    s.style.animationDuration = `${BURST_LIFETIME_MS}ms`;
+    document.body.appendChild(s);
+    setTimeout(() => s.remove(), BURST_LIFETIME_MS + 50);
+  }
+}
+
+// Expose so anywhere in the app can `window.bmSparkleBurst(btn)` if needed.
+if (typeof window !== 'undefined') {
+  window.bmSparkleBurst = sparkleBurst;
+}
+
+// Selectors that describe "send-like" buttons that should burst on click.
+const BURST_SELECTORS = [
+  '[data-sparkle-burst]',
+  '[data-testid="composer-send-button"]',
+  '[data-testid$="-send-button"]',
+  '[data-testid$="-submit"]',
+  '[data-testid="chart-interpret-button"]',
+  '[data-testid="chart-submit"]',
+  '[data-testid="quiz-submit-button"]',
+  '[data-testid="quiz-interpret-button"]',
+  '[data-testid$="-interpret-button"]',
+  '.magical-btn',
+];
+const BURST_SELECTOR = BURST_SELECTORS.join(',');
+
+function findBurstTarget(target) {
+  if (!target || target.nodeType !== 1) return null;
+  const el = target.closest && target.closest(BURST_SELECTOR);
+  if (!el) return null;
+  // Skip disabled buttons.
+  if (el.disabled || el.getAttribute('aria-disabled') === 'true') return null;
+  return el;
+}
+
 export default function SparkleCaret() {
   useEffect(() => {
     // Ensure body has the scope class so App.css rules apply.
@@ -142,8 +224,31 @@ export default function SparkleCaret() {
     };
 
     document.addEventListener('input', onInput, true);
+
+    const onClick = (e) => {
+      const btn = findBurstTarget(e.target);
+      if (!btn) return;
+      sparkleBurst(btn);
+    };
+    // Also listen for Enter-key sends inside composer textareas.
+    const onKey = (e) => {
+      if (e.key !== 'Enter') return;
+      const el = e.target;
+      if (!isTextInput(el)) return;
+      // Composer sends on plain Enter for small modes, Cmd/Ctrl+Enter for big.
+      if (e.shiftKey) return;
+      // Find nearest send button in the same form-ish container.
+      const root = el.closest('form,[data-testid$="-composer"],[data-testid="composer"],div.sticky') || document;
+      const btn = root.querySelector('[data-testid="composer-send-button"], [data-sparkle-burst]');
+      if (btn && !btn.disabled) sparkleBurst(btn);
+    };
+    document.addEventListener('click', onClick, true);
+    document.addEventListener('keydown', onKey, true);
+
     return () => {
       document.removeEventListener('input', onInput, true);
+      document.removeEventListener('click', onClick, true);
+      document.removeEventListener('keydown', onKey, true);
     };
   }, []);
 
