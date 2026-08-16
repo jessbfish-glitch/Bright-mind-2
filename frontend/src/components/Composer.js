@@ -1,19 +1,20 @@
 import { useRef, useState, useEffect } from 'react';
 import {
-  Send, Mic, MicOff, Paperclip, X, AudioLines, FileText, Image as ImageIcon,
+  Send, Mic, MicOff, Paperclip, X, AudioLines, FileText,
   ImagePlus,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { toast } from 'sonner';
 import { MODE_BY_KEY } from '@/lib/modes';
+import SortableImageGrid from '@/components/SortableImageGrid';
 
 const PLACEHOLDERS = {
-  chat: 'Ask anything\u2026 (Shift+Enter for newline)',
-  vision: 'What do you want to know about this image?',
+  chat: 'Ask anything\u2026 (Shift+Enter for newline, paste or attach up to 20 photos)',
+  vision: 'What do you want to know about these image(s)?',
   pdf: 'Ask a question about your PDF, or leave blank for a summary',
   image: 'Describe the image you want to generate\u2026',
   analyze: 'Paste a conversation, attach up to 20 screenshots, or both\u2026',
-  journal: 'Today I\u2026 (text, mic, photo, or document)',
+  journal: 'Today I\u2026 (text, mic, up to 20 photos, or a document)',
   story: 'Open the scene, paste what you have, or describe what you want next\u2026',
   ad: 'Describe the brand, audience, format, or vibe\u2026 (e.g. \u201c30s TikTok script for an indie coffee brand\u201d)',
   music_video: 'Tell me the song \u2014 title, genre, BPM, lyrics, or just the vibe\u2026',
@@ -25,16 +26,18 @@ const ANALYZE_FOLLOWUP_PLACEHOLDER =
 const ANALYZE_ACCEPT = '.txt,.eml,.md,text/plain,message/rfc822,image/*';
 
 const BIG_MODES = ['analyze', 'journal', 'story', 'ad', 'music_video'];
-const ANALYZE_MAX_IMAGES = 20;
+// Every mode that supports image attachments — all capped at 20.
+const IMAGE_MODES = ['chat', 'vision', 'analyze', 'journal', 'story', 'ad', 'music_video'];
+const MAX_IMAGES = 20;
 
 export default function Composer({
   mode, sending, onSend, onOpenAudio, storyGenre, seed, aboveInput = null,
   isAnalyzeFollowup = false,
 }) {
   const [text, setText] = useState('');
-  const [file, setFile] = useState(null);
   const [pdfFile, setPdfFile] = useState(null);
-  const [images, setImages] = useState([]); // analyze multi-image attachments
+  const [singleFile, setSingleFile] = useState(null); // used only for `pdf` mode
+  const [images, setImages] = useState([]); // multi-image attachments for every IMAGE_MODE
   const [listening, setListening] = useState(false);
   const fileInputRef = useRef(null);
   const pdfInputRef = useRef(null);
@@ -72,16 +75,16 @@ export default function Composer({
   }, [seed?.key]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Reset attachments on mode change
-  useEffect(() => { setFile(null); setPdfFile(null); setImages([]); }, [mode]);
+  useEffect(() => { setSingleFile(null); setPdfFile(null); setImages([]); }, [mode]);
 
-  const addAnalyzeImages = (files) => {
+  const addImages = (files) => {
     if (!files || files.length === 0) return;
     const next = [...images];
     let added = 0;
     let rejected = 0;
     for (const f of files) {
       if (!f || !f.type || !f.type.startsWith('image/')) { rejected += 1; continue; }
-      if (next.length >= ANALYZE_MAX_IMAGES) { rejected += 1; continue; }
+      if (next.length >= MAX_IMAGES) { rejected += 1; continue; }
       if (f.size > 8 * 1024 * 1024) {
         toast.error(`${f.name} is over 8MB`);
         rejected += 1;
@@ -96,16 +99,24 @@ export default function Composer({
       next.push(f);
       added += 1;
     }
-    setImages(next.slice(0, ANALYZE_MAX_IMAGES));
-    if (added > 0) toast.success(`Added ${added} screenshot${added > 1 ? 's' : ''}`);
+    setImages(next.slice(0, MAX_IMAGES));
+    if (added > 0) toast.success(`Added ${added} photo${added > 1 ? 's' : ''}`);
     if (rejected > 0 && added === 0) toast.error('Could not add those files');
   };
 
   const handleSend = () => {
     if (sending) return;
-    onSend({ text: text.trim(), file, pdf: pdfFile, images });
+    // Pass a unified payload: `images[]` for every image mode, `pdf` for
+    // PDF attachments (journal + pdf mode), and `file` for legacy PDF-only
+    // mode. Studios read whichever fields they need.
+    onSend({
+      text: text.trim(),
+      file: singleFile,         // legacy: currently only PDF mode uses this
+      pdf: pdfFile,             // journal PDF
+      images,                   // up to 20 photos for every image-capable mode
+    });
     setText('');
-    setFile(null);
+    setSingleFile(null);
     setPdfFile(null);
     setImages([]);
     if (taRef.current) taRef.current.style.height = 'auto';
@@ -120,27 +131,36 @@ export default function Composer({
   };
 
   const onFileChange = async (e) => {
-    const f = e.target.files?.[0];
-    if (!f) return;
-    if (mode === 'vision' || mode === 'journal' || mode === 'story') {
-      if (!f.type.startsWith('image/')) { toast.error('Please pick an image'); return; }
-      setFile(f);
-    } else if (mode === 'pdf') {
+    const list = Array.from(e.target.files || []);
+    if (list.length === 0) return;
+    if (mode === 'pdf') {
+      const f = list[0];
       if (f.type !== 'application/pdf') { toast.error('Please pick a PDF'); return; }
-      setFile(f);
+      setSingleFile(f);
     } else if (mode === 'analyze') {
-      try {
-        const t = await f.text();
-        if (!t.trim()) { toast.error('That file looks empty'); return; }
-        setText((prev) => (prev ? prev + '\n\n' : '') + t);
-        toast.success(`Loaded ${f.name}`);
-      } catch { toast.error('Could not read file'); }
+      // Analyze accepts either images OR a raw text transcript (.txt / .eml).
+      const imageFiles = list.filter((f) => f.type && f.type.startsWith('image/'));
+      const textFiles  = list.filter((f) => !f.type || !f.type.startsWith('image/'));
+      if (imageFiles.length > 0) addImages(imageFiles);
+      for (const f of textFiles) {
+        try {
+          const t = await f.text();
+          if (t.trim()) {
+            setText((prev) => (prev ? prev + '\n\n' : '') + t);
+            toast.success(`Loaded ${f.name}`);
+          }
+        } catch { toast.error(`Could not read ${f.name}`); }
+      }
+    } else if (IMAGE_MODES.includes(mode)) {
+      const imageFiles = list.filter((f) => f.type && f.type.startsWith('image/'));
+      if (imageFiles.length !== list.length) toast.error('Only image files are accepted here');
+      if (imageFiles.length > 0) addImages(imageFiles);
     }
     e.target.value = '';
   };
 
   const onPaste = (e) => {
-    if (mode !== 'analyze') return;
+    if (!IMAGE_MODES.includes(mode)) return;
     const cb = e.clipboardData;
     if (!cb) return;
     const imageFiles = [];
@@ -152,7 +172,7 @@ export default function Composer({
     }
     if (imageFiles.length > 0) {
       e.preventDefault();
-      addAnalyzeImages(imageFiles);
+      addImages(imageFiles);
     }
   };
 
@@ -187,20 +207,20 @@ export default function Composer({
   };
 
   const accept =
-    mode === 'vision' ? 'image/*' :
     mode === 'pdf' ? 'application/pdf' :
     mode === 'analyze' ? ANALYZE_ACCEPT :
-    (mode === 'journal' || mode === 'story' || mode === 'ad' || mode === 'music_video') ? 'image/*' : '*/*';
+    IMAGE_MODES.includes(mode) ? 'image/*' : '*/*';
 
-  const showAttach = ['vision', 'pdf', 'analyze', 'journal', 'story', 'ad', 'music_video'].includes(mode);
+  const showAttach = ['pdf', ...IMAGE_MODES].includes(mode);
   const attachLabel =
-    mode === 'vision' ? 'Attach image' :
     mode === 'pdf' ? 'Attach PDF' :
-    mode === 'analyze' ? `Attach screenshots or .txt / .eml (max ${ANALYZE_MAX_IMAGES})` :
-    mode === 'journal' ? 'Attach photo' :
-    mode === 'story' ? 'Reference image' :
-    mode === 'ad' ? 'Reference image (product, mood board)' :
-    mode === 'music_video' ? 'Reference image (mood, frame, artwork)' :
+    mode === 'analyze' ? `Attach screenshots or .txt / .eml (max ${MAX_IMAGES})` :
+    mode === 'vision' ? `Attach photos (max ${MAX_IMAGES})` :
+    mode === 'journal' ? `Attach photos (max ${MAX_IMAGES})` :
+    mode === 'story' ? `Reference images (max ${MAX_IMAGES})` :
+    mode === 'ad' ? `Reference images (max ${MAX_IMAGES})` :
+    mode === 'music_video' ? `Reference images (max ${MAX_IMAGES})` :
+    mode === 'chat' ? `Attach photos (max ${MAX_IMAGES})` :
     'Attach file';
 
   const showPdfButton = mode === 'journal';
@@ -238,51 +258,24 @@ export default function Composer({
         </div>
       )}
       <div className="max-w-3xl mx-auto px-3 sm:px-6 py-3">
-        {/* Attachment chips */}
-        {(file && ['vision', 'pdf', 'journal', 'story'].includes(mode)) && (
+        {/* PDF attachment chip (pdf mode) */}
+        {singleFile && mode === 'pdf' && (
           <div className="mb-2 inline-flex items-center gap-2 bg-secondary border border-border rounded-xl px-3 py-1.5 text-sm mr-2" data-testid="composer-file-chip">
-            {mode === 'pdf' ? <FileText className="h-3.5 w-3.5" /> : <ImageIcon className="h-3.5 w-3.5" />}
-            <span className="truncate max-w-[14rem]">{file.name}</span>
-            <button onClick={() => setFile(null)} aria-label="Remove attachment" data-testid="composer-remove-file-button">
+            <FileText className="h-3.5 w-3.5" />
+            <span className="truncate max-w-[14rem]">{singleFile.name}</span>
+            <button onClick={() => setSingleFile(null)} aria-label="Remove attachment" data-testid="composer-remove-file-button">
               <X className="h-3.5 w-3.5" />
             </button>
           </div>
         )}
-        {mode === 'analyze' && images.length > 0 && (
-          <div className="mb-2 flex flex-wrap gap-2" data-testid="composer-analyze-images">
-            {images.map((f, i) => {
-              const url = URL.createObjectURL(f);
-              return (
-                <div
-                  key={`${f.name}-${i}-${f.lastModified || 0}`}
-                  className="relative group rounded-lg overflow-hidden border border-border bg-card"
-                  data-testid={`composer-analyze-image-${i}`}
-                >
-                  <img
-                    src={url}
-                    alt={f.name}
-                    className="block h-16 w-16 object-cover"
-                    onLoad={() => URL.revokeObjectURL(url)}
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setImages((prev) => prev.filter((_, idx) => idx !== i))}
-                    aria-label={`Remove ${f.name}`}
-                    className="absolute top-0.5 right-0.5 h-5 w-5 rounded-full bg-black/70 text-white inline-flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
-                    data-testid={`composer-analyze-image-remove-${i}`}
-                  >
-                    <X className="h-3 w-3" />
-                  </button>
-                </div>
-              );
-            })}
-            <div
-              className="h-16 px-3 rounded-lg border-2 border-dashed border-border text-[11px] text-muted-foreground flex items-center justify-center"
-              data-testid="composer-analyze-images-count"
-            >
-              {images.length}/{ANALYZE_MAX_IMAGES}
-            </div>
-          </div>
+        {/* Universal photo grid — visible for every image-capable mode */}
+        {IMAGE_MODES.includes(mode) && images.length > 0 && (
+          <SortableImageGrid
+            images={images}
+            max={MAX_IMAGES}
+            onChange={setImages}
+            testId="composer-analyze-images"
+          />
         )}
         {pdfFile && mode === 'journal' && (
           <div className="mb-2 inline-flex items-center gap-2 bg-secondary border border-border rounded-xl px-3 py-1.5 text-sm" data-testid="composer-pdf-chip">
@@ -299,13 +292,13 @@ export default function Composer({
           {showAttach && (
             <>
               <input ref={fileInputRef} type="file" accept={accept}
-                     multiple={mode === 'analyze'}
+                     multiple={IMAGE_MODES.includes(mode)}
                      onChange={onFileChange} className="hidden" data-testid="composer-file-input" />
               <Button variant="ghost" size="icon" className="h-10 w-10 shrink-0"
                       onClick={() => fileInputRef.current?.click()}
                       aria-label={attachLabel} title={attachLabel}
                       data-testid="composer-attach-button">
-                {mode === 'analyze' ? <ImagePlus className="h-4 w-4" /> : <Paperclip className="h-4 w-4" />}
+                {mode === 'pdf' ? <Paperclip className="h-4 w-4" /> : <ImagePlus className="h-4 w-4" />}
               </Button>
             </>
           )}

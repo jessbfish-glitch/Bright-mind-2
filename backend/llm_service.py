@@ -267,14 +267,24 @@ def _build_chat(session_id: str, model_key: str, history: List[Dict],
 
 
 async def chat_text(session_id: str, history: List[Dict], user_text: str,
-                    model_key: Optional[str] = None) -> str:
+                    model_key: Optional[str] = None,
+                    images_b64: Optional[List[str]] = None) -> str:
+    """Plain chat. If images are attached, transparently switch to a
+    vision-capable provider and pass the images along."""
+    if images_b64:
+        return await chat_vision(
+            session_id, history, user_text,
+            image_b64=None, images_b64=images_b64, model_key=model_key,
+        )
     chat = _build_chat(session_id, model_key or 'gpt-5.1', history)
     resp = await chat.send_message(UserMessage(text=user_text))
     return resp
 
 
 async def chat_vision(session_id: str, history: List[Dict], user_text: str,
-                      image_b64: str, model_key: Optional[str] = None) -> str:
+                      image_b64: Optional[str] = None,
+                      model_key: Optional[str] = None,
+                      images_b64: Optional[List[str]] = None) -> str:
     provider, model = _resolve_model(model_key, VISION_DEFAULT)
     # Force a vision-capable provider if user picked one without vision via files
     if provider == 'anthropic':
@@ -287,7 +297,18 @@ async def chat_vision(session_id: str, history: List[Dict], user_text: str,
     for msg in history:
         if msg.get('role') in ('user', 'assistant') and msg.get('content'):
             chat.messages.append({'role': msg['role'], 'content': msg['content']})
-    msg = UserMessage(text=user_text or 'Describe this image.', file_contents=[ImageContent(image_b64)])
+    imgs: List[str] = []
+    if images_b64:
+        imgs.extend([b for b in images_b64 if b])
+    if image_b64:
+        imgs.append(image_b64)
+    if not imgs:
+        raise ValueError('chat_vision requires at least one image')
+    file_contents = [ImageContent(b) for b in imgs]
+    msg = UserMessage(
+        text=user_text or ('Describe these images.' if len(imgs) > 1 else 'Describe this image.'),
+        file_contents=file_contents,
+    )
     resp = await chat.send_message(msg)
     return resp
 
@@ -549,11 +570,24 @@ def random_prompt(kind: str) -> str:
     return random.choice(bank)
 
 
-async def _build_multimodal_msg(text: str, image_b64: Optional[str],
-                                  pdf_path: Optional[str]) -> 'UserMessage':
+async def _build_multimodal_msg(text: str,
+                                  images_b64: Optional[List[str]] = None,
+                                  pdf_path: Optional[str] = None,
+                                  image_b64: Optional[str] = None) -> 'UserMessage':
+    """Build a multi-modal user message.
+
+    Accepts either a list of base64 images (preferred) OR a single legacy
+    ``image_b64`` string for backward compatibility. All non-empty images
+    are stacked into ``file_contents`` in order.
+    """
     file_contents = []
+    imgs: List[str] = []
+    if images_b64:
+        imgs.extend([b for b in images_b64 if b])
     if image_b64:
-        file_contents.append(ImageContent(image_b64))
+        imgs.append(image_b64)
+    for b in imgs:
+        file_contents.append(ImageContent(b))
     if pdf_path:
         file_contents.append(FileContentWithMimeType(
             mime_type='application/pdf', file_path=pdf_path
@@ -563,6 +597,7 @@ async def _build_multimodal_msg(text: str, image_b64: Optional[str],
 
 async def chat_journal(session_id: str, history: List[Dict], user_text: str,
                        image_b64: Optional[str] = None,
+                       images_b64: Optional[List[str]] = None,
                        pdf_bytes: Optional[bytes] = None,
                        pdf_filename: str = 'document.pdf',
                        model_key: Optional[str] = None,
@@ -574,9 +609,10 @@ async def chat_journal(session_id: str, history: List[Dict], user_text: str,
     system prompt so the model can subtly attune to the user.
     """
     # If a PDF is attached, force Gemini (only provider that supports file in this lib)
+    _has_imgs = bool(images_b64) or bool(image_b64)
     if pdf_bytes:
         provider, model = MODEL_MAP[PDF_DEFAULT]
-    elif image_b64:
+    elif _has_imgs:
         provider, model = _resolve_model(model_key or VISION_DEFAULT, VISION_DEFAULT)
         if provider == 'anthropic':
             provider, model = MODEL_MAP[VISION_DEFAULT]
@@ -602,7 +638,10 @@ async def chat_journal(session_id: str, history: List[Dict], user_text: str,
         with open(pdf_path, 'wb') as f:
             f.write(pdf_bytes)
     try:
-        msg = await _build_multimodal_msg(user_text or 'Journal entry.', image_b64, pdf_path)
+        msg = await _build_multimodal_msg(
+            user_text or 'Journal entry.',
+            images_b64=images_b64, pdf_path=pdf_path, image_b64=image_b64,
+        )
         resp = await chat.send_message(msg)
         return resp
     finally:
@@ -616,6 +655,7 @@ async def chat_journal(session_id: str, history: List[Dict], user_text: str,
 async def chat_story(session_id: str, history: List[Dict], user_text: str,
                      genre: str = 'fiction',
                      image_b64: Optional[str] = None,
+                     images_b64: Optional[List[str]] = None,
                      model_key: Optional[str] = None,
                      cast_block: Optional[str] = None,
                      user_profile: Optional[Dict] = None) -> str:
@@ -629,7 +669,7 @@ async def chat_story(session_id: str, history: List[Dict], user_text: str,
     into the system prompt so the model can attune the narrative voice and
     thematic choices to the author (especially valuable for memoir).
     """
-    if image_b64:
+    if image_b64 or images_b64:
         provider, model = _resolve_model(model_key or VISION_DEFAULT, VISION_DEFAULT)
         if provider == 'anthropic':
             provider, model = MODEL_MAP[VISION_DEFAULT]
@@ -660,7 +700,10 @@ async def chat_story(session_id: str, history: List[Dict], user_text: str,
         if msg.get('role') in ('user', 'assistant') and msg.get('content'):
             chat.messages.append({'role': msg['role'], 'content': msg['content']})
 
-    msg = await _build_multimodal_msg(user_text or 'Continue the story.', image_b64, None)
+    msg = await _build_multimodal_msg(
+        user_text or 'Continue the story.',
+        images_b64=images_b64, pdf_path=None, image_b64=image_b64,
+    )
     resp = await chat.send_message(msg)
     return resp
 
@@ -730,9 +773,10 @@ async def chat_ad(session_id: str, history: List[Dict], user_text: str,
                   format_hint: Optional[str] = None,
                   tone: Optional[str] = None,
                   image_b64: Optional[str] = None,
+                  images_b64: Optional[List[str]] = None,
                   model_key: Optional[str] = None) -> str:
     """Ad generator collaborator. Accepts optional structured brief fields."""
-    if image_b64:
+    if image_b64 or images_b64:
         provider, model = _resolve_model(model_key or VISION_DEFAULT, VISION_DEFAULT)
         if provider == 'anthropic':
             provider, model = MODEL_MAP[VISION_DEFAULT]
@@ -762,7 +806,9 @@ async def chat_ad(session_id: str, history: List[Dict], user_text: str,
             chat.messages.append({'role': msg['role'], 'content': msg['content']})
 
     text = (brief_block + (user_text or 'Write me an ad.')).strip()
-    msg = await _build_multimodal_msg(text, image_b64, None)
+    msg = await _build_multimodal_msg(
+        text, images_b64=images_b64, pdf_path=None, image_b64=image_b64,
+    )
     resp = await chat.send_message(msg)
     return resp
 
@@ -838,9 +884,10 @@ async def chat_music_video(session_id: str, history: List[Dict], user_text: str,
                            lyrics: Optional[str] = None,
                            mood: Optional[str] = None,
                            image_b64: Optional[str] = None,
+                           images_b64: Optional[List[str]] = None,
                            model_key: Optional[str] = None) -> str:
     """Music video treatment generator. Optional structured fields enrich the brief."""
-    if image_b64:
+    if image_b64 or images_b64:
         provider, model = _resolve_model(model_key or VISION_DEFAULT, VISION_DEFAULT)
         if provider == 'anthropic':
             provider, model = MODEL_MAP[VISION_DEFAULT]
@@ -876,7 +923,9 @@ async def chat_music_video(session_id: str, history: List[Dict], user_text: str,
             chat.messages.append({'role': msg['role'], 'content': msg['content']})
 
     text = (brief_block + (user_text or 'Design the music video.')).strip()
-    msg = await _build_multimodal_msg(text, image_b64, None)
+    msg = await _build_multimodal_msg(
+        text, images_b64=images_b64, pdf_path=None, image_b64=image_b64,
+    )
     resp = await chat.send_message(msg)
     return resp
 

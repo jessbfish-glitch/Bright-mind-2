@@ -441,13 +441,13 @@ export default function ChatPage() {
 
   const sendMessage = async ({ text, file, pdf, images }) => {
     if (sending) return;
-    const imgs = Array.isArray(images) ? images : [];
-    if (!['image', 'analyze', 'ad', 'music_video'].includes(mode) && !text?.trim() && !file && !pdf) return;
-    if ((mode === 'ad' || mode === 'music_video') && !text?.trim() && !file) {
+    const imgs = Array.isArray(images) ? images.filter(Boolean) : [];
+    if (!['image', 'analyze', 'ad', 'music_video'].includes(mode) && !text?.trim() && !file && !pdf && imgs.length === 0) return;
+    if ((mode === 'ad' || mode === 'music_video') && !text?.trim() && imgs.length === 0) {
       toast.error(mode === 'ad' ? 'Tell me about the brand, audience, or vibe' : 'Tell me the song — title, lyrics, or vibe');
       return;
     }
-    if (mode === 'vision' && !file) { toast.error('Attach an image first'); return; }
+    if (mode === 'vision' && imgs.length === 0) { toast.error('Attach at least one photo first'); return; }
     if (mode === 'pdf' && !file) { toast.error('Attach a PDF first'); return; }
     if (mode === 'image' && !text?.trim()) { toast.error('Enter a prompt'); return; }
     if (mode === 'analyze' && !text?.trim() && imgs.length === 0) {
@@ -473,9 +473,11 @@ export default function ChatPage() {
     try {
       id = await ensureConv();
       const optimisticAtts = [];
-      if (file && (mode === 'vision' || mode === 'journal' || mode === 'story' || mode === 'ad' || mode === 'music_video')) {
-        optimisticAtts.push({ kind: 'image', name: file.name, data_uri: URL.createObjectURL(file) });
-      } else if (file && mode === 'pdf') {
+      // Multi-image optimistic previews
+      for (const f of imgs) {
+        optimisticAtts.push({ kind: 'image', name: f.name, data_uri: URL.createObjectURL(f) });
+      }
+      if (file && mode === 'pdf') {
         optimisticAtts.push({ kind: 'pdf', name: file.name, size: file.size });
       }
       if (pdf && mode === 'journal') {
@@ -484,7 +486,7 @@ export default function ChatPage() {
       const optimistic = {
         id: `tmp-${Date.now()}`,
         role: 'user',
-        text: text || (file?.name ? `(${file.name})` : (pdf?.name ? `(${pdf.name})` : '')),
+        text: text || (imgs.length > 0 ? `(${imgs.length} photo${imgs.length > 1 ? 's' : ''})` : (file?.name ? `(${file.name})` : (pdf?.name ? `(${pdf.name})` : ''))),
         attachments: optimisticAtts,
         mode,
         created_at: new Date().toISOString(),
@@ -494,21 +496,21 @@ export default function ChatPage() {
 
       let res;
       if (mode === 'chat') {
-        res = await ConvAPI.chat(id, text, model);
+        res = await ConvAPI.chat(id, text, model, imgs);
       } else if (mode === 'vision') {
-        res = await ConvAPI.vision(id, file, text, model);
+        res = await ConvAPI.vision(id, imgs, text, model);
       } else if (mode === 'pdf') {
         res = await ConvAPI.pdf(id, file, text, model);
       } else if (mode === 'image') {
         res = await ConvAPI.imageGen(id, text, imageProvider);
       } else if (mode === 'journal') {
-        res = await ConvAPI.journal(id, { text, file, pdf, model });
+        res = await ConvAPI.journal(id, { text, files: imgs, pdf, model });
       } else if (mode === 'story') {
-        res = await ConvAPI.story(id, { text, file, genre: storyGenre, model, sceneCastIds });
+        res = await ConvAPI.story(id, { text, files: imgs, genre: storyGenre, model, sceneCastIds });
       } else if (mode === 'ad') {
-        res = await ConvAPI.ad(id, { text, file, model });
+        res = await ConvAPI.ad(id, { text, files: imgs, model });
       } else if (mode === 'music_video') {
-        res = await ConvAPI.musicVideo(id, { text, file, model });
+        res = await ConvAPI.musicVideo(id, { text, files: imgs, model });
       } else if (mode === 'tarot') {
         res = await TarotAPI.read(id, { question: text, follow_up: true, voice: 'mystical', model });
       } else if (mode === 'songwriting') {

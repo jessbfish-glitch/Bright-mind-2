@@ -229,26 +229,33 @@ code, pre, kbd, samp {
     --magic-accent-soft: color-mix(in oklab, var(--studio-accent, hsl(var(--gold-bright))) 55%, transparent);
 }
 
-/* Base: pearl white with theme-tinted glow ring. Excludes buttons,
-   checkboxes, radios, files, ranges, colors, hidden inputs. */
+/* Base: milky, studio-tinted "spellbook parchment" — the surface is a
+   mix of the studio's accent color with white so it belongs to the world
+   (champagne in gold Tarot, lavender in amethyst Story, rose in ruby
+   Lyrics, mint in emerald Journal, seafoam in teal Analyze, sapphire in
+   cosmic Star Chart, etc.). Text stays dark so it reads clearly. */
 .bm-magic-scope input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):not([type="color"]):not([type="submit"]):not([type="reset"]):not([type="button"]):not([type="image"]):not([type="hidden"]),
 .bm-magic-scope textarea,
 .bm-magic-scope [role="textbox"] {
-    background-color: rgba(255, 255, 255, 0.94) !important;
+    background-color:
+        color-mix(in oklab, var(--magic-accent) 10%, #fefcff) !important;
     background-image:
         radial-gradient(120% 140% at 0% 0%,
-            color-mix(in oklab, var(--magic-accent) 18%, transparent) 0%,
-            transparent 42%),
+            color-mix(in oklab, var(--magic-accent) 22%, transparent) 0%,
+            transparent 45%),
         radial-gradient(140% 140% at 100% 100%,
-            color-mix(in oklab, var(--magic-accent) 12%, transparent) 0%,
-            transparent 45%);
-    color: #1a1720 !important;
+            color-mix(in oklab, var(--studio-accent2, var(--magic-accent)) 18%, transparent) 0%,
+            transparent 48%),
+        linear-gradient(135deg,
+            color-mix(in oklab, var(--magic-accent) 4%, rgba(255,255,255,0.92)) 0%,
+            color-mix(in oklab, var(--studio-accent2, var(--magic-accent)) 6%, rgba(255,255,255,0.88)) 100%);
+    color: #17121e !important;
     border-color: color-mix(in oklab, var(--magic-accent) 55%, rgba(255,255,255,0.7)) !important;
     box-shadow:
         0 1px 0 rgba(255,255,255,0.9) inset,
-        0 0 0 1px color-mix(in oklab, var(--magic-accent) 22%, transparent),
-        0 6px 22px color-mix(in oklab, var(--magic-accent) 18%, transparent),
-        0 0 24px color-mix(in oklab, var(--magic-accent) 12%, transparent);
+        0 0 0 1px color-mix(in oklab, var(--magic-accent) 24%, transparent),
+        0 6px 22px color-mix(in oklab, var(--magic-accent) 22%, transparent),
+        0 0 24px color-mix(in oklab, var(--magic-accent) 14%, transparent);
     transition:
         box-shadow 240ms cubic-bezier(0.2, 0.7, 0.2, 1),
         border-color 240ms ease,
@@ -257,10 +264,10 @@ code, pre, kbd, samp {
     caret-color: var(--magic-accent);
 }
 
-/* Placeholder — soft mystical grey */
+/* Placeholder — mystical whisper in the studio's muted tone */
 .bm-magic-scope input::placeholder,
 .bm-magic-scope textarea::placeholder {
-    color: rgba(43, 32, 56, 0.42) !important;
+    color: color-mix(in oklab, var(--magic-accent) 30%, rgba(43, 32, 56, 0.55)) !important;
     font-style: italic;
     letter-spacing: 0.01em;
 }
@@ -280,14 +287,14 @@ code, pre, kbd, samp {
 .bm-magic-scope [role="textbox"]:focus,
 .bm-magic-scope [role="textbox"]:focus-visible {
     outline: none !important;
-    background-color: #ffffff !important;
+    background-color: color-mix(in oklab, var(--magic-accent) 6%, #ffffff) !important;
     border-color: var(--magic-accent) !important;
     box-shadow:
         0 1px 0 rgba(255,255,255,0.95) inset,
         0 0 0 2px var(--magic-accent-soft),
         0 0 0 4px color-mix(in oklab, var(--magic-accent) 22%, transparent),
         0 10px 32px color-mix(in oklab, var(--magic-accent) 32%, transparent),
-        0 0 44px color-mix(in oklab, var(--magic-accent) 22%, transparent);
+        0 0 44px color-mix(in oklab, var(--studio-accent2, var(--magic-accent)) 22%, transparent);
     animation: bm-magic-focus-pulse 3.2s ease-in-out infinite;
 }
 
@@ -437,12 +444,13 @@ code, pre, kbd, samp {
     .bm-spell-shockwave { display: none !important; }
 }
 
-/* Dark backgrounds — keep the pearl white input (user requested WHITE) but
-   soften the reflection so it doesn't blast in dark studios. */
+/* Dark backgrounds — keep the light spellbook feel but slightly milkier so
+   it doesn't blast in dark studios. Tint still comes from --magic-accent. */
 .dark .bm-magic-scope input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):not([type="color"]):not([type="submit"]):not([type="reset"]):not([type="button"]):not([type="image"]):not([type="hidden"]),
 .dark .bm-magic-scope textarea,
 .dark .bm-magic-scope [role="textbox"] {
-    background-color: rgba(252, 250, 255, 0.96) !important;
+    background-color:
+        color-mix(in oklab, var(--magic-accent) 14%, #f7f4fa) !important;
     color: #1a1421 !important;
 }
 

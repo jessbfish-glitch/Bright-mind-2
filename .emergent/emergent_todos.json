@@ -1,34 +1,38 @@
 [
   {
-    "content": "Add global magical input CSS (frosted white + iridescent shimmer + typing glow)",
+    "content": "Retune magical-input CSS: replace pearl-white base with per-studio color-mix tint (champagne/lavender/rose/emerald/sapphire) using --studio-accent + --studio-accent2",
     "status": "completed"
   },
   {
-    "content": "Create SparkleCaret global component (sparkle particles at caret + border pulse on keystroke)",
+    "content": "Install @dnd-kit (core, sortable, utilities) via yarn add",
     "status": "completed"
   },
   {
-    "content": "Mount SparkleCaret in App.js",
+    "content": "Create SortableImageGrid component (4-col responsive, drag-to-reorder, remove btn, count chip)",
     "status": "completed"
   },
   {
-    "content": "Bump analyze photo upload limit from 12 to 20 (frontend Composer.js)",
+    "content": "Composer.js: unify images[] state across ALL image-accepting modes (chat, vision, journal, story, ad, music_video, analyze), max 20 each; add ImagePlus attach button in plain chat",
     "status": "completed"
   },
   {
-    "content": "Bump analyze photo upload limit from 12 to 20 (backend server.py — 2 endpoints)",
+    "content": "Backend server.py: convert /vision, /journal, /story, /ad, /music_video from single image to List[UploadFile] (max 20). Keep /chat text-only but allow images optionally via multipart re-route to vision helper",
     "status": "completed"
   },
   {
-    "content": "Add red to lyrics theme (accent, background glows, borders)",
+    "content": "llm_service.py: extend chat_vision/journal/story/ad/music_video to accept images_b64: List[str] (backward compat with single image_b64); update _build_multimodal_msg to accept list",
     "status": "completed"
   },
   {
-    "content": "Verify frontend build + screenshot magical inputs on login + lyrics pages",
+    "content": "Frontend API layer + ChatPage.js: route chat+images through vision endpoint OR new multipart chat; wire images list to all send calls",
     "status": "completed"
   },
   {
-    "content": "Verify /api/conversations/{id}/analyze accepts 20 images / rejects 21 via curl",
+    "content": "Restart backend + verify curl 20-image accept on /vision + /journal",
+    "status": "completed"
+  },
+  {
+    "content": "Screenshot: Chat with photos + Analyze grid drag + tinted inputs on Story/Lyrics/Journal",
     "status": "completed"
   }
 ]

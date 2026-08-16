@@ -462,30 +462,52 @@ async def post_chat(conv_id: str, body: ChatReq, user=Depends(get_current_user))
 @api.post('/conversations/{conv_id}/vision')
 async def post_vision(
     conv_id: str,
-    image: UploadFile = File(...),
+    image: Optional[UploadFile] = File(None),          # legacy single-image field
+    images: List[UploadFile] = File(default_factory=list),  # preferred plural field
     text: str = Form(''),
     model: str = Form('gpt-5.1'),
     user=Depends(get_current_user),
 ):
     conv = await _user_owns_conv(user['id'], conv_id)
-    raw = await image.read()
-    if len(raw) > 8 * 1024 * 1024:
-        raise HTTPException(400, 'Image too large (max 8MB)')
-    b64 = base64.b64encode(raw).decode('utf-8')
-    data_uri = f'data:{image.content_type or "image/png"};base64,{b64}'
+    # Merge legacy single + new list; cap at 20.
+    files: List[UploadFile] = []
+    if image is not None and image.filename:
+        files.append(image)
+    for f in (images or []):
+        if f and f.filename:
+            files.append(f)
+    if not files:
+        raise HTTPException(400, 'Attach at least one image')
+    if len(files) > 20:
+        raise HTTPException(400, 'Max 20 images at once')
+    image_bytes: List[bytes] = []
+    image_attachments: List[dict] = []
+    for f in files:
+        raw = await f.read()
+        if len(raw) > 8 * 1024 * 1024:
+            raise HTTPException(400, f'Image too large (max 8MB each): {f.filename}')
+        image_bytes.append(raw)
+        b64 = base64.b64encode(raw).decode('utf-8')
+        data_uri = f'data:{f.content_type or "image/png"};base64,{b64}'
+        image_attachments.append({'kind': 'image', 'data_uri': data_uri, 'name': f.filename})
+
     history = await _load_history(conv_id)
     user_msg = await _save_message(
-        conv_id, 'user', text or '(image)',
-        attachments=[{'kind': 'image', 'data_uri': data_uri, 'name': image.filename}],
+        conv_id, 'user', text or ('(images)' if len(files) > 1 else '(image)'),
+        attachments=image_attachments,
         mode='vision', model=model,
     )
     try:
-        reply = await chat_vision(conv_id, history, text, b64, model_key=model)
+        images_b64 = [base64.b64encode(b).decode('utf-8') for b in image_bytes]
+        reply = await chat_vision(
+            conv_id, history, text,
+            image_b64=None, images_b64=images_b64, model_key=model,
+        )
     except Exception as e:
         logger.exception('chat_vision failed')
         raise HTTPException(500, f'Vision error: {e}')
     assistant_msg = await _save_message(conv_id, 'assistant', reply, model=model, mode='vision')
-    await _autotitle_if_needed(conv, text or 'Image analysis')
+    await _autotitle_if_needed(conv, text or ('Images analysis' if len(files) > 1 else 'Image analysis'))
     return {'user': _serialize_msg(user_msg), 'assistant': _serialize_msg(assistant_msg)}
 
 
@@ -540,6 +562,44 @@ async def post_image_gen(conv_id: str, body: ImageGenReq, user=Depends(get_curre
     )
     await _autotitle_if_needed(conv, body.prompt)
     return {'user': _serialize_msg(user_msg), 'assistant': _serialize_msg(assistant_msg)}
+
+
+async def _collect_images(
+    legacy_single: Optional[UploadFile],
+    plural: List[UploadFile],
+    limit: int = 20,
+) -> tuple[List[str], List[dict]]:
+    """Read & normalize an image list from a multipart request.
+
+    Merges the legacy single-image field (``image``) with the new plural
+    ``images[]`` field so old clients still work. Returns
+    ``(images_b64_list, attachments_list)`` for the LLM helpers and the
+    message store, in order.
+    """
+    files: List[UploadFile] = []
+    if legacy_single is not None and getattr(legacy_single, 'filename', None):
+        files.append(legacy_single)
+    for f in (plural or []):
+        if f and getattr(f, 'filename', None):
+            files.append(f)
+    if len(files) > limit:
+        raise HTTPException(400, f'Max {limit} images at once')
+    images_b64: List[str] = []
+    attachments: List[dict] = []
+    for f in files:
+        raw = await f.read()
+        if not raw:
+            continue
+        if len(raw) > 8 * 1024 * 1024:
+            raise HTTPException(400, f'Image too large (max 8MB each): {f.filename}')
+        b64 = base64.b64encode(raw).decode('utf-8')
+        data_uri = f'data:{f.content_type or "image/png"};base64,{b64}'
+        images_b64.append(b64)
+        attachments.append({'kind': 'image', 'data_uri': data_uri, 'name': f.filename})
+    return images_b64, attachments
+
+
+
 
 
 @api.post('/conversations/{conv_id}/analyze')
@@ -793,43 +853,42 @@ async def post_journal(
     conv_id: str,
     text: str = Form(''),
     model: str = Form('gpt-5.1'),
-    image: Optional[UploadFile] = File(None),
+    image: Optional[UploadFile] = File(None),                       # legacy single
+    images: List[UploadFile] = File(default_factory=list),          # new plural (max 20)
     pdf: Optional[UploadFile] = File(None),
     user=Depends(get_current_user),
 ):
     conv = await _user_owns_conv(user['id'], conv_id)
-    if not text.strip() and not image and not pdf:
-        raise HTTPException(400, 'Add some text, an image, or a document.')
-    image_b64 = None
-    image_data_uri = None
-    image_name = None
+    images_b64, image_attachments = await _collect_images(image, images, limit=20)
     pdf_bytes = None
     pdf_name = None
-    attachments = []
-    if image is not None and image.filename:
-        raw = await image.read()
-        if len(raw) > 8 * 1024 * 1024:
-            raise HTTPException(400, 'Image too large (max 8MB)')
-        image_b64 = base64.b64encode(raw).decode('utf-8')
-        image_data_uri = f'data:{image.content_type or "image/png"};base64,{image_b64}'
-        image_name = image.filename
-        attachments.append({'kind': 'image', 'data_uri': image_data_uri, 'name': image_name})
     if pdf is not None and pdf.filename:
         pdf_bytes = await pdf.read()
         if len(pdf_bytes) > 20 * 1024 * 1024:
             raise HTTPException(400, 'PDF too large (max 20MB)')
         pdf_name = pdf.filename
+    if not text.strip() and not images_b64 and not pdf_bytes:
+        raise HTTPException(400, 'Add some text, an image, or a document.')
+    attachments = list(image_attachments)
+    if pdf_bytes and pdf_name:
         attachments.append({'kind': 'pdf', 'name': pdf_name, 'size': len(pdf_bytes)})
     history = await _load_history(conv_id)
+    display_text = text
+    if not display_text.strip():
+        if images_b64:
+            display_text = '(images)' if len(images_b64) > 1 else '(image)'
+        elif pdf_name:
+            display_text = f'({pdf_name})'
     user_msg = await _save_message(
-        conv_id, 'user', text or ('(image)' if image_b64 else f'({pdf_name})' if pdf_name else ''),
+        conv_id, 'user', display_text,
         attachments=attachments, mode='journal', model=model,
     )
     try:
         user_profile = await _load_user_profile(user['id'])
         reply = await chat_journal(
             conv_id, history, text,
-            image_b64=image_b64, pdf_bytes=pdf_bytes, pdf_filename=pdf_name or 'document.pdf',
+            image_b64=None, images_b64=images_b64 or None,
+            pdf_bytes=pdf_bytes, pdf_filename=pdf_name or 'document.pdf',
             model_key=model,
             user_profile=user_profile,
         )
@@ -837,7 +896,7 @@ async def post_journal(
         logger.exception('chat_journal failed')
         raise HTTPException(500, f'Journal error: {e}')
     assistant_msg = await _save_message(conv_id, 'assistant', reply, model=model, mode='journal')
-    seed = (text or image_name or pdf_name or 'Journal entry').strip().split('\n')[0][:60]
+    seed = (text or (image_attachments[0]['name'] if image_attachments else pdf_name or 'Journal entry')).strip().split('\n')[0][:60]
     await _autotitle_if_needed(conv, f'Journal: {seed}')
     return {'user': _serialize_msg(user_msg), 'assistant': _serialize_msg(assistant_msg)}
 
@@ -851,25 +910,18 @@ async def post_story(
     model: str = Form('gpt-5.1'),
     scene_cast: str = Form(''),  # comma-separated character IDs limiting on-stage cast for this turn
     image: Optional[UploadFile] = File(None),
+    images: List[UploadFile] = File(default_factory=list),
     user=Depends(get_current_user),
 ):
     conv = await _user_owns_conv(user['id'], conv_id)
-    if not text.strip() and not image:
+    images_b64, image_attachments = await _collect_images(image, images, limit=20)
+    if not text.strip() and not images_b64:
         raise HTTPException(400, 'Add some text or a reference image.')
-    image_b64 = None
-    attachments = []
-    if image is not None and image.filename:
-        raw = await image.read()
-        if len(raw) > 8 * 1024 * 1024:
-            raise HTTPException(400, 'Image too large (max 8MB)')
-        image_b64 = base64.b64encode(raw).decode('utf-8')
-        data_uri = f'data:{image.content_type or "image/png"};base64,{image_b64}'
-        attachments.append({'kind': 'image', 'data_uri': data_uri, 'name': image.filename})
     history = await _load_history(conv_id)
     scene_cast_ids = [s.strip() for s in (scene_cast or '').split(',') if s.strip()]
     user_msg = await _save_message(
-        conv_id, 'user', text or '(image reference)',
-        attachments=attachments, mode='story', model=model,
+        conv_id, 'user', text or ('(image references)' if len(image_attachments) > 1 else '(image reference)'),
+        attachments=image_attachments, mode='story', model=model,
         extra={'scene_cast_ids': scene_cast_ids} if scene_cast_ids else None,
     )
     try:
@@ -877,7 +929,8 @@ async def post_story(
         user_profile = await _load_user_profile(user['id'])
         reply = await chat_story(
             conv_id, history, text,
-            genre=genre, image_b64=image_b64, model_key=model,
+            genre=genre, image_b64=None, images_b64=images_b64 or None,
+            model_key=model,
             cast_block=cast_block,
             user_profile=user_profile,
         )
@@ -902,31 +955,26 @@ async def post_ad(
     tone: str = Form(''),
     model: str = Form('gpt-5.1'),
     image: Optional[UploadFile] = File(None),
+    images: List[UploadFile] = File(default_factory=list),
     user=Depends(get_current_user),
 ):
     conv = await _user_owns_conv(user['id'], conv_id)
-    if not text.strip() and not brand and not product and not image:
+    images_b64, image_attachments = await _collect_images(image, images, limit=20)
+    if not text.strip() and not brand and not product and not images_b64:
         raise HTTPException(400, 'Tell me a brand, a product, or what kind of ad you want.')
-    image_b64 = None
-    attachments = []
-    if image is not None and image.filename:
-        raw = await image.read()
-        if len(raw) > 8 * 1024 * 1024:
-            raise HTTPException(400, 'Image too large (max 8MB)')
-        image_b64 = base64.b64encode(raw).decode('utf-8')
-        data_uri = f'data:{image.content_type or "image/png"};base64,{image_b64}'
-        attachments.append({'kind': 'image', 'data_uri': data_uri, 'name': image.filename})
     history = await _load_history(conv_id)
     user_msg = await _save_message(
         conv_id, 'user', text or '(creative brief)',
-        attachments=attachments, mode='ad', model=model,
+        attachments=image_attachments, mode='ad', model=model,
     )
     try:
         reply = await chat_ad(
             conv_id, history, text,
             brand=brand or None, product=product or None,
             audience=audience or None, format_hint=format_hint or None,
-            tone=tone or None, image_b64=image_b64, model_key=model,
+            tone=tone or None,
+            image_b64=None, images_b64=images_b64 or None,
+            model_key=model,
         )
     except Exception as e:
         logger.exception('chat_ad failed')
@@ -950,24 +998,17 @@ async def post_music_video(
     mood: str = Form(''),
     model: str = Form('gpt-5.1'),
     image: Optional[UploadFile] = File(None),
+    images: List[UploadFile] = File(default_factory=list),
     user=Depends(get_current_user),
 ):
     conv = await _user_owns_conv(user['id'], conv_id)
-    if not text.strip() and not song_title and not lyrics and not mood and not image:
+    images_b64, image_attachments = await _collect_images(image, images, limit=20)
+    if not text.strip() and not song_title and not lyrics and not mood and not images_b64:
         raise HTTPException(400, 'Tell me about the song — title, vibe, lyrics, or a reference.')
-    image_b64 = None
-    attachments = []
-    if image is not None and image.filename:
-        raw = await image.read()
-        if len(raw) > 8 * 1024 * 1024:
-            raise HTTPException(400, 'Image too large (max 8MB)')
-        image_b64 = base64.b64encode(raw).decode('utf-8')
-        data_uri = f'data:{image.content_type or "image/png"};base64,{image_b64}'
-        attachments.append({'kind': 'image', 'data_uri': data_uri, 'name': image.filename})
     history = await _load_history(conv_id)
     user_msg = await _save_message(
         conv_id, 'user', text or '(music video brief)',
-        attachments=attachments, mode='music_video', model=model,
+        attachments=image_attachments, mode='music_video', model=model,
     )
     try:
         reply = await chat_music_video(
@@ -975,7 +1016,8 @@ async def post_music_video(
             song_title=song_title or None, artist=artist or None,
             genre=genre or None, bpm=bpm or None,
             lyrics=lyrics or None, mood=mood or None,
-            image_b64=image_b64, model_key=model,
+            image_b64=None, images_b64=images_b64 or None,
+            model_key=model,
         )
     except Exception as e:
         logger.exception('chat_music_video failed')

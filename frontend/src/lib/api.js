@@ -41,13 +41,33 @@ export const ConvAPI = {
   setTags: (id, tags) => api.patch(`/conversations/${id}`, { tags }),
   remove: (id) => api.delete(`/conversations/${id}`),
   messages: (id) => api.get(`/conversations/${id}/messages`),
-  chat: (id, text, model) => api.post(`/conversations/${id}/chat`, { text, model }),
-  vision: (id, file, text, model) => {
+  chat: (id, text, model, files) => {
+    // If images are attached, route through the vision endpoint (which
+    // is multipart-capable). Plain text continues to use JSON /chat.
+    const imgs = Array.isArray(files) ? files.filter(Boolean) : [];
+    if (imgs.length > 0) {
+      const fd = new FormData();
+      fd.append('text', text || '');
+      fd.append('model', model || 'gpt-5.1');
+      for (const f of imgs) fd.append('images', f);
+      return api.post(`/conversations/${id}/vision`, fd, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+        timeout: 180000,
+      });
+    }
+    return api.post(`/conversations/${id}/chat`, { text, model });
+  },
+  vision: (id, filesOrFile, text, model) => {
+    // Accept either a single File (legacy) or an array of up to 20 Files.
     const fd = new FormData();
-    fd.append('image', file);
     fd.append('text', text || '');
     fd.append('model', model || 'gpt-5.1');
-    return api.post(`/conversations/${id}/vision`, fd, { headers: { 'Content-Type': 'multipart/form-data' } });
+    const list = Array.isArray(filesOrFile) ? filesOrFile.filter(Boolean) : (filesOrFile ? [filesOrFile] : []);
+    for (const f of list) fd.append('images', f);
+    return api.post(`/conversations/${id}/vision`, fd, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+      timeout: 180000,
+    });
   },
   pdf: (id, file, text, model) => {
     const fd = new FormData();
@@ -91,15 +111,16 @@ export const ConvAPI = {
       timeout: 180000,
     });
   },
-  journal: (id, { text, file, pdf, model }) => {
+  journal: (id, { text, file, files, pdf, model }) => {
     const fd = new FormData();
     fd.append('text', text || '');
     fd.append('model', model || 'gpt-5.1');
-    if (file) fd.append('image', file);
+    const imgs = Array.isArray(files) ? files.filter(Boolean) : (file ? [file] : []);
+    for (const f of imgs) fd.append('images', f);
     if (pdf) fd.append('pdf', pdf);
-    return api.post(`/conversations/${id}/journal`, fd, { headers: { 'Content-Type': 'multipart/form-data' } });
+    return api.post(`/conversations/${id}/journal`, fd, { headers: { 'Content-Type': 'multipart/form-data' }, timeout: 180000 });
   },
-  story: (id, { text, file, genre, model, sceneCastIds }) => {
+  story: (id, { text, file, files, genre, model, sceneCastIds }) => {
     const fd = new FormData();
     fd.append('text', text || '');
     fd.append('genre', genre || 'fiction');
@@ -107,10 +128,11 @@ export const ConvAPI = {
     if (Array.isArray(sceneCastIds) && sceneCastIds.length > 0) {
       fd.append('scene_cast', sceneCastIds.join(','));
     }
-    if (file) fd.append('image', file);
-    return api.post(`/conversations/${id}/story`, fd, { headers: { 'Content-Type': 'multipart/form-data' } });
+    const imgs = Array.isArray(files) ? files.filter(Boolean) : (file ? [file] : []);
+    for (const f of imgs) fd.append('images', f);
+    return api.post(`/conversations/${id}/story`, fd, { headers: { 'Content-Type': 'multipart/form-data' }, timeout: 180000 });
   },
-  ad: (id, { text, file, model, brand, product, audience, format_hint, tone } = {}) => {
+  ad: (id, { text, file, files, model, brand, product, audience, format_hint, tone } = {}) => {
     const fd = new FormData();
     fd.append('text', text || '');
     fd.append('model', model || 'gpt-5.1');
@@ -119,10 +141,11 @@ export const ConvAPI = {
     if (audience)    fd.append('audience', audience);
     if (format_hint) fd.append('format_hint', format_hint);
     if (tone)        fd.append('tone', tone);
-    if (file) fd.append('image', file);
-    return api.post(`/conversations/${id}/ad`, fd, { headers: { 'Content-Type': 'multipart/form-data' } });
+    const imgs = Array.isArray(files) ? files.filter(Boolean) : (file ? [file] : []);
+    for (const f of imgs) fd.append('images', f);
+    return api.post(`/conversations/${id}/ad`, fd, { headers: { 'Content-Type': 'multipart/form-data' }, timeout: 180000 });
   },
-  musicVideo: (id, { text, file, model, song_title, artist, genre, bpm, lyrics, mood } = {}) => {
+  musicVideo: (id, { text, file, files, model, song_title, artist, genre, bpm, lyrics, mood } = {}) => {
     const fd = new FormData();
     fd.append('text', text || '');
     fd.append('model', model || 'gpt-5.1');
@@ -132,8 +155,9 @@ export const ConvAPI = {
     if (bpm)        fd.append('bpm', bpm);
     if (lyrics)     fd.append('lyrics', lyrics);
     if (mood)       fd.append('mood', mood);
-    if (file) fd.append('image', file);
-    return api.post(`/conversations/${id}/music_video`, fd, { headers: { 'Content-Type': 'multipart/form-data' } });
+    const imgs = Array.isArray(files) ? files.filter(Boolean) : (file ? [file] : []);
+    for (const f of imgs) fd.append('images', f);
+    return api.post(`/conversations/${id}/music_video`, fd, { headers: { 'Content-Type': 'multipart/form-data' }, timeout: 180000 });
   },
   exportUrl: (id) => `${API_BASE}/conversations/${id}/export.md`,
   exportAnalysisUrl: (id) => `${API_BASE}/conversations/${id}/analysis.md`,
