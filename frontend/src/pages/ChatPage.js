@@ -62,7 +62,7 @@ export default function ChatPage() {
   const [cast, setCast] = useState([]);
   const [sceneCastIds, setSceneCastIds] = useState([]);
   const [continuityOpen, setContinuityOpen] = useState(false);
-  const [songwritingTransform, setSongwritingTransform] = useState(null);
+  const [songwritingTransform, setSongwritingTransform] = useState([]);
   const [renameThroughout, setRenameThroughout] = useState({ open: false, find: '', anchor: null });
   const [composerSeed, setComposerSeed] = useState({ text: null, focus: false, key: 0 });
   const [pendingAnalyze, setPendingAnalyze] = useState(null);
@@ -521,11 +521,15 @@ export default function ChatPage() {
         res = await SongwritingAPI.write(id, {
           kind: priorKind,
           text: text || '',
-          transformation_id: songwritingTransform || null,
+          transformation_ids: Array.isArray(songwritingTransform) && songwritingTransform.length > 0
+            ? songwritingTransform
+            : null,
           model,
         });
-        // Clear transform after sending — one-shot, not sticky
-        if (songwritingTransform) setSongwritingTransform(null);
+        // Clear transforms after sending — one-shot, not sticky
+        if (Array.isArray(songwritingTransform) && songwritingTransform.length > 0) {
+          setSongwritingTransform([]);
+        }
       }
       const { user: userMsg, assistant } = res.data;
       setMessages((prev) => {
@@ -674,7 +678,7 @@ export default function ChatPage() {
               />
             ) : mode === 'songwriting' && hasAssistantMessage ? (
               <SongwritingTransformBar
-                value={songwritingTransform}
+                values={songwritingTransform}
                 onChange={setSongwritingTransform}
                 disabled={sending}
               />

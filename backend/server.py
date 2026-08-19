@@ -1983,7 +1983,8 @@ class SongwritingBody(BaseModel):
     genre_id: Optional[str] = None             # for lyrics
     era_id: Optional[str] = None
     mood_id: Optional[str] = None
-    transformation_id: Optional[str] = None    # used on follow-up turns
+    transformation_id: Optional[str] = None    # legacy single (backward compat)
+    transformation_ids: Optional[List[str]] = None  # preferred: multi-select
     reference_lyrics: Optional[str] = None
     model: str = 'gpt-5.1'
 
@@ -2015,8 +2016,14 @@ async def post_songwriting(conv_id: str, body: SongwritingBody,
         summary_bits.append(f"Era: {body.era_id}")
     if body.mood_id:
         summary_bits.append(f"Mood: {body.mood_id}")
-    if body.transformation_id:
-        summary_bits.append(f"Transform: {body.transformation_id}")
+    # Merge legacy single + new list for backward compat.
+    tx_ids: List[str] = []
+    if body.transformation_ids:
+        tx_ids.extend([t for t in body.transformation_ids if t])
+    if body.transformation_id and body.transformation_id not in tx_ids:
+        tx_ids.append(body.transformation_id)
+    if tx_ids:
+        summary_bits.append('Transforms: ' + ', '.join(tx_ids))
     if body.reference_lyrics:
         summary_bits.append("Reference song attached")
     header = ('• ' + '\n• '.join(summary_bits) + '\n\n---\n\n') if summary_bits else ''
@@ -2033,7 +2040,8 @@ async def post_songwriting(conv_id: str, body: SongwritingBody,
                 'genre_id': body.genre_id,
                 'era_id': body.era_id,
                 'mood_id': body.mood_id,
-                'transformation_id': body.transformation_id,
+                'transformation_id': tx_ids[0] if tx_ids else None,
+                'transformation_ids': tx_ids or None,
                 'has_reference': bool(body.reference_lyrics),
             },
         },
@@ -2048,7 +2056,8 @@ async def post_songwriting(conv_id: str, body: SongwritingBody,
             genre_id=body.genre_id,
             era_id=body.era_id,
             mood_id=body.mood_id,
-            transformation_id=body.transformation_id,
+            transformation_id=None,
+            transformation_ids=tx_ids or None,
             reference_lyrics=body.reference_lyrics,
             model_key=body.model,
         )

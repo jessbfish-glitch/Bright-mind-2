@@ -1141,6 +1141,7 @@ def _build_songwriting_context(
     era_id: Optional[str] = None,
     mood_id: Optional[str] = None,
     transformation_id: Optional[str] = None,
+    transformation_ids: Optional[List[str]] = None,
     reference_lyrics: Optional[str] = None,
 ) -> str:
     """Build the structured CONTEXT block that prefixes the user's turn."""
@@ -1170,9 +1171,25 @@ def _build_songwriting_context(
     if mood:
         lines.append(f"MOOD ({mood['label']}): {mood['prompt']}")
 
-    transformation = lookup_transformation(transformation_id) if transformation_id else None
-    if transformation:
-        lines.append(f"TRANSFORM ({transformation['label']}): {transformation['prompt']}")
+    # Merge legacy single + new list; dedupe while preserving order.
+    _tx_ids: List[str] = []
+    if transformation_ids:
+        for t in transformation_ids:
+            if t and t not in _tx_ids:
+                _tx_ids.append(t)
+    if transformation_id and transformation_id not in _tx_ids:
+        _tx_ids.append(transformation_id)
+    transforms = [t for t in (lookup_transformation(tid) for tid in _tx_ids) if t]
+    if transforms:
+        if len(transforms) == 1:
+            t = transforms[0]
+            lines.append(f"TRANSFORM ({t['label']}): {t['prompt']}")
+        else:
+            header = "STACKED TRANSFORMS (apply ALL of the following passes to the previous turn, in order):"
+            body_lines = [header]
+            for i, t in enumerate(transforms, 1):
+                body_lines.append(f"  {i}. {t['label']} — {t['prompt']}")
+            lines.append('\n'.join(body_lines))
 
     if reference_lyrics and kind == 'lyrics':
         snippet = reference_lyrics.strip()
@@ -1200,6 +1217,7 @@ async def chat_songwriting(session_id: str, history: List[Dict], user_text: str,
                              era_id: Optional[str] = None,
                              mood_id: Optional[str] = None,
                              transformation_id: Optional[str] = None,
+                             transformation_ids: Optional[List[str]] = None,
                              reference_lyrics: Optional[str] = None,
                              model_key: Optional[str] = None) -> str:
     """Songwriting (poetry or lyrics) turn. Honors form / structure / genre /
@@ -1228,6 +1246,7 @@ async def chat_songwriting(session_id: str, history: List[Dict], user_text: str,
         era_id=era_id,
         mood_id=mood_id,
         transformation_id=transformation_id,
+        transformation_ids=transformation_ids,
         reference_lyrics=reference_lyrics,
     )
     user_body = (user_text or '').strip()
