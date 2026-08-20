@@ -33,17 +33,25 @@ export default function PullTab({ learn, loading, voice }) {
   // ── Custom spread state ────────────────────────────────────────────────
   const [customCount, setCustomCount] = useState(3);
   const [customPositions, setCustomPositions] = useState([
-    { name: 'Past',    meaning: 'What has been shaping you leading into this.' },
-    { name: 'Present', meaning: 'Where you actually stand right now.' },
-    { name: 'Future',  meaning: 'What is emerging if you keep this trajectory.' },
+    { name: 'Past',    meaning: 'What has been shaping you leading into this.',   card_id: '', reversed: null },
+    { name: 'Present', meaning: 'Where you actually stand right now.',            card_id: '', reversed: null },
+    { name: 'Future',  meaning: 'What is emerging if you keep this trajectory.',  card_id: '', reversed: null },
   ]);
+  // Visual layout for the drawn cards. Purely cosmetic — backend is unaware.
+  const [customLayout, setCustomLayout] = useState('row');
+
+  // Flat list of every card (majors + minors) for the manual-pick dropdown.
+  const allCards = useMemo(() => {
+    if (!learn) return [];
+    return [...(learn.majors || []), ...(learn.minors || [])];
+  }, [learn]);
 
   const setCustomCountSafe = (n) => {
     const next = clampCustomCount(n);
     setCustomCount(next);
     setCustomPositions((prev) => {
       const copy = [...prev];
-      while (copy.length < next) copy.push({ name: `Position ${copy.length + 1}`, meaning: '' });
+      while (copy.length < next) copy.push({ name: `Position ${copy.length + 1}`, meaning: '', card_id: '', reversed: null });
       copy.length = next;
       return copy;
     });
@@ -218,8 +226,53 @@ export default function PullTab({ learn, loading, voice }) {
                       className="text-xs resize-none"
                       data-testid={`pull-custom-meaning-${i}`}
                     />
+                    <div className="flex items-center gap-1.5">
+                      <Select
+                        value={p.card_id || '__random__'}
+                        onValueChange={(v) => updateCustomPos(i, 'card_id', v === '__random__' ? '' : v)}
+                      >
+                        <SelectTrigger className="h-7 text-xs flex-1" data-testid={`pull-custom-card-${i}`}>
+                          <SelectValue placeholder="Random draw" />
+                        </SelectTrigger>
+                        <SelectContent className="max-h-72">
+                          <SelectItem value="__random__">🎲 Random draw</SelectItem>
+                          {allCards.map((c) => (
+                            <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      <button
+                        type="button"
+                        onClick={() => updateCustomPos(i, 'reversed', p.reversed ? false : true)}
+                        className={`h-7 shrink-0 rounded-md border px-2 text-[10px] uppercase tracking-wider transition-colors ${
+                          p.reversed
+                            ? 'bg-[hsl(var(--pop-red))] text-white border-[hsl(var(--pop-red))]'
+                            : 'border-border text-muted-foreground hover:border-[hsl(var(--pop-red))]/60'
+                        }`}
+                        title="Force this card reversed"
+                        data-testid={`pull-custom-reversed-${i}`}
+                      >
+                        {p.reversed ? 'Rx' : '↑'}
+                      </button>
+                    </div>
                   </div>
                 ))}
+              </div>
+              {/* Layout picker — how the drawn cards visually lay out */}
+              <div className="flex items-center justify-between pt-2 border-t border-border">
+                <label className="text-[11px] uppercase tracking-wider text-muted-foreground">Layout</label>
+                <Select value={customLayout} onValueChange={setCustomLayout}>
+                  <SelectTrigger className="h-7 w-28 text-xs" data-testid="pull-custom-layout">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="row">Row</SelectItem>
+                    <SelectItem value="grid">Grid</SelectItem>
+                    <SelectItem value="cross">Cross</SelectItem>
+                    <SelectItem value="circle">Circle</SelectItem>
+                    <SelectItem value="pyramid">Pyramid</SelectItem>
+                  </SelectContent>
+                </Select>
               </div>
             </div>
           )}
@@ -297,17 +350,54 @@ export default function PullTab({ learn, loading, voice }) {
             </div>
           )}
           {drawn && (
-            <div className="flex flex-wrap gap-4 sm:gap-5 justify-center">
-              {drawnCardsForRender.map((row) => (
-                <TarotCard
-                  key={row.key}
-                  card={row.card}
-                  reversed={row.reversed}
-                  position={row.position}
-                  size="md"
-                  testid={row.testid}
-                />
-              ))}
+            <div
+              className={
+                spreadId === CUSTOM_ID
+                  ? {
+                      row:     'flex flex-nowrap gap-3 justify-start overflow-x-auto pb-3 bm-scroll',
+                      grid:    'grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4 sm:gap-5 justify-items-center',
+                      cross:   'grid grid-cols-3 gap-3 justify-items-center max-w-lg mx-auto items-center pull-cross',
+                      circle:  'relative mx-auto pull-circle',
+                      pyramid: 'flex flex-col items-center gap-3 pull-pyramid',
+                    }[customLayout] || 'flex flex-wrap gap-4 sm:gap-5 justify-center'
+                  : 'flex flex-wrap gap-4 sm:gap-5 justify-center'
+              }
+              data-testid="pull-preview-layout"
+              data-layout={spreadId === CUSTOM_ID ? customLayout : 'default'}
+              style={
+                spreadId === CUSTOM_ID && customLayout === 'circle'
+                  ? { width: 'min(480px, 100%)', aspectRatio: '1 / 1' }
+                  : undefined
+              }
+            >
+              {drawnCardsForRender.map((row, i) => {
+                // For circle layout, compute angular position so cards fan around a ring.
+                let posStyle;
+                if (spreadId === CUSTOM_ID && customLayout === 'circle') {
+                  const n = drawnCardsForRender.length;
+                  const angle = (i / n) * Math.PI * 2 - Math.PI / 2; // start at top
+                  const r = 42; // % of container
+                  const x = 50 + r * Math.cos(angle);
+                  const y = 50 + r * Math.sin(angle);
+                  posStyle = {
+                    position: 'absolute',
+                    left: `${x}%`,
+                    top:  `${y}%`,
+                    transform: 'translate(-50%, -50%)',
+                  };
+                }
+                return (
+                  <div key={row.key} style={posStyle}>
+                    <TarotCard
+                      card={row.card}
+                      reversed={row.reversed}
+                      position={row.position}
+                      size="md"
+                      testid={row.testid}
+                    />
+                  </div>
+                );
+              })}
             </div>
           )}
         </CardContent>

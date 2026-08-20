@@ -710,13 +710,42 @@ def draw_custom_spread(count: int,
             raise ValueError(f'Position #{i + 1} needs a name')
 
     rng = random.Random(seed) if seed is not None else random.Random()
-    indices = list(range(len(ALL_CARDS)))
-    rng.shuffle(indices)
+    # Users can pin specific cards to specific positions by passing
+    # ``card_id`` (or ``name``) and/or ``reversed`` per position. Any
+    # position left blank is drawn randomly from the remaining pool.
+    used_ids: set = set()
+    resolved_cards: List[Optional[Dict]] = [None] * count
+    resolved_reversed: List[Optional[bool]] = [None] * count
+    for i, p in enumerate(positions):
+        cid = (p.get('card_id') or '').strip() if isinstance(p.get('card_id'), str) else p.get('card_id')
+        cname = (p.get('name_card') or p.get('card_name') or '').strip()
+        card = None
+        if cid:
+            card = CARD_BY_ID.get(cid)
+        if not card and cname:
+            card = CARD_BY_NAME.get(cname.lower())
+        if card:
+            if card['id'] in used_ids:
+                raise ValueError(f"Position #{i + 1}: card '{card['name']}' is already used in another position")
+            used_ids.add(card['id'])
+            resolved_cards[i] = card
+        if p.get('reversed') is not None:
+            resolved_reversed[i] = bool(p.get('reversed'))
+
+    # Shuffle remaining cards for random fills.
+    remaining = [c for c in ALL_CARDS if c['id'] not in used_ids]
+    rng.shuffle(remaining)
+    fill_iter = iter(remaining)
+
     drawn = []
     normalized_positions = []
-    for i, idx in enumerate(indices[:count]):
-        card = ALL_CARDS[idx]
-        reversed_ = bool(rng.getrandbits(1)) if allow_reversed else False
+    for i in range(count):
+        card = resolved_cards[i]
+        if card is None:
+            card = next(fill_iter)
+        rev = resolved_reversed[i]
+        if rev is None:
+            rev = bool(rng.getrandbits(1)) if allow_reversed else False
         p = positions[i]
         pos_name = p['name'].strip()
         pos_meaning = (p.get('meaning') or '').strip() or pos_name
@@ -734,7 +763,7 @@ def draw_custom_spread(count: int,
             'arcana': card['arcana'],
             'suit': card.get('suit'),
             'number': card.get('number'),
-            'reversed': reversed_,
+            'reversed': rev,
             'image_url': card['image_url'],
             'upright_keywords': card['upright'],
             'reversed_keywords': card['reversed'],

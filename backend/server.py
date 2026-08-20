@@ -1789,6 +1789,12 @@ async def tarot_draw(body: TarotDrawBody, user=Depends(get_current_user)):
 class TarotCustomPositionEntry(BaseModel):
     name: str
     meaning: str = ''
+    # Optional manual card selection — if set, the server will use this exact
+    # card for this position instead of drawing randomly. Users can also lock
+    # orientation via `reversed`.
+    card_id: Optional[str] = None
+    card_name: Optional[str] = None
+    reversed: Optional[bool] = None
 
 
 class TarotDrawCustomBody(BaseModel):
