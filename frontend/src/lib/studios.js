@@ -8,6 +8,7 @@
 import {
   MessageSquare, Feather, Megaphone, Film, HeartHandshake, Sparkles,
   BookOpen, Eye, FileText, Image as ImageIcon, ScrollText, Moon, Music,
+  PawPrint,
 } from 'lucide-react';
 
 const CHAT_PROMPTS = [
@@ -306,6 +307,20 @@ export const STUDIOS = [
       { key: 'songwriting', label: 'Songwriting', mode: 'songwriting', genre: null, icon: Music, prompts: [] },
     ],
     customRoute: '/studio/songwriting',
+  },
+  {
+    key: 'animalkingdom',
+    label: 'Animal Kingdom',
+    tagline: 'Pets · Wildlife · Community',
+    description: 'Care for the pets you love, learn wild-animal facts, and help homeless and feral animals with real resources.',
+    icon: PawPrint,
+    accentVar: 'pop-lime',
+    shimmer: false,
+    convModes: ['chat'],
+    subModes: [
+      { key: 'animalkingdom', label: 'Animal Kingdom', mode: 'chat', genre: null, icon: PawPrint, prompts: [] },
+    ],
+    customRoute: '/studio/animalkingdom',
   },
 ];
 

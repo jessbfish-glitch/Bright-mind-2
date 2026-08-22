@@ -358,6 +358,77 @@ export const STUDIO_THEMES = {
     hero: { kind: 'editor', glyph: '§', label: 'Analyze · Documents' },
     grain: 0.04,
   },
+  // ── Animal Kingdom ────────────────────────────────────────────────────
+  'animalkingdom': {
+    label: 'Animal Kingdom',
+    subtitle: 'Pets · Wildlife · Community — knowledge, care, kindness.',
+    mode: 'dark',
+    accent:    '#10b981',       // emerald jewel
+    accent2:   '#f59e0b',       // sunlit amber
+    surface:   '#04140d',
+    text:      '#f0fdf4',
+    muted:     '#7ea99a',
+    border:    '#0f2820',
+    bg:
+      'radial-gradient(1100px 700px at 50% -10%, #064e3b 0%, transparent 65%), ' +
+      'radial-gradient(700px 500px at 92% 100%, #b4530930 0%, transparent 60%), ' +
+      'radial-gradient(500px 380px at 8% 100%, #14532d40 0%, transparent 60%), ' +
+      '#04140d',
+    hero: { kind: 'nature', glyph: '❦', label: 'Animal Kingdom' },
+    grain: 0.06,
+  },
+  'animalkingdom/pets': {
+    label: 'Pets',
+    subtitle: 'Breed ID, body-language reads, daily care & emergency help.',
+    mode: 'light',
+    accent:    '#d97706',       // warm amber
+    accent2:   '#059669',       // emerald counter
+    surface:   '#fdf7ee',
+    text:      '#231605',
+    muted:     '#7c6a53',
+    border:    '#ecdfc9',
+    bg:
+      'radial-gradient(900px 600px at 15% -10%, #fed7aa55 0%, transparent 60%), ' +
+      'radial-gradient(700px 500px at 100% 105%, #d1fae555 0%, transparent 60%), ' +
+      '#fdf7ee',
+    hero: { kind: 'nature', glyph: '♡', label: 'Animal Kingdom · Pets' },
+    grain: 0.04,
+  },
+  'animalkingdom/wildlife': {
+    label: 'Wildlife',
+    subtitle: 'Fascinating creatures, veganism 101, and nonprofits worth your time.',
+    mode: 'dark',
+    accent:    '#22c55e',       // living green
+    accent2:   '#38bdf8',       // sky
+    surface:   '#031610',
+    text:      '#ecfdf5',
+    muted:     '#89ac9d',
+    border:    '#0a2c22',
+    bg:
+      'radial-gradient(1100px 700px at 60% -10%, #14532d 0%, transparent 65%), ' +
+      'radial-gradient(700px 500px at 5% 100%, #0e749030 0%, transparent 60%), ' +
+      'radial-gradient(500px 380px at 100% 90%, #22c55e25 0%, transparent 65%), ' +
+      '#031610',
+    hero: { kind: 'nature', glyph: '🌿', label: 'Animal Kingdom · Wildlife' },
+    grain: 0.06,
+  },
+  'animalkingdom/community': {
+    label: 'Community',
+    subtitle: 'Homeless animals, feral cat TNR, and how to actually help.',
+    mode: 'light',
+    accent:    '#b45309',       // rich amber (rescue)
+    accent2:   '#0f766e',       // deep teal
+    surface:   '#fbf3e6',
+    text:      '#26170a',
+    muted:     '#7e6641',
+    border:    '#ebd9bd',
+    bg:
+      'radial-gradient(900px 600px at 12% -10%, #fef3c755 0%, transparent 60%), ' +
+      'radial-gradient(700px 500px at 100% 100%, #ccfbf130 0%, transparent 60%), ' +
+      '#fbf3e6',
+    hero: { kind: 'nature', glyph: '⚘', label: 'Animal Kingdom · Community' },
+    grain: 0.05,
+  },
 };
 
 export function getTheme(slug) {
@@ -386,6 +457,12 @@ export function getStudioThemeSlug(studioKey, subModeKey) {
     if (subModeKey === 'vision')  return 'vision';
     if (subModeKey === 'pdf')     return 'pdf';
     return 'analyze';
+  }
+  if (studioKey === 'animalkingdom') {
+    if (subModeKey === 'pets')      return 'animalkingdom/pets';
+    if (subModeKey === 'wildlife')  return 'animalkingdom/wildlife';
+    if (subModeKey === 'community') return 'animalkingdom/community';
+    return 'animalkingdom';
   }
   // Single-mode studios — slug equals the studio key.
   if (STUDIO_THEMES[studioKey]) return studioKey;

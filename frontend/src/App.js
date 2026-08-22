@@ -45,6 +45,12 @@ import {
   AnalysisDocumentsPage,
 } from '@/pages/analysis/AnalysisSubPages';
 
+// Animal Kingdom Studio — themed landing + 3 sub-pages
+import AnimalKingdomHome from '@/pages/animalkingdom/AnimalKingdomHome';
+import PetsPage from '@/pages/animalkingdom/PetsPage';
+import WildlifePage from '@/pages/animalkingdom/WildlifePage';
+import CommunityPage from '@/pages/animalkingdom/CommunityPage';
+
 import SparkleCaret from '@/components/SparkleCaret';
 import '@/App.css';
 
@@ -116,6 +122,12 @@ function App() {
               <Route path="/studio/analysis/conversations" element={<RequirePro><AnalysisConversationsPage /></RequirePro>} />
               <Route path="/studio/analysis/images"        element={<RequirePro><AnalysisImagesPage /></RequirePro>} />
               <Route path="/studio/analysis/documents"     element={<RequirePro><AnalysisDocumentsPage /></RequirePro>} />
+
+              {/* Animal Kingdom Studio: landing + themed sub-pages */}
+              <Route path="/studio/animalkingdom"           element={<RequirePro><AnimalKingdomHome /></RequirePro>} />
+              <Route path="/studio/animalkingdom/pets"      element={<RequirePro><PetsPage /></RequirePro>} />
+              <Route path="/studio/animalkingdom/wildlife"  element={<RequirePro><WildlifePage /></RequirePro>} />
+              <Route path="/studio/animalkingdom/community" element={<RequirePro><CommunityPage /></RequirePro>} />
 
               <Route path="/studio/:key" element={<RequirePro><StudioPage /></RequirePro>} />
               <Route path="/c/:convId" element={<RequirePro><ChatPage /></RequirePro>} />
