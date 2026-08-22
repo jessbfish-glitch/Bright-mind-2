@@ -2272,6 +2272,10 @@ app.include_router(api)
 from payments import build_router as _build_payments_router  # noqa: E402
 app.include_router(_build_payments_router(get_current_user, db))
 
+# Pets (Animal Kingdom — Save My Pets)
+from pets import build_router as _build_pets_router  # noqa: E402
+app.include_router(_build_pets_router(get_current_user, db))
+
 # CORS — when CORS_ORIGINS is the wildcard '*', browsers (correctly) reject
 # `Access-Control-Allow-Credentials: true` paired with `Access-Control-Allow-Origin: *`.
 # We use httpOnly cookies for auth, so the safe behaviour is:

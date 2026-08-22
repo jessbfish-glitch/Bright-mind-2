@@ -1,18 +1,20 @@
 /**
- * PetsPage — 4 quick actions + a lightweight pet profile form that spins
- * up a personalized chat about care/playtime/checkups.
+ * PetsPage — 4 quick actions + Save-My-Pets (persistent) + vaccinations.
  * All AI features route through existing chat/vision modes (no new backend).
  */
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { PawPrint, PhoneCall, ExternalLink, Loader2, Sparkles } from 'lucide-react';
+import {
+  PawPrint, PhoneCall, ExternalLink, Loader2, Sparkles, Plus, Trash2,
+  Save, Syringe, ChevronDown, ChevronRight,
+} from 'lucide-react';
 import { toast } from 'sonner';
 import ThemedStudioShell from '@/components/ThemedStudioShell';
-import { ConvAPI } from '@/lib/api';
+import { ConvAPI, PetsAPI } from '@/lib/api';
 import { PET_QUICK_ACTIONS, PET_EMERGENCY_LINKS } from '@/lib/animalkingdom-data';
 
 function startConv(nav, { mode, prompt, title }, setBusy) {
@@ -30,33 +32,231 @@ function startConv(nav, { mode, prompt, title }, setBusy) {
   })();
 }
 
+function petSummary(p) {
+  return [p.species, p.breed, p.age].filter(Boolean).join(' · ') || 'No details yet';
+}
+
+function buildCarePlanPrompt(p) {
+  return [
+    'I want a personalized care plan for my pet. Details:',
+    p.name    ? `• Name: ${p.name}` : null,
+    p.species ? `• Species: ${p.species}` : null,
+    p.breed   ? `• Breed: ${p.breed}` : null,
+    p.age     ? `• Age: ${p.age}` : null,
+    p.notes   ? `• Notes: ${p.notes}` : null,
+    (p.vaccinations && p.vaccinations.length)
+      ? `• Vaccinations on record: ${p.vaccinations.map(v => `${v.name}${v.date ? ' ('+v.date+')' : ''}`).join(', ')}`
+      : null,
+    '',
+    'Please give me:',
+    '1) A daily/weekly care checklist tuned to species, breed, and age.',
+    '2) A playtime + enrichment schedule (frequency + example activities).',
+    '3) A vet check-up cadence (routine + red flags to watch for).',
+    '4) Vaccination reminders + what to schedule next based on age/record above.',
+    '5) Food/treat guidance and 3 common things to avoid for this exact pet.',
+    '6) One tiny “thing you could do today” to make them happier.',
+  ].filter(Boolean).join('\n');
+}
+
+function VaccinationRow({ v, onChange, onRemove }) {
+  return (
+    <div className="grid grid-cols-12 gap-2 items-center">
+      <Input
+        className="col-span-4 h-8 text-sm"
+        placeholder="Vaccine (e.g. Rabies)"
+        value={v.name || ''}
+        onChange={(e) => onChange({ ...v, name: e.target.value })}
+        data-testid="pet-vax-name"
+      />
+      <Input
+        className="col-span-3 h-8 text-sm"
+        type="date"
+        value={v.date || ''}
+        onChange={(e) => onChange({ ...v, date: e.target.value })}
+        data-testid="pet-vax-date"
+      />
+      <Input
+        className="col-span-3 h-8 text-sm"
+        type="date"
+        placeholder="Next due"
+        value={v.next_due || ''}
+        onChange={(e) => onChange({ ...v, next_due: e.target.value })}
+        data-testid="pet-vax-next"
+      />
+      <button
+        type="button"
+        onClick={onRemove}
+        className="col-span-2 h-8 rounded-md border border-border text-muted-foreground hover:border-[hsl(var(--pop-red))] inline-flex items-center justify-center"
+        aria-label="Remove vaccination"
+        data-testid="pet-vax-remove"
+      >
+        <Trash2 className="h-3.5 w-3.5" />
+      </button>
+    </div>
+  );
+}
+
+function PetCard({ pet, onSave, onDelete, onStartPlan, busy }) {
+  const [expanded, setExpanded] = useState(false);
+  const [draft, setDraft] = useState(pet);
+  useEffect(() => { setDraft(pet); }, [pet]);
+  const setField = (k, v) => setDraft((d) => ({ ...d, [k]: v }));
+  const setVax = (i, v) => setDraft((d) => {
+    const list = [...(d.vaccinations || [])];
+    list[i] = v;
+    return { ...d, vaccinations: list };
+  });
+  const addVax = () => setDraft((d) => ({ ...d, vaccinations: [...(d.vaccinations || []), { name: '' }] }));
+  const removeVax = (i) => setDraft((d) => ({ ...d, vaccinations: (d.vaccinations || []).filter((_, idx) => idx !== i) }));
+
+  return (
+    <Card className="magical-card" data-testid={`pet-card-${pet.id}`}>
+      <button
+        type="button"
+        onClick={() => setExpanded((v) => !v)}
+        className="w-full text-left p-4 flex items-center gap-3"
+      >
+        <div className="h-10 w-10 rounded-full flex items-center justify-center bg-secondary shrink-0">
+          <PawPrint className="h-4 w-4" />
+        </div>
+        <div className="min-w-0 flex-1">
+          <div className="font-medium truncate">{pet.name}</div>
+          <div className="text-xs text-muted-foreground truncate">{petSummary(pet)}</div>
+        </div>
+        {pet.vaccinations?.length ? (
+          <span className="text-[10px] uppercase tracking-wider bg-secondary rounded-full px-2 py-0.5">
+            <Syringe className="inline h-3 w-3 mr-1" />{pet.vaccinations.length}
+          </span>
+        ) : null}
+        {expanded ? <ChevronDown className="h-4 w-4 text-muted-foreground" /> : <ChevronRight className="h-4 w-4 text-muted-foreground" />}
+      </button>
+
+      {expanded && (
+        <CardContent className="space-y-3 pt-0">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <div>
+              <Label className="text-[10px] uppercase tracking-wider">Name</Label>
+              <Input value={draft.name || ''} onChange={(e) => setField('name', e.target.value)} data-testid="pet-edit-name" />
+            </div>
+            <div>
+              <Label className="text-[10px] uppercase tracking-wider">Species</Label>
+              <Input value={draft.species || ''} onChange={(e) => setField('species', e.target.value)} data-testid="pet-edit-species" />
+            </div>
+            <div>
+              <Label className="text-[10px] uppercase tracking-wider">Breed</Label>
+              <Input value={draft.breed || ''} onChange={(e) => setField('breed', e.target.value)} data-testid="pet-edit-breed" />
+            </div>
+            <div>
+              <Label className="text-[10px] uppercase tracking-wider">Age</Label>
+              <Input value={draft.age || ''} onChange={(e) => setField('age', e.target.value)} data-testid="pet-edit-age" />
+            </div>
+          </div>
+          <div>
+            <Label className="text-[10px] uppercase tracking-wider">Notes</Label>
+            <Input value={draft.notes || ''} onChange={(e) => setField('notes', e.target.value)} placeholder="Allergies, vet name, quirks…" />
+          </div>
+
+          <div>
+            <div className="flex items-center justify-between mb-1.5">
+              <Label className="text-[10px] uppercase tracking-wider flex items-center gap-1">
+                <Syringe className="h-3 w-3" /> Vaccinations
+              </Label>
+              <Button size="sm" variant="ghost" onClick={addVax} className="h-7 px-2 text-xs" data-testid="pet-vax-add">
+                <Plus className="h-3.5 w-3.5 mr-1" /> Add
+              </Button>
+            </div>
+            <div className="space-y-1.5">
+              {(draft.vaccinations || []).map((v, i) => (
+                <VaccinationRow
+                  key={v.id || i}
+                  v={v}
+                  onChange={(nv) => setVax(i, nv)}
+                  onRemove={() => removeVax(i)}
+                />
+              ))}
+              {(!draft.vaccinations || draft.vaccinations.length === 0) && (
+                <p className="text-xs text-muted-foreground italic">No vaccinations logged yet.</p>
+              )}
+            </div>
+          </div>
+
+          <div className="flex flex-wrap gap-2 pt-2 border-t border-border">
+            <Button size="sm" onClick={() => onSave(draft)} disabled={busy} data-testid="pet-save-button">
+              <Save className="h-3.5 w-3.5 mr-1" /> Save
+            </Button>
+            <Button size="sm" variant="outline" onClick={() => onStartPlan(draft)} disabled={busy} data-testid="pet-plan-button">
+              <Sparkles className="h-3.5 w-3.5 mr-1" /> Care plan
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => onDelete(pet)}
+              disabled={busy}
+              className="ml-auto text-muted-foreground hover:text-[hsl(var(--pop-red))]"
+              data-testid="pet-delete-button"
+            >
+              <Trash2 className="h-3.5 w-3.5 mr-1" /> Remove
+            </Button>
+          </div>
+        </CardContent>
+      )}
+    </Card>
+  );
+}
+
 export default function PetsPage() {
   const nav = useNavigate();
   const [busy, setBusy] = useState(false);
-  const [pet, setPet] = useState({ name: '', species: '', breed: '', age: '' });
+  const [pets, setPets] = useState([]);
+  const [draft, setDraft] = useState({ name: '', species: '', breed: '', age: '' });
 
-  const startProfile = () => {
-    const p = pet;
-    if (!p.name.trim() && !p.species.trim()) {
-      toast.error('Give me at least your pet’s name or species');
-      return;
+  const refresh = async () => {
+    try {
+      const { data } = await PetsAPI.list();
+      setPets(data.pets || []);
+    } catch { /* ignore */ }
+  };
+  useEffect(() => { refresh(); }, []);
+
+  const savePet = async (p) => {
+    if (!p.name?.trim()) { toast.error('Name required'); return; }
+    setBusy(true);
+    try {
+      if (p.id) {
+        const { data } = await PetsAPI.update(p.id, p);
+        setPets((prev) => prev.map((x) => x.id === data.id ? data : x));
+        toast.success(`${data.name} saved`);
+      } else {
+        const { data } = await PetsAPI.create(p);
+        setPets((prev) => [data, ...prev]);
+        setDraft({ name: '', species: '', breed: '', age: '' });
+        toast.success(`${data.name} added`);
+      }
+    } catch (e) {
+      toast.error(e?.response?.data?.detail || 'Could not save');
+    } finally {
+      setBusy(false);
     }
-    const promptLines = [
-      'I want a personalized care plan for my pet. Details:',
-      p.name    ? `• Name: ${p.name.trim()}` : null,
-      p.species ? `• Species: ${p.species.trim()}` : null,
-      p.breed   ? `• Breed: ${p.breed.trim()}` : null,
-      p.age     ? `• Age: ${p.age.trim()}` : null,
-      '',
-      'Please give me:',
-      '1) A daily/weekly care checklist tuned to species, breed, and age.',
-      '2) A playtime + enrichment schedule (frequency + example activities).',
-      '3) A vet check-up cadence (routine + red flags to watch for).',
-      '4) Food/treat guidance and 3 common things to avoid for this exact pet.',
-      '5) One tiny “thing you could do today” to make them happier.',
-    ].filter(Boolean).join('\n');
-    const title = p.name ? `Care plan — ${p.name}` : `Care plan — ${p.species || 'my pet'}`;
-    startConv(nav, { mode: 'chat', prompt: promptLines, title }, setBusy);
+  };
+  const deletePet = async (p) => {
+    if (!confirm(`Remove ${p.name}?`)) return;
+    setBusy(true);
+    try {
+      await PetsAPI.remove(p.id);
+      setPets((prev) => prev.filter((x) => x.id !== p.id));
+      toast.success('Removed');
+    } catch (e) {
+      toast.error(e?.response?.data?.detail || 'Could not delete');
+    } finally {
+      setBusy(false);
+    }
+  };
+  const startPlan = (p) => {
+    startConv(nav, {
+      mode: 'chat',
+      prompt: buildCarePlanPrompt(p),
+      title: `Care plan — ${p.name}`,
+    }, setBusy);
   };
 
   return (
@@ -84,35 +284,46 @@ export default function PetsPage() {
         ))}
       </div>
 
-      {/* Pet profile */}
-      <Card className="mt-6 magical-card" data-testid="ak-pet-profile-card">
+      {/* Saved pets */}
+      <Card className="mt-6" data-testid="ak-saved-pets-card">
         <CardHeader>
-          <CardTitle className="flex items-center gap-2"><PawPrint className="h-4 w-4" /> Tell me about your pet</CardTitle>
-          <CardDescription>Fill any of these in and I’ll build a care + playtime + check-up plan tailored to them.</CardDescription>
+          <CardTitle className="flex items-center gap-2"><PawPrint className="h-4 w-4" /> My pets</CardTitle>
+          <CardDescription>Save each pet once. Tap any card to edit details, log vaccinations, and reload the care plan next time.</CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <Label className="text-[11px] uppercase tracking-wider">Name</Label>
-              <Input value={pet.name} onChange={(e) => setPet({ ...pet, name: e.target.value })} placeholder="e.g. Biscuit" data-testid="ak-pet-name" />
+          {pets.length === 0 && (
+            <p className="text-sm text-muted-foreground italic">No pets saved yet. Add your first below.</p>
+          )}
+          {pets.map((p) => (
+            <PetCard
+              key={p.id}
+              pet={p}
+              onSave={savePet}
+              onDelete={deletePet}
+              onStartPlan={startPlan}
+              busy={busy}
+            />
+          ))}
+
+          {/* Add new pet */}
+          <div className="pt-3 border-t border-border">
+            <div className="text-[11px] uppercase tracking-wider text-muted-foreground mb-2">Add a new pet</div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <Input placeholder="Name (required)" value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} data-testid="ak-pet-name" />
+              <Input placeholder="Species (dog / cat / …)" value={draft.species} onChange={(e) => setDraft({ ...draft, species: e.target.value })} data-testid="ak-pet-species" />
+              <Input placeholder="Breed" value={draft.breed} onChange={(e) => setDraft({ ...draft, breed: e.target.value })} data-testid="ak-pet-breed" />
+              <Input placeholder="Age (e.g. 3 years)" value={draft.age} onChange={(e) => setDraft({ ...draft, age: e.target.value })} data-testid="ak-pet-age" />
             </div>
-            <div>
-              <Label className="text-[11px] uppercase tracking-wider">Species</Label>
-              <Input value={pet.species} onChange={(e) => setPet({ ...pet, species: e.target.value })} placeholder="dog / cat / rabbit / bird / …" data-testid="ak-pet-species" />
-            </div>
-            <div>
-              <Label className="text-[11px] uppercase tracking-wider">Breed</Label>
-              <Input value={pet.breed} onChange={(e) => setPet({ ...pet, breed: e.target.value })} placeholder="e.g. Border Collie mix" data-testid="ak-pet-breed" />
-            </div>
-            <div>
-              <Label className="text-[11px] uppercase tracking-wider">Age</Label>
-              <Input value={pet.age} onChange={(e) => setPet({ ...pet, age: e.target.value })} placeholder="e.g. 3 years / 9 weeks" data-testid="ak-pet-age" />
-            </div>
+            <Button
+              disabled={busy || !draft.name.trim()}
+              onClick={() => savePet(draft)}
+              className="w-full mt-2 magical-btn"
+              data-testid="ak-pet-add-button"
+            >
+              {busy ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Plus className="h-4 w-4 mr-2" />}
+              Save pet
+            </Button>
           </div>
-          <Button disabled={busy} onClick={startProfile} className="w-full magical-btn" data-testid="ak-pet-plan-start">
-            {busy ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Sparkles className="h-4 w-4 mr-2" />}
-            Build my pet’s care plan
-          </Button>
         </CardContent>
       </Card>
 

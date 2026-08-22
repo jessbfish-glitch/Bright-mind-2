@@ -12,7 +12,7 @@ import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Loader2, Wand2, ChevronRight, Sparkles, Plus, Minus, RefreshCw, Moon } from 'lucide-react';
+import { Loader2, Wand2, ChevronRight, Sparkles, Plus, Minus, RefreshCw, Moon, Save, X } from 'lucide-react';
 import { toast } from 'sonner';
 import TarotCard from '@/components/TarotCard';
 import { TarotAPI, ConvAPI } from '@/lib/api';
@@ -20,6 +20,25 @@ import { VOICE_LABELS } from './voices';
 
 const CUSTOM_ID = 'custom';
 const clampCustomCount = (n) => Math.max(1, Math.min(21, Number(n) || 1));
+const SAVED_SPREADS_KEY = 'bm-tarot-saved-spreads';
+
+const SHADOW_POSITION = {
+  name: 'Shadow',
+  meaning: 'What lies beneath — the subconscious material, blind spot, or hidden influence you are not seeing yet.',
+  card_id: '',
+  reversed: null,
+  _shadow: true,
+};
+
+function loadSavedSpreads() {
+  try {
+    const raw = localStorage.getItem(SAVED_SPREADS_KEY);
+    return raw ? JSON.parse(raw) : [];
+  } catch { return []; }
+}
+function persistSavedSpreads(list) {
+  try { localStorage.setItem(SAVED_SPREADS_KEY, JSON.stringify(list)); } catch { /* ignore */ }
+}
 
 export default function PullTab({ learn, loading, voice }) {
   const nav = useNavigate();
@@ -39,6 +58,10 @@ export default function PullTab({ learn, loading, voice }) {
   ]);
   // Visual layout for the drawn cards. Purely cosmetic — backend is unaware.
   const [customLayout, setCustomLayout] = useState('row');
+  // Shadow pull — adds an extra "Shadow" card position on ANY spread when on.
+  const [shadowPull, setShadowPull] = useState(false);
+  // Saved custom spread templates (localStorage-backed).
+  const [savedSpreads, setSavedSpreads] = useState(() => loadSavedSpreads());
 
   // Flat list of every card (majors + minors) for the manual-pick dropdown.
   const allCards = useMemo(() => {
@@ -80,17 +103,80 @@ export default function PullTab({ learn, loading, voice }) {
             return;
           }
         }
-        const { data } = await TarotAPI.drawCustom(customCount, customPositions, allowReversed);
+        // Append a shadow position if enabled.
+        const finalPositions = shadowPull
+          ? [...customPositions, { ...SHADOW_POSITION }]
+          : customPositions;
+        const finalCount = finalPositions.length;
+        const { data } = await TarotAPI.drawCustom(finalCount, finalPositions, allowReversed);
         setDrawn(data);
       } else {
-        const { data } = await TarotAPI.draw(spreadId, allowReversed);
-        setDrawn(data);
+        // Preset spread. Shadow pull is applied via the custom endpoint so we can
+        // inject one extra position without changing the backend preset payload.
+        if (shadowPull) {
+          const preset = learn?.spreads?.find((s) => s.id === spreadId);
+          const presetPositions = (preset?.positions || []).map((p) => ({
+            name: p.name,
+            meaning: p.meaning || p.description || p.name,
+          }));
+          if (presetPositions.length === 0) {
+            const { data } = await TarotAPI.draw(spreadId, allowReversed);
+            setDrawn(data);
+          } else {
+            const finalPositions = [...presetPositions, { ...SHADOW_POSITION }];
+            const { data } = await TarotAPI.drawCustom(finalPositions.length, finalPositions, allowReversed);
+            // Overwrite spread label so the UI still shows the preset name.
+            setDrawn({ ...data, spread: { ...data.spread, name: (preset?.name || spread?.name || 'Reading') + ' + Shadow' } });
+          }
+        } else {
+          const { data } = await TarotAPI.draw(spreadId, allowReversed);
+          setDrawn(data);
+        }
       }
     } catch (e) {
       toast.error(e?.response?.data?.detail || 'Could not draw cards');
     } finally {
       setDrawing(false);
     }
+  };
+
+  // Save the current custom spread configuration as a reusable template.
+  const saveCurrentSpread = () => {
+    if (spreadId !== CUSTOM_ID) {
+      toast.error('Switch to Custom spread first to save a template');
+      return;
+    }
+    const name = window.prompt('Name this spread:', `My spread (${customCount})`);
+    if (!name || !name.trim()) return;
+    const template = {
+      id: `sp-${Date.now()}`,
+      name: name.trim(),
+      count: customCount,
+      positions: customPositions,
+      layout: customLayout,
+      shadow: shadowPull,
+      created_at: new Date().toISOString(),
+    };
+    const next = [template, ...savedSpreads].slice(0, 30);
+    setSavedSpreads(next);
+    persistSavedSpreads(next);
+    toast.success(`Saved “${template.name}”`);
+  };
+
+  const loadSavedSpread = (tpl) => {
+    setSpreadId(CUSTOM_ID);
+    setCustomCount(tpl.count);
+    setCustomPositions(tpl.positions || []);
+    setCustomLayout(tpl.layout || 'row');
+    setShadowPull(!!tpl.shadow);
+    setDrawn(null);
+    toast.success(`Loaded “${tpl.name}”`);
+  };
+
+  const removeSavedSpread = (id) => {
+    const next = savedSpreads.filter((s) => s.id !== id);
+    setSavedSpreads(next);
+    persistSavedSpreads(next);
   };
 
   const doRead = async () => {
@@ -297,6 +383,77 @@ export default function PullTab({ learn, loading, voice }) {
               onCheckedChange={(v) => { setAllowReversed(v); setDrawn(null); }}
               data-testid="pull-allow-reversed"
             />
+          </div>
+
+          {/* Shadow pull toggle — works on preset OR custom spreads */}
+          <div
+            className="flex items-center justify-between rounded-lg border p-2.5"
+            style={{ borderColor: shadowPull ? 'hsl(var(--pop-red))' : undefined }}
+          >
+            <div className="text-sm min-w-0">
+              <div className="font-medium flex items-center gap-1.5">
+                <Moon className="h-3.5 w-3.5" /> Shadow pull
+              </div>
+              <div className="text-[11px] text-muted-foreground leading-snug">
+                Adds one extra card representing the unseen — blind spots, subconscious, what you’re not looking at.
+              </div>
+            </div>
+            <Switch
+              checked={shadowPull}
+              onCheckedChange={(v) => { setShadowPull(v); setDrawn(null); }}
+              data-testid="pull-shadow-pull"
+            />
+          </div>
+
+          {/* Save + load spread templates (custom mode only for save; load anywhere) */}
+          <div className="space-y-2 rounded-lg border border-border p-2.5">
+            <div className="flex items-center justify-between">
+              <div className="text-[11px] uppercase tracking-wider text-muted-foreground">Saved spreads</div>
+              {spreadId === CUSTOM_ID && (
+                <button
+                  type="button"
+                  onClick={saveCurrentSpread}
+                  className="text-[11px] uppercase tracking-wider text-[hsl(var(--gold-bright))] hover:underline inline-flex items-center gap-1"
+                  data-testid="pull-save-spread"
+                >
+                  <Save className="h-3 w-3" /> Save this
+                </button>
+              )}
+            </div>
+            {savedSpreads.length === 0 ? (
+              <p className="text-[11px] text-muted-foreground italic">
+                {spreadId === CUSTOM_ID
+                  ? 'No saved templates yet. Configure your positions and tap “Save this”.'
+                  : 'Switch to Custom to save your own spread template.'}
+              </p>
+            ) : (
+              <div className="max-h-40 overflow-y-auto space-y-1">
+                {savedSpreads.map((t) => (
+                  <div key={t.id} className="flex items-center gap-1 group">
+                    <button
+                      type="button"
+                      onClick={() => loadSavedSpread(t)}
+                      className="flex-1 text-left px-2 py-1.5 rounded-md hover:bg-secondary text-sm transition-colors"
+                      data-testid={`pull-saved-load-${t.id}`}
+                    >
+                      <span className="font-medium">{t.name}</span>
+                      <span className="ml-2 text-[10px] text-muted-foreground uppercase tracking-wider">
+                        {t.count} · {t.layout}{t.shadow ? ' · shadow' : ''}
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => removeSavedSpread(t.id)}
+                      className="opacity-60 hover:opacity-100 hover:text-[hsl(var(--pop-red))] p-1"
+                      aria-label={`Delete ${t.name}`}
+                      data-testid={`pull-saved-remove-${t.id}`}
+                    >
+                      <X className="h-3 w-3" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
           <Button
             onClick={doDraw}

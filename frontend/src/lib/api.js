@@ -261,6 +261,14 @@ export const SubscriptionAPI = {
   portal:    (return_url) => api.post('/subscription/portal', { return_url }),
 };
 
+// ----- Pets (Animal Kingdom: Save My Pets + vaccinations) -----
+export const PetsAPI = {
+  list:   ()        => api.get('/pets'),
+  create: (body)    => api.post('/pets', body),
+  update: (id, body) => api.put(`/pets/${id}`, body),
+  remove: (id)      => api.delete(`/pets/${id}`),
+};
+
 // ----- Admin (cookie-only auth via withCredentials) -----
 const adminApi = axios.create({ baseURL: API_BASE, timeout: 30000, withCredentials: true });
 
