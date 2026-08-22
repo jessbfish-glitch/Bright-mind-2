@@ -3,12 +3,16 @@ import { Toaster } from '@/components/ui/sonner';
 import { AuthProvider, useAuth } from '@/contexts/AuthContext';
 import { PrefsProvider } from '@/contexts/PrefsContext';
 import { AppSettingsProvider } from '@/contexts/AppSettingsContext';
+import { SubscriptionProvider, useSubscription } from '@/contexts/SubscriptionContext';
 import AuthPage from '@/pages/AuthPage';
 import ChatPage from '@/pages/ChatPage';
 import SharedView from '@/pages/SharedView';
 import AdminPage from '@/pages/AdminPage';
 import StudiosHome from '@/pages/StudiosHome';
 import StudioPage from '@/pages/StudioPage';
+import PaywallPage from '@/pages/PaywallPage';
+import PaymentSuccessPage from '@/pages/PaymentSuccessPage';
+import PaymentCancelPage from '@/pages/PaymentCancelPage';
 
 // Tarot Studio — themed landing + 5 themed sub-pages
 import TarotHome from '@/pages/tarot/TarotHome';
@@ -50,6 +54,17 @@ const RequireAuth = ({ children }) => {
   return children;
 };
 
+// Auth + active subscription (or trial). Non-subscribed users get sent to /paywall.
+const RequirePro = ({ children }) => {
+  const { user } = useAuth();
+  const { sub, loading } = useSubscription();
+  if (!user) return <Navigate to="/auth" replace />;
+  if (loading) return null;
+  if (user.is_admin) return children;
+  if (!sub?.is_active) return <Navigate to="/paywall" replace />;
+  return children;
+};
+
 const RedirectIfAuthed = ({ children }) => {
   const { user } = useAuth();
   if (user) return <Navigate to="/" replace />;
@@ -61,46 +76,54 @@ function App() {
     <AppSettingsProvider>
       <PrefsProvider>
         <AuthProvider>
+          <SubscriptionProvider>
           <BrowserRouter>
             <SparkleCaret />
             <Routes>
               <Route path="/share/:token" element={<SharedView />} />
               <Route path="/admin" element={<AdminPage />} />
               <Route path="/auth" element={<RedirectIfAuthed><AuthPage /></RedirectIfAuthed>} />
-              <Route path="/" element={<RequireAuth><StudiosHome /></RequireAuth>} />
+
+              {/* Paywall + Stripe return pages — auth-required but sub-free. */}
+              <Route path="/paywall" element={<RequireAuth><PaywallPage /></RequireAuth>} />
+              <Route path="/payment/success" element={<RequireAuth><PaymentSuccessPage /></RequireAuth>} />
+              <Route path="/payment/cancel"  element={<RequireAuth><PaymentCancelPage /></RequireAuth>} />
+
+              <Route path="/" element={<RequirePro><StudiosHome /></RequirePro>} />
 
               {/* Tarot Studio: landing + themed sub-pages */}
-              <Route path="/studio/tarot"           element={<RequireAuth><TarotHome /></RequireAuth>} />
-              <Route path="/studio/tarot/learn"     element={<RequireAuth><TarotLearnPage /></RequireAuth>} />
-              <Route path="/studio/tarot/pull"      element={<RequireAuth><TarotPullPage /></RequireAuth>} />
-              <Route path="/studio/tarot/interpret" element={<RequireAuth><TarotInterpretPage /></RequireAuth>} />
-              <Route path="/studio/tarot/chart"     element={<RequireAuth><StarChartPage /></RequireAuth>} />
-              <Route path="/studio/tarot/quiz"      element={<RequireAuth><SpiritQuizPage /></RequireAuth>} />
+              <Route path="/studio/tarot"           element={<RequirePro><TarotHome /></RequirePro>} />
+              <Route path="/studio/tarot/learn"     element={<RequirePro><TarotLearnPage /></RequirePro>} />
+              <Route path="/studio/tarot/pull"      element={<RequirePro><TarotPullPage /></RequirePro>} />
+              <Route path="/studio/tarot/interpret" element={<RequirePro><TarotInterpretPage /></RequirePro>} />
+              <Route path="/studio/tarot/chart"     element={<RequirePro><StarChartPage /></RequirePro>} />
+              <Route path="/studio/tarot/quiz"      element={<RequirePro><SpiritQuizPage /></RequirePro>} />
 
               {/* Songwriting Studio: landing + themed sub-pages */}
-              <Route path="/studio/songwriting"         element={<RequireAuth><SongwritingHome /></RequireAuth>} />
-              <Route path="/studio/songwriting/poetry"  element={<RequireAuth><PoetryPage /></RequireAuth>} />
-              <Route path="/studio/songwriting/lyrics"  element={<RequireAuth><LyricsPage /></RequireAuth>} />
-              <Route path="/studio/songwriting/music"   element={<RequireAuth><MusicStudio /></RequireAuth>} />
+              <Route path="/studio/songwriting"         element={<RequirePro><SongwritingHome /></RequirePro>} />
+              <Route path="/studio/songwriting/poetry"  element={<RequirePro><PoetryPage /></RequirePro>} />
+              <Route path="/studio/songwriting/lyrics"  element={<RequirePro><LyricsPage /></RequirePro>} />
+              <Route path="/studio/songwriting/music"   element={<RequirePro><MusicStudio /></RequirePro>} />
 
               {/* Writing Studio: landing + themed sub-pages */}
-              <Route path="/studio/writing"         element={<RequireAuth><WritingHome /></RequireAuth>} />
-              <Route path="/studio/writing/journal" element={<RequireAuth><WritingJournalPage /></RequireAuth>} />
-              <Route path="/studio/writing/fiction" element={<RequireAuth><WritingFictionPage /></RequireAuth>} />
-              <Route path="/studio/writing/memoir"  element={<RequireAuth><WritingMemoirPage /></RequireAuth>} />
+              <Route path="/studio/writing"         element={<RequirePro><WritingHome /></RequirePro>} />
+              <Route path="/studio/writing/journal" element={<RequirePro><WritingJournalPage /></RequirePro>} />
+              <Route path="/studio/writing/fiction" element={<RequirePro><WritingFictionPage /></RequirePro>} />
+              <Route path="/studio/writing/memoir"  element={<RequirePro><WritingMemoirPage /></RequirePro>} />
 
               {/* Analysis Studio: landing + themed sub-pages */}
-              <Route path="/studio/analysis"               element={<RequireAuth><AnalysisHome /></RequireAuth>} />
-              <Route path="/studio/analysis/conversations" element={<RequireAuth><AnalysisConversationsPage /></RequireAuth>} />
-              <Route path="/studio/analysis/images"        element={<RequireAuth><AnalysisImagesPage /></RequireAuth>} />
-              <Route path="/studio/analysis/documents"     element={<RequireAuth><AnalysisDocumentsPage /></RequireAuth>} />
+              <Route path="/studio/analysis"               element={<RequirePro><AnalysisHome /></RequirePro>} />
+              <Route path="/studio/analysis/conversations" element={<RequirePro><AnalysisConversationsPage /></RequirePro>} />
+              <Route path="/studio/analysis/images"        element={<RequirePro><AnalysisImagesPage /></RequirePro>} />
+              <Route path="/studio/analysis/documents"     element={<RequirePro><AnalysisDocumentsPage /></RequirePro>} />
 
-              <Route path="/studio/:key" element={<RequireAuth><StudioPage /></RequireAuth>} />
-              <Route path="/c/:convId" element={<RequireAuth><ChatPage /></RequireAuth>} />
+              <Route path="/studio/:key" element={<RequirePro><StudioPage /></RequirePro>} />
+              <Route path="/c/:convId" element={<RequirePro><ChatPage /></RequirePro>} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
             <Toaster richColors closeButton position="top-right" />
           </BrowserRouter>
+          </SubscriptionProvider>
         </AuthProvider>
       </PrefsProvider>
     </AppSettingsProvider>

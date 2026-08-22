@@ -367,6 +367,13 @@ async def me(user=Depends(get_current_user)):
     u = await users_col.find_one({'id': user['id']}, {'_id': 0, 'password_hash': 0})
     if not u:
         raise HTTPException(404, 'User not found')
+    # Attach a lightweight subscription snapshot so the client can gate the UI.
+    sub = u.get('subscription') or {}
+    u['subscription_status'] = sub.get('status') or 'none'
+    u['subscription_is_active'] = sub.get('status') in ('trialing', 'active')
+    u['subscription_trial_end'] = sub.get('trial_end')
+    u['subscription_current_period_end'] = sub.get('current_period_end')
+    u['subscription_cancel_at_period_end'] = bool(sub.get('cancel_at_period_end'))
     return u
 
 
@@ -2260,6 +2267,10 @@ async def studio_refine(body: StudioRefineBody, user=Depends(get_current_user)):
 
 # -------- Mount --------
 app.include_router(api)
+
+# Payments (Stripe subscriptions + paywall)
+from payments import build_router as _build_payments_router  # noqa: E402
+app.include_router(_build_payments_router(get_current_user, db))
 
 # CORS — when CORS_ORIGINS is the wildcard '*', browsers (correctly) reject
 # `Access-Control-Allow-Credentials: true` paired with `Access-Control-Allow-Origin: *`.

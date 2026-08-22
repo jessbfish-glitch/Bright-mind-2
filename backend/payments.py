@@ -1,0 +1,292 @@
+"""BrightMind payments router — Stripe subscriptions with a 3-day trial.
+
+Exposes:
+  POST /api/payments/checkout        — start a trial checkout for the current user
+  GET  /api/payments/status/{sid}    — poll the session's payment status
+  POST /api/stripe/webhook           — Stripe → us (subscription lifecycle)
+  GET  /api/subscription/me          — return the current user's subscription status
+  POST /api/subscription/portal      — create a Stripe billing portal session
+
+Subscription status per user is persisted on the `users` collection under:
+    subscription = {
+        status: 'none' | 'trialing' | 'active' | 'past_due' | 'canceled' | 'incomplete',
+        stripe_customer_id, stripe_subscription_id, current_period_end (iso),
+        trial_end (iso | null), cancel_at_period_end (bool)
+    }
+The rest of the app reads this to gate access via `require_active_subscription`.
+"""
+import os
+import logging
+from datetime import datetime, timezone
+from typing import Optional
+
+import stripe
+from fastapi import APIRouter, HTTPException, Request, Depends
+from pydantic import BaseModel
+
+logger = logging.getLogger(__name__)
+
+stripe.api_key = os.environ.get('STRIPE_SECRET_KEY') or 'sk_test_emergent'
+STRIPE_WEBHOOK_SECRET = os.environ.get('STRIPE_WEBHOOK_SECRET', '')
+
+PRO_LOOKUP_KEY = 'bm_pro_monthly'
+TRIAL_DAYS = 3
+
+# States that grant access to the paywalled app.
+ACTIVE_STATES = {'trialing', 'active'}
+# States where the user has a subscription record but is temporarily blocked.
+BLOCKED_STATES = {'past_due', 'unpaid', 'incomplete', 'incomplete_expired', 'canceled'}
+
+
+def _iso(ts):
+    if not ts:
+        return None
+    try:
+        return datetime.fromtimestamp(int(ts), tz=timezone.utc).isoformat()
+    except Exception:
+        return None
+
+
+def build_router(get_current_user, db):
+    """Factory that returns the payments router, wired to the app's auth dep
+    and the shared Mongo `db` handle from server.py."""
+
+    async def _get_or_create_customer(user: dict) -> str:
+        existing = (user.get('subscription') or {}).get('stripe_customer_id')
+        if existing:
+            return existing
+        cust = stripe.Customer.create(
+            email=user.get('email'),
+            name=user.get('name') or user.get('email'),
+            metadata={'user_id': user['id']},
+        )
+        await db.users.update_one(
+            {'id': user['id']},
+            {'$set': {'subscription.stripe_customer_id': cust.id}},
+        )
+        return cust.id
+
+    async def _sync_subscription_from_stripe(sub_id: str, user_id: Optional[str] = None):
+        if not sub_id:
+            return
+        try:
+            sub = stripe.Subscription.retrieve(sub_id)
+        except stripe.error.StripeError as e:
+            logger.exception('sync_subscription retrieve failed: %s', e)
+            return
+        if not user_id:
+            try:
+                cust = stripe.Customer.retrieve(sub['customer'])
+                user_id = (cust.get('metadata') or {}).get('user_id') if hasattr(cust, 'get') else (cust.metadata or {}).get('user_id')
+            except stripe.error.StripeError:
+                user_id = None
+        if not user_id:
+            logger.warning('sync_subscription: no user_id for sub %s', sub_id)
+            return
+        update = {
+            'subscription.status': sub['status'],
+            'subscription.stripe_subscription_id': sub['id'],
+            'subscription.stripe_customer_id': sub['customer'],
+            'subscription.current_period_end': _iso(sub.get('current_period_end')),
+            'subscription.trial_end': _iso(sub.get('trial_end')),
+            'subscription.cancel_at_period_end': bool(sub.get('cancel_at_period_end')),
+            'subscription.updated_at': datetime.now(timezone.utc).isoformat(),
+        }
+        await db.users.update_one({'id': user_id}, {'$set': update})
+
+    router = APIRouter()
+
+    class CheckoutRequest(BaseModel):
+        origin_url: str
+        lookup_key: str = PRO_LOOKUP_KEY
+
+    @router.post('/api/payments/checkout')
+    async def create_checkout(req: CheckoutRequest, user=Depends(get_current_user)):
+        # Refuse to start another trial if the user is already active/trialing.
+        sub_state = (user.get('subscription') or {}).get('status')
+        if sub_state in ACTIVE_STATES:
+            raise HTTPException(400, 'You already have an active subscription')
+
+        prices = stripe.Price.list(lookup_keys=[req.lookup_key], active=True, limit=1).data
+        if not prices:
+            raise HTTPException(500, f'Price not found: {req.lookup_key}')
+        price = prices[0]
+
+        customer_id = await _get_or_create_customer(user)
+
+        session_kwargs = dict(
+            customer=customer_id,
+            mode='subscription',
+            line_items=[{'price': price.id, 'quantity': 1}],
+            subscription_data={
+                'trial_period_days': TRIAL_DAYS,
+                'metadata': {'user_id': user['id']},
+                # Card required upfront → auto-convert to paid on day 4.
+                'trial_settings': {'end_behavior': {'missing_payment_method': 'cancel'}},
+            },
+            # Force PM collection on trial signup (card upfront).
+            payment_method_collection='always',
+            success_url=f'{req.origin_url}/payment/success?session_id={{CHECKOUT_SESSION_ID}}',
+            cancel_url=f'{req.origin_url}/payment/cancel',
+            allow_promotion_codes=True,
+            metadata={'user_id': user['id'], 'lookup_key': req.lookup_key},
+        )
+        # Use Stripe-managed payments (full tax mode) — US SaaS.
+        try:
+            session = stripe.checkout.Session.create(
+                **session_kwargs, managed_payments={'enabled': True},
+            )
+        except stripe.error.InvalidRequestError as e:
+            msg = (e.user_message or '').lower()
+            if 'managed payments' in msg or 'ineligible' in msg:
+                session = stripe.checkout.Session.create(
+                    **session_kwargs,
+                    automatic_tax={'enabled': True},
+                    billing_address_collection='required',
+                )
+            else:
+                raise
+
+        await db.payment_transactions.insert_one({
+            'session_id': session.id,
+            'user_id': user['id'],
+            'lookup_key': req.lookup_key,
+            'amount': (price.unit_amount or 0) * 1,
+            'currency': price.currency,
+            'status': 'initiated',
+            'payment_status': 'pending',
+            'created_at': datetime.now(timezone.utc),
+            'updated_at': datetime.now(timezone.utc),
+        })
+        return {'checkout_url': session.url, 'session_id': session.id}
+
+    @router.get('/api/payments/status/{session_id}')
+    async def get_status(session_id: str):
+        record = await db.payment_transactions.find_one({'session_id': session_id})
+        if not record:
+            raise HTTPException(404, 'Transaction not found')
+        if record.get('payment_status') != 'paid':
+            try:
+                s = stripe.checkout.Session.retrieve(session_id)
+                if s.payment_status == 'paid' or s.status == 'complete':
+                    await db.payment_transactions.update_one(
+                        {'session_id': session_id, 'payment_status': {'$ne': 'paid'}},
+                        {'$set': {
+                            'status': 'completed',
+                            'payment_status': 'paid',
+                            'stripe_subscription_id': s.subscription,
+                            'stripe_payment_intent_id': s.payment_intent,
+                            'updated_at': datetime.now(timezone.utc),
+                        }},
+                    )
+                    # Also flip the user's subscription record immediately.
+                    if s.subscription:
+                        user_id = (s.get('metadata') or {}).get('user_id')
+                        await _sync_subscription_from_stripe(s.subscription, user_id)
+                    record = await db.payment_transactions.find_one({'session_id': session_id})
+            except stripe.error.StripeError:
+                pass
+        return {
+            'session_id': record['session_id'],
+            'status': record['status'],
+            'payment_status': record['payment_status'],
+        }
+
+    @router.post('/api/stripe/webhook')
+    async def stripe_webhook(request: Request):
+        payload = await request.body()
+        sig = request.headers.get('stripe-signature', '')
+        try:
+            event = stripe.Webhook.construct_event(payload, sig, STRIPE_WEBHOOK_SECRET)
+        except stripe.error.SignatureVerificationError:
+            raise HTTPException(400, 'Invalid signature')
+        except Exception as e:
+            raise HTTPException(400, f'Webhook error: {e}')
+
+        obj = event['data']['object']
+        t = event['type']
+
+        if t == 'checkout.session.completed':
+            await db.payment_transactions.update_one(
+                {'session_id': obj['id'], 'payment_status': {'$ne': 'paid'}},
+                {'$set': {
+                    'status': 'completed',
+                    'payment_status': obj.get('payment_status', 'paid'),
+                    'stripe_subscription_id': obj.get('subscription'),
+                    'stripe_payment_intent_id': obj.get('payment_intent'),
+                    'updated_at': datetime.now(timezone.utc),
+                }},
+            )
+            if obj.get('subscription'):
+                user_id = (obj.get('metadata') or {}).get('user_id')
+                await _sync_subscription_from_stripe(obj['subscription'], user_id)
+
+        elif t in (
+            'customer.subscription.created',
+            'customer.subscription.updated',
+            'customer.subscription.deleted',
+            'customer.subscription.trial_will_end',
+        ):
+            user_id = (obj.get('metadata') or {}).get('user_id')
+            await _sync_subscription_from_stripe(obj['id'], user_id)
+
+        elif t == 'invoice.payment_failed':
+            sub_id = obj.get('subscription')
+            if sub_id:
+                await _sync_subscription_from_stripe(sub_id)
+
+        elif t == 'invoice.payment_succeeded':
+            sub_id = obj.get('subscription')
+            if sub_id:
+                await _sync_subscription_from_stripe(sub_id)
+
+        return {'status': 'ok'}
+
+    @router.get('/api/subscription/me')
+    async def get_my_subscription(user=Depends(get_current_user)):
+        sub = user.get('subscription') or {}
+        return {
+            'status': sub.get('status') or 'none',
+            'trial_end': sub.get('trial_end'),
+            'current_period_end': sub.get('current_period_end'),
+            'cancel_at_period_end': bool(sub.get('cancel_at_period_end')),
+            'has_customer': bool(sub.get('stripe_customer_id')),
+            'is_active': (sub.get('status') in ACTIVE_STATES),
+        }
+
+    class PortalRequest(BaseModel):
+        return_url: str
+
+    @router.post('/api/subscription/portal')
+    async def create_portal(req: PortalRequest, user=Depends(get_current_user)):
+        cust_id = (user.get('subscription') or {}).get('stripe_customer_id')
+        if not cust_id:
+            raise HTTPException(400, 'No Stripe customer for this user yet — start a trial first.')
+        session = stripe.billing_portal.Session.create(
+            customer=cust_id,
+            return_url=req.return_url,
+        )
+        return {'portal_url': session.url}
+
+    return router
+
+
+def require_active_subscription(get_current_user):
+    """FastAPI dependency factory: only lets through users whose subscription
+    is in an ACTIVE_STATE (trialing / active). Returns the user dict."""
+    from fastapi import Depends
+
+    async def _dep(user=Depends(get_current_user)):
+        sub = user.get('subscription') or {}
+        if sub.get('status') in ACTIVE_STATES:
+            return user
+        raise HTTPException(
+            status_code=402,  # Payment Required
+            detail={
+                'error': 'subscription_required',
+                'message': 'Start your free 3-day trial to unlock the app.',
+                'status': sub.get('status') or 'none',
+            },
+        )
+
+    return _dep

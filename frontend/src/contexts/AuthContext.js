@@ -43,22 +43,24 @@ export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(() => safeReadUser());
   const [loading, setLoading] = useState(false);
 
+  const refresh = async () => {
+    try {
+      const r = await AuthAPI.me();
+      setUser(r.data);
+      safeSet('bm_user', JSON.stringify(r.data));
+      return r.data;
+    } catch (err) {
+      if (err?.response?.status && err.response.status !== 401) {
+        logSwallowed('/auth/me check', err);
+      }
+      safeRemove('bm_user');
+      setUser(null);
+      return null;
+    }
+  };
+
   // Always validate the session on mount via the cookie.
-  useEffect(() => {
-    AuthAPI.me()
-      .then((r) => {
-        setUser(r.data);
-        safeSet('bm_user', JSON.stringify(r.data));
-      })
-      .catch((err) => {
-        // 401 is expected for guests; anything else gets logged.
-        if (err?.response?.status && err.response.status !== 401) {
-          logSwallowed('/auth/me check', err);
-        }
-        safeRemove('bm_user');
-        setUser(null);
-      });
-  }, []);
+  useEffect(() => { refresh(); }, []);
 
   const login = async (email, password) => {
     setLoading(true);
@@ -88,7 +90,7 @@ export const AuthProvider = ({ children }) => {
   };
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, signup, logout }}>
+    <AuthContext.Provider value={{ user, loading, login, signup, logout, refresh }}>
       {children}
     </AuthContext.Provider>
   );

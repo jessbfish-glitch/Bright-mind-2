@@ -253,6 +253,14 @@ export const SettingsAPI = {
   get: () => axios.get(`${API_BASE}/settings`, { timeout: 15000 }),
 };
 
+// ----- Subscriptions (Stripe) -----
+export const SubscriptionAPI = {
+  me:        () => api.get('/subscription/me'),
+  checkout:  (origin_url) => api.post('/payments/checkout', { origin_url, lookup_key: 'bm_pro_monthly' }),
+  status:    (session_id) => api.get(`/payments/status/${session_id}`),
+  portal:    (return_url) => api.post('/subscription/portal', { return_url }),
+};
+
 // ----- Admin (cookie-only auth via withCredentials) -----
 const adminApi = axios.create({ baseURL: API_BASE, timeout: 30000, withCredentials: true });
 
