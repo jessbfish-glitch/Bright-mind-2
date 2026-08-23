@@ -187,6 +187,44 @@ async def _load_user_profile(user_id: str) -> dict:
     return out
 
 
+async def _load_pet_profile(user_id: str, pet_id: str) -> Optional[dict]:
+    """Fetch a saved pet by id (scoped to the user)."""
+    if not pet_id:
+        return None
+    u = await users_col.find_one({'id': user_id}, {'_id': 0, 'pets': 1}) or {}
+    for p in (u.get('pets') or []):
+        if p.get('id') == pet_id:
+            return p
+    return None
+
+
+def _pet_context_block(pet: dict) -> str:
+    """Render a compact system-style block the LLM can reference every turn."""
+    if not pet:
+        return ''
+    parts = [f"PET CONTEXT — this whole conversation is about the user's pet."]
+    if pet.get('name'):    parts.append(f"• Name: {pet['name']}")
+    if pet.get('species'): parts.append(f"• Species: {pet['species']}")
+    if pet.get('breed'):   parts.append(f"• Breed: {pet['breed']}")
+    if pet.get('age'):     parts.append(f"• Age: {pet['age']}")
+    if pet.get('notes'):   parts.append(f"• Notes: {pet['notes']}")
+    vs = pet.get('vaccinations') or []
+    if vs:
+        rows = []
+        for v in vs:
+            frag = v.get('name') or 'Vaccine'
+            if v.get('date'):     frag += f" (given {v['date']})"
+            if v.get('next_due'): frag += f" — next due {v['next_due']}"
+            rows.append(frag)
+        parts.append('• Vaccinations on record: ' + '; '.join(rows))
+    parts.append(
+        'Always answer as if you know this pet personally. Reference their name and details naturally. '
+        'If asked for a care plan, tune it to species/breed/age/vaccinations above. '
+        'Never ask the user to re-state basic profile facts you already have here.'
+    )
+    return '\n'.join(parts)
+
+
 async def _save_message(conv_id: str, role: str, text: str = '',
                         attachments: Optional[List[dict]] = None,
                         model: Optional[str] = None,
@@ -257,6 +295,7 @@ class AuthResp(BaseModel):
 class ConversationCreate(BaseModel):
     title: Optional[str] = 'New chat'
     mode: Optional[str] = None
+    pet_id: Optional[str] = None  # optional link to a saved pet — auto-loads its profile into every turn
 
 
 class ConversationUpdate(BaseModel):
@@ -398,6 +437,11 @@ async def create_conversation(body: ConversationCreate, user=Depends(get_current
         'created_at': now_iso(),
         'updated_at': now_iso(),
     }
+    if body.pet_id:
+        # Validate that the pet belongs to this user before storing the link.
+        u = await users_col.find_one({'id': user['id']}, {'_id': 0, 'pets': 1}) or {}
+        if any(p.get('id') == body.pet_id for p in (u.get('pets') or [])):
+            conv['pet_id'] = body.pet_id
     await convs_col.insert_one(dict(conv))
     return conv
 
@@ -456,8 +500,16 @@ async def post_chat(conv_id: str, body: ChatReq, user=Depends(get_current_user))
         raise HTTPException(400, 'Empty message')
     history = await _load_history(conv_id)
     user_msg = await _save_message(conv_id, 'user', body.text, mode='chat', model=body.model)
+    # If this conversation is linked to a saved pet, quietly inject the pet
+    # profile so every turn stays grounded in that pet's details.
+    prompt_text = body.text
+    if conv.get('pet_id'):
+        pet = await _load_pet_profile(user['id'], conv['pet_id'])
+        block = _pet_context_block(pet) if pet else ''
+        if block:
+            prompt_text = f"{block}\n\n---\nUser: {body.text}"
     try:
-        reply = await chat_text(conv_id, history, body.text, model_key=body.model)
+        reply = await chat_text(conv_id, history, prompt_text, model_key=body.model)
     except Exception as e:
         logger.exception('chat_text failed')
         raise HTTPException(500, f'LLM error: {e}')
@@ -506,8 +558,15 @@ async def post_vision(
     )
     try:
         images_b64 = [base64.b64encode(b).decode('utf-8') for b in image_bytes]
+        # Pet context injection: keep every vision turn grounded if this conv is linked to a saved pet.
+        prompt_text = text
+        if conv.get('pet_id'):
+            pet = await _load_pet_profile(user['id'], conv['pet_id'])
+            block = _pet_context_block(pet) if pet else ''
+            if block:
+                prompt_text = f"{block}\n\n---\n{text or 'Describe what you see about this pet.'}"
         reply = await chat_vision(
-            conv_id, history, text,
+            conv_id, history, prompt_text,
             image_b64=None, images_b64=images_b64, model_key=model,
         )
     except Exception as e:

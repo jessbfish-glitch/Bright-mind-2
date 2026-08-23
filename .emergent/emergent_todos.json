@@ -1,22 +1,18 @@
 [
   {
-    "content": "Backend: add /api/pets CRUD (list/create/update/delete) with embedded vaccinations array, stored on users doc",
-    "status": "in_progress"
+    "content": "Backend: allow `pet_id` on POST /conversations + add _load_pet_profile helper",
+    "status": "completed"
   },
   {
-    "content": "Frontend: PetsPage — add SavedPets section (list + create + edit + delete + vaccinations tracker) + wire care-plan chat starter",
-    "status": "pending"
+    "content": "Backend: inject pet_context into /chat + /vision when conv has pet_id (system-prompt augmentation)",
+    "status": "completed"
   },
   {
-    "content": "Tarot PullTab: Shadow Pull toggle (adds 1 extra card position on draw when custom or preset)",
-    "status": "pending"
+    "content": "Frontend: ConvAPI.create supports extras; PetsPage \"Care plan\" attaches pet_id and uses a shorter starter",
+    "status": "completed"
   },
   {
-    "content": "Tarot PullTab: Save/load custom spread templates via localStorage (name + positions + layout + shadow)",
-    "status": "pending"
-  },
-  {
-    "content": "Verify: backend curl for pets CRUD + screenshot Pets page + Tarot custom spread with shadow + saved spread load",
-    "status": "pending"
+    "content": "Verify: create conv with pet_id, send a follow-up message, confirm assistant still references the pet",
+    "status": "completed"
   }
 ]

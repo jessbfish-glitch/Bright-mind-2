@@ -251,12 +251,32 @@ export default function PetsPage() {
       setBusy(false);
     }
   };
-  const startPlan = (p) => {
-    startConv(nav, {
-      mode: 'chat',
-      prompt: buildCarePlanPrompt(p),
-      title: `Care plan — ${p.name}`,
-    }, setBusy);
+  const startPlan = async (p) => {
+    if (!p?.id) {
+      toast.error('Save this pet first, then start a care plan');
+      return;
+    }
+    setBusy(true);
+    try {
+      // Backend auto-injects the pet profile + vaccinations on every turn of
+      // this conversation, so we can send a tiny opener instead of pasting
+      // the whole profile in the first message.
+      const { data: conv } = await ConvAPI.create(`Care plan — ${p.name}`, 'chat', { pet_id: p.id });
+      sessionStorage.setItem(`bm-seed-${conv.id}`, JSON.stringify({
+        mode: 'chat',
+        genre: null,
+        prompt:
+          `Build a full care plan for ${p.name}. Give me a daily/weekly care checklist, ` +
+          `playtime + enrichment schedule, vet check-up cadence with red flags, vaccination ` +
+          `reminders based on the record on file, food/treat guidance and 3 things to avoid, ` +
+          `and one tiny thing I could do today.`,
+      }));
+      nav(`/c/${conv.id}`);
+    } catch (e) {
+      toast.error(e?.response?.data?.detail || 'Could not start');
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (

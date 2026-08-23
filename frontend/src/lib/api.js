@@ -36,7 +36,7 @@ export const AuthAPI = {
 
 export const ConvAPI = {
   list: () => api.get('/conversations'),
-  create: (title, mode) => api.post('/conversations', { title, mode }),
+  create: (title, mode, extra) => api.post('/conversations', { title, mode, ...(extra || {}) }),
   rename: (id, title) => api.patch(`/conversations/${id}`, { title }),
   setTags: (id, tags) => api.patch(`/conversations/${id}`, { tags }),
   remove: (id) => api.delete(`/conversations/${id}`),
