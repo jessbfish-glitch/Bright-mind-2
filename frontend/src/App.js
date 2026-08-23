@@ -51,6 +51,12 @@ import PetsPage from '@/pages/animalkingdom/PetsPage';
 import WildlifePage from '@/pages/animalkingdom/WildlifePage';
 import CommunityPage from '@/pages/animalkingdom/CommunityPage';
 
+// Shopping Studio — themed landing + 3 sub-pages
+import ShoppingHome from '@/pages/shopping/ShoppingHome';
+import ProductsPage from '@/pages/shopping/ProductsPage';
+import SkinPage from '@/pages/shopping/SkinPage';
+import ComparePage from '@/pages/shopping/ComparePage';
+
 import SparkleCaret from '@/components/SparkleCaret';
 import '@/App.css';
 
@@ -128,6 +134,12 @@ function App() {
               <Route path="/studio/animalkingdom/pets"      element={<RequirePro><PetsPage /></RequirePro>} />
               <Route path="/studio/animalkingdom/wildlife"  element={<RequirePro><WildlifePage /></RequirePro>} />
               <Route path="/studio/animalkingdom/community" element={<RequirePro><CommunityPage /></RequirePro>} />
+
+              {/* Shopping Studio: landing + themed sub-pages */}
+              <Route path="/studio/shopping"          element={<RequirePro><ShoppingHome /></RequirePro>} />
+              <Route path="/studio/shopping/products" element={<RequirePro><ProductsPage /></RequirePro>} />
+              <Route path="/studio/shopping/skin"     element={<RequirePro><SkinPage /></RequirePro>} />
+              <Route path="/studio/shopping/compare"  element={<RequirePro><ComparePage /></RequirePro>} />
 
               <Route path="/studio/:key" element={<RequirePro><StudioPage /></RequirePro>} />
               <Route path="/c/:convId" element={<RequirePro><ChatPage /></RequirePro>} />

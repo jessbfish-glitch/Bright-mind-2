@@ -429,6 +429,76 @@ export const STUDIO_THEMES = {
     hero: { kind: 'nature', glyph: '⚘', label: 'Animal Kingdom · Community' },
     grain: 0.05,
   },
+  // ── Shopping ──────────────────────────────────────────────────────────
+  'shopping': {
+    label: 'Shopping',
+    subtitle: 'Products · My Skin · Compare — smarter carts, safer choices.',
+    mode: 'dark',
+    accent:    '#f43f5e',       // rose jewel
+    accent2:   '#8b5cf6',       // amethyst counter
+    surface:   '#160414',
+    text:      '#fff1f5',
+    muted:     '#b58896',
+    border:    '#2c0f22',
+    bg:
+      'radial-gradient(1100px 700px at 50% -10%, #4c1d3d 0%, transparent 65%), ' +
+      'radial-gradient(700px 500px at 92% 100%, #7c3aed30 0%, transparent 60%), ' +
+      'radial-gradient(500px 380px at 8% 100%, #f43f5e30 0%, transparent 60%), ' +
+      '#160414',
+    hero: { kind: 'boutique', glyph: '❦', label: 'Shopping' },
+    grain: 0.06,
+  },
+  'shopping/products': {
+    label: 'Products',
+    subtitle: 'Ingredient decoder, recall lookup, and hidden health concerns.',
+    mode: 'light',
+    accent:    '#be123c',       // deep rose
+    accent2:   '#059669',       // clean-label green
+    surface:   '#fdf3f5',
+    text:      '#280811',
+    muted:     '#8a5867',
+    border:    '#eecdd5',
+    bg:
+      'radial-gradient(900px 600px at 15% -10%, #ffd1dc55 0%, transparent 60%), ' +
+      'radial-gradient(700px 500px at 100% 105%, #d1fae555 0%, transparent 60%), ' +
+      '#fdf3f5',
+    hero: { kind: 'boutique', glyph: '⌾', label: 'Shopping · Products' },
+    grain: 0.04,
+  },
+  'shopping/skin': {
+    label: 'My Skin',
+    subtitle: 'Take the quiz, upload a lit photo, get a real routine + dupes.',
+    mode: 'light',
+    accent:    '#e11d48',       // rich coral
+    accent2:   '#f59e0b',       // amber warmth
+    surface:   '#fff6f2',
+    text:      '#2a1109',
+    muted:     '#8b5c4c',
+    border:    '#f4dccf',
+    bg:
+      'radial-gradient(900px 600px at 12% -10%, #fecdd355 0%, transparent 60%), ' +
+      'radial-gradient(700px 500px at 100% 100%, #fed7aa55 0%, transparent 60%), ' +
+      '#fff6f2',
+    hero: { kind: 'boutique', glyph: '✿', label: 'Shopping · My Skin' },
+    grain: 0.04,
+  },
+  'shopping/compare': {
+    label: 'Compare',
+    subtitle: 'This vs That · This or That — objective, fast, cost-aware.',
+    mode: 'dark',
+    accent:    '#22d3ee',       // clear cyan
+    accent2:   '#f43f5e',       // rose contrast
+    surface:   '#051216',
+    text:      '#ecfeff',
+    muted:     '#7fa3ab',
+    border:    '#0d2830',
+    bg:
+      'radial-gradient(1000px 650px at 60% -10%, #0e7490 0%, transparent 65%), ' +
+      'radial-gradient(600px 400px at 5% 100%, #7c3aed25 0%, transparent 60%), ' +
+      '#051216',
+    hero: { kind: 'boutique', glyph: '⇌', label: 'Shopping · Compare' },
+    grain: 0.06,
+  },
 };
 
 export function getTheme(slug) {
@@ -463,6 +533,12 @@ export function getStudioThemeSlug(studioKey, subModeKey) {
     if (subModeKey === 'wildlife')  return 'animalkingdom/wildlife';
     if (subModeKey === 'community') return 'animalkingdom/community';
     return 'animalkingdom';
+  }
+  if (studioKey === 'shopping') {
+    if (subModeKey === 'products') return 'shopping/products';
+    if (subModeKey === 'skin')     return 'shopping/skin';
+    if (subModeKey === 'compare')  return 'shopping/compare';
+    return 'shopping';
   }
   // Single-mode studios — slug equals the studio key.
   if (STUDIO_THEMES[studioKey]) return studioKey;

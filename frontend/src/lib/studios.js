@@ -8,7 +8,7 @@
 import {
   MessageSquare, Feather, Megaphone, Film, HeartHandshake, Sparkles,
   BookOpen, Eye, FileText, Image as ImageIcon, ScrollText, Moon, Music,
-  PawPrint,
+  PawPrint, ShoppingBag,
 } from 'lucide-react';
 
 const CHAT_PROMPTS = [
@@ -321,6 +321,20 @@ export const STUDIOS = [
       { key: 'animalkingdom', label: 'Animal Kingdom', mode: 'chat', genre: null, icon: PawPrint, prompts: [] },
     ],
     customRoute: '/studio/animalkingdom',
+  },
+  {
+    key: 'shopping',
+    label: 'Shopping',
+    tagline: 'Products · My Skin · Compare',
+    description: 'Decode ingredients & recalls, get a real skin routine from a quiz + photo, and settle any this-vs-that question fast.',
+    icon: ShoppingBag,
+    accentVar: 'pop-red',
+    shimmer: false,
+    convModes: ['chat'],
+    subModes: [
+      { key: 'shopping', label: 'Shopping', mode: 'chat', genre: null, icon: ShoppingBag, prompts: [] },
+    ],
+    customRoute: '/studio/shopping',
   },
 ];
 

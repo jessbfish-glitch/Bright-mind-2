@@ -1,18 +1,22 @@
 [
   {
-    "content": "Backend: allow `pet_id` on POST /conversations + add _load_pet_profile helper",
+    "content": "Themes: add `shopping` + 3 sub-themes to studio-themes.js (dark jewel + light rose/coral)",
     "status": "completed"
   },
   {
-    "content": "Backend: inject pet_context into /chat + /vision when conv has pet_id (system-prompt augmentation)",
+    "content": "Register `shopping` studio in studios.js",
     "status": "completed"
   },
   {
-    "content": "Frontend: ConvAPI.create supports extras; PetsPage \"Care plan\" attaches pet_id and uses a shorter starter",
+    "content": "Create ShoppingHome (3 doors) + ProductsPage (lookup) + SkinPage (quiz + photo + chat) + ComparePage (this vs that, this or that)",
     "status": "completed"
   },
   {
-    "content": "Verify: create conv with pet_id, send a follow-up message, confirm assistant still references the pet",
+    "content": "Wire routes in App.js (RequirePro)",
+    "status": "completed"
+  },
+  {
+    "content": "Build check + screenshot smoke test",
     "status": "completed"
   }
 ]
