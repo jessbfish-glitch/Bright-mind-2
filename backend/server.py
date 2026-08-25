@@ -283,8 +283,24 @@ class SignupReq(BaseModel):
 
 
 class LoginReq(BaseModel):
-    email: EmailStr
+    # `str` (not EmailStr) so we can accept the special "honored guest" alias.
+    email: str
     password: str
+
+
+# Honored Guest — a shared demo login. Anyone can sign in with
+# "honored guest" / "me". Each successful login increments the counter.
+# After 5 logins the user is bounced to the paywall like any other free user.
+GUEST_EMAIL = 'honoredguest@brightmind.app'
+GUEST_ALIASES = {'honored guest', 'honoredguest', 'honored_guest', 'honored.guest', GUEST_EMAIL}
+GUEST_FREE_LOGINS = 5
+
+
+def _guest_active(u: dict) -> bool:
+    """Honored Guest is 'active' for the first N logins."""
+    if not u or not u.get('is_guest'):
+        return False
+    return int(u.get('guest_login_count') or 0) <= GUEST_FREE_LOGINS
 
 
 class AuthResp(BaseModel):
@@ -386,9 +402,22 @@ async def signup(body: SignupReq, response: Response):
 
 @api.post('/auth/login', response_model=AuthResp)
 async def login(body: LoginReq, response: Response):
-    user = await users_col.find_one({'email': body.email.lower()})
+    raw = (body.email or '').strip().lower()
+    # Map the "Honored Guest" alias to the real underlying account.
+    if raw in GUEST_ALIASES:
+        raw = GUEST_EMAIL
+    user = await users_col.find_one({'email': raw})
     if not user or not verify_password(body.password, user['password_hash']):
         raise HTTPException(401, 'Invalid credentials')
+    # Track guest usage. We increment BEFORE issuing the token so hitting
+    # exactly the 6th login already flips them into paywall territory.
+    if user.get('is_guest'):
+        r = await users_col.find_one_and_update(
+            {'id': user['id']},
+            {'$inc': {'guest_login_count': 1}, '$set': {'last_login_at': now_iso()}},
+            return_document=True,
+        )
+        user = r or user
     token = create_token(user['id'], user['email'])
     set_auth_cookie(response, token)
     return {'token': token, 'user': {'id': user['id'], 'email': user['email'], 'name': user.get('name')}}
@@ -408,8 +437,19 @@ async def me(user=Depends(get_current_user)):
         raise HTTPException(404, 'User not found')
     # Attach a lightweight subscription snapshot so the client can gate the UI.
     sub = u.get('subscription') or {}
-    u['subscription_status'] = sub.get('status') or 'none'
-    u['subscription_is_active'] = sub.get('status') in ('trialing', 'active')
+    if u.get('is_guest'):
+        used = int(u.get('guest_login_count') or 0)
+        remaining = max(0, GUEST_FREE_LOGINS - used)
+        # `used <= GUEST_FREE_LOGINS` means "we've just logged in with the 5th
+        # free session" is still allowed. The 6th attempt onward is gated.
+        is_active = used <= GUEST_FREE_LOGINS
+        u['subscription_status'] = 'guest_trial' if is_active else 'guest_expired'
+        u['subscription_is_active'] = is_active
+        u['guest_logins_used'] = used
+        u['guest_logins_remaining'] = remaining
+    else:
+        u['subscription_status'] = sub.get('status') or 'none'
+        u['subscription_is_active'] = sub.get('status') in ('trialing', 'active')
     u['subscription_trial_end'] = sub.get('trial_end')
     u['subscription_current_period_end'] = sub.get('current_period_end')
     u['subscription_cancel_at_period_end'] = bool(sub.get('cancel_at_period_end'))

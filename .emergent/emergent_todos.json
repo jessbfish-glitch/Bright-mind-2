@@ -1,22 +1,18 @@
 [
   {
-    "content": "Themes: add `shopping` + 3 sub-themes to studio-themes.js (dark jewel + light rose/coral)",
+    "content": "Promote billsjessica@hotmail.com, luxnleaf@gmail.com, jessbfish@gmail.com, jessbfish@yahoo.com to admin (bypass paywall)",
     "status": "completed"
   },
   {
-    "content": "Register `shopping` studio in studios.js",
+    "content": "Create Honored Guest account (email honoredguest@brightmind.app, password 'me') accepting the alias \"honored guest\" at login",
     "status": "completed"
   },
   {
-    "content": "Create ShoppingHome (3 doors) + ProductsPage (lookup) + SkinPage (quiz + photo + chat) + ComparePage (this vs that, this or that)",
+    "content": "Add guest_login_count tracking + gate paywall after 5 free logins",
     "status": "completed"
   },
   {
-    "content": "Wire routes in App.js (RequirePro)",
-    "status": "completed"
-  },
-  {
-    "content": "Build check + screenshot smoke test",
+    "content": "Update /auth/me + payments dep to treat is_guest with used<=5 as active",
     "status": "completed"
   }
 ]

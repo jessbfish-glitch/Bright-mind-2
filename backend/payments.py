@@ -280,6 +280,9 @@ def require_active_subscription(get_current_user):
         sub = user.get('subscription') or {}
         if sub.get('status') in ACTIVE_STATES:
             return user
+        # Honored Guest: free until 5 logins have been used.
+        if user.get('is_guest') and int(user.get('guest_login_count') or 0) <= 5:
+            return user
         raise HTTPException(
             status_code=402,  # Payment Required
             detail={
