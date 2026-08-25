@@ -3,7 +3,7 @@
  * On submit, creates a `tarot` conversation and navigates to /c/:id where the
  * user can chat back-and-forth and edit assistant messages.
  */
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -15,11 +15,13 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Loader2, Wand2, ChevronRight, Sparkles, Plus, Minus, RefreshCw, Moon, Save, X } from 'lucide-react';
 import { toast } from 'sonner';
 import TarotCard from '@/components/TarotCard';
-import { TarotAPI, ConvAPI } from '@/lib/api';
+import { TarotAPI, ConvAPI, SpreadsAPI } from '@/lib/api';
 import { VOICE_LABELS } from './voices';
 
 const CUSTOM_ID = 'custom';
 const clampCustomCount = (n) => Math.max(1, Math.min(21, Number(n) || 1));
+// Local fallback only — the primary source of truth is the backend so saved
+// spreads follow the user across devices.
 const SAVED_SPREADS_KEY = 'bm-tarot-saved-spreads';
 
 const SHADOW_POSITION = {
@@ -30,13 +32,13 @@ const SHADOW_POSITION = {
   _shadow: true,
 };
 
-function loadSavedSpreads() {
+function loadLocalSpreads() {
   try {
     const raw = localStorage.getItem(SAVED_SPREADS_KEY);
     return raw ? JSON.parse(raw) : [];
   } catch { return []; }
 }
-function persistSavedSpreads(list) {
+function persistLocalSpreads(list) {
   try { localStorage.setItem(SAVED_SPREADS_KEY, JSON.stringify(list)); } catch { /* ignore */ }
 }
 
@@ -61,7 +63,25 @@ export default function PullTab({ learn, loading, voice }) {
   // Shadow pull — adds an extra "Shadow" card position on ANY spread when on.
   const [shadowPull, setShadowPull] = useState(false);
   // Saved custom spread templates (localStorage-backed).
-  const [savedSpreads, setSavedSpreads] = useState(() => loadSavedSpreads());
+  const [savedSpreads, setSavedSpreads] = useState(() => loadLocalSpreads());
+
+  // Cloud-sync saved spreads on mount. If the server has any, they win;
+  // otherwise fall back to whatever was cached locally (previous device / offline).
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      try {
+        const { data } = await SpreadsAPI.list();
+        if (!alive) return;
+        const cloud = data.spreads || [];
+        if (cloud.length > 0) {
+          setSavedSpreads(cloud);
+          persistLocalSpreads(cloud);
+        }
+      } catch { /* offline / logged out — keep local list */ }
+    })();
+    return () => { alive = false; };
+  }, []);
 
   // Flat list of every card (majors + minors) for the manual-pick dropdown.
   const allCards = useMemo(() => {
@@ -141,7 +161,7 @@ export default function PullTab({ learn, loading, voice }) {
   };
 
   // Save the current custom spread configuration as a reusable template.
-  const saveCurrentSpread = () => {
+  const saveCurrentSpread = async () => {
     if (spreadId !== CUSTOM_ID) {
       toast.error('Switch to Custom spread first to save a template');
       return;
@@ -155,12 +175,23 @@ export default function PullTab({ learn, loading, voice }) {
       positions: customPositions,
       layout: customLayout,
       shadow: shadowPull,
-      created_at: new Date().toISOString(),
     };
-    const next = [template, ...savedSpreads].slice(0, 30);
+    // Optimistic local update + persist to the cloud.
+    const next = [template, ...savedSpreads.filter((s) => s.id !== template.id)].slice(0, 50);
     setSavedSpreads(next);
-    persistSavedSpreads(next);
-    toast.success(`Saved “${template.name}”`);
+    persistLocalSpreads(next);
+    try {
+      const { data: saved } = await SpreadsAPI.save(template);
+      // Refresh the entry with server-normalized shape (id / created_at).
+      setSavedSpreads((prev) => {
+        const merged = [saved, ...prev.filter((s) => s.id !== saved.id && s.id !== template.id)].slice(0, 50);
+        persistLocalSpreads(merged);
+        return merged;
+      });
+      toast.success(`Saved “${saved.name}” to cloud`);
+    } catch (e) {
+      toast.error('Saved locally only — cloud sync failed');
+    }
   };
 
   const loadSavedSpread = (tpl) => {
@@ -173,10 +204,11 @@ export default function PullTab({ learn, loading, voice }) {
     toast.success(`Loaded “${tpl.name}”`);
   };
 
-  const removeSavedSpread = (id) => {
+  const removeSavedSpread = async (id) => {
     const next = savedSpreads.filter((s) => s.id !== id);
     setSavedSpreads(next);
-    persistSavedSpreads(next);
+    persistLocalSpreads(next);
+    try { await SpreadsAPI.remove(id); } catch { /* offline — local removal only */ }
   };
 
   const doRead = async () => {

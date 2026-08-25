@@ -2375,6 +2375,10 @@ app.include_router(_build_payments_router(get_current_user, db))
 from pets import build_router as _build_pets_router  # noqa: E402
 app.include_router(_build_pets_router(get_current_user, db))
 
+# User-scoped extras: vaccination reminders, skin profile, cloud tarot spreads
+from user_data import build_router as _build_user_data_router  # noqa: E402
+app.include_router(_build_user_data_router(get_current_user, db))
+
 # CORS — when CORS_ORIGINS is the wildcard '*', browsers (correctly) reject
 # `Access-Control-Allow-Credentials: true` paired with `Access-Control-Allow-Origin: *`.
 # We use httpOnly cookies for auth, so the safe behaviour is:

@@ -1,18 +1,26 @@
 [
   {
-    "content": "Promote billsjessica@hotmail.com, luxnleaf@gmail.com, jessbfish@gmail.com, jessbfish@yahoo.com to admin (bypass paywall)",
+    "content": "Backend: `user_data.py` router with vaccination reminders + skin profile GET/PUT + tarot spreads CRUD",
     "status": "completed"
   },
   {
-    "content": "Create Honored Guest account (email honoredguest@brightmind.app, password 'me') accepting the alias \"honored guest\" at login",
+    "content": "Frontend API: add PetsAPI.reminders, SkinAPI, SpreadsAPI",
     "status": "completed"
   },
   {
-    "content": "Add guest_login_count tracking + gate paywall after 5 free logins",
+    "content": "Frontend: PetsPage — upcoming vaccination alert banner",
     "status": "completed"
   },
   {
-    "content": "Update /auth/me + payments dep to treat is_guest with used<=5 as active",
+    "content": "Frontend: SkinPage — load/save profile so quiz auto-fills next time",
+    "status": "completed"
+  },
+  {
+    "content": "Frontend: PullTab — swap localStorage for cloud spreads (keep localStorage as offline fallback)",
+    "status": "completed"
+  },
+  {
+    "content": "Verify: curl all endpoints + build check",
     "status": "completed"
   }
 ]

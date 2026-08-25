@@ -2,17 +2,17 @@
  * SkinPage — quick quiz + optional lit photo → seeds a vision-chat with a
  * fully-loaded routine + dupes + budget picks. Zero backend cost.
  */
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import { Sparkles, Loader2, Camera } from 'lucide-react';
+import { Sparkles, Loader2, Camera, Save } from 'lucide-react';
 import { toast } from 'sonner';
 import ThemedStudioShell from '@/components/ThemedStudioShell';
-import { ConvAPI } from '@/lib/api';
+import { ConvAPI, SkinAPI } from '@/lib/api';
 
 const SKIN_TYPES  = ['Oily', 'Dry', 'Combination', 'Normal', 'Sensitive'];
 const CONCERNS    = ['Acne', 'Blackheads', 'Redness / Rosacea', 'Dark spots', 'Fine lines', 'Dullness', 'Dehydration', 'Large pores', 'Melasma', 'Eczema', 'Sun damage'];
@@ -39,12 +39,51 @@ function Chip({ on, onClick, children, testid }) {
 export default function SkinPage() {
   const nav = useNavigate();
   const [busy, setBusy] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [type, setType] = useState('');
   const [concerns, setConcerns] = useState(new Set());
   const [sens, setSens] = useState(new Set());
   const [budget, setBudget] = useState('');
   const [age, setAge] = useState('');
   const [routine, setRoutine] = useState('');
+
+  // Autoload the saved profile from the backend on mount.
+  useEffect(() => {
+    (async () => {
+      try {
+        const { data } = await SkinAPI.get();
+        const p = data.profile;
+        if (!p) return;
+        if (p.type) setType(p.type);
+        if (Array.isArray(p.concerns)) setConcerns(new Set(p.concerns));
+        if (Array.isArray(p.sensitivities)) setSens(new Set(p.sensitivities));
+        if (p.budget) setBudget(p.budget);
+        if (p.age) setAge(p.age);
+        if (p.routine) setRoutine(p.routine);
+      } catch { /* silently keep empty defaults */ }
+    })();
+  }, []);
+
+  const collectProfile = () => ({
+    type: type || null,
+    concerns: [...concerns],
+    sensitivities: [...sens],
+    budget: budget || null,
+    age: age || null,
+    routine: routine || null,
+  });
+
+  const saveProfile = async () => {
+    setSaving(true);
+    try {
+      await SkinAPI.put(collectProfile());
+      toast.success('Profile saved — it will autoload next time');
+    } catch (e) {
+      toast.error(e?.response?.data?.detail || 'Could not save');
+    } finally {
+      setSaving(false);
+    }
+  };
 
   const toggle = (set, setter) => (v) => {
     const next = new Set(set);
@@ -187,6 +226,17 @@ export default function SkinPage() {
           <Button disabled={busy} onClick={start} className="w-full magical-btn" data-testid="skin-start-plan">
             {busy ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Sparkles className="h-4 w-4 mr-2" />}
             Build my skin plan
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={saving}
+            onClick={saveProfile}
+            className="w-full"
+            data-testid="skin-save-profile"
+          >
+            {saving ? <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" /> : <Save className="h-3.5 w-3.5 mr-1.5" />}
+            Save my profile
           </Button>
         </CardContent>
       </Card>

@@ -10,7 +10,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
   PawPrint, PhoneCall, ExternalLink, Loader2, Sparkles, Plus, Trash2,
-  Save, Syringe, ChevronDown, ChevronRight,
+  Save, Syringe, ChevronDown, ChevronRight, AlertTriangle,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import ThemedStudioShell from '@/components/ThemedStudioShell';
@@ -209,11 +209,16 @@ export default function PetsPage() {
   const [busy, setBusy] = useState(false);
   const [pets, setPets] = useState([]);
   const [draft, setDraft] = useState({ name: '', species: '', breed: '', age: '' });
+  const [reminders, setReminders] = useState([]);
 
   const refresh = async () => {
     try {
-      const { data } = await PetsAPI.list();
-      setPets(data.pets || []);
+      const [{ data: pl }, { data: rl }] = await Promise.all([
+        PetsAPI.list(),
+        PetsAPI.reminders(30),
+      ]);
+      setPets(pl.pets || []);
+      setReminders(rl.reminders || []);
     } catch { /* ignore */ }
   };
   useEffect(() => { refresh(); }, []);
@@ -281,6 +286,52 @@ export default function PetsPage() {
 
   return (
     <ThemedStudioShell slug="animalkingdom/pets" backTo="/studio/animalkingdom" backLabel="Animal Kingdom" testId="ak-pets">
+      {/* Vaccination reminder banner */}
+      {reminders.length > 0 && (
+        <Card
+          className="mt-4 border-2"
+          style={{ borderColor: 'hsl(var(--pop-red))' }}
+          data-testid="ak-vax-reminders"
+        >
+          <CardHeader className="pb-2">
+            <CardTitle className="flex items-center gap-2 text-base">
+              <AlertTriangle className="h-4 w-4 text-[hsl(var(--pop-red))]" />
+              Vaccination nudge
+            </CardTitle>
+            <CardDescription>
+              {reminders.filter((r) => r.overdue).length > 0
+                ? `${reminders.filter((r) => r.overdue).length} overdue · ${reminders.filter((r) => !r.overdue).length} coming up in 30 days`
+                : `${reminders.length} vaccination${reminders.length > 1 ? 's' : ''} coming up in the next 30 days`}
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-1.5">
+            {reminders.map((r) => (
+              <div
+                key={`${r.pet_id}-${r.vaccine_id}`}
+                className="flex items-center justify-between gap-2 text-sm rounded-md border border-border p-2"
+                data-testid={`ak-vax-reminder-${r.vaccine_id}`}
+              >
+                <div className="min-w-0">
+                  <span className="font-medium">{r.pet_name}</span>
+                  <span className="text-muted-foreground"> · {r.vaccine_name}</span>
+                </div>
+                <span
+                  className={`text-[11px] uppercase tracking-wider shrink-0 ${
+                    r.overdue ? 'text-[hsl(var(--pop-red))]' : 'text-muted-foreground'
+                  }`}
+                >
+                  {r.overdue
+                    ? `${Math.abs(r.days_until_due)}d overdue`
+                    : r.days_until_due === 0
+                      ? 'Due today'
+                      : `In ${r.days_until_due}d`}
+                </span>
+              </div>
+            ))}
+          </CardContent>
+        </Card>
+      )}
+
       {/* Quick actions */}
       <div className="mt-4 grid grid-cols-1 md:grid-cols-2 gap-4">
         {PET_QUICK_ACTIONS.map((a) => (

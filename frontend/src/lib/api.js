@@ -267,6 +267,21 @@ export const PetsAPI = {
   create: (body)    => api.post('/pets', body),
   update: (id, body) => api.put(`/pets/${id}`, body),
   remove: (id)      => api.delete(`/pets/${id}`),
+  reminders: (days = 30) => api.get('/pets/reminders', { params: { days } }),
+};
+
+// ----- Skin profile (Shopping: My Skin persistence) -----
+export const SkinAPI = {
+  get:    () => api.get('/skin/profile'),
+  put:    (body) => api.put('/skin/profile', body),
+  remove: () => api.delete('/skin/profile'),
+};
+
+// ----- Saved custom tarot spreads (cloud-synced) -----
+export const SpreadsAPI = {
+  list:   () => api.get('/tarot/spreads'),
+  save:   (body) => api.post('/tarot/spreads', body),
+  remove: (id) => api.delete(`/tarot/spreads/${id}`),
 };
 
 // ----- Admin (cookie-only auth via withCredentials) -----
