@@ -66,9 +66,19 @@ export const AuthProvider = ({ children }) => {
     setLoading(true);
     try {
       const { data } = await AuthAPI.login(email, password);
-      safeSet('bm_user', JSON.stringify(data.user));
-      setUser(data.user);
-      return data.user;
+      // The /auth/login response only carries {id, email, name}. Immediately
+      // refresh /auth/me so the client learns about is_admin, is_guest and
+      // subscription flags before PaywallGate evaluates the route.
+      let full = data.user;
+      try {
+        const meResp = await AuthAPI.me();
+        full = meResp.data || full;
+      } catch (err) {
+        logSwallowed('/auth/me post-login', err);
+      }
+      safeSet('bm_user', JSON.stringify(full));
+      setUser(full);
+      return full;
     } finally { setLoading(false); }
   };
 
@@ -76,9 +86,16 @@ export const AuthProvider = ({ children }) => {
     setLoading(true);
     try {
       const { data } = await AuthAPI.signup(email, password, name);
-      safeSet('bm_user', JSON.stringify(data.user));
-      setUser(data.user);
-      return data.user;
+      let full = data.user;
+      try {
+        const meResp = await AuthAPI.me();
+        full = meResp.data || full;
+      } catch (err) {
+        logSwallowed('/auth/me post-signup', err);
+      }
+      safeSet('bm_user', JSON.stringify(full));
+      setUser(full);
+      return full;
     } finally { setLoading(false); }
   };
 

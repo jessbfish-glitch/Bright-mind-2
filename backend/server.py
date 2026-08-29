@@ -381,6 +381,36 @@ async def health_db():
         raise HTTPException(status_code=503, detail=f'db unreachable: {e}')
 
 
+def _user_public_payload(u: dict) -> dict:
+    """Return the fields the client needs to make routing/paywall decisions.
+
+    Kept in sync with GET /auth/me so PaywallGate sees the same shape
+    regardless of whether the client just logged in or refreshed the tab.
+    """
+    sub = u.get('subscription') or {}
+    payload = {
+        'id': u['id'],
+        'email': u['email'],
+        'name': u.get('name'),
+        'is_admin': bool(u.get('is_admin')),
+        'is_guest': bool(u.get('is_guest')),
+    }
+    if u.get('is_guest'):
+        used = int(u.get('guest_login_count') or 0)
+        is_active = used <= GUEST_FREE_LOGINS
+        payload['subscription_status'] = 'guest_trial' if is_active else 'guest_expired'
+        payload['subscription_is_active'] = is_active
+        payload['guest_logins_used'] = used
+        payload['guest_logins_remaining'] = max(0, GUEST_FREE_LOGINS - used)
+    else:
+        payload['subscription_status'] = sub.get('status') or 'none'
+        payload['subscription_is_active'] = sub.get('status') in ('trialing', 'active')
+    payload['subscription_trial_end'] = sub.get('trial_end')
+    payload['subscription_current_period_end'] = sub.get('current_period_end')
+    payload['subscription_cancel_at_period_end'] = bool(sub.get('cancel_at_period_end'))
+    return payload
+
+
 # -------- Auth --------
 @api.post('/auth/signup', response_model=AuthResp)
 async def signup(body: SignupReq, response: Response):
@@ -397,7 +427,7 @@ async def signup(body: SignupReq, response: Response):
     await users_col.insert_one(dict(user))
     token = create_token(user['id'], user['email'])
     set_auth_cookie(response, token)
-    return {'token': token, 'user': {'id': user['id'], 'email': user['email'], 'name': user['name']}}
+    return {'token': token, 'user': _user_public_payload(user)}
 
 
 @api.post('/auth/login', response_model=AuthResp)
@@ -420,7 +450,7 @@ async def login(body: LoginReq, response: Response):
         user = r or user
     token = create_token(user['id'], user['email'])
     set_auth_cookie(response, token)
-    return {'token': token, 'user': {'id': user['id'], 'email': user['email'], 'name': user.get('name')}}
+    return {'token': token, 'user': _user_public_payload(user)}
 
 
 @api.post('/auth/logout')
@@ -437,6 +467,9 @@ async def me(user=Depends(get_current_user)):
         raise HTTPException(404, 'User not found')
     # Attach a lightweight subscription snapshot so the client can gate the UI.
     sub = u.get('subscription') or {}
+    # Ensure is_admin and is_guest are always present (default to False if not in DB)
+    u['is_admin'] = bool(u.get('is_admin'))
+    u['is_guest'] = bool(u.get('is_guest'))
     if u.get('is_guest'):
         used = int(u.get('guest_login_count') or 0)
         remaining = max(0, GUEST_FREE_LOGINS - used)

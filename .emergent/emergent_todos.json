@@ -1,26 +1,22 @@
 [
   {
-    "content": "Backend: `user_data.py` router with vaccination reminders + skin profile GET/PUT + tarot spreads CRUD",
+    "content": "Fix admin paywall lockout — hydrate full user (with is_admin) after login",
     "status": "completed"
   },
   {
-    "content": "Frontend API: add PetsAPI.reminders, SkinAPI, SpreadsAPI",
+    "content": "Fix HTML5 email validator blocking 'honored guest' username",
     "status": "completed"
   },
   {
-    "content": "Frontend: PetsPage — upcoming vaccination alert banner",
+    "content": "Fix minLength=6 blocking short guest password 'me'",
     "status": "completed"
   },
   {
-    "content": "Frontend: SkinPage — load/save profile so quiz auto-fills next time",
-    "status": "completed"
+    "content": "Run testing_agent (backend + frontend) to verify paywall bypass fix",
+    "status": "in_progress"
   },
   {
-    "content": "Frontend: PullTab — swap localStorage for cloud spreads (keep localStorage as offline fallback)",
-    "status": "completed"
-  },
-  {
-    "content": "Verify: curl all endpoints + build check",
-    "status": "completed"
+    "content": "Wait for user to re-send clean Stripe LIVE keys and migrate",
+    "status": "pending"
   }
 ]

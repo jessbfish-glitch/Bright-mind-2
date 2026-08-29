@@ -98,11 +98,19 @@ export default function AuthPage() {
               </div>
             )}
             <div className="space-y-1.5">
-              <Label htmlFor="email" className="text-sm">Email</Label>
+              <Label htmlFor="email" className="text-sm">
+                {mode === 'login' ? 'Email or username' : 'Email'}
+              </Label>
               <div className="relative">
                 <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <Input
-                  id="email" type="email" required placeholder="you@example.com"
+                  id="email"
+                  // In login mode we accept aliases like "honored guest".
+                  // Signup still requires a valid email.
+                  type={mode === 'login' ? 'text' : 'email'}
+                  required
+                  autoComplete={mode === 'login' ? 'username' : 'email'}
+                  placeholder={mode === 'login' ? 'you@example.com or honored guest' : 'you@example.com'}
                   value={email} onChange={(e) => setEmail(e.target.value)}
                   className="pl-9 h-11 rounded-xl"
                   data-testid="auth-email-input"
@@ -114,8 +122,12 @@ export default function AuthPage() {
               <div className="relative">
                 <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <Input
-                  id="password" type="password" required minLength={6}
-                  placeholder="At least 6 characters"
+                  id="password" type="password" required
+                  // Only enforce the 6-char minimum on signup so short
+                  // legacy passwords (guest alias) can still sign in.
+                  minLength={mode === 'signup' ? 6 : 1}
+                  autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+                  placeholder={mode === 'login' ? 'Your password' : 'At least 6 characters'}
                   value={password} onChange={(e) => setPassword(e.target.value)}
                   className="pl-9 h-11 rounded-xl"
                   data-testid="auth-password-input"

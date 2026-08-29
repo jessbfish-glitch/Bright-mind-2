@@ -318,9 +318,14 @@ async def chat_pdf(session_id: str, history: List[Dict], user_text: str,
                    model_key: Optional[str] = None) -> str:
     # emergent lib supports files only via gemini
     provider, model = MODEL_MAP[PDF_DEFAULT]
-    tmp_path = tempfile.mktemp(suffix='.pdf')
-    with open(tmp_path, 'wb') as f:
-        f.write(pdf_bytes)
+    # Ephemeral temp file — written and deleted within one request.
+    tmp_file = tempfile.NamedTemporaryFile(suffix='.pdf', delete=False)
+    try:
+        tmp_file.write(pdf_bytes)
+        tmp_file.flush()
+    finally:
+        tmp_file.close()
+    tmp_path = tmp_file.name
     try:
         chat = LlmChat(
             api_key=API_KEY,
@@ -632,11 +637,19 @@ async def chat_journal(session_id: str, history: List[Dict], user_text: str,
         if msg.get('role') in ('user', 'assistant') and msg.get('content'):
             chat.messages.append({'role': msg['role'], 'content': msg['content']})
 
+    # Ephemeral in-memory PDF: written to a NamedTemporaryFile for the
+    # duration of a single request and always deleted afterwards. No
+    # persistent pod-local storage is used.
+    tmp_pdf = None
     pdf_path = None
     if pdf_bytes:
-        pdf_path = tempfile.mktemp(suffix='.pdf')
-        with open(pdf_path, 'wb') as f:
-            f.write(pdf_bytes)
+        tmp_pdf = tempfile.NamedTemporaryFile(suffix='.pdf', delete=False)
+        try:
+            tmp_pdf.write(pdf_bytes)
+            tmp_pdf.flush()
+        finally:
+            tmp_pdf.close()
+        pdf_path = tmp_pdf.name
     try:
         msg = await _build_multimodal_msg(
             user_text or 'Journal entry.',
