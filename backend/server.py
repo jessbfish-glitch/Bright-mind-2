@@ -2457,16 +2457,18 @@ ADMIN_EMAILS.add(SEED_ADMIN_EMAIL)
 @app.on_event('startup')
 async def seed_accounts():
     try:
-        if not await users_col.find_one({'email': SEED_ADMIN_EMAIL}):
-            await users_col.insert_one({
-                'id': make_id(),
-                'email': SEED_ADMIN_EMAIL,
-                'name': 'BrightMind Admin',
-                'password_hash': hash_password(SEED_ADMIN_PASSWORD),
-                'is_admin': True,
-                'created_at': now_iso(),
-            })
-            logger.info('Seeded admin account: %s', SEED_ADMIN_EMAIL)
+        # Create every admin-list account that doesn't exist yet (fresh DBs).
+        for admin_email in sorted(ADMIN_EMAILS):
+            if not await users_col.find_one({'email': admin_email}):
+                await users_col.insert_one({
+                    'id': make_id(),
+                    'email': admin_email,
+                    'name': admin_email.split('@')[0],
+                    'password_hash': hash_password(SEED_ADMIN_PASSWORD),
+                    'is_admin': True,
+                    'created_at': now_iso(),
+                })
+                logger.info('Seeded admin account: %s', admin_email)
 
         if not await users_col.find_one({'email': GUEST_EMAIL}):
             await users_col.insert_one({
