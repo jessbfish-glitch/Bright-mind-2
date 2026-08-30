@@ -102,6 +102,42 @@ export const TNR_FAQ = [
   { q: 'Is trapping cruel?',                  a: 'Done right (short exposure, covered trap, warm/quiet holding, vet within 24h), it’s far kinder than leaving cats to breed, fight, and die of preventable disease.' },
 ];
 
+// ── Dog-specific resources ─────────────────────────────────────────────
+// Grouped by category for the PetsPage "Dog resources" card. Real,
+// well-known orgs only — no affiliate links, no tracking.
+export const DOG_RESOURCES = [
+  // Training & behavior
+  { category: 'Training & behavior', name: 'AKC GoodDog Helpline', href: 'https://www.akc.org/dog-training/gooddog-helpline/', focus: 'On-demand certified trainer chat & video, 24/7.' },
+  { category: 'Training & behavior', name: 'Fear Free Pets', href: 'https://fearfreepets.com/', focus: 'Low-stress, fear-free training & vet-visit techniques.' },
+  { category: 'Training & behavior', name: 'Certification Council for Professional Dog Trainers', href: 'https://www.ccpdt.org/dog-trainer-search/', focus: 'Find a certified trainer near you.' },
+  { category: 'Training & behavior', name: 'Puppy socialization checklist (AVSAB)', href: 'https://avsab.org/wp-content/uploads/2018/03/Puppy_Socialization_Position_Statement_Download_-_10-3-14.pdf', focus: 'Vet-behaviorist guidance on the critical socialization window.' },
+  // Breed & adoption
+  { category: 'Breed & adoption', name: 'AKC Breed Explorer', href: 'https://www.akc.org/dog-breeds/', focus: 'Full breed profiles — temperament, size, exercise needs.' },
+  { category: 'Breed & adoption', name: 'Petfinder — dogs near you', href: 'https://www.petfinder.com/dog/dogs-near-me/', focus: 'Search adoptable dogs by breed, size, and age.' },
+  { category: 'Breed & adoption', name: 'National breed rescue network', href: 'https://www.akc.org/clubs-delegates/breed-clubs-organizations/rescue-network/', focus: 'Find a rescue dedicated to a specific breed.' },
+  // Health & nutrition
+  { category: 'Health & nutrition', name: 'AAHA Canine Vaccination Guidelines', href: 'https://www.aaha.org/resources/2022-aaha-canine-vaccination-guidelines/', focus: 'What shots, when, and why — vet-authored.' },
+  { category: 'Health & nutrition', name: 'Dog food recall tracker', href: 'https://www.dogfoodadvisor.com/dog-food-recalls/', focus: 'Live-updated recall list, checked daily.' },
+  { category: 'Health & nutrition', name: 'WSAVA Global Nutrition Guidelines', href: 'https://wsava.org/global-guidelines/global-nutrition-guidelines/', focus: 'Vet-vetted feeding & weight guidance for any breed.' },
+  { category: 'Health & nutrition', name: 'Pet Poison Helpline — toxin list', href: 'https://www.petpoisonhelpline.com/pet-safety-tips/', focus: 'Foods, plants & meds that are dangerous for dogs.' },
+  // Advocacy & rescue
+  { category: 'Advocacy & rescue', name: 'Best Friends Animal Society', href: 'https://bestfriends.org/', focus: 'No-kill shelter network, adoption + volunteering.' },
+  { category: 'Advocacy & rescue', name: 'The Grey Muzzle Organization', href: 'https://www.greymuzzle.org/', focus: 'Grants supporting senior shelter dogs.' },
+  { category: 'Advocacy & rescue', name: 'Dogs Trust', href: 'https://www.dogstrust.org.uk/', focus: 'UK-based welfare, rehoming & advice.' },
+];
+
+// Quick, shareable dog training/behavior tips — no LLM needed.
+export const DOG_TRAINING_TIPS = [
+  'Reward the instant the good behavior happens — dogs connect consequences to actions within about 1–2 seconds.',
+  'Keep training sessions short (5–10 min) and end on a win; long drilling sessions cause frustration, not learning.',
+  'A tired dog isn\u2019t always a well-behaved dog — mental enrichment (puzzle feeders, scent games) tires them out as much as a walk.',
+  'Ignore/redirect instead of punishing fear-based behavior (barking at strangers, hiding) — punishment adds fear on top of fear.',
+  'Socialize puppies to sounds, surfaces, and (calm) strangers before 16 weeks — this window shapes lifelong confidence.',
+  'Loose-leash walking starts with rewarding "check-ins" (the dog glancing back at you), not just correcting pulling.',
+  'Separation anxiety usually needs gradual desensitization (leaving for seconds, then minutes) — not just "more exercise."',
+  'A growl is information, not defiance — back off, figure out the trigger, and build trust before pushing through it.',
+];
+
 export const COMMUNITY_RESOURCES = [
   { name: 'Alley Cat Allies',              href: 'https://www.alleycat.org/resources/how-to-help-community-cats-a-step-by-step-guide-to-tnr/', focus: 'National TNR authority + feral-friendly vet directory' },
   { name: 'Neighborhood Cats',             href: 'https://www.neighborhoodcats.org/',   focus: 'How-to guides, trap loans, workshops' },

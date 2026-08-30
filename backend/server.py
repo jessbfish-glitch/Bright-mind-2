@@ -2418,6 +2418,12 @@ app.include_router(_build_pets_router(get_current_user, db))
 from user_data import build_router as _build_user_data_router  # noqa: E402
 app.include_router(_build_user_data_router(get_current_user, db))
 
+# Self Improvement Studio — takes stock of everything the user has written
+# across every studio and reflects it back (overview, red flags, daily
+# encouragement, "how to be a better X", resources).
+from self_improvement import build_router as _build_self_improvement_router  # noqa: E402
+app.include_router(_build_self_improvement_router(get_current_user, db))
+
 # CORS — when CORS_ORIGINS is the wildcard '*', browsers (correctly) reject
 # `Access-Control-Allow-Credentials: true` paired with `Access-Control-Allow-Origin: *`.
 # We use httpOnly cookies for auth, so the safe behaviour is:

@@ -10,12 +10,12 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
   PawPrint, PhoneCall, ExternalLink, Loader2, Sparkles, Plus, Trash2,
-  Save, Syringe, ChevronDown, ChevronRight, AlertTriangle,
+  Save, Syringe, ChevronDown, ChevronRight, AlertTriangle, Dog, BookOpen,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import ThemedStudioShell from '@/components/ThemedStudioShell';
 import { ConvAPI, PetsAPI } from '@/lib/api';
-import { PET_QUICK_ACTIONS, PET_EMERGENCY_LINKS } from '@/lib/animalkingdom-data';
+import { PET_QUICK_ACTIONS, PET_EMERGENCY_LINKS, DOG_RESOURCES, DOG_TRAINING_TIPS } from '@/lib/animalkingdom-data';
 
 function startConv(nav, { mode, prompt, title }, setBusy) {
   setBusy(true);
@@ -395,6 +395,73 @@ export default function PetsPage() {
               Save pet
             </Button>
           </div>
+        </CardContent>
+      </Card>
+
+      {/* Dog resources */}
+      <Card className="mt-6" data-testid="ak-dog-resources-card">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2"><Dog className="h-4 w-4" /> Dog resources</CardTitle>
+          <CardDescription>Training, breed info, health & nutrition, and rescue orgs — curated, no fluff.</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-5">
+          {Object.entries(
+            DOG_RESOURCES.reduce((acc, r) => {
+              (acc[r.category] = acc[r.category] || []).push(r);
+              return acc;
+            }, {})
+          ).map(([category, items]) => (
+            <div key={category}>
+              <div className="text-[11px] uppercase tracking-wider text-muted-foreground mb-2">{category}</div>
+              <div className="space-y-2">
+                {items.map((l) => (
+                  <a
+                    key={l.name}
+                    href={l.href}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="flex items-center justify-between gap-3 p-3 rounded-lg border border-border hover:bg-secondary transition-colors"
+                    data-testid={`ak-dog-resource-${l.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`}
+                  >
+                    <div className="min-w-0">
+                      <div className="font-medium truncate">{l.name}</div>
+                      <div className="text-xs text-muted-foreground">{l.focus}</div>
+                    </div>
+                    <ExternalLink className="h-4 w-4 shrink-0 text-muted-foreground" />
+                  </a>
+                ))}
+              </div>
+            </div>
+          ))}
+
+          <div className="pt-2 border-t border-border">
+            <div className="text-[11px] uppercase tracking-wider text-muted-foreground mb-2 flex items-center gap-1.5">
+              <BookOpen className="h-3 w-3" /> Quick training & behavior tips
+            </div>
+            <ul className="space-y-1.5">
+              {DOG_TRAINING_TIPS.map((tip, i) => (
+                <li key={i} className="text-sm flex gap-2" data-testid={`ak-dog-tip-${i}`}>
+                  <span className="text-muted-foreground shrink-0">•</span>
+                  <span>{tip}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          <Button
+            variant="outline"
+            className="w-full"
+            disabled={busy}
+            onClick={() => startConv(nav, {
+              mode: 'chat',
+              title: 'Dog training plan',
+              prompt: 'Build me a personalized training plan for my dog. Ask me the dog\u2019s age, breed, and the specific behavior(s) I want to work on, then give a week-by-week plan with concrete exercises.',
+            }, setBusy)}
+            data-testid="ak-dog-training-plan-button"
+          >
+            {busy ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Sparkles className="h-4 w-4 mr-2" />}
+            Build a training plan for my dog
+          </Button>
         </CardContent>
       </Card>
 

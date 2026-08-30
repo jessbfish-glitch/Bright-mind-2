@@ -58,6 +58,14 @@ import ProductsPage from '@/pages/shopping/ProductsPage';
 import SkinPage from '@/pages/shopping/SkinPage';
 import ComparePage from '@/pages/shopping/ComparePage';
 
+// Self Improvement Studio — themed landing + 5 sub-pages
+import SelfImprovementHome from '@/pages/selfimprovement/SelfImprovementHome';
+import OverviewPage from '@/pages/selfimprovement/OverviewPage';
+import RedFlagsPage from '@/pages/selfimprovement/RedFlagsPage';
+import EncouragementPage from '@/pages/selfimprovement/EncouragementPage';
+import BetterMePage from '@/pages/selfimprovement/BetterMePage';
+import ResourcesPage from '@/pages/selfimprovement/ResourcesPage';
+
 import SparkleCaret from '@/components/SparkleCaret';
 import '@/App.css';
 
@@ -142,6 +150,13 @@ function App() {
               <Route path="/studio/shopping/products" element={<RequirePro><ProductsPage /></RequirePro>} />
               <Route path="/studio/shopping/skin"     element={<RequirePro><SkinPage /></RequirePro>} />
               <Route path="/studio/shopping/compare"  element={<RequirePro><ComparePage /></RequirePro>} />
+
+              <Route path="/studio/selfimprovement"              element={<RequirePro><SelfImprovementHome /></RequirePro>} />
+              <Route path="/studio/selfimprovement/overview"     element={<RequirePro><OverviewPage /></RequirePro>} />
+              <Route path="/studio/selfimprovement/redflags"     element={<RequirePro><RedFlagsPage /></RequirePro>} />
+              <Route path="/studio/selfimprovement/encouragement" element={<RequirePro><EncouragementPage /></RequirePro>} />
+              <Route path="/studio/selfimprovement/better"       element={<RequirePro><BetterMePage /></RequirePro>} />
+              <Route path="/studio/selfimprovement/resources"    element={<RequirePro><ResourcesPage /></RequirePro>} />
 
               <Route path="/studio/:key" element={<RequirePro><StudioPage /></RequirePro>} />
               <Route path="/c/:convId" element={<RequirePro><ChatPage /></RequirePro>} />

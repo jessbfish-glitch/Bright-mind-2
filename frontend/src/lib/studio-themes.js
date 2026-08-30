@@ -499,6 +499,125 @@ export const STUDIO_THEMES = {
     hero: { kind: 'boutique', glyph: '⇌', label: 'Shopping · Compare' },
     grain: 0.06,
   },
+
+  // ─── Self Improvement Studio ──────────────────────────────────────────
+  // A "mirror" world: warm, human, honest. Unexpected accent pairing —
+  // terracotta/copper (warmth, groundedness) against sage (growth, calm) —
+  // deliberately avoiding the purple/violet already saturating Tarot/Writing
+  // and the raw red/green clichés of "warning" and "growth" imagery.
+  'selfimprovement': {
+    label: 'Self Improvement',
+    subtitle: 'Overall Perspective · Red Flags · Daily Encouragement · Better Me · Resources.',
+    mode: 'dark',
+    accent:    '#c17a54',       // warm terracotta / copper
+    accent2:   '#7f9b82',       // sage counter
+    surface:   '#170f0c',       // deep umber-black
+    text:      '#faf3ec',
+    muted:     '#a4897c',
+    border:    '#2b1f1a',
+    studioFamily: 'writing',
+    bg:
+      'radial-gradient(1100px 700px at 50% -10%, #4a2c1c 0%, transparent 65%), ' +
+      'radial-gradient(700px 500px at 92% 100%, #35402f60 0%, transparent 60%), ' +
+      'radial-gradient(500px 380px at 8% 100%, #5c331d40 0%, transparent 60%), ' +
+      '#170f0c',
+    hero: { kind: 'spotlight', glyph: '◑', label: 'Self Improvement' },
+    grain: 0.06,
+  },
+  'selfimprovement/overview': {
+    label: 'Overall Perspective',
+    subtitle: 'Communication style, self-awareness, self-esteem, and where to grow — from everything you\u2019ve shared.',
+    mode: 'light',
+    accent:    '#a8552f',       // deep terracotta ink
+    accent2:   '#5f7a63',       // sage
+    surface:   '#f3e9df',       // warm parchment
+    text:      '#2a1810',
+    muted:     '#8a6d5c',
+    border:    '#e3d2c2',
+    studioFamily: 'writing',
+    bg:
+      'radial-gradient(900px 600px at 15% -10%, #f0d9bf55 0%, transparent 60%), ' +
+      'radial-gradient(700px 500px at 100% 105%, #cfe0d055 0%, transparent 60%), ' +
+      'radial-gradient(420px 300px at 55% 50%, #e8c8a640 0%, transparent 70%), ' +
+      '#f3e9df',
+    hero: { kind: 'editorial', glyph: '◑', label: 'Self Improvement · Overview' },
+    grain: 0.04,
+  },
+  'selfimprovement/redflags': {
+    label: 'My Red Flags',
+    subtitle: 'An honest, compassionate read on patterns worth your attention.',
+    mode: 'dark',
+    accent:    '#c2542f',       // ember rust — serious, not cartoon-red
+    accent2:   '#8a8f7a',       // muted olive, grounding counter
+    surface:   '#120d0a',
+    text:      '#f5ece5',
+    muted:     '#8c7264',
+    border:    '#241a14',
+    studioFamily: 'writing',
+    bg:
+      'radial-gradient(900px 700px at 50% -15%, #4a1f0f 0%, transparent 65%), ' +
+      'radial-gradient(700px 500px at 10% 110%, #33361f50 0%, transparent 60%), ' +
+      'radial-gradient(380px 280px at 80% 20%, #c2542f22 0%, transparent 70%), ' +
+      '#120d0a',
+    hero: { kind: 'spotlight', glyph: '⚑', label: 'Self Improvement · Red Flags' },
+    grain: 0.07,
+  },
+  'selfimprovement/encouragement': {
+    label: 'Daily Encouragement',
+    subtitle: 'A short, honest message and one thing to sit with today.',
+    mode: 'light',
+    accent:    '#d98a3d',       // warm honey/amber
+    accent2:   '#6f8f6a',       // sage green
+    surface:   '#fdf3e4',       // buttery morning light
+    text:      '#331f0c',
+    muted:     '#9c7a52',
+    border:    '#f2dfc0',
+    studioFamily: 'writing',
+    bg:
+      'radial-gradient(900px 600px at 80% -10%, #fbe3b855 0%, transparent 60%), ' +
+      'radial-gradient(700px 400px at 10% 110%, #dcecd455 0%, transparent 60%), ' +
+      'radial-gradient(420px 300px at 50% 50%, #f7d69a40 0%, transparent 70%), ' +
+      '#fdf3e4',
+    hero: { kind: 'meditative', glyph: '☼', label: 'Self Improvement · Daily' },
+    grain: 0.03,
+  },
+  'selfimprovement/better': {
+    label: 'Better Me',
+    subtitle: 'Pick a role — communicator, friend, parent, boss — get a guide grounded in your own patterns.',
+    mode: 'dark',
+    accent:    '#b5794a',       // warm oak / copper
+    accent2:   '#6f8f83',       // sage-teal
+    surface:   '#140f0b',
+    text:      '#f6ede3',
+    muted:     '#93796a',
+    border:    '#241c15',
+    studioFamily: 'writing',
+    bg:
+      'radial-gradient(900px 700px at 18% -10%, #3f2a1750 0%, transparent 65%), ' +
+      'radial-gradient(700px 500px at 95% 100%, #2f3a3440 0%, transparent 60%), ' +
+      'radial-gradient(400px 320px at 55% 45%, #b5794a20 0%, transparent 70%), ' +
+      '#140f0b',
+    hero: { kind: 'analytical', glyph: '⚒', label: 'Self Improvement · Better Me' },
+    grain: 0.05,
+  },
+  'selfimprovement/resources': {
+    label: 'Resources',
+    subtitle: 'Books, hotlines, and tools worth your time — curated, not affiliate links.',
+    mode: 'light',
+    accent:    '#4f7a63',       // deep sage
+    accent2:   '#a8703f',       // warm copper counter
+    surface:   '#eef2ec',
+    text:      '#182019',
+    muted:     '#6f8378',
+    border:    '#dbe4dc',
+    studioFamily: 'writing',
+    bg:
+      'radial-gradient(900px 600px at 12% -10%, #dbe8dd55 0%, transparent 60%), ' +
+      'radial-gradient(700px 500px at 100% 105%, #efe0cc55 0%, transparent 60%), ' +
+      '#eef2ec',
+    hero: { kind: 'editor', glyph: '§', label: 'Self Improvement · Resources' },
+    grain: 0.04,
+  },
 };
 
 export function getTheme(slug) {
@@ -539,6 +658,14 @@ export function getStudioThemeSlug(studioKey, subModeKey) {
     if (subModeKey === 'skin')     return 'shopping/skin';
     if (subModeKey === 'compare')  return 'shopping/compare';
     return 'shopping';
+  }
+  if (studioKey === 'selfimprovement') {
+    if (subModeKey === 'overview')      return 'selfimprovement/overview';
+    if (subModeKey === 'redflags')      return 'selfimprovement/redflags';
+    if (subModeKey === 'encouragement') return 'selfimprovement/encouragement';
+    if (subModeKey === 'better')        return 'selfimprovement/better';
+    if (subModeKey === 'resources')     return 'selfimprovement/resources';
+    return 'selfimprovement';
   }
   // Single-mode studios — slug equals the studio key.
   if (STUDIO_THEMES[studioKey]) return studioKey;

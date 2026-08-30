@@ -302,3 +302,14 @@ export const AdminAPI = {
   createPromoCode: (body) => adminApi.post('/admin/billing/promo-codes', body),
   togglePromoCode: (id, active) => adminApi.post(`/admin/billing/promo-codes/${id}/toggle`, { active }),
 };
+
+// ----- Self Improvement Studio -----
+export const SelfImprovementAPI = {
+  status:        () => api.get('/selfimprovement/status'),
+  overview:      (force = false) => api.post('/selfimprovement/overview', { force }),
+  redFlags:      (force = false) => api.post('/selfimprovement/redflags', { force }),
+  daily:         () => api.get('/selfimprovement/daily'),
+  dailyRefresh:  () => api.post('/selfimprovement/daily'),
+  better:        (role, force = false) => api.post('/selfimprovement/better', { role, force }),
+  betterHistory: () => api.get('/selfimprovement/better/history'),
+};

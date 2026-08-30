@@ -8,7 +8,7 @@
 import {
   MessageSquare, Feather, Megaphone, Film, HeartHandshake, Sparkles,
   BookOpen, Eye, FileText, Image as ImageIcon, ScrollText, Moon, Music,
-  PawPrint, ShoppingBag,
+  PawPrint, ShoppingBag, Compass,
 } from 'lucide-react';
 
 const CHAT_PROMPTS = [
@@ -335,6 +335,20 @@ export const STUDIOS = [
       { key: 'shopping', label: 'Shopping', mode: 'chat', genre: null, icon: ShoppingBag, prompts: [] },
     ],
     customRoute: '/studio/shopping',
+  },
+  {
+    key: 'selfimprovement',
+    label: 'Self Improvement',
+    tagline: 'Overall Perspective · Red Flags · Daily Encouragement · Better Me · Resources',
+    description: 'Take stock of everything you\u2019ve shared across the app — communication style, self-awareness, self-esteem, and where to grow next.',
+    icon: Compass,
+    accentVar: 'pop-teal',
+    shimmer: false,
+    convModes: [],
+    subModes: [
+      { key: 'selfimprovement', label: 'Self Improvement', mode: 'chat', genre: null, icon: Compass, prompts: [] },
+    ],
+    customRoute: '/studio/selfimprovement',
   },
 ];
 

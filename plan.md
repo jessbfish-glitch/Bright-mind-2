@@ -7,6 +7,8 @@
 - Maintain **production reliability** (clean boot, correct CORS/cookie behavior, health probes) so deployments don’t fail silently.
 - Enable **real monetization** via Stripe subscription paywall (trial → subscription lifecycle) in production.
 - Provide an **owner/operator monetization cockpit**: earnings visibility, promo codes, self-serve billing, and growth levers (referrals + revenue chart).
+- Add a reflective **Self Improvement Studio** that synthesizes the user’s accumulated writing across all studios into actionable personal insight.
+- Expand **Animal Kingdom** resources with more practical, curated dog support.
 
 ### Core capabilities (Studios)
 - **Chat** (multi-turn)
@@ -19,6 +21,9 @@
 - **PDF** (upload → summarize/Q&A)
 - **Tarot Studio** (Learn, Pull, Interpret + **Star Chart** + **Spirit Quiz**)
 - **Songwriting Studio** (Poetry + Lyrics + transformations)
+- **Animal Kingdom** (Pets · Wildlife · Community)
+- **Shopping** (Products · My Skin · Compare)
+- **Self Improvement** (Overall Perspective · Red Flags · Daily Encouragement · Better Me · Resources)
 
 ### Phase 16 goal (complete)
 - Rebrand app to **“BrightMind · Uniquely You”**.
@@ -61,6 +66,29 @@ Across studio tools, enable:
 - Add **Referral Rewards**: each admin / active subscriber gets a personal code to share.
 - Fix subscription-state correctness by ensuring payments routes load the **full user document** (not a minimal JWT payload).
 
+### Self Improvement objective (Phase 24) — “Self Improvement Studio” (complete in code/preview; requires user redeploy)
+- Add a new themed studio: **Self Improvement** with 5 sub-pages:
+  1) **Overall Perspective** (communication style, self-awareness, self-esteem, growth areas)
+  2) **My Red Flags**
+  3) **Daily Encouragement** (auto-generates once/day; user can request a fresh one)
+  4) **Better Me** (role-based guides: communicator, friend, parent, boss/employee, etc.)
+  5) **Resources** (curated static links; no LLM)
+- Backend aggregates the user’s own writing across **ALL conversations/studios** from `conversations` + `messages`.
+- Implement cost/quality guardrails:
+  - Gate deep synthesis (Overview + Red Flags) behind **6-message minimum**.
+  - Cache generated outputs per user in new `self_improvement` Mongo collection.
+  - Support `force` regenerate for all generated artifacts.
+
+### Animal Kingdom objective (Phase 24b) — Pets dog resources (complete in code/preview; requires user redeploy)
+- Expand **Animal Kingdom → Pets** with more dog resources:
+  - New **Dog resources** card with curated links grouped into:
+    - Training & behavior
+    - Breed & adoption
+    - Health & nutrition
+    - Advocacy & rescue
+  - Add quick **Dog training tips** list.
+  - Add CTA: **“Build a training plan for my dog”** → starts a chat conversation.
+
 ### IA / Navigation (current)
 - **Studios-first UX:** the app is organized into top-level Studios (each with its own prompt page + project history), with project chats remaining at `/c/:convId`.
   - Chat Studio
@@ -71,6 +99,9 @@ Across studio tools, enable:
   - Imagine Studio
   - Tarot Studio (includes Star Chart + Spirit Quiz)
   - Songwriting Studio
+  - Animal Kingdom
+  - Shopping
+  - Self Improvement
 
 ### Theme goal
 - Crisp black-and-white foundation
@@ -81,6 +112,7 @@ Across studio tools, enable:
   - Deep teal (Analyze, PDF)
   - Gold shimmer (Chat, Imagine)
   - Tarot stays within gold shimmer + subtle deep red
+  - **Self Improvement**: warm terracotta/copper + sage “mirror” palette (uses `writing` particle family)
 
 ### Admin goal
 - Admin Backdoor/Dashboard to control runtime app settings (feature toggles, defaults, theme overrides) securely.
@@ -281,189 +313,106 @@ Release step required from user
 ### Phase 21 — Stripe Live Migration + Paywall Fix Verification (P0)
 **Status:** ✅ Completed in code + verified in Preview; ⏳ **User redeploy required to apply in Production**
 
-Delivered scope
-1) **Review testing report**
-   - Reviewed `/app/test_reports/iteration_11.json`: **100% pass**.
-   - Confirms admin + honored guest bypass paywall and land on studios successfully.
-
-2) **Paywall bypass stability (admin/guest)**
-   - Confirmed `/api/auth/me` returns enriched fields consistently: `is_admin`, `is_guest`, `subscription_status`, `subscription_is_active`.
-
-3) **Stripe Live credentials validated**
-   - Live account validated via Stripe API:
-     - `acct_1U9tTTPACcTARkRT`
-     - `charges_enabled=true`, `payouts_enabled=true`
-   - Live Price validated:
-     - `price_1UA1TmPACcTARkRTxA9Pddoz`
-     - `$10.00 USD / month` recurring, active.
-
-4) **Backend: price ID override with safe fallback**
-   - Updated `/app/backend/payments.py`:
-     - Added `STRIPE_PRICE_ID` env override.
-     - Checkout uses `stripe.Price.retrieve(STRIPE_PRICE_ID)` when set.
-     - Falls back to lookup_key (`bm_pro_monthly`) if override is missing/invalid/inactive.
-
-5) **Environment flipped to Live mode (Preview)**
-   - Backend `.env` updated:
-     - `STRIPE_SECRET_KEY=sk_live_...`
-     - `STRIPE_PUBLISHABLE_KEY=pk_live_...`
-     - `STRIPE_WEBHOOK_SECRET=whsec_...`
-     - `STRIPE_ACCOUNT_ID=acct_1U9tTTPACcTARkRT`
-     - `STRIPE_MODE=live`
-     - `STRIPE_PRICE_ID=price_1UA1Tm...`
-   - Frontend `.env` updated:
-     - `REACT_APP_STRIPE_PUBLISHABLE_KEY=pk_live_...`
-
-6) **Live checkout verified end-to-end (Preview)**
-   - Confirmed checkout session starts in **live mode**:
-     - `cs_live_*` created
-     - redirects to `checkout.stripe.com`
-
-7) **Build and UI sanity**
-   - Frontend build (esbuild) compiles clean.
-   - Landing page loads successfully.
-
-Operational note
-- Live payments will not work on the deployed production site until the user redeploys.
+(unchanged; see prior phases in plan)
 
 ---
 
 ### Phase 22 — Monetization Suite: Earnings + Promo Codes + Self‑Serve Billing (P0)
 **Status:** ✅ Completed in code + verified in Preview; ⏳ **User redeploy required to apply in Production**
 
-Delivered scope
-1) **Admin billing router (new file)**
-   - New backend router: `/app/backend/admin_billing.py` (admin-cookie protected)
-   - Endpoints:
-     - `GET /api/admin/billing/earnings`
-       - returns: `mode`, subscriber counts, `active_mrr`, `trial_mrr`, `total_revenue`, `recent_payments`, `total_users`
-     - `GET /api/admin/billing/promo-codes`
-     - `POST /api/admin/billing/promo-codes`
-       - supports **percent** and **fixed-amount** discounts
-       - supports duration: `once`, `repeating`, `forever`
-       - supports optional `max_redemptions`
-     - `POST /api/admin/billing/promo-codes/{id}/toggle` (activate/deactivate)
-
-2) **Stripe API compatibility updates (critical stability)**
-   - Stripe SDK: `stripe-python==15.x` where Stripe objects have **no `.get()`**.
-   - Added safe accessor helper (`_g`) and updated Stripe object usage to prevent runtime crashes.
-   - Updated Promotion Code creation to new Stripe API structure:
-     - `PromotionCode.create(promotion={'type': 'coupon', 'coupon': <coupon_id>})`
-
-3) **Subscription cancel/resume endpoints**
-   - Updated `/app/backend/payments.py`:
-     - `POST /api/subscription/cancel` → sets `cancel_at_period_end=True` and syncs DB
-     - `POST /api/subscription/resume` → sets `cancel_at_period_end=False` and syncs DB
-
-4) **Frontend: Admin earnings + promo codes UI**
-   - New component: `/app/frontend/src/components/admin/AdminBilling.js`
-     - `EarningsCard` (MRR, subscribers, total collected, recent payments)
-     - `PromoCodesCard` (create + list + activate/deactivate)
-   - Wired into: `/app/frontend/src/pages/AdminPage.js`
-
-5) **Frontend: Self-serve billing page**
-   - New route + page: `/billing` → `/app/frontend/src/pages/BillingPage.js`
-   - Features:
-     - Status badge and key dates (trial end / renewal / cancellation end)
-     - “Update card · view invoices” → Stripe Billing Portal
-     - Cancel confirmation dialog (cancel at period end)
-     - Resume subscription
-     - Non-subscriber view shows “Start free trial” CTA
-     - Admin note: “always has access”
-
-6) **Settings Drawer integration**
-   - `/app/frontend/src/components/SettingsDrawer.js`
-     - Added “Manage subscription” button linking to `/billing`
-
-7) **Testing**
-   - Verified live Stripe operations without completing payments.
-   - `billing_test.py` verified 14/14 tests passing (including live checkout session creation and promo-code lifecycle).
-   - Screenshots verified:
-     - Admin cockpit (Earnings + Promo Codes)
-     - `/billing` for admin and regular user
-
-8) **Payment confirmation emails (user decision)**
-   - User chose **Stripe built-in emails**.
-   - No code required.
-   - Action for user: enable Stripe Dashboard email toggles (see Next Actions).
+(unchanged; see prior phases in plan)
 
 ---
 
 ### Phase 23 — Growth Suite: Revenue Chart + Referral Rewards + Subscription State Correctness (P0)
 **Status:** ✅ Completed in code + verified in Preview; ⏳ **User redeploy required to apply in Production**
 
+(unchanged; see prior phases in plan)
+
+---
+
+### Phase 24 — Self Improvement Studio (P1)
+**Status:** ✅ Completed in code + verified in Preview; ⏳ **User redeploy required to apply in Production**
+
 Delivered scope
-1) **Revenue chart (month-by-month)**
-   - Backend: `/api/admin/billing/earnings` now returns:
-     - `monthly`: 12 buckets: `{month: 'YYYY-MM', amount: <cents>}`
-   - Frontend: Earnings card renders a themed **Recharts BarChart** (gold bars + themed tooltip)
-     - Friendly empty state shown until first paid invoice.
+1) **New backend router (new file)**
+   - `/app/backend/self_improvement.py`
+   - New endpoints (auth required):
+     - `GET  /api/selfimprovement/status`
+     - `POST /api/selfimprovement/overview` (6-message minimum; cached; supports `{force:true}`)
+     - `POST /api/selfimprovement/redflags` (6-message minimum; cached; supports `{force:true}`)
+     - `GET  /api/selfimprovement/daily` (auto-generates once/day; cached)
+     - `POST /api/selfimprovement/daily` (force refresh)
+     - `POST /api/selfimprovement/better` (role-based; cached per role; supports `{force:true}`)
+     - `GET  /api/selfimprovement/better/history`
 
-2) **Referral rewards**
-   - Backend: `GET /api/referral/me`
-     - Eligibility: **admin** OR subscription status in active states
-     - Mints once per eligible user:
-       - Stripe coupon: **50% off first month**, `duration='once'`
-       - Stripe promotion code: `NAME-XXXX` format
-       - Stores in Mongo: `users.referral = {code, promo_id, coupon_id, times_redeemed, created_at}`
-     - Idempotent: subsequent calls return the same code
-     - Redemption count pulled from Stripe (`times_redeemed`)
-     - Returns 403 for ineligible users (non-subscribers)
-   - Frontend: `/billing` displays “Share BrightMind” card:
-     - Code display + Copy-to-clipboard + redemption stats
-     - Hidden when endpoint returns 403
-   - Verified admin code: `BRIGHTMIND-6F4E`.
+2) **Corpus aggregation across ALL studios**
+   - Pulls user-written messages from `messages` where `role='user'` joined to conversation `mode`.
+   - Uses sampling/caps to keep prompt sizes safe.
 
-3) **Critical fix — correct subscription state in payments routes**
-   - Problem: Auth dependency returned only `{id, email}` from JWT, causing payments routes to read empty `subscription`, leading to:
-     - `/subscription/me` always `status='none'`
-     - duplicate Stripe customer creation per checkout
-     - billing portal failures
-     - users being bounced to paywall after refresh
-   - Fix: Added `current_user_full` dependency inside payments router:
-     - Loads full user doc from Mongo
-     - Used by checkout/subscription-me/cancel/resume/portal/referral
-   - Verified:
-     - `/subscription/me` now returns `has_customer: true` for users with customer IDs
-     - repeat checkout does **not** create new Stripe customers (no `POST /v1/customers` on repeat)
+3) **Cost/quality guardrails**
+   - Overview/Red Flags require at least **6** accumulated user messages.
+   - All outputs cached in Mongo collection `self_improvement`.
 
-4) **Already-built discoveries (verified; no further work required)**
-   - **Themed Studio Worlds:** already immersive across studios; verified visually:
-     - Ad Studio (light garnet world)
-     - Music Video Studio (dark ruby world)
-     - Writing/Analysis already use themed homes + subpages
-   - **Personalized Readings:** already implemented and verified:
-     - `_load_user_profile` + `format_personal_context` inject natal chart + spirit profile into prompts for:
-       - Journal (server.py ~1026)
-       - Story (server.py ~1068)
-       - Tarot pull/interpret (server.py ~1992/~2081)
+4) **Frontend studio + theming + navigation**
+   - Added new studio entry in `/app/frontend/src/lib/studios.js` with `customRoute`.
+   - Added new themes in `/app/frontend/src/lib/studio-themes.js`:
+     - `selfimprovement` + 5 sub-page slugs.
+   - Added Self Improvement pages:
+     - `/app/frontend/src/pages/selfimprovement/*`
+   - Added API client: `SelfImprovementAPI` in `/app/frontend/src/lib/api.js`.
+   - Added routes in `/app/frontend/src/App.js`.
 
 5) **Testing**
-   - `iteration_13.json` (latest) reports:
-     - Backend: **100%** pass
-     - Frontend: verified billing referral card, demo-user hiding, themed studios, guest bypass
+   - Testing agent iteration_14: backend **29/29** passed; frontend verified (no bugs found).
+   - Admin test artifacts removed after testing to keep real admin profile clean.
+
+---
+
+### Phase 24b — Animal Kingdom: Dog resources (P2)
+**Status:** ✅ Completed in code + verified in Preview; ⏳ **User redeploy required to apply in Production**
+
+Delivered scope
+- Added dog-focused resources to Animal Kingdom → Pets page:
+  - Static data additions in `/app/frontend/src/lib/animalkingdom-data.js`:
+    - `DOG_RESOURCES` grouped by category
+    - `DOG_TRAINING_TIPS` list
+  - UI additions in `/app/frontend/src/pages/animalkingdom/PetsPage.js`:
+    - “Dog resources” card with links, tips, and “Build a training plan for my dog” CTA
+
+Testing
+- Visual verification in Preview (screenshots) + testing agent review.
 
 ---
 
 ## 3) Next Actions (Updated)
 
 ### Immediate (P0)
-1) **Redeploy to Production** (required for Reliability + Stripe Live + Monetization Suite + Growth Suite)
-   - Action: redeploy current code to production from the Emergent dashboard.
-   - Validate after deploy:
-     - `GET /api/health` returns 200
-     - `GET /api/health/db` returns 200
-     - Login + cookie session works in browser
-     - Create checkout session produces `cs_live_*`
-     - Complete checkout → verify user gains access (subscription status becomes `trialing`/`active`)
-     - Stripe webhook deliveries show 2xx
-     - Admin cockpit shows:
-       - Earnings + revenue-by-month section
-       - Promo codes panels
-     - `/billing` works:
-       - opens Stripe portal
-       - cancel/resume works
-       - referral card appears for eligible users
+1) **Redeploy to Production**
+   - Required to ship:
+     - Reliability fixes (Phase 20)
+     - Stripe Live (Phase 21)
+     - Monetization suite (Phase 22)
+     - Growth suite (Phase 23)
+     - Self Improvement Studio (Phase 24)
+     - Animal Kingdom dog resources (Phase 24b)
+
+   Validate after deploy:
+   - `GET /api/health` returns 200
+   - `GET /api/health/db` returns 200
+   - Login + cookie session works in browser
+   - Create checkout session produces `cs_live_*`
+   - Complete checkout → verify user gains access (subscription status becomes `trialing`/`active`)
+   - Stripe webhook deliveries show 2xx
+   - Admin cockpit shows: earnings + revenue-by-month + promo codes
+   - `/billing` works: portal open, cancel/resume, referral card
+   - Self Improvement Studio works:
+     - Doors render
+     - Overview/Red Flags show “not enough data yet” until user has ≥6 messages
+     - Daily Encouragement generates and caches daily
+     - Better Me generates per role + caches
+     - Resources page loads (static)
+   - Animal Kingdom → Pets shows Dog resources card
 
 2) **Stripe webhook in Live dashboard (verify delivery)**
    - Confirm the Live webhook endpoint is set to:
@@ -489,23 +438,28 @@ Delivered scope
    - Add optional incentives for the referrer (e.g., 1 free month after N successful referrals)
    - Add admin cockpit view: top referrers + referral-driven revenue
 
+5) **Self Improvement enhancements (optional)**
+   - Add “Export my report” button (markdown download) for Overview/Red Flags.
+   - Add user-controlled privacy toggle: exclude certain studios/modes from corpus.
+   - Add time filters (last 7/30/90 days) for reports.
+
 ### Infrastructure / blocked (P1)
-5) **Custom domain DNS / binding**
+6) **Custom domain DNS / binding**
    - If `mymindbrightai.com` still fails or doesn’t match the deployed app, this is an infra/DNS binding issue.
    - Action: contact **Emergent Support** to bind the custom domain to the deployment.
 
 ### Deferred / optional
-6) **Visual Star Chart wheel (SVG) (P1, deferred)**
+7) **Visual Star Chart wheel (SVG) (P1, deferred)**
    - Render a proper chart wheel from computed natal chart data.
 
-7) **Optional premium TTS upgrade (P2)**
+8) **Optional premium TTS upgrade (P2)**
    - OpenAI/ElevenLabs if browser voices aren’t sufficient.
 
 ### Blocked
-8) **fal.ai integration for Music Video / Ad generator (P2)**
+9) **fal.ai integration for Music Video / Ad generator (P2)**
    - Blocked until user provides API key.
 
-9) **Real Music Generation backend integration via Suno/Udio API (P2)**
+10) **Real Music Generation backend integration via Suno/Udio API (P2)**
    - Blocked until user provides API key.
 
 ---
@@ -557,6 +511,23 @@ Delivered scope
 - Referral code is idempotent and redemption count updates from Stripe.
 - Payments routes correctly use the full user doc; subscription state survives refresh without bouncing paid users to paywall.
 
+### Phase 24 success — Self Improvement Studio (target: after redeploy)
+- A new Self Improvement studio exists with 5 themed rooms.
+- Overview + Red Flags correctly:
+  - Show an insufficient-data empty state until ≥6 user messages exist.
+  - Generate a structured markdown report once threshold is met.
+  - Cache results and support regenerate.
+- Daily Encouragement:
+  - Auto-generates once/day and caches.
+  - Can be refreshed on-demand.
+- Better Me:
+  - Generates role-based guides, caches per role, and shows history.
+- Resources page renders curated static links.
+
+### Phase 24b success — Animal Kingdom Dog resources (target: after redeploy)
+- Pets page includes a Dog resources section with categorized links + training tips.
+- “Build a training plan for my dog” starts a chat conversation successfully.
+
 ### Testing targets
 - Prior:
   - Iteration 8: 46/46 passed
@@ -567,6 +538,7 @@ Delivered scope
   - Iteration 11: Auth/paywall + guest/admin bypass verification: **PASS (100%)**
   - Iteration 12: Monetization suite + Stripe live stability: **PASS** (billing_test.py 14/14 + screenshots)
   - Iteration 13: Growth suite (revenue chart + referral + subscription correctness): **PASS** (backend 100%, frontend verified)
+  - Iteration 14: Self Improvement Studio + Dog Resources: **PASS** (backend 29/29, frontend verified)
   - Post-redeploy smoke test checklist:
     - Health endpoints
     - Auth cookie login/logout
@@ -578,4 +550,6 @@ Delivered scope
     - Billing page opens Stripe portal
     - Referral card appears for eligible users
     - Cancel/resume flows work
+    - Self Improvement studio doors + pages load
+    - Dog resources card appears on Animal Kingdom → Pets
     - One themed studio page load
