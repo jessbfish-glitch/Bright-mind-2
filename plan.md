@@ -6,6 +6,7 @@
 - Ensure outputs across the suite behave like **living documents**: editable, refinable, and narratable.
 - Maintain **production reliability** (clean boot, correct CORS/cookie behavior, health probes) so deployments don’t fail silently.
 - Enable **real monetization** via Stripe subscription paywall (trial → subscription lifecycle) in production.
+- Provide an **owner/operator monetization cockpit**: earnings visibility, promo codes, and self-serve billing so users don’t need to email support.
 
 ### Core capabilities (Studios)
 - **Chat** (multi-turn)
@@ -21,7 +22,7 @@
 
 ### Phase 16 goal (complete)
 - Rebrand app to **“BrightMind · Uniquely You”**.
-- Add **deep AI interpretations** for:
+- Add **deep custom interpretations** for:
   - Natal **Star Chart**
   - **Spirit Quiz** profile (MBTI + archetypes + animal guide)
 
@@ -49,6 +50,12 @@ Across studio tools, enable:
 - Ensure live checkout + subscription lifecycle events update user subscription state.
 - Ensure admin + honored guest correctly bypass paywall (no lockout regressions).
 
+### Monetization suite objective (Phase 22) — Admin Earnings + Promo Codes + Self‑Serve Billing (complete in code/preview; requires user redeploy)
+- Give the owner/admin a simple **earnings dashboard** (subscriber counts + MRR + total collected + recent payments).
+- Provide **promo code creation** (percent or fixed amount; once/repeating/forever; optional max redemptions) fully inside the admin cockpit.
+- Provide a **self‑serve billing page** for end users to open Stripe billing portal, cancel, and resume without emailing support.
+- Ensure Stripe integration remains stable under **stripe-python v15** (typed objects, no `.get()` method).
+
 ### IA / Navigation (current)
 - **Studios-first UX:** the app is organized into top-level Studios (each with its own prompt page + project history), with project chats remaining at `/c/:convId`.
   - Chat Studio
@@ -72,6 +79,7 @@ Across studio tools, enable:
 
 ### Admin goal
 - Admin Backdoor/Dashboard to control runtime app settings (feature toggles, defaults, theme overrides) securely.
+- Expand admin cockpit to include monetization operations (earnings + promo codes).
 
 ### Creative-flow superpowers
 - Contextual suggestion chips (≥15)
@@ -287,8 +295,8 @@ Delivered scope
 4) **Backend: price ID override with safe fallback**
    - Updated `/app/backend/payments.py`:
      - Added `STRIPE_PRICE_ID` env override.
-     - Checkout now uses `stripe.Price.retrieve(STRIPE_PRICE_ID)` when set.
-     - Falls back to lookup_key (`bm_pro_monthly`) if the override is missing/invalid/inactive.
+     - Checkout uses `stripe.Price.retrieve(STRIPE_PRICE_ID)` when set.
+     - Falls back to lookup_key (`bm_pro_monthly`) if override is missing/invalid/inactive.
 
 5) **Environment flipped to Live mode (Preview)**
    - Backend `.env` updated:
@@ -315,17 +323,80 @@ Operational note
 
 ---
 
+### Phase 22 — Monetization Suite: Earnings + Promo Codes + Self‑Serve Billing (P0)
+**Status:** ✅ Completed in code + verified in Preview; ⏳ **User redeploy required to apply in Production**
+
+Delivered scope
+1) **Admin billing router (new file)**
+   - New backend router: `/app/backend/admin_billing.py` (admin-cookie protected)
+   - Endpoints:
+     - `GET /api/admin/billing/earnings`
+       - returns: `mode`, subscriber counts, `active_mrr`, `trial_mrr`, `total_revenue`, `recent_payments`, `total_users`
+     - `GET /api/admin/billing/promo-codes`
+     - `POST /api/admin/billing/promo-codes`
+       - supports **percent** and **fixed-amount** discounts
+       - supports duration: `once`, `repeating`, `forever`
+       - supports optional `max_redemptions`
+     - `POST /api/admin/billing/promo-codes/{id}/toggle` (activate/deactivate)
+
+2) **Stripe API compatibility updates (critical stability)**
+   - Stripe SDK: `stripe-python==15.x` where Stripe objects have **no `.get()`**.
+   - Added safe accessor helper (`_g`) and updated Stripe object usage to prevent runtime crashes.
+   - Updated Promotion Code creation to new Stripe API structure:
+     - `PromotionCode.create(promotion={'type': 'coupon', 'coupon': <coupon_id>})`
+
+3) **Subscription cancel/resume endpoints**
+   - Updated `/app/backend/payments.py`:
+     - `POST /api/subscription/cancel` → sets `cancel_at_period_end=True` and syncs DB
+     - `POST /api/subscription/resume` → sets `cancel_at_period_end=False` and syncs DB
+
+4) **Frontend: Admin earnings + promo codes UI**
+   - New component: `/app/frontend/src/components/admin/AdminBilling.js`
+     - `EarningsCard` (MRR, subscribers, total collected, recent payments)
+     - `PromoCodesCard` (create + list + activate/deactivate)
+   - Wired into: `/app/frontend/src/pages/AdminPage.js`
+
+5) **Frontend: Self-serve billing page**
+   - New route + page: `/billing` → `/app/frontend/src/pages/BillingPage.js`
+   - Features:
+     - Status badge and key dates (trial end / renewal / cancellation end)
+     - “Update card · view invoices” → Stripe Billing Portal
+     - Cancel confirmation dialog (cancel at period end)
+     - Resume subscription
+     - Non-subscriber view shows “Start free trial” CTA
+     - Admin note: “always has access”
+
+6) **Settings Drawer integration**
+   - `/app/frontend/src/components/SettingsDrawer.js`
+     - Added “Manage subscription” button linking to `/billing`
+
+7) **Testing**
+   - Verified live Stripe operations without completing payments.
+   - `billing_test.py` verified 14/14 tests passing (including live checkout session creation and promo-code lifecycle).
+   - Screenshots verified:
+     - Admin cockpit (Earnings + Promo Codes)
+     - `/billing` for admin and regular user
+
+8) **Payment confirmation emails (user decision)**
+   - User chose **Stripe built-in emails**.
+   - No code required.
+   - Action for user: enable Stripe Dashboard email toggles (see Next Actions).
+
+---
+
 ## 3) Next Actions (Updated)
 
 ### Immediate (P0)
-1) **Redeploy to Production (required for Live Stripe + reliability fixes)**
-   - Action: redeploy the current code to production from the Emergent dashboard.
+1) **Redeploy to Production** (required for Reliability + Stripe Live + Monetization Suite)
+   - Action: redeploy current code to production from the Emergent dashboard.
    - Validate after deploy:
      - `GET /api/health` returns 200
      - `GET /api/health/db` returns 200
      - Login + cookie session works in browser
      - Create checkout session produces `cs_live_*`
      - Complete checkout → verify user gains access (subscription status becomes `trialing`/`active`)
+     - Admin cockpit shows Earnings + Promo codes panels
+     - `/billing` works and opens Stripe portal
 
 2) **Stripe webhook in Live dashboard (verify delivery)**
    - Confirm the Live webhook endpoint is set to:
@@ -339,8 +410,15 @@ Operational note
      - `invoice.payment_failed`
    - Verify in Stripe Dashboard → Developers → Webhooks → “Recent deliveries” show 2xx.
 
+3) **Enable Stripe built-in emails** (Payment confirmations + Trial notifications)
+   - Stripe Dashboard → **Settings → Customer emails**:
+     - Enable **Successful payments** (receipts)
+   - Stripe Dashboard → **Settings → Billing → Subscriptions and emails** (wording can vary by Stripe UI):
+     - Enable **trial ending reminders / subscription updates** (if available)
+   - (Optional) Update brand colors/logo under Stripe Branding.
+
 ### Near-term (P1) — per user priority: “c then b”
-3) **Theme remaining studios using `ThemedStudioShell` (P1)**
+4) **Theme remaining studios using `ThemedStudioShell` (P1)**
    - Apply the Tarot/Songwriting “Themed Worlds” pattern to:
      - Story
      - Journal
@@ -352,7 +430,7 @@ Operational note
      - Ensure subtle fade/slide entry transitions (`framer-motion`)
      - Confirm each sub-page has a distinct theme mapping from `lib/studio-themes.js`
 
-4) **Profile auto-injection into prompts (P1)**
+5) **Profile auto-injection into prompts (P1)**
    - Inject saved user profile context by default into:
      - Tarot readings
      - Journal prompts
@@ -363,22 +441,22 @@ Operational note
      - Keep astrology framed as reflective/symbolic
 
 ### Infrastructure / blocked (P1)
-5) **Custom domain DNS / binding**
+6) **Custom domain DNS / binding**
    - If `mymindbrightai.com` still fails or doesn’t match the deployed app, this is an infra/DNS binding issue.
    - Action: contact **Emergent Support** to bind the custom domain to the deployment.
 
 ### Deferred / optional
-6) **Visual Star Chart wheel (SVG) (P1, deferred)**
+7) **Visual Star Chart wheel (SVG) (P1, deferred)**
    - Render a proper chart wheel from computed natal chart data.
 
-7) **Optional premium TTS upgrade (P2)**
+8) **Optional premium TTS upgrade (P2)**
    - OpenAI/ElevenLabs if browser voices aren’t sufficient.
 
 ### Blocked
-8) **fal.ai integration for Music Video / Ad generator (P2)**
+9) **fal.ai integration for Music Video / Ad generator (P2)**
    - Blocked until user provides API key.
 
-9) **Real Music Generation backend integration via Suno/Udio API (P2)**
+10) **Real Music Generation backend integration via Suno/Udio API (P2)**
    - Blocked until user provides API key.
 
 ---
@@ -412,6 +490,18 @@ Operational note
 - Completing checkout sets user subscription status to `trialing`/`active` and unlocks paywalled routes.
 - Stripe webhook deliveries succeed and keep subscription status synced across renewals/cancellations.
 
+### Phase 22 success — Monetization suite (target: after redeploy)
+- Admin cockpit shows:
+  - Subscriber counts
+  - MRR
+  - Total collected
+  - Recent payments
+  - Promo code creation + activation/deactivation
+- End users can:
+  - Open Stripe billing portal from `/billing`
+  - Cancel at period end and resume
+  - See trial end / renewal dates
+
 ### Testing targets
 - Prior:
   - Iteration 8: 46/46 passed
@@ -420,10 +510,15 @@ Operational note
   - Iteration 10: Phase 16–19 shipped and verified (manual + curl/python + screenshots)
 - New:
   - Iteration 11: Auth/paywall + guest/admin bypass verification: **PASS (100%)**
+  - Iteration 12: Monetization suite + Stripe live stability: **PASS** (billing_test.py 14/14 + screenshots)
   - Post-redeploy smoke test checklist:
     - Health endpoints
     - Auth cookie login/logout
     - One chat completion
     - Create live checkout session + complete payment
     - Webhook delivery shows 2xx
+    - Admin cockpit earnings loads
+    - Promo code creation works
+    - Billing page opens Stripe portal
+    - Cancel/resume flows work
     - One themed studio page load

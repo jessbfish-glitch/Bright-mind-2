@@ -2404,6 +2404,10 @@ app.include_router(api)
 from payments import build_router as _build_payments_router  # noqa: E402
 app.include_router(_build_payments_router(get_current_user, db))
 
+# Admin billing — earnings dashboard + promo code management (admin cookie auth).
+from admin_billing import build_router as _build_admin_billing_router  # noqa: E402
+app.include_router(_build_admin_billing_router(db))
+
 # Pets (Animal Kingdom — Save My Pets)
 from pets import build_router as _build_pets_router  # noqa: E402
 app.include_router(_build_pets_router(get_current_user, db))

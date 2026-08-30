@@ -1521,6 +1521,173 @@ A peaceful sight."""
         
         self.log(f'Studio refine (spirit_quiz question): updated_canvas is null (no rewrite) ✓')
     
+    
+    # ========== Billing & Subscription Tests (Phase 17) ==========
+    def test_admin_billing_earnings_no_auth(self):
+        """GET /api/admin/billing/earnings requires admin token"""
+        r = self.req('GET', 'admin/billing/earnings')
+        assert r.status_code == 401, f'Expected 401, got {r.status_code}'
+        self.log('Admin billing earnings correctly requires auth')
+    
+    def test_admin_billing_earnings_with_auth(self):
+        """GET /api/admin/billing/earnings returns earnings data"""
+        r = self.req('GET', 'admin/billing/earnings', token=self.admin_token)
+        assert r.status_code == 200, f'Admin billing earnings failed: {r.status_code} {r.text}'
+        data = r.json()
+        
+        # Verify structure
+        assert 'mode' in data, 'No mode in response'
+        assert 'subscribers' in data, 'No subscribers in response'
+        assert 'active_mrr' in data, 'No active_mrr in response'
+        assert 'trial_mrr' in data, 'No trial_mrr in response'
+        assert 'total_revenue' in data, 'No total_revenue in response'
+        assert 'recent_payments' in data, 'No recent_payments in response'
+        assert 'total_users' in data, 'No total_users in response'
+        
+        # Verify mode is 'live'
+        assert data['mode'] == 'live', f'Expected mode=live, got {data["mode"]}'
+        
+        # Verify subscribers structure
+        subs = data['subscribers']
+        assert 'trialing' in subs, 'No trialing count'
+        assert 'active' in subs, 'No active count'
+        assert 'past_due' in subs, 'No past_due count'
+        assert 'canceled' in subs, 'No canceled count'
+        
+        # Expect 0 subscribers (brand-new live account, ~80 users)
+        total_subs = subs['trialing'] + subs['active']
+        self.log(f'Earnings: mode={data["mode"]}, active={subs["active"]}, trialing={subs["trialing"]}, total_users={data["total_users"]}, mrr=${data["active_mrr"]/100:.2f}')
+    
+    def test_admin_promo_codes_no_auth(self):
+        """GET /api/admin/billing/promo-codes requires admin token"""
+        r = self.req('GET', 'admin/billing/promo-codes')
+        assert r.status_code == 401, f'Expected 401, got {r.status_code}'
+        self.log('Admin promo codes correctly requires auth')
+    
+    def test_admin_promo_codes_list(self):
+        """GET /api/admin/billing/promo-codes returns list with existing QA codes"""
+        r = self.req('GET', 'admin/billing/promo-codes', token=self.admin_token)
+        assert r.status_code == 200, f'Admin promo codes list failed: {r.status_code} {r.text}'
+        data = r.json()
+        
+        assert 'promo_codes' in data, 'No promo_codes in response'
+        codes = data['promo_codes']
+        assert isinstance(codes, list), 'promo_codes should be a list'
+        
+        # Check for existing QA codes
+        code_names = [c['code'] for c in codes]
+        self.log(f'Found {len(codes)} promo codes: {code_names}')
+        
+        # Verify structure of first code if any exist
+        if len(codes) > 0:
+            code = codes[0]
+            assert 'id' in code, 'Code missing id'
+            assert 'code' in code, 'Code missing code'
+            assert 'active' in code, 'Code missing active'
+            assert 'times_redeemed' in code, 'Code missing times_redeemed'
+            assert 'coupon' in code, 'Code missing coupon'
+            
+            coupon = code['coupon']
+            # Should have either percent_off or amount_off
+            has_discount = coupon.get('percent_off') is not None or coupon.get('amount_off') is not None
+            assert has_discount, 'Coupon should have percent_off or amount_off'
+    
+    def test_admin_promo_code_create_and_deactivate(self):
+        """POST /api/admin/billing/promo-codes creates ONE test code and immediately deactivates it"""
+        # CRITICAL: This is LIVE Stripe - create max ONE code and deactivate immediately
+        
+        # Create ONE test code
+        r = self.req('POST', 'admin/billing/promo-codes', token=self.admin_token, json={
+            'code': 'TESTAGENT1',
+            'discount_type': 'percent',
+            'value': 10,
+            'duration': 'once',
+            'max_redemptions': 1
+        })
+        assert r.status_code == 200, f'Create promo code failed: {r.status_code} {r.text}'
+        data = r.json()
+        
+        assert 'id' in data, 'No id in created code'
+        assert 'code' in data, 'No code in created code'
+        assert data['code'] == 'TESTAGENT1', f'Expected TESTAGENT1, got {data["code"]}'
+        assert data['active'] == True, 'Code should be active initially'
+        
+        promo_id = data['id']
+        self.log(f'Created test promo code: {data["code"]} (id={promo_id})')
+        
+        # IMMEDIATELY deactivate it
+        r = self.req('POST', f'admin/billing/promo-codes/{promo_id}/toggle', token=self.admin_token, json={
+            'active': False
+        })
+        assert r.status_code == 200, f'Deactivate promo code failed: {r.status_code} {r.text}'
+        data = r.json()
+        
+        assert data['active'] == False, 'Code should be inactive after toggle'
+        self.log(f'✅ CRITICAL: Test promo code TESTAGENT1 deactivated immediately (LIVE Stripe safety)')
+    
+    def test_subscription_me_no_auth(self):
+        """GET /api/subscription/me requires authentication"""
+        r = self.req('GET', 'subscription/me')
+        assert r.status_code == 401, f'Expected 401, got {r.status_code}'
+        self.log('Subscription /me correctly requires auth')
+    
+    def test_subscription_me_with_auth(self):
+        """GET /api/subscription/me returns subscription status"""
+        r = self.req('GET', 'subscription/me', token=self.user_token)
+        assert r.status_code == 200, f'Subscription /me failed: {r.status_code} {r.text}'
+        data = r.json()
+        
+        # Verify structure
+        assert 'status' in data, 'No status in response'
+        assert 'trial_end' in data, 'No trial_end in response'
+        assert 'current_period_end' in data, 'No current_period_end in response'
+        assert 'cancel_at_period_end' in data, 'No cancel_at_period_end in response'
+        assert 'has_customer' in data, 'No has_customer in response'
+        assert 'is_active' in data, 'No is_active in response'
+        
+        self.log(f'Subscription status: {data["status"]}, is_active={data["is_active"]}, has_customer={data["has_customer"]}')
+    
+    def test_subscription_cancel_no_subscription(self):
+        """POST /api/subscription/cancel returns 400 for users without subscription"""
+        r = self.req('POST', 'subscription/cancel', token=self.user_token, json={})
+        # Should return 400 'No active subscription to cancel'
+        assert r.status_code == 400, f'Expected 400, got {r.status_code}'
+        assert 'no active subscription' in r.text.lower() or 'no subscription' in r.text.lower(), 'Should mention no subscription'
+        self.log('Subscription cancel correctly returns 400 for users without subscription')
+    
+    def test_subscription_resume_no_subscription(self):
+        """POST /api/subscription/resume returns 400 for users without subscription"""
+        r = self.req('POST', 'subscription/resume', token=self.user_token, json={})
+        # Should return 400 'No subscription to resume'
+        assert r.status_code == 400, f'Expected 400, got {r.status_code}'
+        assert 'no subscription' in r.text.lower(), 'Should mention no subscription'
+        self.log('Subscription resume correctly returns 400 for users without subscription')
+    
+    def test_payments_checkout_returns_session(self):
+        """POST /api/payments/checkout returns checkout session (DO NOT complete)"""
+        r = self.req('POST', 'payments/checkout', token=self.user_token, json={
+            'origin_url': 'https://universal-suite-2.preview.emergentagent.com',
+            'lookup_key': 'bm_pro_monthly'
+        })
+        
+        # If user already has active subscription, expect 400
+        if r.status_code == 400:
+            assert 'already have an active subscription' in r.text.lower(), 'Should mention already subscribed'
+            self.log('⚠️  User already has active subscription, skipping checkout test')
+            return
+        
+        assert r.status_code == 200, f'Checkout failed: {r.status_code} {r.text}'
+        data = r.json()
+        
+        assert 'checkout_url' in data, 'No checkout_url in response'
+        assert 'session_id' in data, 'No session_id in response'
+        
+        # Verify checkout URL is live Stripe
+        assert 'checkout.stripe.com' in data['checkout_url'], 'Should be Stripe checkout URL'
+        assert data['session_id'].startswith('cs_live_'), f'Expected cs_live_ session, got {data["session_id"]}'
+        
+        self.log(f'✅ Checkout session created: {data["session_id"]} (DO NOT COMPLETE - LIVE PAYMENTS)')
+
     def run_all_tests(self):
         """Run all tests in order"""
         self.log('=' * 70)
@@ -1640,6 +1807,22 @@ A peaceful sight."""
             self.run_test('Studio refine - song_poetry rewrite (updated_canvas non-null)', self.test_studio_refine_song_poetry_rewrite)
             self.run_test('Studio refine - star_chart question (updated_canvas null)', self.test_studio_refine_star_chart_question)
             self.run_test('Studio refine - spirit_quiz question (updated_canvas null)', self.test_studio_refine_spirit_quiz_question)
+        
+        # Billing & Subscription Tests (Phase 17 - Monetization)
+        self.log('\n💳 Testing Billing & Subscription (Phase 17 - Monetization)...')
+        self.run_test('Admin billing earnings - no auth (401)', self.test_admin_billing_earnings_no_auth)
+        if self.admin_token:
+            self.run_test('Admin billing earnings - with auth', self.test_admin_billing_earnings_with_auth)
+        self.run_test('Admin promo codes - no auth (401)', self.test_admin_promo_codes_no_auth)
+        if self.admin_token:
+            self.run_test('Admin promo codes - list', self.test_admin_promo_codes_list)
+            self.run_test('Admin promo code - create ONE and deactivate (LIVE Stripe)', self.test_admin_promo_code_create_and_deactivate)
+        self.run_test('Subscription /me - no auth (401)', self.test_subscription_me_no_auth)
+        if self.user_token:
+            self.run_test('Subscription /me - with auth', self.test_subscription_me_with_auth)
+            self.run_test('Subscription cancel - no subscription (400)', self.test_subscription_cancel_no_subscription)
+            self.run_test('Subscription resume - no subscription (400)', self.test_subscription_resume_no_subscription)
+            self.run_test('Payments checkout - returns session (DO NOT complete)', self.test_payments_checkout_returns_session)
         
         # Summary
         self.log('=' * 70)

@@ -1,22 +1,34 @@
 [
   {
-    "content": "Fix admin paywall lockout — hydrate full user (with is_admin) after login",
+    "content": "Backend: admin_billing.py router (earnings + promo codes CRUD)",
     "status": "completed"
   },
   {
-    "content": "Fix HTML5 email validator blocking 'honored guest' username",
+    "content": "Backend: cancel/resume subscription endpoints in payments.py",
     "status": "completed"
   },
   {
-    "content": "Fix minLength=6 blocking short guest password 'me'",
+    "content": "Backend: fix latent stripe v15 .get() crashes in payments.py webhook/sync",
     "status": "completed"
   },
   {
-    "content": "Run testing_agent (backend + frontend) to verify paywall bypass fix",
-    "status": "in_progress"
+    "content": "Frontend: api.js additions (AdminAPI billing, SubscriptionAPI cancel/resume)",
+    "status": "completed"
   },
   {
-    "content": "Wait for user to re-send clean Stripe LIVE keys and migrate",
-    "status": "pending"
+    "content": "Frontend: AdminBilling component wired into AdminPage",
+    "status": "completed"
+  },
+  {
+    "content": "Frontend: BillingPage (/billing) + SettingsDrawer link + App.js route",
+    "status": "completed"
+  },
+  {
+    "content": "Test everything (testing agent + 14/14 backend suite + screenshots)",
+    "status": "completed"
+  },
+  {
+    "content": "Stripe built-in email instructions for user",
+    "status": "completed"
   }
 ]

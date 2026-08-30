@@ -259,6 +259,8 @@ export const SubscriptionAPI = {
   checkout:  (origin_url) => api.post('/payments/checkout', { origin_url, lookup_key: 'bm_pro_monthly' }),
   status:    (session_id) => api.get(`/payments/status/${session_id}`),
   portal:    (return_url) => api.post('/subscription/portal', { return_url }),
+  cancel:    () => api.post('/subscription/cancel'),
+  resume:    () => api.post('/subscription/resume'),
 };
 
 // ----- Pets (Animal Kingdom: Save My Pets + vaccinations) -----
@@ -293,4 +295,9 @@ export const AdminAPI = {
   me: () => adminApi.get('/admin/me'),
   getSettings: () => adminApi.get('/admin/settings'),
   saveSettings: (payload) => adminApi.put('/admin/settings', payload),
+  // Billing / earnings
+  earnings: () => adminApi.get('/admin/billing/earnings'),
+  promoCodes: () => adminApi.get('/admin/billing/promo-codes'),
+  createPromoCode: (body) => adminApi.post('/admin/billing/promo-codes', body),
+  togglePromoCode: (id, active) => adminApi.post(`/admin/billing/promo-codes/${id}/toggle`, { active }),
 };

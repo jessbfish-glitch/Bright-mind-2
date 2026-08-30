@@ -1,4 +1,5 @@
-import { Moon, Sun, LogOut, Eye, Type } from 'lucide-react';
+import { Moon, Sun, LogOut, Eye, Type, CreditCard } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from '@/components/ui/sheet';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
@@ -90,6 +91,14 @@ export default function SettingsDrawer({ open, onOpenChange, onLogout }) {
               <div className="font-medium">{user?.name}</div>
               <div className="text-muted-foreground">{user?.email}</div>
             </div>
+            <Button
+              asChild variant="outline" className="w-full gap-2 rounded-xl mb-2"
+              data-testid="manage-subscription-button"
+            >
+              <Link to="/billing" onClick={() => onOpenChange?.(false)}>
+                <CreditCard className="h-4 w-4" /> Manage subscription
+              </Link>
+            </Button>
             <Button
               variant="outline" className="w-full gap-2 rounded-xl"
               onClick={onLogout}

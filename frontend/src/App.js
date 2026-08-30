@@ -13,6 +13,7 @@ import StudioPage from '@/pages/StudioPage';
 import PaywallPage from '@/pages/PaywallPage';
 import PaymentSuccessPage from '@/pages/PaymentSuccessPage';
 import PaymentCancelPage from '@/pages/PaymentCancelPage';
+import BillingPage from '@/pages/BillingPage';
 
 // Tarot Studio — themed landing + 5 themed sub-pages
 import TarotHome from '@/pages/tarot/TarotHome';
@@ -98,6 +99,7 @@ function App() {
 
               {/* Paywall + Stripe return pages — auth-required but sub-free. */}
               <Route path="/paywall" element={<RequireAuth><PaywallPage /></RequireAuth>} />
+              <Route path="/billing" element={<RequireAuth><BillingPage /></RequireAuth>} />
               <Route path="/payment/success" element={<RequireAuth><PaymentSuccessPage /></RequireAuth>} />
               <Route path="/payment/cancel"  element={<RequireAuth><PaymentCancelPage /></RequireAuth>} />
 

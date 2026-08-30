@@ -13,6 +13,7 @@ import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select';
 import { Sparkles, ShieldCheck, LogOut, Loader2, ArrowLeft } from 'lucide-react';
+import { EarningsCard, PromoCodesCard } from '@/components/admin/AdminBilling';
 
 const FEATURE_LIST = [
   ['image_gen', 'Image generation'],
@@ -228,6 +229,9 @@ function AdminDashboard({ onLogout }) {
       </header>
 
       <main className="max-w-4xl mx-auto px-5 py-7 space-y-6">
+        <EarningsCard />
+        <PromoCodesCard />
+
         <Card className="p-6 rounded-2xl border border-border space-y-4">
           <h2 className="font-display text-xl font-semibold">Branding</h2>
           <div className="grid sm:grid-cols-2 gap-4">

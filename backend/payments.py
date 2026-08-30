@@ -49,6 +49,17 @@ def _iso(ts):
         return None
 
 
+def _g(obj, key, default=None):
+    """Safe field access — stripe-python v15 objects are NOT dicts and have no .get()."""
+    if obj is None:
+        return default
+    try:
+        val = obj[key]
+        return default if val is None else val
+    except (KeyError, TypeError, IndexError):
+        return default
+
+
 def build_router(get_current_user, db):
     """Factory that returns the payments router, wired to the app's auth dep
     and the shared Mongo `db` handle from server.py."""
@@ -79,7 +90,7 @@ def build_router(get_current_user, db):
         if not user_id:
             try:
                 cust = stripe.Customer.retrieve(sub['customer'])
-                user_id = (cust.get('metadata') or {}).get('user_id') if hasattr(cust, 'get') else (cust.metadata or {}).get('user_id')
+                user_id = _g(_g(cust, 'metadata') or {}, 'user_id')
             except stripe.error.StripeError:
                 user_id = None
         if not user_id:
@@ -89,9 +100,9 @@ def build_router(get_current_user, db):
             'subscription.status': sub['status'],
             'subscription.stripe_subscription_id': sub['id'],
             'subscription.stripe_customer_id': sub['customer'],
-            'subscription.current_period_end': _iso(sub.get('current_period_end')),
-            'subscription.trial_end': _iso(sub.get('trial_end')),
-            'subscription.cancel_at_period_end': bool(sub.get('cancel_at_period_end')),
+            'subscription.current_period_end': _iso(_g(sub, 'current_period_end')),
+            'subscription.trial_end': _iso(_g(sub, 'trial_end')),
+            'subscription.cancel_at_period_end': bool(_g(sub, 'cancel_at_period_end')),
             'subscription.updated_at': datetime.now(timezone.utc).isoformat(),
         }
         await db.users.update_one({'id': user_id}, {'$set': update})
@@ -194,7 +205,7 @@ def build_router(get_current_user, db):
                     )
                     # Also flip the user's subscription record immediately.
                     if s.subscription:
-                        user_id = (s.get('metadata') or {}).get('user_id')
+                        user_id = _g(_g(s, 'metadata') or {}, 'user_id')
                         await _sync_subscription_from_stripe(s.subscription, user_id)
                     record = await db.payment_transactions.find_one({'session_id': session_id})
             except stripe.error.StripeError:
@@ -224,14 +235,14 @@ def build_router(get_current_user, db):
                 {'session_id': obj['id'], 'payment_status': {'$ne': 'paid'}},
                 {'$set': {
                     'status': 'completed',
-                    'payment_status': obj.get('payment_status', 'paid'),
-                    'stripe_subscription_id': obj.get('subscription'),
-                    'stripe_payment_intent_id': obj.get('payment_intent'),
+                    'payment_status': _g(obj, 'payment_status', 'paid'),
+                    'stripe_subscription_id': _g(obj, 'subscription'),
+                    'stripe_payment_intent_id': _g(obj, 'payment_intent'),
                     'updated_at': datetime.now(timezone.utc),
                 }},
             )
-            if obj.get('subscription'):
-                user_id = (obj.get('metadata') or {}).get('user_id')
+            if _g(obj, 'subscription'):
+                user_id = _g(_g(obj, 'metadata') or {}, 'user_id')
                 await _sync_subscription_from_stripe(obj['subscription'], user_id)
 
         elif t in (
@@ -240,16 +251,16 @@ def build_router(get_current_user, db):
             'customer.subscription.deleted',
             'customer.subscription.trial_will_end',
         ):
-            user_id = (obj.get('metadata') or {}).get('user_id')
+            user_id = _g(_g(obj, 'metadata') or {}, 'user_id')
             await _sync_subscription_from_stripe(obj['id'], user_id)
 
         elif t == 'invoice.payment_failed':
-            sub_id = obj.get('subscription')
+            sub_id = _g(obj, 'subscription')
             if sub_id:
                 await _sync_subscription_from_stripe(sub_id)
 
         elif t == 'invoice.payment_succeeded':
-            sub_id = obj.get('subscription')
+            sub_id = _g(obj, 'subscription')
             if sub_id:
                 await _sync_subscription_from_stripe(sub_id)
 
@@ -266,6 +277,34 @@ def build_router(get_current_user, db):
             'has_customer': bool(sub.get('stripe_customer_id')),
             'is_active': (sub.get('status') in ACTIVE_STATES),
         }
+
+    @router.post('/api/subscription/cancel')
+    async def cancel_subscription(user=Depends(get_current_user)):
+        """Schedule the subscription to cancel at the end of the current period."""
+        sub = user.get('subscription') or {}
+        sub_id = sub.get('stripe_subscription_id')
+        if not sub_id or sub.get('status') not in ACTIVE_STATES:
+            raise HTTPException(400, 'No active subscription to cancel')
+        try:
+            stripe.Subscription.modify(sub_id, cancel_at_period_end=True)
+        except stripe.error.StripeError as e:
+            raise HTTPException(502, f'Stripe error: {e.user_message or str(e)}')
+        await _sync_subscription_from_stripe(sub_id, user['id'])
+        return {'ok': True, 'cancel_at_period_end': True}
+
+    @router.post('/api/subscription/resume')
+    async def resume_subscription(user=Depends(get_current_user)):
+        """Undo a scheduled cancellation (keep the subscription going)."""
+        sub = user.get('subscription') or {}
+        sub_id = sub.get('stripe_subscription_id')
+        if not sub_id or sub.get('status') not in ACTIVE_STATES:
+            raise HTTPException(400, 'No subscription to resume')
+        try:
+            stripe.Subscription.modify(sub_id, cancel_at_period_end=False)
+        except stripe.error.StripeError as e:
+            raise HTTPException(502, f'Stripe error: {e.user_message or str(e)}')
+        await _sync_subscription_from_stripe(sub_id, user['id'])
+        return {'ok': True, 'cancel_at_period_end': False}
 
     class PortalRequest(BaseModel):
         return_url: str
