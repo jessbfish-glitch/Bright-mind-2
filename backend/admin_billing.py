@@ -7,6 +7,7 @@ Exposes (all admin-cookie protected):
   POST /api/admin/billing/promo-codes/{id}/toggle  — activate / deactivate a promotion code
 """
 import logging
+from datetime import datetime, timezone
 from typing import Optional, Literal
 
 import stripe
@@ -114,6 +115,26 @@ def build_router(db):
                 'created': _g(i, 'created'),
             } for i in invoices.data[:10]]
 
+            # Month-by-month revenue for the last 12 months (from paid invoices).
+            now = datetime.now(timezone.utc)
+            months = []  # oldest → newest
+            for i in range(11, -1, -1):
+                y, m = now.year, now.month - i
+                while m <= 0:
+                    m += 12
+                    y -= 1
+                months.append(f'{y:04d}-{m:02d}')
+            buckets = {k: 0 for k in months}
+            for inv in invoices.data:
+                ts = _g(inv, 'created')
+                if not ts:
+                    continue
+                d = datetime.fromtimestamp(int(ts), tz=timezone.utc)
+                key = f'{d.year:04d}-{d.month:02d}'
+                if key in buckets:
+                    buckets[key] += int(_g(inv, 'amount_paid') or 0)
+            monthly = [{'month': k, 'amount': buckets[k]} for k in months]
+
             total_users = await db.users.count_documents({})
 
             return {
@@ -124,6 +145,7 @@ def build_router(db):
                 'total_revenue': total_revenue,
                 'currency': currency,
                 'recent_payments': recent,
+                'monthly': monthly,
                 'total_users': total_users,
             }
         except stripe.error.StripeError as e:

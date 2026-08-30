@@ -261,6 +261,7 @@ export const SubscriptionAPI = {
   portal:    (return_url) => api.post('/subscription/portal', { return_url }),
   cancel:    () => api.post('/subscription/cancel'),
   resume:    () => api.post('/subscription/resume'),
+  referral:  () => api.get('/referral/me'),
 };
 
 // ----- Pets (Animal Kingdom: Save My Pets + vaccinations) -----

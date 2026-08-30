@@ -15,6 +15,7 @@ import {
 } from '@/components/ui/alert-dialog';
 import {
   ArrowLeft, CreditCard, Loader2, ShieldCheck, Sparkles, CalendarClock, Undo2, XCircle,
+  Gift, Copy, Users,
 } from 'lucide-react';
 
 const fmtDate = (iso) => {
@@ -39,6 +40,28 @@ export default function BillingPage() {
 
   // Pull a fresh, complete snapshot (trial_end, period end, cancel flag) on mount.
   useEffect(() => { refreshSub?.(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, []);
+
+  // Referral code — only for admins / active subscribers (403 otherwise → hide card).
+  const [referral, setReferral] = useState(null);
+  const eligibleForReferral = !!user?.is_admin || !!sub?.is_active;
+  useEffect(() => {
+    if (!eligibleForReferral) { setReferral(null); return; }
+    let cancel = false;
+    SubscriptionAPI.referral()
+      .then(({ data }) => { if (!cancel) setReferral(data); })
+      .catch(() => { if (!cancel) setReferral(null); });
+    return () => { cancel = true; };
+  }, [eligibleForReferral]);
+
+  const copyReferral = async () => {
+    if (!referral?.code) return;
+    try {
+      await navigator.clipboard.writeText(referral.code);
+      toast.success(`Code ${referral.code} copied — share it with a friend!`);
+    } catch {
+      toast.error('Could not copy — long-press the code to copy it manually');
+    }
+  };
 
   const status = sub?.status || 'none';
   const meta = STATUS_LABELS[status] || STATUS_LABELS.none;
@@ -203,6 +226,35 @@ export default function BillingPage() {
             </div>
           )}
         </Card>
+
+        {referral && (
+          <Card className="p-6 rounded-2xl border border-border mt-4 space-y-4" data-testid="billing-referral-card">
+            <div className="flex items-center gap-2">
+              <Gift className="h-5 w-5 text-[hsl(var(--gold-dark))] dark:text-[hsl(var(--gold-bright))]" />
+              <h2 className="font-display text-xl font-semibold">Share BrightMind</h2>
+            </div>
+            <p className="text-sm text-muted-foreground -mt-2">
+              Give friends <span className="text-foreground font-medium">{referral.percent_off}% off their first month</span> with
+              your personal code. Their discount applies automatically at checkout.
+            </p>
+            <div className="flex items-center gap-2">
+              <div className="flex-1 rounded-xl border border-dashed border-[hsl(var(--gold))] px-4 py-3 font-mono font-semibold tracking-wider text-center select-all"
+                   data-testid="billing-referral-code">
+                {referral.code}
+              </div>
+              <Button variant="outline" onClick={copyReferral} className="gap-1 shrink-0 h-12"
+                      data-testid="billing-referral-copy">
+                <Copy className="h-4 w-4" /> Copy
+              </Button>
+            </div>
+            <div className="flex items-center gap-2 text-sm text-muted-foreground" data-testid="billing-referral-stats">
+              <Users className="h-4 w-4" />
+              {referral.times_redeemed > 0
+                ? <span><span className="text-foreground font-semibold">{referral.times_redeemed}</span> friend{referral.times_redeemed === 1 ? '' : 's'} joined with your code so far</span>
+                : <span>No redemptions yet — send your code to a friend to get started</span>}
+            </div>
+          </Card>
+        )}
 
         <p className="text-xs text-muted-foreground text-center mt-4">
           Payments are processed securely by Stripe. We never see your card number.

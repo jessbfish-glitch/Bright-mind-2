@@ -6,7 +6,7 @@
 - Ensure outputs across the suite behave like **living documents**: editable, refinable, and narratable.
 - Maintain **production reliability** (clean boot, correct CORS/cookie behavior, health probes) so deployments don’t fail silently.
 - Enable **real monetization** via Stripe subscription paywall (trial → subscription lifecycle) in production.
-- Provide an **owner/operator monetization cockpit**: earnings visibility, promo codes, and self-serve billing so users don’t need to email support.
+- Provide an **owner/operator monetization cockpit**: earnings visibility, promo codes, self-serve billing, and growth levers (referrals + revenue chart).
 
 ### Core capabilities (Studios)
 - **Chat** (multi-turn)
@@ -56,6 +56,11 @@ Across studio tools, enable:
 - Provide a **self‑serve billing page** for end users to open Stripe billing portal, cancel, and resume without emailing support.
 - Ensure Stripe integration remains stable under **stripe-python v15** (typed objects, no `.get()` method).
 
+### Growth suite objective (Phase 23) — Revenue Chart + Referral Rewards + Subscription-state correctness (complete in code/preview; requires user redeploy)
+- Add an owner-visible **month-by-month revenue chart** in the admin cockpit.
+- Add **Referral Rewards**: each admin / active subscriber gets a personal code to share.
+- Fix subscription-state correctness by ensuring payments routes load the **full user document** (not a minimal JWT payload).
+
 ### IA / Navigation (current)
 - **Studios-first UX:** the app is organized into top-level Studios (each with its own prompt page + project history), with project chats remaining at `/c/:convId`.
   - Chat Studio
@@ -79,7 +84,7 @@ Across studio tools, enable:
 
 ### Admin goal
 - Admin Backdoor/Dashboard to control runtime app settings (feature toggles, defaults, theme overrides) securely.
-- Expand admin cockpit to include monetization operations (earnings + promo codes).
+- Expand admin cockpit to include monetization operations (earnings + promo codes) and growth metrics (revenue chart).
 
 ### Creative-flow superpowers
 - Contextual suggestion chips (≥15)
@@ -384,10 +389,66 @@ Delivered scope
 
 ---
 
+### Phase 23 — Growth Suite: Revenue Chart + Referral Rewards + Subscription State Correctness (P0)
+**Status:** ✅ Completed in code + verified in Preview; ⏳ **User redeploy required to apply in Production**
+
+Delivered scope
+1) **Revenue chart (month-by-month)**
+   - Backend: `/api/admin/billing/earnings` now returns:
+     - `monthly`: 12 buckets: `{month: 'YYYY-MM', amount: <cents>}`
+   - Frontend: Earnings card renders a themed **Recharts BarChart** (gold bars + themed tooltip)
+     - Friendly empty state shown until first paid invoice.
+
+2) **Referral rewards**
+   - Backend: `GET /api/referral/me`
+     - Eligibility: **admin** OR subscription status in active states
+     - Mints once per eligible user:
+       - Stripe coupon: **50% off first month**, `duration='once'`
+       - Stripe promotion code: `NAME-XXXX` format
+       - Stores in Mongo: `users.referral = {code, promo_id, coupon_id, times_redeemed, created_at}`
+     - Idempotent: subsequent calls return the same code
+     - Redemption count pulled from Stripe (`times_redeemed`)
+     - Returns 403 for ineligible users (non-subscribers)
+   - Frontend: `/billing` displays “Share BrightMind” card:
+     - Code display + Copy-to-clipboard + redemption stats
+     - Hidden when endpoint returns 403
+   - Verified admin code: `BRIGHTMIND-6F4E`.
+
+3) **Critical fix — correct subscription state in payments routes**
+   - Problem: Auth dependency returned only `{id, email}` from JWT, causing payments routes to read empty `subscription`, leading to:
+     - `/subscription/me` always `status='none'`
+     - duplicate Stripe customer creation per checkout
+     - billing portal failures
+     - users being bounced to paywall after refresh
+   - Fix: Added `current_user_full` dependency inside payments router:
+     - Loads full user doc from Mongo
+     - Used by checkout/subscription-me/cancel/resume/portal/referral
+   - Verified:
+     - `/subscription/me` now returns `has_customer: true` for users with customer IDs
+     - repeat checkout does **not** create new Stripe customers (no `POST /v1/customers` on repeat)
+
+4) **Already-built discoveries (verified; no further work required)**
+   - **Themed Studio Worlds:** already immersive across studios; verified visually:
+     - Ad Studio (light garnet world)
+     - Music Video Studio (dark ruby world)
+     - Writing/Analysis already use themed homes + subpages
+   - **Personalized Readings:** already implemented and verified:
+     - `_load_user_profile` + `format_personal_context` inject natal chart + spirit profile into prompts for:
+       - Journal (server.py ~1026)
+       - Story (server.py ~1068)
+       - Tarot pull/interpret (server.py ~1992/~2081)
+
+5) **Testing**
+   - `iteration_13.json` (latest) reports:
+     - Backend: **100%** pass
+     - Frontend: verified billing referral card, demo-user hiding, themed studios, guest bypass
+
+---
+
 ## 3) Next Actions (Updated)
 
 ### Immediate (P0)
-1) **Redeploy to Production** (required for Reliability + Stripe Live + Monetization Suite)
+1) **Redeploy to Production** (required for Reliability + Stripe Live + Monetization Suite + Growth Suite)
    - Action: redeploy current code to production from the Emergent dashboard.
    - Validate after deploy:
      - `GET /api/health` returns 200
@@ -395,8 +456,14 @@ Delivered scope
      - Login + cookie session works in browser
      - Create checkout session produces `cs_live_*`
      - Complete checkout → verify user gains access (subscription status becomes `trialing`/`active`)
-     - Admin cockpit shows Earnings + Promo codes panels
-     - `/billing` works and opens Stripe portal
+     - Stripe webhook deliveries show 2xx
+     - Admin cockpit shows:
+       - Earnings + revenue-by-month section
+       - Promo codes panels
+     - `/billing` works:
+       - opens Stripe portal
+       - cancel/resume works
+       - referral card appears for eligible users
 
 2) **Stripe webhook in Live dashboard (verify delivery)**
    - Confirm the Live webhook endpoint is set to:
@@ -417,46 +484,28 @@ Delivered scope
      - Enable **trial ending reminders / subscription updates** (if available)
    - (Optional) Update brand colors/logo under Stripe Branding.
 
-### Near-term (P1) — per user priority: “c then b”
-4) **Theme remaining studios using `ThemedStudioShell` (P1)**
-   - Apply the Tarot/Songwriting “Themed Worlds” pattern to:
-     - Story
-     - Journal
-     - Analyze
-     - Ad
-     - Music Video
-   - Likely work:
-     - Rewrite/replace `StudioPage.js` to adopt themed routing + shells
-     - Ensure subtle fade/slide entry transitions (`framer-motion`)
-     - Confirm each sub-page has a distinct theme mapping from `lib/studio-themes.js`
-
-5) **Profile auto-injection into prompts (P1)**
-   - Inject saved user profile context by default into:
-     - Tarot readings
-     - Journal prompts
-     - Story prompts
-   - Implement in `llm_service.py` (or shared helper):
-     - Load user profile (star chart + spirit quiz summary)
-     - Add a short “personal context” block to system/user prompt safely
-     - Keep astrology framed as reflective/symbolic
+### Near-term (P1)
+4) **Referral upgrades (optional)**
+   - Add optional incentives for the referrer (e.g., 1 free month after N successful referrals)
+   - Add admin cockpit view: top referrers + referral-driven revenue
 
 ### Infrastructure / blocked (P1)
-6) **Custom domain DNS / binding**
+5) **Custom domain DNS / binding**
    - If `mymindbrightai.com` still fails or doesn’t match the deployed app, this is an infra/DNS binding issue.
    - Action: contact **Emergent Support** to bind the custom domain to the deployment.
 
 ### Deferred / optional
-7) **Visual Star Chart wheel (SVG) (P1, deferred)**
+6) **Visual Star Chart wheel (SVG) (P1, deferred)**
    - Render a proper chart wheel from computed natal chart data.
 
-8) **Optional premium TTS upgrade (P2)**
+7) **Optional premium TTS upgrade (P2)**
    - OpenAI/ElevenLabs if browser voices aren’t sufficient.
 
 ### Blocked
-9) **fal.ai integration for Music Video / Ad generator (P2)**
+8) **fal.ai integration for Music Video / Ad generator (P2)**
    - Blocked until user provides API key.
 
-10) **Real Music Generation backend integration via Suno/Udio API (P2)**
+9) **Real Music Generation backend integration via Suno/Udio API (P2)**
    - Blocked until user provides API key.
 
 ---
@@ -502,6 +551,12 @@ Delivered scope
   - Cancel at period end and resume
   - See trial end / renewal dates
 
+### Phase 23 success — Growth suite (target: after redeploy)
+- Admin cockpit includes a working revenue-by-month view (empty-state until first paid invoice).
+- Eligible users see a “Share BrightMind” referral card with a personal code.
+- Referral code is idempotent and redemption count updates from Stripe.
+- Payments routes correctly use the full user doc; subscription state survives refresh without bouncing paid users to paywall.
+
 ### Testing targets
 - Prior:
   - Iteration 8: 46/46 passed
@@ -511,14 +566,16 @@ Delivered scope
 - New:
   - Iteration 11: Auth/paywall + guest/admin bypass verification: **PASS (100%)**
   - Iteration 12: Monetization suite + Stripe live stability: **PASS** (billing_test.py 14/14 + screenshots)
+  - Iteration 13: Growth suite (revenue chart + referral + subscription correctness): **PASS** (backend 100%, frontend verified)
   - Post-redeploy smoke test checklist:
     - Health endpoints
     - Auth cookie login/logout
     - One chat completion
     - Create live checkout session + complete payment
     - Webhook delivery shows 2xx
-    - Admin cockpit earnings loads
+    - Admin cockpit earnings + revenue-by-month section loads
     - Promo code creation works
     - Billing page opens Stripe portal
+    - Referral card appears for eligible users
     - Cancel/resume flows work
     - One themed studio page load

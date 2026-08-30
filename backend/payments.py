@@ -64,6 +64,13 @@ def build_router(get_current_user, db):
     """Factory that returns the payments router, wired to the app's auth dep
     and the shared Mongo `db` handle from server.py."""
 
+    async def current_user_full(user=Depends(get_current_user)):
+        """The auth dep only returns {id, email} from the JWT. Payment routes
+        need the FULL user doc (subscription, is_admin, referral, ...) —
+        without this, subscription state silently reads as empty."""
+        doc = await db.users.find_one({'id': user['id']}, {'_id': 0, 'password_hash': 0})
+        return doc or user
+
     async def _get_or_create_customer(user: dict) -> str:
         existing = (user.get('subscription') or {}).get('stripe_customer_id')
         if existing:
@@ -114,7 +121,7 @@ def build_router(get_current_user, db):
         lookup_key: str = PRO_LOOKUP_KEY
 
     @router.post('/api/payments/checkout')
-    async def create_checkout(req: CheckoutRequest, user=Depends(get_current_user)):
+    async def create_checkout(req: CheckoutRequest, user=Depends(current_user_full)):
         # Refuse to start another trial if the user is already active/trialing.
         sub_state = (user.get('subscription') or {}).get('status')
         if sub_state in ACTIVE_STATES:
@@ -266,8 +273,69 @@ def build_router(get_current_user, db):
 
         return {'status': 'ok'}
 
+    # ── Referral rewards ─────────────────────────────────────────────
+    # Each subscriber gets a personal promo code (friend gets 50% off their
+    # first month). Redemption count = how many friends joined with it.
+    REFERRAL_PERCENT = 50
+
+    @router.get('/api/referral/me')
+    async def referral_me(user=Depends(current_user_full)):
+        sub = user.get('subscription') or {}
+        eligible = bool(user.get('is_admin')) or (sub.get('status') in ACTIVE_STATES)
+        if not eligible:
+            raise HTTPException(403, 'Referral codes unlock once your subscription is active')
+
+        ref = user.get('referral') or {}
+        if ref.get('promo_id'):
+            times, active = int(ref.get('times_redeemed') or 0), True
+            try:
+                pc = stripe.PromotionCode.retrieve(ref['promo_id'])
+                times = int(_g(pc, 'times_redeemed') or 0)
+                active = bool(_g(pc, 'active', True))
+                await db.users.update_one({'id': user['id']}, {'$set': {'referral.times_redeemed': times}})
+            except stripe.error.StripeError:
+                pass
+            return {'code': ref['code'], 'percent_off': REFERRAL_PERCENT,
+                    'times_redeemed': times, 'active': active}
+
+        # First call — mint the personal code.
+        import re as _re
+        from uuid import uuid4
+        base = (user.get('name') or user.get('email') or 'FRIEND').split('@')[0]
+        base = _re.sub(r'[^A-Za-z0-9]', '', base).upper()[:10] or 'FRIEND'
+        code = f'{base}-{uuid4().hex[:4].upper()}'
+        try:
+            coupon = stripe.Coupon.create(
+                percent_off=REFERRAL_PERCENT, duration='once',
+                name=f'Friend referral — {REFERRAL_PERCENT}% off first month',
+            )
+            promo_kwargs = {
+                'code': code,
+                'metadata': {'referrer_user_id': user['id'], 'kind': 'referral'},
+            }
+            try:
+                pc = stripe.PromotionCode.create(
+                    promotion={'type': 'coupon', 'coupon': coupon.id}, **promo_kwargs)
+            except stripe.error.InvalidRequestError as e:
+                if getattr(e, 'param', '') == 'promotion':
+                    pc = stripe.PromotionCode.create(coupon=coupon.id, **promo_kwargs)
+                else:
+                    raise
+        except stripe.error.StripeError as e:
+            raise HTTPException(502, f'Stripe error: {e.user_message or str(e)}')
+
+        record = {
+            'code': code,
+            'promo_id': pc.id,
+            'coupon_id': coupon.id,
+            'times_redeemed': 0,
+            'created_at': datetime.now(timezone.utc).isoformat(),
+        }
+        await db.users.update_one({'id': user['id']}, {'$set': {'referral': record}})
+        return {'code': code, 'percent_off': REFERRAL_PERCENT, 'times_redeemed': 0, 'active': True}
+
     @router.get('/api/subscription/me')
-    async def get_my_subscription(user=Depends(get_current_user)):
+    async def get_my_subscription(user=Depends(current_user_full)):
         sub = user.get('subscription') or {}
         return {
             'status': sub.get('status') or 'none',
@@ -279,7 +347,7 @@ def build_router(get_current_user, db):
         }
 
     @router.post('/api/subscription/cancel')
-    async def cancel_subscription(user=Depends(get_current_user)):
+    async def cancel_subscription(user=Depends(current_user_full)):
         """Schedule the subscription to cancel at the end of the current period."""
         sub = user.get('subscription') or {}
         sub_id = sub.get('stripe_subscription_id')
@@ -293,7 +361,7 @@ def build_router(get_current_user, db):
         return {'ok': True, 'cancel_at_period_end': True}
 
     @router.post('/api/subscription/resume')
-    async def resume_subscription(user=Depends(get_current_user)):
+    async def resume_subscription(user=Depends(current_user_full)):
         """Undo a scheduled cancellation (keep the subscription going)."""
         sub = user.get('subscription') or {}
         sub_id = sub.get('stripe_subscription_id')
@@ -310,7 +378,7 @@ def build_router(get_current_user, db):
         return_url: str
 
     @router.post('/api/subscription/portal')
-    async def create_portal(req: PortalRequest, user=Depends(get_current_user)):
+    async def create_portal(req: PortalRequest, user=Depends(current_user_full)):
         cust_id = (user.get('subscription') or {}).get('stripe_customer_id')
         if not cust_id:
             raise HTTPException(400, 'No Stripe customer for this user yet — start a trial first.')

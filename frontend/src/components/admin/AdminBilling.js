@@ -14,6 +14,9 @@ import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from '@/components/ui/table';
 import {
+  ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip as ChartTooltip, CartesianGrid,
+} from 'recharts';
+import {
   DollarSign, Users, TrendingUp, RefreshCw, TicketPercent, Plus, Loader2, Ban, CheckCircle2,
 } from 'lucide-react';
 
@@ -82,6 +85,44 @@ export const EarningsCard = () => {
 
           <div className="text-xs text-muted-foreground">
             {data.total_users} registered users · {data.subscribers.past_due} past due · {data.subscribers.canceled} canceled
+          </div>
+
+          {/* Month-by-month revenue */}
+          <div>
+            <div className="text-[11px] uppercase tracking-wider text-muted-foreground font-medium mb-2">
+              Revenue by month
+            </div>
+            {(!data.monthly || data.monthly.every((m) => !m.amount)) ? (
+              <p className="text-sm text-muted-foreground py-2" data-testid="admin-revenue-chart-empty">
+                Your growth chart starts with the first paid invoice — it'll fill in month by month.
+              </p>
+            ) : (
+              <div className="h-44" data-testid="admin-revenue-chart">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={data.monthly.map((m) => ({
+                    name: new Date(m.month + '-02').toLocaleDateString(undefined, { month: 'short' }),
+                    revenue: m.amount / 100,
+                  }))} margin={{ top: 4, right: 4, left: -18, bottom: 0 }}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" vertical={false} />
+                    <XAxis dataKey="name" tick={{ fontSize: 11, fill: 'hsl(var(--muted-foreground))' }}
+                           axisLine={false} tickLine={false} />
+                    <YAxis tick={{ fontSize: 11, fill: 'hsl(var(--muted-foreground))' }}
+                           axisLine={false} tickLine={false}
+                           tickFormatter={(v) => `$${v}`} />
+                    <ChartTooltip
+                      cursor={{ fill: 'hsl(var(--muted))', opacity: 0.25 }}
+                      formatter={(v) => [money(Math.round(v * 100), data.currency), 'Revenue']}
+                      contentStyle={{
+                        background: 'hsl(var(--card))',
+                        border: '1px solid hsl(var(--border))',
+                        borderRadius: 12, fontSize: 12,
+                      }}
+                    />
+                    <Bar dataKey="revenue" fill="hsl(var(--gold, 43 74% 49%))" radius={[6, 6, 0, 0]} maxBarSize={34} />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            )}
           </div>
 
           <div>

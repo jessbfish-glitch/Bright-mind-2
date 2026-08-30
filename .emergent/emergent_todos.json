@@ -1,34 +1,22 @@
 [
   {
-    "content": "Backend: admin_billing.py router (earnings + promo codes CRUD)",
-    "status": "completed"
+    "content": "Revenue chart: monthly buckets in earnings endpoint + recharts graph in EarningsCard",
+    "status": "in_progress"
   },
   {
-    "content": "Backend: cancel/resume subscription endpoints in payments.py",
-    "status": "completed"
+    "content": "Referral rewards: GET /api/referral/me (create-once personal promo code) + billing page share card",
+    "status": "pending"
   },
   {
-    "content": "Backend: fix latent stripe v15 .get() crashes in payments.py webhook/sync",
-    "status": "completed"
+    "content": "Verify themed worlds: screenshot Ad + Music Video studios",
+    "status": "pending"
   },
   {
-    "content": "Frontend: api.js additions (AdminAPI billing, SubscriptionAPI cancel/resume)",
-    "status": "completed"
+    "content": "Verify personalization: confirm profile context flows into journal/tarot prompts",
+    "status": "pending"
   },
   {
-    "content": "Frontend: AdminBilling component wired into AdminPage",
-    "status": "completed"
-  },
-  {
-    "content": "Frontend: BillingPage (/billing) + SettingsDrawer link + App.js route",
-    "status": "completed"
-  },
-  {
-    "content": "Test everything (testing agent + 14/14 backend suite + screenshots)",
-    "status": "completed"
-  },
-  {
-    "content": "Stripe built-in email instructions for user",
-    "status": "completed"
+    "content": "Run testing agent + fix any issues",
+    "status": "pending"
   }
 ]

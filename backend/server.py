@@ -422,6 +422,8 @@ async def signup(body: SignupReq, response: Response):
         'email': body.email.lower(),
         'name': body.name or body.email.split('@')[0],
         'password_hash': hash_password(body.password),
+        # Emails on the ADMIN_EMAILS list get admin (free access) automatically.
+        'is_admin': body.email.lower() in ADMIN_EMAILS,
         'created_at': now_iso(),
     }
     await users_col.insert_one(dict(user))
@@ -2438,6 +2440,56 @@ else:
     _cors_kwargs['allow_origins'] = []
 
 app.add_middleware(CORSMiddleware, **_cors_kwargs)
+
+
+# -------- Startup account seeding --------
+# Production runs on a SEPARATE database from preview, so the special accounts
+# (admin + Honored Guest) must exist automatically on boot. Idempotent: only
+# creates what is missing, never overwrites existing users or passwords.
+SEED_ADMIN_EMAIL = os.environ.get('SEED_ADMIN_EMAIL', 'admin@brightmind.dev').strip().lower()
+SEED_ADMIN_PASSWORD = os.environ.get('SEED_ADMIN_PASSWORD', 'admin1234')
+SEED_GUEST_PASSWORD = os.environ.get('SEED_GUEST_PASSWORD', 'me')
+# Comma-separated list of emails that should ALWAYS be admins (free access).
+ADMIN_EMAILS = {e.strip().lower() for e in os.environ.get('ADMIN_EMAILS', '').split(',') if e.strip()}
+ADMIN_EMAILS.add(SEED_ADMIN_EMAIL)
+
+
+@app.on_event('startup')
+async def seed_accounts():
+    try:
+        if not await users_col.find_one({'email': SEED_ADMIN_EMAIL}):
+            await users_col.insert_one({
+                'id': make_id(),
+                'email': SEED_ADMIN_EMAIL,
+                'name': 'BrightMind Admin',
+                'password_hash': hash_password(SEED_ADMIN_PASSWORD),
+                'is_admin': True,
+                'created_at': now_iso(),
+            })
+            logger.info('Seeded admin account: %s', SEED_ADMIN_EMAIL)
+
+        if not await users_col.find_one({'email': GUEST_EMAIL}):
+            await users_col.insert_one({
+                'id': make_id(),
+                'email': GUEST_EMAIL,
+                'name': 'Honored Guest',
+                'password_hash': hash_password(SEED_GUEST_PASSWORD),
+                'is_guest': True,
+                'guest_login_count': 0,
+                'created_at': now_iso(),
+            })
+            logger.info('Seeded Honored Guest account')
+
+        # Promote any pre-registered emails on the admin list.
+        result = await users_col.update_many(
+            {'email': {'$in': list(ADMIN_EMAILS)}, 'is_admin': {'$ne': True}},
+            {'$set': {'is_admin': True}},
+        )
+        if result.modified_count:
+            logger.info('Promoted %d account(s) to admin', result.modified_count)
+    except Exception:
+        # Never block boot on seeding — health endpoints must stay alive.
+        logger.exception('Account seeding failed (non-fatal)')
 
 
 @app.on_event('shutdown')
