@@ -5,6 +5,7 @@
 - Provide a **personal AI suite** with multiple deeply integrated “Studios” and persistent project history.
 - Ensure outputs across the suite behave like **living documents**: editable, refinable, and narratable.
 - Maintain **production reliability** (clean boot, correct CORS/cookie behavior, health probes) so deployments don’t fail silently.
+- Enable **real monetization** via Stripe subscription paywall (trial → subscription lifecycle) in production.
 
 ### Core capabilities (Studios)
 - **Chat** (multi-turn)
@@ -42,6 +43,11 @@ Across studio tools, enable:
 ### Production reliability objective (Phase 20) (complete in code; requires user redeploy)
 - Ensure the backend reliably boots in production and is observable via health endpoints.
 - Ensure cookie auth works under CORS rules in production browsers.
+
+### Monetization objective (Phase 21) — Stripe Live Payments (complete in code/preview; requires user redeploy)
+- Run paywall in **Stripe Live mode**.
+- Ensure live checkout + subscription lifecycle events update user subscription state.
+- Ensure admin + honored guest correctly bypass paywall (no lockout regressions).
 
 ### IA / Navigation (current)
 - **Studios-first UX:** the app is organized into top-level Studios (each with its own prompt page + project history), with project chats remaining at `/c/:convId`.
@@ -259,18 +265,82 @@ Release step required from user
 
 ---
 
+### Phase 21 — Stripe Live Migration + Paywall Fix Verification (P0)
+**Status:** ✅ Completed in code + verified in Preview; ⏳ **User redeploy required to apply in Production**
+
+Delivered scope
+1) **Review testing report**
+   - Reviewed `/app/test_reports/iteration_11.json`: **100% pass**.
+   - Confirms admin + honored guest bypass paywall and land on studios successfully.
+
+2) **Paywall bypass stability (admin/guest)**
+   - Confirmed `/api/auth/me` returns enriched fields consistently: `is_admin`, `is_guest`, `subscription_status`, `subscription_is_active`.
+
+3) **Stripe Live credentials validated**
+   - Live account validated via Stripe API:
+     - `acct_1U9tTTPACcTARkRT`
+     - `charges_enabled=true`, `payouts_enabled=true`
+   - Live Price validated:
+     - `price_1UA1TmPACcTARkRTxA9Pddoz`
+     - `$10.00 USD / month` recurring, active.
+
+4) **Backend: price ID override with safe fallback**
+   - Updated `/app/backend/payments.py`:
+     - Added `STRIPE_PRICE_ID` env override.
+     - Checkout now uses `stripe.Price.retrieve(STRIPE_PRICE_ID)` when set.
+     - Falls back to lookup_key (`bm_pro_monthly`) if the override is missing/invalid/inactive.
+
+5) **Environment flipped to Live mode (Preview)**
+   - Backend `.env` updated:
+     - `STRIPE_SECRET_KEY=sk_live_...`
+     - `STRIPE_PUBLISHABLE_KEY=pk_live_...`
+     - `STRIPE_WEBHOOK_SECRET=whsec_...`
+     - `STRIPE_ACCOUNT_ID=acct_1U9tTTPACcTARkRT`
+     - `STRIPE_MODE=live`
+     - `STRIPE_PRICE_ID=price_1UA1Tm...`
+   - Frontend `.env` updated:
+     - `REACT_APP_STRIPE_PUBLISHABLE_KEY=pk_live_...`
+
+6) **Live checkout verified end-to-end (Preview)**
+   - Confirmed checkout session starts in **live mode**:
+     - `cs_live_*` created
+     - redirects to `checkout.stripe.com`
+
+7) **Build and UI sanity**
+   - Frontend build (esbuild) compiles clean.
+   - Landing page loads successfully.
+
+Operational note
+- Live payments will not work on the deployed production site until the user redeploys.
+
+---
+
 ## 3) Next Actions (Updated)
 
 ### Immediate (P0)
-1) **User redeploy to Production**
-   - Action: redeploy the current code to production.
+1) **Redeploy to Production (required for Live Stripe + reliability fixes)**
+   - Action: redeploy the current code to production from the Emergent dashboard.
    - Validate after deploy:
      - `GET /api/health` returns 200
      - `GET /api/health/db` returns 200
      - Login + cookie session works in browser
+     - Create checkout session produces `cs_live_*`
+     - Complete checkout → verify user gains access (subscription status becomes `trialing`/`active`)
+
+2) **Stripe webhook in Live dashboard (verify delivery)**
+   - Confirm the Live webhook endpoint is set to:
+     - `https://<your-production-domain>/api/stripe/webhook`
+   - Events to include:
+     - `checkout.session.completed`
+     - `customer.subscription.created`
+     - `customer.subscription.updated`
+     - `customer.subscription.deleted`
+     - `invoice.payment_succeeded`
+     - `invoice.payment_failed`
+   - Verify in Stripe Dashboard → Developers → Webhooks → “Recent deliveries” show 2xx.
 
 ### Near-term (P1) — per user priority: “c then b”
-2) **Theme remaining studios using `ThemedStudioShell` (P1)**
+3) **Theme remaining studios using `ThemedStudioShell` (P1)**
    - Apply the Tarot/Songwriting “Themed Worlds” pattern to:
      - Story
      - Journal
@@ -282,7 +352,7 @@ Release step required from user
      - Ensure subtle fade/slide entry transitions (`framer-motion`)
      - Confirm each sub-page has a distinct theme mapping from `lib/studio-themes.js`
 
-3) **Profile auto-injection into prompts (P1)**
+4) **Profile auto-injection into prompts (P1)**
    - Inject saved user profile context by default into:
      - Tarot readings
      - Journal prompts
@@ -292,15 +362,23 @@ Release step required from user
      - Add a short “personal context” block to system/user prompt safely
      - Keep astrology framed as reflective/symbolic
 
+### Infrastructure / blocked (P1)
+5) **Custom domain DNS / binding**
+   - If `mymindbrightai.com` still fails or doesn’t match the deployed app, this is an infra/DNS binding issue.
+   - Action: contact **Emergent Support** to bind the custom domain to the deployment.
+
 ### Deferred / optional
-4) **Visual Star Chart wheel (SVG) (P1, deferred)**
+6) **Visual Star Chart wheel (SVG) (P1, deferred)**
    - Render a proper chart wheel from computed natal chart data.
 
-5) **Optional premium TTS upgrade (P2)**
+7) **Optional premium TTS upgrade (P2)**
    - OpenAI/ElevenLabs if browser voices aren’t sufficient.
 
 ### Blocked
-6) **fal.ai integration for Music Video / Ad generator (P2)**
+8) **fal.ai integration for Music Video / Ad generator (P2)**
+   - Blocked until user provides API key.
+
+9) **Real Music Generation backend integration via Suno/Udio API (P2)**
    - Blocked until user provides API key.
 
 ---
@@ -329,6 +407,11 @@ Release step required from user
 - `/api/health` supports liveness checks; `/api/health/db` supports readiness
 - Cookie auth works in real browsers (CORS + credentials correct)
 
+### Phase 21 success — Live Stripe monetization (target: after redeploy)
+- Production creates Stripe checkout sessions in live mode (`cs_live_*`).
+- Completing checkout sets user subscription status to `trialing`/`active` and unlocks paywalled routes.
+- Stripe webhook deliveries succeed and keep subscription status synced across renewals/cancellations.
+
 ### Testing targets
 - Prior:
   - Iteration 8: 46/46 passed
@@ -336,8 +419,11 @@ Release step required from user
 - Current:
   - Iteration 10: Phase 16–19 shipped and verified (manual + curl/python + screenshots)
 - New:
+  - Iteration 11: Auth/paywall + guest/admin bypass verification: **PASS (100%)**
   - Post-redeploy smoke test checklist:
     - Health endpoints
     - Auth cookie login/logout
     - One chat completion
-    - One themed studio page load (after Phase 2)
+    - Create live checkout session + complete payment
+    - Webhook delivery shows 2xx
+    - One themed studio page load

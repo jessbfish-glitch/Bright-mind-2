@@ -30,6 +30,8 @@ stripe.api_key = os.environ.get('STRIPE_SECRET_KEY') or 'sk_test_emergent'
 STRIPE_WEBHOOK_SECRET = os.environ.get('STRIPE_WEBHOOK_SECRET', '')
 
 PRO_LOOKUP_KEY = 'bm_pro_monthly'
+# If set, checkout uses this exact Stripe Price ID (takes priority over lookup key).
+STRIPE_PRICE_ID = os.environ.get('STRIPE_PRICE_ID', '').strip()
 TRIAL_DAYS = 3
 
 # States that grant access to the paywalled app.
@@ -107,10 +109,21 @@ def build_router(get_current_user, db):
         if sub_state in ACTIVE_STATES:
             raise HTTPException(400, 'You already have an active subscription')
 
-        prices = stripe.Price.list(lookup_keys=[req.lookup_key], active=True, limit=1).data
-        if not prices:
-            raise HTTPException(500, f'Price not found: {req.lookup_key}')
-        price = prices[0]
+        price = None
+        if STRIPE_PRICE_ID:
+            try:
+                price = stripe.Price.retrieve(STRIPE_PRICE_ID)
+                if not price.active:
+                    logger.warning('Configured STRIPE_PRICE_ID %s is inactive; falling back to lookup key', STRIPE_PRICE_ID)
+                    price = None
+            except stripe.error.StripeError:
+                logger.warning('Configured STRIPE_PRICE_ID %s not found; falling back to lookup key', STRIPE_PRICE_ID)
+                price = None
+        if price is None:
+            prices = stripe.Price.list(lookup_keys=[req.lookup_key], active=True, limit=1).data
+            if not prices:
+                raise HTTPException(500, f'Price not found: {req.lookup_key}')
+            price = prices[0]
 
         customer_id = await _get_or_create_customer(user)
 
