@@ -11,6 +11,8 @@ and turns it into an honest, compassionate self-portrait:
   POST /api/selfimprovement/daily                 — force a fresh daily message
   POST /api/selfimprovement/better                 — "How to be a better {role}"
   GET  /api/selfimprovement/better/history         — roles already generated
+  POST /api/selfimprovement/career                 — "Career Paths" worth exploring
+  GET  /api/selfimprovement/timeline               — Growth Timeline: every past Overview snapshot
 
 Everything is cached per user in `self_improvement` collection so the LLM is
 only called on first view / explicit regenerate, keeping cost predictable.
@@ -212,6 +214,30 @@ BETTER_SYSTEM_TEMPLATE = (
     "Rules: Second person. Warm, practical, coach-not-therapist tone. No jargon."
 )
 
+CAREER_SYSTEM = (
+    "You are BrightMind's Self-Improvement career guide — practical and grounded, never mystical. "
+    "If a corpus of the user's own written words across the app is provided, use it to spot real "
+    "strengths, working style, and interests (paraphrased, never quoted verbatim). If the corpus is "
+    "thin or empty, say so plainly and give strong general career-exploration guidance instead of "
+    "pretending to know them.\n\n"
+    "FORMAT with exactly these markdown H2 sections:\n\n"
+    "## Snapshot of how you work\n"
+    "One short paragraph on working style / strengths / interests visible in their writing (or a "
+    "general framing if the sample is thin).\n\n"
+    "## Career paths worth exploring\n"
+    "3–5 items. Each: **Path or role type** — 1–2 sentences on why it could genuinely fit, plus one "
+    "concrete first step (a specific course, certification, community, or type of role to apply for).\n\n"
+    "## Skills worth building\n"
+    "3–4 bullets, specific and learnable (not vague like 'communication').\n\n"
+    "## A path that might NOT fit as well\n"
+    "1–2 bullets — honest and gentle, framed as a mismatch of working style, not a judgment.\n\n"
+    "## Next step this month\n"
+    "One concrete, doable action.\n\n"
+    "Rules: Second person. Never claim certainty — hedge appropriately when data is thin. Ground "
+    "claims in real patterns from their writing when possible. End with exactly this line in italics: "
+    "_These are directions worth exploring, not a verdict on who you should be._"
+)
+
 
 def _corpus_block(corpus_text: str) -> str:
     if not corpus_text.strip():
@@ -229,6 +255,7 @@ def _corpus_block(corpus_text: str) -> str:
 def build_router(get_current_user, db):
     router = APIRouter()
     col = db.self_improvement
+    snapshots_col = db.self_improvement_snapshots
 
     @router.get('/api/selfimprovement/status')
     async def status(user=Depends(get_current_user)):
@@ -273,6 +300,9 @@ def build_router(get_current_user, db):
         await col.update_one(
             {'user_id': user['id'], 'kind': 'overview'}, {'$set': doc}, upsert=True,
         )
+        # Keep every generation as a growth-timeline checkpoint (separate from
+        # the "latest" cache above, which gets overwritten on regenerate).
+        await snapshots_col.insert_one(dict(doc))
         doc.pop('_id', None)
         return doc
 
@@ -384,6 +414,40 @@ def build_router(get_current_user, db):
             {'user_id': user['id'], 'kind': 'better'}, {'_id': 0, 'role': 1, 'generated_at': 1},
         ).sort('generated_at', -1)
         items = await cur.to_list(length=50)
+        return {'items': items}
+
+    @router.post('/api/selfimprovement/career')
+    async def career(body: GenerateReq, user=Depends(get_current_user)):
+        if not body.force:
+            existing = await col.find_one({'user_id': user['id'], 'kind': 'career'}, {'_id': 0})
+            if existing:
+                return existing
+        corpus = await _gather_corpus(db, user['id'])
+        try:
+            content = await _run_llm(
+                CAREER_SYSTEM, _corpus_block(corpus['text']),
+                session_id=f"selfimp-career-{user['id']}",
+            )
+        except Exception as e:
+            logger.exception('career paths generation failed')
+            raise HTTPException(500, f'Could not generate career paths: {e}')
+        doc = {
+            'id': str(uuid.uuid4()), 'user_id': user['id'], 'kind': 'career',
+            'content': content, 'generated_at': _now_iso(),
+            'message_count_used': corpus['message_count'],
+        }
+        await col.update_one(
+            {'user_id': user['id'], 'kind': 'career'}, {'$set': doc}, upsert=True,
+        )
+        doc.pop('_id', None)
+        return doc
+
+    @router.get('/api/selfimprovement/timeline')
+    async def timeline(user=Depends(get_current_user)):
+        cur = snapshots_col.find(
+            {'user_id': user['id'], 'kind': 'overview'}, {'_id': 0},
+        ).sort('generated_at', 1)
+        items = await cur.to_list(length=200)
         return {'items': items}
 
     return router

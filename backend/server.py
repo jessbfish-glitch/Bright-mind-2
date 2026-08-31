@@ -19,6 +19,7 @@ Endpoints:
     POST /api/conversations/{id}/pdf    - multipart (pdf, text, model)
     POST /api/conversations/{id}/image  - JSON {prompt, provider}
 """
+import asyncio
 import logging
 import os
 from emergentintegrations.llm.chat import LlmChat, UserMessage
@@ -2424,6 +2425,17 @@ app.include_router(_build_user_data_router(get_current_user, db))
 from self_improvement import build_router as _build_self_improvement_router  # noqa: E402
 app.include_router(_build_self_improvement_router(get_current_user, db))
 
+# Reminders & Schedule Studio — calendar, one-time & repeating events,
+# notes on every item, and real Web Push alarms (free, self-hosted VAPID).
+import schedule as _schedule_module  # noqa: E402
+from schedule import build_router as _build_schedule_router  # noqa: E402
+_schedule_module.configure_vapid(
+    os.environ.get('VAPID_PRIVATE_KEY', ''),
+    os.environ.get('VAPID_PUBLIC_KEY', ''),
+    os.environ.get('VAPID_CLAIM_EMAIL', 'admin@brightmind.dev'),
+)
+app.include_router(_build_schedule_router(get_current_user, db))
+
 # CORS — when CORS_ORIGINS is the wildcard '*', browsers (correctly) reject
 # `Access-Control-Allow-Credentials: true` paired with `Access-Control-Allow-Origin: *`.
 # We use httpOnly cookies for auth, so the safe behaviour is:
@@ -2498,6 +2510,17 @@ async def seed_accounts():
     except Exception:
         # Never block boot on seeding — health endpoints must stay alive.
         logger.exception('Account seeding failed (non-fatal)')
+
+
+@app.on_event('startup')
+async def _start_schedule_reminder_loop():
+    # Background task: checks every 30s for due reminders and sends real
+    # Web Push notifications. Never blocks boot if it fails to start.
+    try:
+        asyncio.create_task(_schedule_module.reminder_scheduler_loop(db))
+        logger.info('Schedule reminder background loop scheduled')
+    except Exception:
+        logger.exception('Could not start schedule reminder loop (non-fatal)')
 
 
 @app.on_event('shutdown')

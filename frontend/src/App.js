@@ -65,6 +65,12 @@ import RedFlagsPage from '@/pages/selfimprovement/RedFlagsPage';
 import EncouragementPage from '@/pages/selfimprovement/EncouragementPage';
 import BetterMePage from '@/pages/selfimprovement/BetterMePage';
 import ResourcesPage from '@/pages/selfimprovement/ResourcesPage';
+import TimelinePage from '@/pages/selfimprovement/TimelinePage';
+import CareerPathsPage from '@/pages/selfimprovement/CareerPathsPage';
+
+// Reminders & Schedule Studio — single themed page (quick add + calendar/agenda)
+import SchedulePage from '@/pages/schedule/SchedulePage';
+import ScheduleAlarmWatcher from '@/components/ScheduleAlarmWatcher';
 
 import SparkleCaret from '@/components/SparkleCaret';
 import '@/App.css';
@@ -157,11 +163,17 @@ function App() {
               <Route path="/studio/selfimprovement/encouragement" element={<RequirePro><EncouragementPage /></RequirePro>} />
               <Route path="/studio/selfimprovement/better"       element={<RequirePro><BetterMePage /></RequirePro>} />
               <Route path="/studio/selfimprovement/resources"    element={<RequirePro><ResourcesPage /></RequirePro>} />
+              <Route path="/studio/selfimprovement/timeline"     element={<RequirePro><TimelinePage /></RequirePro>} />
+              <Route path="/studio/selfimprovement/career"       element={<RequirePro><CareerPathsPage /></RequirePro>} />
+
+              {/* Reminders & Schedule Studio: single themed page */}
+              <Route path="/studio/schedule" element={<RequirePro><SchedulePage /></RequirePro>} />
 
               <Route path="/studio/:key" element={<RequirePro><StudioPage /></RequirePro>} />
               <Route path="/c/:convId" element={<RequirePro><ChatPage /></RequirePro>} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
+            <ScheduleAlarmWatcher />
             <Toaster richColors closeButton position="top-right" />
           </BrowserRouter>
           </SubscriptionProvider>

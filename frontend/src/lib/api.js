@@ -18,7 +18,7 @@ api.interceptors.response.use(
     if (err?.response?.status === 401) {
       // Cookie is invalid or absent; clear any cached display profile and
       // bounce to /auth (unless we're already there).
-      try { localStorage.removeItem('bm_user'); } catch (_) { /* ignore */ }
+      try { localStorage.removeItem('bm_user'); } catch (e) { console.warn('Could not clear cached user:', e); }
       if (!window.location.pathname.startsWith('/auth')) {
         window.location.href = '/auth';
       }
@@ -312,4 +312,20 @@ export const SelfImprovementAPI = {
   dailyRefresh:  () => api.post('/selfimprovement/daily'),
   better:        (role, force = false) => api.post('/selfimprovement/better', { role, force }),
   betterHistory: () => api.get('/selfimprovement/better/history'),
+  career:        (force = false) => api.post('/selfimprovement/career', { force }),
+  timeline:      () => api.get('/selfimprovement/timeline'),
+};
+
+// ----- Reminders & Schedule Studio -----
+export const ScheduleAPI = {
+  list:   () => api.get('/schedule/items'),
+  create: (payload) => api.post('/schedule/items', payload),
+  update: (id, payload) => api.patch(`/schedule/items/${id}`, payload),
+  remove: (id) => api.delete(`/schedule/items/${id}`),
+  skipOccurrence: (id, occurrence_date) => api.post(`/schedule/items/${id}/skip`, { occurrence_date }),
+  setTimezone: (timezone) => api.post('/schedule/timezone', { timezone }),
+  vapidPublicKey: () => api.get('/push/vapid-public-key'),
+  pushSubscribe: (payload) => api.post('/push/subscribe', payload),
+  pushUnsubscribe: (payload) => api.post('/push/unsubscribe', payload),
+  pushTest: () => api.post('/push/test'),
 };

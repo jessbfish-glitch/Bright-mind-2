@@ -8,7 +8,7 @@
 import {
   MessageSquare, Feather, Megaphone, Film, HeartHandshake, Sparkles,
   BookOpen, Eye, FileText, Image as ImageIcon, ScrollText, Moon, Music,
-  PawPrint, ShoppingBag, Compass,
+  PawPrint, ShoppingBag, Compass, CalendarClock,
 } from 'lucide-react';
 
 const CHAT_PROMPTS = [
@@ -349,6 +349,20 @@ export const STUDIOS = [
       { key: 'selfimprovement', label: 'Self Improvement', mode: 'chat', genre: null, icon: Compass, prompts: [] },
     ],
     customRoute: '/studio/selfimprovement',
+  },
+  {
+    key: 'schedule',
+    label: 'Reminders & Schedule',
+    tagline: 'Calendar · Reminders · Alarms',
+    description: 'Quick-add events and reminders in plain English, see them on a calendar or agenda, and get real alarms — even when this tab isn\u2019t open.',
+    icon: CalendarClock,
+    accentVar: 'pop-lime',
+    shimmer: false,
+    convModes: [],
+    subModes: [
+      { key: 'schedule', label: 'Reminders & Schedule', mode: 'chat', genre: null, icon: CalendarClock, prompts: [] },
+    ],
+    customRoute: '/studio/schedule',
   },
 ];
 

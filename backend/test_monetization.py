@@ -16,15 +16,17 @@ import time
 import requests
 from datetime import datetime
 
-BASE_URL = "https://universal-suite-2.preview.emergentagent.com/api"
+BASE_URL = os.getenv("TEST_BASE_URL", "https://universal-suite-2.preview.emergentagent.com/api")
 
-# Test credentials from /app/memory/test_credentials.md
-ADMIN_USERNAME = "brightmindisme"
-ADMIN_PASSWORD = "YouDontKnowMe123!"
-ADMIN_EMAIL = "admin@brightmind.dev"
-ADMIN_USER_PASSWORD = "admin1234"
-DEMO_EMAIL = "demo@brightmind.app"
-DEMO_PASSWORD = "demo12345"
+# Test credentials — override via env vars; fall back to the documented
+# dev/test-only defaults in /app/memory/test_credentials.md (never real
+# production secrets — this app's real secrets live only in backend/.env).
+ADMIN_USERNAME = os.getenv("TEST_ADMIN_USERNAME", "brightmindisme")
+ADMIN_PASSWORD = os.getenv("TEST_ADMIN_PASSWORD", "YouDontKnowMe123!")
+ADMIN_EMAIL = os.getenv("TEST_ADMIN_EMAIL", "admin@brightmind.dev")
+ADMIN_USER_PASSWORD = os.getenv("TEST_ADMIN_USER_PASSWORD", "admin1234")
+DEMO_EMAIL = os.getenv("TEST_DEMO_EMAIL", "demo@brightmind.app")
+DEMO_PASSWORD = os.getenv("TEST_DEMO_PASSWORD", "demo12345")
 
 
 class MonetizationTester:

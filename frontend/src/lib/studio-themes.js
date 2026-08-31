@@ -618,6 +618,64 @@ export const STUDIO_THEMES = {
     hero: { kind: 'editor', glyph: '§', label: 'Self Improvement · Resources' },
     grain: 0.04,
   },
+  'selfimprovement/timeline': {
+    label: 'Growth Timeline',
+    subtitle: 'How your Overall Perspective has changed as you keep journaling and chatting.',
+    mode: 'dark',
+    accent:    '#8a6a45',       // aged copper
+    accent2:   '#6f9b7f',       // growth-green sage
+    surface:   '#14100c',
+    text:      '#f4ede4',
+    muted:     '#8f7c6a',
+    border:    '#251f18',
+    studioFamily: 'writing',
+    bg:
+      'radial-gradient(1000px 700px at 30% -10%, #3a2c1850 0%, transparent 65%), ' +
+      'radial-gradient(700px 500px at 100% 100%, #22362b50 0%, transparent 60%), ' +
+      '#14100c',
+    hero: { kind: 'analytical', glyph: '↝', label: 'Self Improvement · Growth Timeline' },
+    grain: 0.05,
+  },
+  'selfimprovement/career': {
+    label: 'Career Paths',
+    subtitle: 'Directions worth exploring, grounded in your own strengths and patterns.',
+    mode: 'light',
+    accent:    '#2f5d78',       // steady slate blue (trust/direction)
+    accent2:   '#c17a3f',       // warm copper counter (opportunity)
+    surface:   '#eff3f5',
+    text:      '#16232b',
+    muted:     '#5c727d',
+    border:    '#dbe6ea',
+    studioFamily: 'writing',
+    bg:
+      'radial-gradient(900px 600px at 88% -10%, #d3e3ea55 0%, transparent 60%), ' +
+      'radial-gradient(700px 500px at 6% 105%, #ecd8bf55 0%, transparent 60%), ' +
+      '#eff3f5',
+    hero: { kind: 'editorial', glyph: '↗', label: 'Self Improvement · Career Paths' },
+    grain: 0.04,
+  },
+
+  // ─── Reminders & Schedule Studio ────────────────────────────────────────
+  // A calm, functional "planner desk" — denim blue (trust/focus) against
+  // warm marigold (alert/alarm) — deliberately utilitarian, easy to scan.
+  'schedule': {
+    label: 'Reminders & Schedule',
+    subtitle: 'Calendar · One-time & repeating events · Notes · Real alarms.',
+    mode: 'light',
+    accent:    '#3a5a8c',       // denim / slate blue
+    accent2:   '#e08a3c',       // warm marigold (alarm accent)
+    surface:   '#f4f6fa',
+    text:      '#1b2433',
+    muted:     '#647089',
+    border:    '#dde3ee',
+    studioFamily: 'default',
+    bg:
+      'radial-gradient(900px 600px at 90% -10%, #d8e2f455 0%, transparent 60%), ' +
+      'radial-gradient(700px 500px at 5% 105%, #f6ddb955 0%, transparent 60%), ' +
+      '#f4f6fa',
+    hero: { kind: 'editor', glyph: '⏰', label: 'Reminders & Schedule' },
+    grain: 0.03,
+  },
 };
 
 export function getTheme(slug) {
@@ -665,8 +723,11 @@ export function getStudioThemeSlug(studioKey, subModeKey) {
     if (subModeKey === 'encouragement') return 'selfimprovement/encouragement';
     if (subModeKey === 'better')        return 'selfimprovement/better';
     if (subModeKey === 'resources')     return 'selfimprovement/resources';
+    if (subModeKey === 'timeline')      return 'selfimprovement/timeline';
+    if (subModeKey === 'career')        return 'selfimprovement/career';
     return 'selfimprovement';
   }
+  if (studioKey === 'schedule') return 'schedule';
   // Single-mode studios — slug equals the studio key.
   if (STUDIO_THEMES[studioKey]) return studioKey;
   return null;
