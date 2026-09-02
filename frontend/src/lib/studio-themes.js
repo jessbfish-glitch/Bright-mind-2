@@ -155,6 +155,29 @@ export const STUDIO_THEMES = {
     grain: 0.03,
   },
 
+  // Notation Studio — amber/gold "instrument-panel" tone, echoing the
+  // composer app's own accent color so the gate screen feels continuous
+  // with what's behind it.
+  'songwriting/notation': {
+    label: 'Notation Studio',
+    subtitle: 'Compose on a real staff, add lyrics under the melody, and play it back — sheet music made easy.',
+    mode: 'dark',
+    accent:    '#f59e0b',        // amber — matches the composer's own theme
+    accent2:   '#a78bfa',        // soft violet counter-glow
+    surface:   '#0f172a',
+    text:      '#f1f5f9',
+    muted:     '#94a3b8',
+    border:    '#334155',
+    studioFamily: 'music',
+    bg:
+      'radial-gradient(1100px 650px at 70% -10%, #1e3a5f 0%, transparent 60%), ' +
+      'radial-gradient(600px 460px at 10% 95%, #f59e0b22 0%, transparent 60%), ' +
+      'radial-gradient(500px 380px at 90% 90%, #a78bfa22 0%, transparent 60%), ' +
+      '#0f172a',
+    hero: { kind: 'record-label', glyph: '♪', label: 'Songwriting · Notation' },
+    grain: 0.05,
+  },
+
   'songwriting/lyrics': {
     label: 'Lyrics',
     subtitle: 'Era, genre, mood — write the song. Refine in chat. Run transforms.',

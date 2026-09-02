@@ -383,7 +383,8 @@ async def analyze_conversation(session_id: str, history: List[Dict], content: st
                                 relationship: Optional[str] = None,
                                 user_role: Optional[str] = None,
                                 extra_context: Optional[str] = None,
-                                images_b64: Optional[List[str]] = None) -> str:
+                                images_b64: Optional[List[str]] = None,
+                                user_profile: Optional[Dict] = None) -> str:
     """Analyze a pasted conversation / email / message OR one or more SCREENSHOTS
     of a text-message thread and return structured markdown.
 
@@ -394,14 +395,21 @@ async def analyze_conversation(session_id: str, history: List[Dict], content: st
       - extra_context: any additional background
       - images_b64: optional list of base64-encoded screenshots; the model
         will OCR + analyze them in a single multimodal pass.
+      - user_profile: optional dict with `natal_chart` / `spirit_profile` —
+        when present, a brief personal-context block is woven into the
+        system prompt so the model can subtly attune to the user.
 
     Conversation memory is preserved so follow-up questions keep context.
     """
     provider, model = _resolve_model(model_key, 'gpt-5.1')
+    personal = format_personal_context(
+        (user_profile or {}).get('natal_chart'),
+        (user_profile or {}).get('spirit_profile'),
+    )
     chat = LlmChat(
         api_key=API_KEY,
         session_id=session_id,
-        system_message=ANALYZE_SYSTEM + SUGGESTIONS_INSTRUCTION,
+        system_message=ANALYZE_SYSTEM + personal + SUGGESTIONS_INSTRUCTION,
     ).with_model(provider, model)
     for msg in history:
         if msg.get('role') in ('user', 'assistant') and msg.get('content'):
@@ -524,7 +532,8 @@ ANALYZE_FOLLOWUP_SYSTEM = (
 async def chat_analyze_followup(session_id: str, history: List[Dict],
                                   user_text: str,
                                   images_b64: Optional[List[str]] = None,
-                                  model_key: Optional[str] = None) -> str:
+                                  model_key: Optional[str] = None,
+                                  user_profile: Optional[Dict] = None) -> str:
     """Conversational follow-up turn for the Analyze studio.
 
     Used AFTER an initial analysis exists in the conversation. The model
@@ -532,10 +541,14 @@ async def chat_analyze_followup(session_id: str, history: List[Dict],
     or supplying a new transcript — and acts accordingly.
     """
     provider, model = _resolve_model(model_key, 'gpt-5.1')
+    personal = format_personal_context(
+        (user_profile or {}).get('natal_chart'),
+        (user_profile or {}).get('spirit_profile'),
+    )
     chat = LlmChat(
         api_key=API_KEY,
         session_id=session_id,
-        system_message=ANALYZE_FOLLOWUP_SYSTEM + SUGGESTIONS_INSTRUCTION,
+        system_message=ANALYZE_FOLLOWUP_SYSTEM + personal + SUGGESTIONS_INSTRUCTION,
     ).with_model(provider, model)
     for msg in history:
         if msg.get('role') in ('user', 'assistant') and msg.get('content'):
@@ -787,8 +800,15 @@ async def chat_ad(session_id: str, history: List[Dict], user_text: str,
                   tone: Optional[str] = None,
                   image_b64: Optional[str] = None,
                   images_b64: Optional[List[str]] = None,
-                  model_key: Optional[str] = None) -> str:
-    """Ad generator collaborator. Accepts optional structured brief fields."""
+                  model_key: Optional[str] = None,
+                  user_profile: Optional[Dict] = None) -> str:
+    """Ad generator collaborator. Accepts optional structured brief fields.
+
+    When `user_profile` is provided (dict with optional `natal_chart` and
+    `spirit_profile` keys), a brief personal-context block is woven into
+    the system prompt so tone/brand voice suggestions can subtly attune
+    to the user's own archetype.
+    """
     if image_b64 or images_b64:
         provider, model = _resolve_model(model_key or VISION_DEFAULT, VISION_DEFAULT)
         if provider == 'anthropic':
@@ -809,10 +829,14 @@ async def chat_ad(session_id: str, history: List[Dict], user_text: str,
         brief_lines.append(f'Desired tone: {tone.strip()}')
     brief_block = ('Creative brief:\n' + '\n'.join(brief_lines) + '\n\n') if brief_lines else ''
 
+    personal = format_personal_context(
+        (user_profile or {}).get('natal_chart'),
+        (user_profile or {}).get('spirit_profile'),
+    )
     chat = LlmChat(
         api_key=API_KEY,
         session_id=session_id,
-        system_message=AD_SYSTEM + SUGGESTIONS_INSTRUCTION,
+        system_message=AD_SYSTEM + personal + SUGGESTIONS_INSTRUCTION,
     ).with_model(provider, model)
     for msg in history:
         if msg.get('role') in ('user', 'assistant') and msg.get('content'):
@@ -898,8 +922,13 @@ async def chat_music_video(session_id: str, history: List[Dict], user_text: str,
                            mood: Optional[str] = None,
                            image_b64: Optional[str] = None,
                            images_b64: Optional[List[str]] = None,
-                           model_key: Optional[str] = None) -> str:
-    """Music video treatment generator. Optional structured fields enrich the brief."""
+                           model_key: Optional[str] = None,
+                           user_profile: Optional[Dict] = None) -> str:
+    """Music video treatment generator. Optional structured fields enrich the brief.
+
+    When `user_profile` is provided, a brief personal-context block is woven
+    into the system prompt so the treatment can subtly attune to the user.
+    """
     if image_b64 or images_b64:
         provider, model = _resolve_model(model_key or VISION_DEFAULT, VISION_DEFAULT)
         if provider == 'anthropic':
@@ -926,10 +955,14 @@ async def chat_music_video(session_id: str, history: List[Dict], user_text: str,
         brief_lines.append(f'Lyrics:\n{lx}')
     brief_block = ('Song brief:\n' + '\n'.join(brief_lines) + '\n\n') if brief_lines else ''
 
+    personal = format_personal_context(
+        (user_profile or {}).get('natal_chart'),
+        (user_profile or {}).get('spirit_profile'),
+    )
     chat = LlmChat(
         api_key=API_KEY,
         session_id=session_id,
-        system_message=MV_SYSTEM + SUGGESTIONS_INSTRUCTION,
+        system_message=MV_SYSTEM + personal + SUGGESTIONS_INSTRUCTION,
     ).with_model(provider, model)
     for msg in history:
         if msg.get('role') in ('user', 'assistant') and msg.get('content'):

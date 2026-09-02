@@ -67,7 +67,6 @@ export default function SchedulePage() {
       const sub = await getExistingSubscription();
       setPushState({ checked: true, enabled: !!sub, supported: true });
     })();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const handleQuickAdd = async () => {

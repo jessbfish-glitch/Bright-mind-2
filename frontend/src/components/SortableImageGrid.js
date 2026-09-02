@@ -56,7 +56,6 @@ function SortableTile({ id, file, onRemove }) {
         urlRef.current = null;
       }
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [file]);
 
   return (

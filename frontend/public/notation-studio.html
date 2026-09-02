@@ -1,0 +1,1079 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Music Studio — Compose, Learn &amp; Add Lyrics</title>
+<style>
+  :root{
+    --bg:#0f172a; --panel:#1e293b; --panel2:#334155; --ink:#f1f5f9; --muted:#94a3b8;
+    --accent:#fbbf24; --accent-deep:#f59e0b; --accent-ink:#1e293b;
+    --good:#34d399; --soft:#a78bfa; --sel:#f472b6; --line:#334155;
+    --radius:16px; --shadow:0 10px 30px rgba(0,0,0,.35);
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0; background:radial-gradient(1200px 600px at 70% -10%, #1e3a5f 0%, var(--bg) 60%);
+    color:var(--ink); font-family:"Segoe UI",system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif;
+    min-height:100vh;
+  }
+  header{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:14px 22px;
+    background:rgba(15,23,42,.7);backdrop-filter:blur(8px);border-bottom:1px solid var(--line);}
+  .logo{display:flex;align-items:center;gap:12px;}
+  .logo .mark{width:44px;height:44px;border-radius:12px;background:linear-gradient(135deg,var(--accent),#fb923c);
+    display:flex;align-items:center;justify-content:center;font-size:22px;color:var(--accent-ink);box-shadow:var(--shadow);}
+  .logo h1{margin:0;font-size:19px;font-weight:800;}
+  .logo p{margin:0;font-size:12px;color:var(--muted);}
+  .spacer{flex:1;}
+  .chip{display:inline-flex;align-items:center;gap:6px;background:var(--panel2);color:var(--ink);
+    border-radius:30px;padding:6px 12px;font-size:13px;font-weight:600;white-space:nowrap;}
+  select,input[type=number]{background:var(--panel2);color:var(--ink);border:1px solid var(--line);
+    border-radius:10px;padding:7px 10px;font-size:14px;font-weight:600;}
+  input[type=range]{accent-color:var(--accent);}
+  .tabs{display:flex;gap:8px;padding:12px 22px 0;flex-wrap:wrap;}
+  .tab{border:none;background:transparent;color:var(--muted);padding:12px 20px;font-size:15px;font-weight:700;
+    cursor:pointer;border-radius:12px 12px 0 0;display:flex;gap:8px;align-items:center;transition:.15s;}
+  .tab:hover{color:var(--ink);background:rgba(255,255,255,.04);}
+  .tab.active{background:var(--panel);color:var(--accent);box-shadow:0 -4px 14px rgba(0,0,0,.2);}
+  .panel{background:var(--panel);margin:0 22px 24px;border-radius:var(--radius);box-shadow:var(--shadow);}
+  .hide{display:none;}
+  .toolbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:14px 18px;border-bottom:1px solid var(--line);}
+  .group{display:flex;flex-direction:column;gap:5px;}
+  .cap{font-size:11px;text-transform:uppercase;letter-spacing:.8px;color:var(--muted);font-weight:700;}
+  .seg{display:flex;gap:3px;background:var(--panel2);border-radius:11px;padding:3px;flex-wrap:wrap;}
+  .seg button{border:none;background:transparent;color:var(--ink);padding:8px 11px;border-radius:8px;cursor:pointer;font-weight:700;font-size:13px;transition:.12s;}
+  .seg button:hover{background:rgba(255,255,255,.08);}
+  .seg button.active{background:var(--accent);color:var(--accent-ink);}
+  .btn{border:none;background:var(--panel2);color:var(--ink);padding:11px 16px;border-radius:12px;cursor:pointer;font-weight:700;font-size:14px;transition:.12s;display:inline-flex;gap:8px;align-items:center;}
+  .btn:hover{filter:brightness(1.15);}
+  .btn.primary{background:linear-gradient(135deg,var(--accent),var(--accent-deep));color:var(--accent-ink);}
+  .btn.ghost{background:transparent;border:1px solid var(--line);}
+  .btn:active{transform:scale(.97);}
+  .btn.danger{background:#dc2626;color:#fff;}
+  .btn.danger:hover{filter:brightness(1.1);}
+  #canvasWrap{overflow-x:auto;padding:24px 22px 8px;}
+  canvas{display:block;background:#eef2f7;border-radius:14px;box-shadow:var(--shadow);}
+  .hintbar{display:flex;gap:10px;flex-wrap:wrap;padding:12px 18px 16px;align-items:center;}
+  .pill{background:var(--panel2);color:var(--ink);border-radius:30px;padding:8px 14px;font-size:13px;font-weight:600;display:inline-flex;gap:7px;align-items:center;}
+  .pill.soft{background:rgba(167,139,250,.15);border-color:rgba(167,139,250,.4);color:#e9d5ff;}
+  .pill.good{background:rgba(52,211,153,.14);border-color:rgba(52,211,153,.4);color:#a7f3d0;}
+  .learn{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:16px;padding:20px;}
+  .card{background:var(--panel2);border-radius:14px;padding:18px;cursor:pointer;transition:.15s;border:1px solid var(--line);}
+  .card:hover{transform:translateY(-3px);border-color:var(--accent);}
+  .card .ic{font-size:30px;}
+  .card h3{margin:10px 0 6px;font-size:16px;}
+  .card p{margin:0;color:var(--muted);font-size:13px;line-height:1.5;}
+  .lesson{max-width:760px;margin:0 auto;padding:28px 22px;}
+  .lesson h2{margin-top:0;color:var(--accent);}
+  .lesson p{font-size:16px;line-height:1.7;color:#e2e8f0;}
+  .lesson .demo{background:var(--panel2);border-radius:12px;padding:14px;font-family:monospace;font-size:14px;margin:10px 0;}
+  .backlink{cursor:pointer;color:var(--accent);font-weight:700;margin-bottom:10px;display:inline-block;}
+  .lyrics{display:grid;grid-template-columns:1fr 1fr;gap:18px;padding:20px;}
+  @media(max-width:820px){.lyrics{grid-template-columns:1fr;}}
+  .lyr-side h3{margin-top:0;}
+  .lyr-side p{color:var(--muted);font-size:14px;line-height:1.6;}
+  textarea,input[type=text]{width:100%;background:#0b1120;color:var(--ink);border:1px solid var(--line);
+    border-radius:12px;padding:14px;font-size:16px;line-height:1.8;resize:vertical;}
+  textarea{min-height:220px;}
+  .kbd{background:var(--panel2);border-radius:8px;padding:3px 8px;font-weight:700;font-size:12px;border:1px solid var(--line);}
+  .tips{list-style:none;padding:0;margin:14px 0 0;color:var(--muted);font-size:14px;line-height:1.9;}
+  .tips li{padding-left:24px;position:relative;}
+  .tips li::before{content:"✨";position:absolute;left:0;}
+  #onboard{position:fixed;inset:0;background:rgba(2,6,23,.85);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;z-index:50;padding:20px;}
+  .obox{max-width:560px;background:var(--panel);border-radius:20px;padding:32px;box-shadow:var(--shadow);}
+  .obox h2{margin-top:0;color:var(--accent);font-size:22px;}
+  .obox p{font-size:16px;line-height:1.7;color:#e2e8f0;}
+  .obox ul{line-height:2;padding-left:20px;color:#cbd5e1;}
+  .obox .actions{display:flex;gap:10px;justify-content:flex-end;margin-top:24px;}
+  .toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:var(--accent);color:var(--accent-ink);padding:12px 20px;border-radius:30px;font-weight:700;box-shadow:var(--shadow);opacity:0;transition:.25s;pointer-events:none;z-index:60;font-size:14px;}
+  .toast.show{opacity:1;}
+  /* ---- Help tooltip & tour ---- */
+  .tip{
+    position:fixed; z-index:80; max-width:340px; background:#0b1120; color:var(--ink);
+    border:1px solid var(--accent); border-radius:14px; padding:14px 16px; font-size:14px; line-height:1.6;
+    box-shadow:var(--shadow); pointer-events:none; opacity:0; transform:translateY(4px); transition:.15s;
+  }
+  .tip.show{opacity:1; transform:translateY(0);}
+  .tip .tick{color:var(--accent); font-weight:800; margin-right:4px;}
+  body.help-on .btn, body.help-on .tab, body.help-on select, body.help-on input,
+  body.help-on #durSeg button, body.help-on #accSeg button, body.help-on #presetSeg button, body.help-on #layerseg button{
+    outline:2px dashed rgba(251,191,36,.55); outline-offset:2px;
+  }
+  body.help-on #helpBtn{background:var(--accent); color:var(--accent-ink);}
+  /* tour modal */
+  #tourModal{position:fixed; inset:0; background:rgba(2,6,23,.85); backdrop-filter:blur(5px); display:flex; align-items:center; justify-content:center; z-index:70; padding:20px;}
+  .tbox{max-width:520px; background:var(--panel); border-radius:20px; padding:28px; box-shadow:var(--shadow); width:100%;}
+  .tbox .stepnum{font-size:12px; font-weight:800; color:var(--accent); letter-spacing:1px; text-transform:uppercase;}
+  .tbox h2{margin:6px 0 8px; color:var(--ink); font-size:22px;}
+  .tbox p{font-size:16px; line-height:1.7; color:#e2e8f0; margin:0 0 6px;}
+  .tbox .do{background:var(--panel2); border-radius:10px; padding:10px 12px; font-size:14px; color:var(--accent); margin-top:8px;}
+  .tbox .do b{color:var(--ink);}
+  .tbox .nav{display:flex; gap:10px; align-items:center; margin-top:22px;}
+  .tbox .nav .spacer{flex:1;}
+  .dots{display:flex; gap:6px;}
+  .dots span{width:8px; height:8px; border-radius:50%; background:var(--panel2);}
+  .dots span.on{background:var(--accent);}
+  /* ---- Print / PDF ---- */
+  #printLyrics{display:none;padding:22px;}
+  #printLyrics .ptitle{font-size:22px;font-weight:800;margin-bottom:8px;color:#0f172a;}
+  #printLyrics .plrics{white-space:pre-wrap;font-size:15px;color:#334155;line-height:1.8;}
+  @media print{
+    body{background:#fff!important;}
+    header,.tabs,.toolbar,.hintbar,.toast,#onboard{display:none!important;}
+    .panel{box-shadow:none;margin:0;background:#fff;border:none;}
+    #canvasWrap{padding:12px;overflow:visible;}
+    canvas{width:100%!important;height:auto!important;box-shadow:none;}
+    #printLyrics{display:block!important;}
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">
+    <div class="mark">🎵</div>
+    <div>
+      <h1>Music Studio</h1>
+      <p>Compose · Learn · Add lyrics</p>
+    </div>
+  </div>
+  <div class="spacer"></div>
+  <span class="chip">🎵 <input id="songTitle" type="text" value="My Song" style="width:130px"></span>
+  <span class="chip">🎹 <select id="instrument" data-help="🎹 SOUND of your notes — Piano, Music Box, Strings, Organ, or Choir. Try different ones to hear the same song in new colors!">
+    <option value="piano">Piano</option><option value="musicbox">Music Box</option>
+    <option value="strings">Strings</option><option value="organ">Organ</option><option value="choir">Choir</option>
+  </select></span>
+  <span class="chip">🥁 <select id="drums" data-help="🥁 DRUMS — adds a rhythm underneath your song. 'Off' = no drums, 'Drum beat' and 'Drum pattern' add a beat.">
+    <option value="off">No drums</option><option value="beat">Drum beat</option><option value="simple">Drum pattern</option>
+  </select></span>
+  <span class="chip">🔊 <input type="range" id="volume" min="0" max="100" value="80" data-help="🔊 VOLUME — how loud everything plays. Drag left for quieter, right for louder."></span>
+  <span class="chip">⏱ <input type="number" id="tempo" value="90" min="30" max="240" step="5" style="width:64px" data-help="⏱️ SPEED of your song. Lower = slower & calmer, higher = faster & more exciting. 90 is a good starting pace."></span>
+  <span class="chip">Time <select id="timesig" data-help="⏱️ TIME SIGNATURE — how many beats fit in each bar. 4/4 is the everyday default. Leave it unless you're exploring!">
+    <option value="4,4" selected>4/4</option><option value="3,4">3/4</option><option value="2,4">2/4</option><option value="6,8">6/8</option>
+  </select></span>
+  <span class="chip">Clef <select id="clefMode" data-help="🎼 CLEFS you see. Grand = melody (top) + bass (bottom) both. Treble = melody only. Bass = bass only.">
+    <option value="grand" selected>Grand</option><option value="treble">Treble</option><option value="bass">Bass</option>
+  </select></span>
+  <button class="btn" id="helpBtn" title="Turn on explanations for every button">💡 Help</button>
+  <button class="btn ghost" id="tourBtn" title="Take a short guided tour">🧭 Tour</button>
+</header>
+<!-- ADHD-friendly tooltip (shown when Help is on) -->
+<div class="tip" id="tooltip"></div>
+<div class="tabs">
+  <button class="tab active" data-tab="compose" data-help="✏️ COMPOSE — the main screen where you make music. Put notes on the staff, play them, add sound.">✏️ Compose</button>
+  <button class="tab" data-tab="lyrics" data-help="🖊️ LYRICS — write the words to your song here, then place them under the notes.">🖊️ My Lyrics</button>
+  <button class="tab" data-tab="learn" data-help="🌱 LEARN — if you've never read music, start here! Short, friendly, step-by-step lessons.">🌱 Learn (Start here)</button>
+</div>
+<!-- ============ COMPOSE ============ -->
+<section class="panel" id="tab-compose">
+  <div class="toolbar">
+    <div class="group"><span class="cap">Note value</span>
+      <div class="seg" id="durSeg">
+        <button data-dur="s" data-help="⚡ 16TH note — very fast and short. Only a quarter of a beat.">16th</button>
+        <button data-dur="e" data-help="🏃 8TH note — fast, half a beat. Great for bouncy rhythms.">8th</button>
+        <button data-dur="q" class="active" data-help="🥁 QUARTER note — 1 beat, the everyday default. This is the note to start with.">Quarter</button>
+        <button data-dur="h" data-help="🐢 HALF note — 2 beats, a longer sound.">Half</button>
+        <button data-dur="w" data-help="😴 WHOLE note — 4 beats, the longest, held sound.">Whole</button>
+        <button data-dur="r" title="Rest" data-help="🔇 REST — a silent beat. The music takes a breath here. No sound, just a pause.">Rest</button>
+      </div>
+    </div>
+    <div class="group"><span class="cap">Accidental</span>
+      <div class="seg" id="accSeg">
+        <button data-acc="" class="active" data-help="♮ NATURAL — a normal note, no sharp or flat. The safe default.">♮</button>
+        <button data-acc="#" data-help="♯ SHARP — makes the next note a little HIGHER.">♯</button>
+        <button data-acc="b" data-help="♭ FLAT — makes the next note a little LOWER.">♭</button>
+      </div>
+    </div>
+    <button class="btn primary" id="playBtn" data-help="▶️ HEAR YOUR SONG. Plays everything you've made — notes, drums and voice all together from the start. Press this whenever you want to hear how it sounds!" >▶ Play my song</button>
+    <button class="btn" id="stopBtn" data-help="⏹️ STOPS the music right away. Use this when you've heard enough, or if it's getting chaotic.">⏹ Stop</button>
+    <div class="group"><span class="cap">🎙 Voice</span>
+      <div style="display:flex;gap:6px;align-items:center">
+        <button class="btn" id="recBtn" data-help="🎙️ SING AND RECORD YOURSELF. Click it, allow the microphone, sing along, then click 'Stop recording'. Your voice will play back together with your notes!">🎙 Record</button>
+        <button class="btn ghost" id="clearVoiceBtn" style="display:none" data-help="🗑️ REMOVES your recorded voice.">🗑</button>
+        <span class="chip" id="voiceChip" style="display:none">🎤 voice added</span>
+      </div>
+    </div>
+    <div class="spacer"></div>
+    <button class="btn" id="undoBtn" data-help="↩️ TAKES BACK your last change. Safe to press any time — nothing gets lost forever. Press as many times as you need to step backwards.">↩ Undo</button>
+    <button class="btn" id="redoBtn" data-help="↪️ BRINGS BACK something you just undid. The opposite of Undo.">↪ Redo</button>
+    <button class="btn ghost" id="clearBtn" data-help="🗑️ REMOVES ALL your notes to start fresh. Don't worry — press Undo right after if you change your mind.">🗑 Clear</button>
+    <button class="btn" id="saveBtn" data-help="💾 SAVES your song to this browser so it's here next time you open it. (Don't worry — it also auto-saves while you work.)">💾 Save</button>
+    <button class="btn" id="loadBtn" data-help="📂 OPENS the song you saved last. Use this to bring your work back.">📂 Load</button>
+    <button class="btn" id="exportSongBtn" data-help="📤 DOWNLOADS your whole song as a file. Keep it as a backup, or share it with a friend who also has this app.">📤 Export song</button>
+    <button class="btn" id="importSongBtn" data-help="📥 OPENS a song file that someone shared with you (a .msong file).">📥 Import song</button>
+    <button class="btn" id="audioImportBtn" data-help="🎧 MAGIC! Turns an audio file — a song you recorded or downloaded — into sheet music notes automatically. Works best with one voice or one instrument singing/playing alone.">🎧 Audio → sheet</button>
+    <button class="btn" id="cleanupBtn" data-help="🧹 TIDIES your notes. Removes odd stray notes and can snap everything to a scale so it sounds clean and 'in key'. Great after using Audio→sheet.">🧹 Clean up notes</button>
+    <button class="btn" id="exportBtn" data-help="🎼 DOWNLOADS a MIDI file — the kind music software (DAWs like GarageBand) can open to edit.">🎼 MIDI file</button>
+    <button class="btn" id="exportAudioBtn" data-help="🎧 DOWNLOADS your finished song — WITH your voice — as an audio file you can play anywhere or share. One file, everything in it.">🎧 Audio (WAV)</button>
+    <button class="btn primary" id="printBtn" data-help="🖨️ PRINTS your sheet music, or saves it as a PDF. Choose 'Save as PDF' in the print window to download it.">🖨️ Print / PDF</button>
+  </div>
+  <input type="file" id="importFile" accept=".msong,.json,application/json" style="display:none">
+  <input type="file" id="audioFile" accept="audio/*,.mp3,.wav,.m4a,.ogg,.webm,.aac,.flac" style="display:none">
+  <span class="pill soft" id="audioNote" style="display:none">🎤 Best for a solo voice or one instrument (monophonic melody)</span>
+  <div class="toolbar" style="border-top:1px solid var(--line);border-bottom:1px solid var(--line);">
+    <div class="group"><span class="cap">🎼 Snap-to scale (after audio import)</span>
+      <select id="scaleSel" data-help="🎼 SNAP TO SCALE — after importing audio, pick a key (like C major). Every note gets tidied to fit that scale, so the melody sounds clean and 'in key'.">
+        <option value="">None (keep detected)</option>
+        <option value="C">C major / A minor</option>
+        <option value="G">G major / E minor</option>
+        <option value="D">D major / B minor</option>
+        <option value="F">F major / D minor</option>
+        <option value="A">A major / F♯ minor</option>
+        <option value="E">E major / C♯ minor</option>
+      </select>
+    </div>
+    <div class="group"><span class="cap">🎼 Presets (one click)</span>
+      <div class="seg" id="presetSeg">
+        <button data-preset="twinkle" data-help="🌟 LOADS a real song (Twinkle Twinkle) so you can hear how a tune works. Perfect starting point if you're brand new!">🌟 Twinkle</button>
+        <button data-preset="happy" data-help="😄 LOADS a bright, happy-sounding scale with a bass underneath. Press Play to hear it.">😄 Happy Scale</button>
+        <button data-preset="sad" data-help="🌧️ LOADS a slower, sadder-sounding tune to hear a different mood.">🌧️ Minor Mood</button>
+        <button data-preset="march" data-help="🥁 LOADS a strong marching rhythm. Great for hearing a beat.">🥁 March</button>
+        <button data-preset="none" data-help="🗑 Clears the staff to start fresh.">🗑 Clear</button>
+      </div>
+    </div>
+    <div class="group"><span class="cap">🪘 Bass &amp; Melody</span>
+      <div class="seg" id="layerseg">
+        <button data-layer="melody" class="active" data-help="🎵 MELODY — the top staff. This is the tune you hum or sing. Pick this for the main melody.">🎵 Melody (click treble)</button>
+        <button data-layer="bass" data-help="🎸 BASS — the bottom staff. The deep foundation underneath. Usually one low note per beat.">🎸 Bass (click bass)</button>
+      </div>
+    </div>
+  </div>
+  <div id="canvasWrap"><canvas id="staff"></canvas></div>
+  <div class="hintbar">
+    <span class="pill soft">💡 1) Pick a note value → 2) Click a staff. Melody up top, bass below.</span>
+    <span class="pill">Drag a note up/down for pitch · Del removes it</span>
+    <span class="pill good" id="status">Ready</span>
+  </div>
+</section>
+<!-- ============ LYRICS ============ -->
+<section class="panel hide" id="tab-lyrics">
+  <div class="lyrics">
+    <div class="lyr-side">
+      <h3>🖊️ Your lyrics live here</h3>
+      <p>Write your words here (or paste them in from your notes app / another part of the app). Then click <b>“Place under notes”</b> — each word lines up under your notes from left to right.</p>
+      <textarea id="lyricText" placeholder="Example:&#10;Twinkle twinkle little star,&#10;How I wonder what you are."></textarea>
+      <div style="margin-top:12px;display:flex;gap:10px;flex-wrap:wrap;">
+        <button class="btn primary" id="placeLyrics" data-help="📥 PUTS YOUR WORDS under the notes. Each word you wrote lines up under a note, left to right.">📥 Place under notes</button>
+        <button class="btn" id="clearLyrics" data-help="🗑️ Removes the words from under the notes (your text box stays).">Clear lyrics</button>
+      </div>
+      <ul class="tips">
+        <li>Click a note, then type below to change just that word.</li>
+        <li>Use a hyphen like <span class="kbd">won-der-ful</span> to split one word across several notes.</li>
+        <li>Lyrics are saved with your song.</li>
+      </ul>
+    </div>
+    <div class="lyr-side">
+      <h3>✏️ Word under selected note</h3>
+      <p>Select any note on the staff, then edit its word here:</p>
+      <input id="selLyric" type="text" placeholder="Word for the selected note…">
+      <p style="margin-top:14px;color:var(--muted);font-size:13px;">This lets you type lyrics one note at a time, or fine-tune after placing a whole song's words.</p>
+    </div>
+  </div>
+</section>
+<!-- ============ LEARN ============ -->
+<section class="panel hide" id="tab-learn">
+  <div id="learnGrid" class="learn"></div>
+  <div id="lessonView" class="lesson hide"></div>
+</section>
+<div id="printLyrics"></div>
+<div class="toast" id="toast"></div>
+<div id="onboard"></div>
+<div id="tourModal" style="display:none"></div>
+<script>
+/* ============================================================
+   MUSIC STUDIO — self-contained composition & learning app.
+   Compose (melody + bass + rhythms), hear every note with many
+   instrument sounds and drums, add lyrics, presets, and a
+   beginner "Learn" layer. No external dependencies.
+   ============================================================ */
+"use strict";
+const $ = id => document.getElementById(id);
+const canvas = $("staff"), ctx = canvas.getContext("2d");
+/* ---- Music theory: staff position -> pitch ---- */
+const STEP_UP = {0:2,2:2,4:1,5:2,7:2,9:2,11:1};
+const PREV    = {0:1,2:2,4:2,5:1,7:2,9:2,11:2};
+function naturalMidi(staff,pos){
+  const ref = staff==="treble"?{c:4,o:4}:{c:7,o:2};
+  let c=ref.c,o=ref.o;
+  if(pos>=0){for(let i=0;i<pos;i++){c+=STEP_UP[c];if(c>=12){c-=12;o++;}}}
+  else{for(let i=0;i<-pos;i++){c-=PREV[c];if(c<0){c+=12;o--;}}}
+  return (o+1)*12+c;
+}
+const accOff = a => a==="#"?1:a==="b"?-1:0;
+const midiOf = n => n.rest?null:(naturalMidi(n.staff,n.staffPos)+accOff(n.accidental));
+const m2f = m => 440*Math.pow(2,(m-69)/12);
+const DURS={w:{b:4,L:"Whole"},h:{b:2,L:"Half"},q:{b:1,L:"Quarter"},e:{b:.5,L:"Eighth"},s:{b:.25,L:"16th"}};
+/* ---- Layout ---- */
+const SP=12, LEFT=80, BEAT_W=58, CANVAS_H=340;
+const TREBLE_TOP=86, TREBLE_BOTTOM=TREBLE_TOP+4*SP, BASS_TOP=220, BASS_BOTTOM=BASS_TOP+4*SP;
+const sTop=s=>s==="treble"?TREBLE_TOP:BASS_TOP, sBot=s=>s==="treble"?TREBLE_BOTTOM:BASS_BOTTOM;
+const xOf=b=>LEFT+b*BEAT_W, posY=(s,p)=>sBot(s)-p*SP, yPos=(s,y)=>Math.round((sBot(s)-y)/SP);
+const measOf=b=>Math.floor(b/state.num);
+/* ---- State ---- */
+let state={
+  notes:[],cursorBeat:0,dur:"q",acc:"",clefMode:"grand",selected:null,tempo:90,
+  num:4,den:4,undo:[],redo:[],playing:false,instrument:"piano",drums:"off",volume:.8,onboardDone:false,layer:"melody",songTitle:"My Song",voice:null,voiceDuration:0,
+};
+let nextId=1, audioCtx=null, dragNote=null;
+const activeStaves=()=>state.clefMode==="treble"?["treble"]:state.clefMode==="bass"?["bass"]:["treble","bass"];
+/* ============================================================
+   AUDIO ENGINE — many sounds + drums
+   ============================================================ */
+function audio(){ if(!audioCtx) audioCtx=new (window.AudioContext||window.webkitAudioContext)(); return audioCtx; }
+function vol(){ return (parseInt($("volume").value,10)||80)/100; }
+function playTone(midi,start,dur,c){ // c optional: live context default; pass an OfflineAudioContext to render
+  c=c||audio(); const f=m2f(midi), g=vol()*0.5, inst=state.instrument;
+  const env=c.createGain(); env.gain.setValueAtTime(0,start);
+  const rel=Math.max(dur*0.7,0.06);
+  env.gain.linearRampToValueAtTime(1,start+0.015);
+  env.gain.setValueAtTime(1,start+rel);
+  env.gain.linearRampToValueAtTime(0.0001,start+dur+0.1);
+  const mk=(type,det)=>{const o=c.createOscillator();o.type=type;o.detune.value=det||0;o.connect(env);o.start(start);o.stop(start+dur+0.12);return o;};
+  if(inst==="piano"){ mk("triangle"); mk("sine",2); mk("triangle",-6); env.gain.linearRampToValueAtTime(g*.4,start+dur+0.02);}
+  else if(inst==="musicbox"){ mk("sine"); mk("sine",4);}
+  else if(inst==="strings"){ const o=mk("sawtooth"); const o2=mk("sawtooth",7); const f2=c.createBiquadFilter();f2.type="lowpass";f2.frequency.value=1400;o.connect(f2);o2.connect(f2);f2.connect(env);}
+  else if(inst==="organ"){ mk("sine"); mk("triangle"); mk("sawtooth");}
+  else if(inst==="choir"){ mk("sawtooth"); mk("sawtooth",8); mk("sine",5);}
+  env.gain.value = g; // scale envelope by global volume
+  env.connect(c.destination);
+}
+function playDrum(kind,start,c){ // c optional: live context default
+  c=c||audio(); const g=vol()*0.5;
+  if(kind==="kick"){ const o=c.createOscillator();o.type="sine";o.frequency.setValueAtTime(120,start);o.frequency.exponentialRampToValueAtTime(45,start+0.12);
+    const gn=c.createGain();gn.gain.setValueAtTime(g,start);gn.gain.exponentialRampToValueAtTime(0.001,start+0.18);o.connect(gn).connect(c.destination);o.start(start);o.stop(start+0.2);}
+  else if(kind==="snare"){ const b=c.createBuffer(1,c.sampleRate*0.12,c.sampleRate);const d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*Math.exp(-i/(c.sampleRate*0.02));
+    const s=c.createBufferSource();s.buffer=b;const gn=c.createGain();gn.gain.value=g;s.connect(gn).connect(c.destination);s.start(start);}
+  else if(kind==="hihat"){ const b=c.createBuffer(1,c.sampleRate*0.05,c.sampleRate);const d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*Math.exp(-i/(c.sampleRate*0.008));
+    const s=c.createBufferSource();s.buffer=b;const gn=c.createGain();gn.gain.value=g*.6;const f=c.createBiquadFilter();f.type="highpass";f.frequency.value=6000;s.connect(f).connect(gn).connect(c.destination);s.start(start);}
+}
+/* ---- Voice recording & playback ---- */
+let mediaRec=null, recChunks=[], recStream=null, voiceBuffer=null, voiceT=null;
+async function startRec(){
+  const c=audio(); if(c.state==="suspended") c.resume();
+  try{
+    recStream=await navigator.mediaDevices.getUserMedia({audio:true});
+  }catch(err){ toast("🎤 Mic blocked — allow access and retry"); return; }
+  recChunks=[];
+  mediaRec=new MediaRecorder(recStream);
+  mediaRec.ondataavailable=e=>{ if(e.data.size>0)recChunks.push(e.data); };
+  mediaRec.onstop=()=>{
+    const blob=new Blob(recChunks,{type:"audio/webm"});
+    const url=URL.createObjectURL(blob);
+    if(voiceT){try{voiceT.stop();}catch(e){} voiceT.disconnect(); voiceT=null;}
+    // build a data URL too, so the recording can survive reload (kept small by persist())
+    const fr=new FileReader();
+    fr.onload=()=>{ state.voice={url,startBeat:0,dataUrl:fr.result}; };
+    fr.readAsDataURL(blob);
+    // decode for synced playback
+    blob.arrayBuffer().then(b=>c.decodeAudioData(b)).then(buf=>{
+      voiceBuffer=buf;
+      state.voiceDuration=buf.duration;
+      persist();
+      renderVoiceUI();
+    }).catch(()=>{});
+    recStream.getTracks().forEach(t=>t.stop());
+    renderVoiceUI();
+    toast("🎤 Voice saved! Hit Play to hear it.");
+  };
+  mediaRec.start();
+  $("recBtn").textContent="⏹ Stop recording";
+  $("recBtn").classList.add("danger");
+  toast("🎙 Recording… sing along, then press Stop");
+}
+function stopRec(){
+  if(mediaRec && mediaRec.state!=="inactive") mediaRec.stop();
+  $("recBtn").textContent="🎙 Record";
+  $("recBtn").classList.remove("danger");
+}
+function clearVoice(){
+  if(state.voice){ URL.revokeObjectURL(state.voice.url); state.voice=null; }
+  voiceBuffer=null; state.voiceDuration=0;
+  persist(); renderVoiceUI(); toast("🗑 Voice cleared");
+}
+function renderVoiceUI(){
+  $("clearVoiceBtn").style.display=state.voice?"inline-flex":"none";
+  $("voiceChip").style.display=state.voice?"inline-flex":"none";
+  if(state.voice) $("voiceChip").textContent="🎤 "+Math.round(state.voiceDuration||0)+"s voice";
+}
+function play(){
+  const c=audio(); if(c.state==="suspended") c.resume();
+  stop(); const bpm=parseInt($("tempo").value,10)||90; const bd=60/bpm;
+  const start=c.currentTime+0.1;
+  const sorted=[...state.notes].sort((a,b)=>a.beat-b.beat);
+  for(const n of sorted){
+    if(n.rest) continue; const m=midiOf(n); if(m==null) continue;
+    playTone(m, start+n.beat*bd, DURS[n.dur].b*bd);
+  }
+  const drums=state.drums;
+  if(drums!=="off"){
+    const totalBeats=Math.max(state.cursorBeat,4); const steps=drums==="beat"?4:8;
+    for(let b=0;b<totalBeats*steps;b++){
+      const t=start+(b/steps)*bd;
+      if(b%steps===0) playDrum("kick",t);
+      if(b%steps===steps/2) playDrum("snare",t);
+      playDrum("hihat",t);
+    }
+  }
+  // play the recorded voice, synced so beat 0 of the voice starts with the song
+  if(state.voice && voiceBuffer){
+    voiceT=c.createBufferSource(); voiceT.buffer=voiceBuffer;
+    const vg=c.createGain(); vg.gain.value=vol();
+    voiceT.connect(vg).connect(c.destination);
+    voiceT.start(start + (state.voice.startBeat||0)*bd);
+  }
+  state.playing=true; $("playBtn").textContent="▶ Playing…"; toast("🎵 Playing your song!");
+}
+function stop(){
+  state.playing=false; $("playBtn").textContent="▶ Play my song";
+  if(voiceT){ try{voiceT.stop();}catch(e){} voiceT.disconnect(); voiceT=null; }
+}
+/* ============================================================
+   DRAWING
+   ============================================================ */
+function contentWidth(){ const w=xOf(state.cursorBeat)+260; return Math.max(w,canvas.parentElement.clientWidth||900); }
+function render(){
+  const dpr=window.devicePixelRatio||1, W=contentWidth();
+  canvas.style.width=W+"px"; canvas.width=Math.round(W*dpr); canvas.height=Math.round(CANVAS_H*dpr);
+  ctx.setTransform(dpr,0,0,dpr,0,0); ctx.clearRect(0,0,W,CANVAS_H);
+  const staves=activeStaves();
+  const lastM=measOf(Math.max(state.cursorBeat-0.001,0));
+  for(let m=0;m<=lastM;m++){
+    const x=xOf(m*state.num); let top=1e9,bot=-1e9;
+    for(const s of staves){top=Math.min(top,sTop(s));bot=Math.max(bot,sBot(s));}
+    ctx.strokeStyle="#94a3b8";ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(x,top-16);ctx.lineTo(x,bot+16);ctx.stroke();
+    ctx.fillStyle="#64748b";ctx.font="bold 11px sans-serif";ctx.textAlign="left";ctx.fillText(String(m+1),x+3,top-22);
+  }
+  for(const s of staves){
+    ctx.strokeStyle="#334155";ctx.lineWidth=1.6;
+    for(let i=0;i<5;i++){const y=sTop(s)+i*SP;ctx.beginPath();ctx.moveTo(LEFT-8,y);ctx.lineTo(W,y);ctx.stroke();}
+    if(s==="treble") drawTrebleClef(LEFT+16,(sTop(s)+sBot(s))/2); else drawBassClef(LEFT+16,(sTop(s)+sBot(s))/2);
+  }
+  ctx.strokeStyle="rgba(251,191,36,.6)";ctx.lineWidth=1.8;ctx.setLineDash([5,4]);
+  const cx=xOf(state.cursorBeat);let top=1e9,bot=-1e9;
+  for(const s of staves){top=Math.min(top,sTop(s));bot=Math.max(bot,sBot(s));}
+  ctx.beginPath();ctx.moveTo(cx,top-12);ctx.lineTo(cx,bot+12);ctx.stroke();ctx.setLineDash([]);
+  for(const n of state.notes) drawNote(n);
+  $("status").textContent=`${state.notes.length} note${state.notes.length===1?"":"s"} · bar ${measOf(state.cursorBeat)+1}`;
+}
+function ledger(s,pos,x){
+  ctx.strokeStyle="#334155";ctx.lineWidth=1.4;
+  if(pos<0){for(let p=0;p>=pos;p-=2){const y=sBot(s)+(0-p)*SP;ctx.beginPath();ctx.moveTo(x-10,y);ctx.lineTo(x+14,y);ctx.stroke();}}
+  else if(pos>4){for(let p=6;p<=pos;p+=2){const y=sBot(s)-p*SP;ctx.beginPath();ctx.moveTo(x-10,y);ctx.lineTo(x+14,y);ctx.stroke();}}
+}
+function drawNote(n){
+  const x=xOf(n.beat), y=n.rest?(TREBLE_BOTTOM-2*SP):posY(n.staff,n.staffPos);
+  const sel=n.id===state.selected; ctx.save();
+  if(n.rest){ drawRest(n,x); if(n.lyric){ctx.fillStyle="#64748b";ctx.font="12px sans-serif";ctx.textAlign="center";ctx.fillText(n.lyric,x,y+34);} ctx.restore(); return; }
+  ledger(n.staff,n.staffPos,x);
+  if(n.accidental){
+    ctx.font="bold 18px serif";ctx.textAlign="center";ctx.fillStyle=sel?"#f472b6":"#1e293b";
+    ctx.fillText(n.accidental==="#"?"♯":"♭", x-15, y+6);
+  }
+  const dur=DURS[n.dur].b, isWhole=dur>=4, isHalf=dur===2, stemUp=n.staffPos<=2.5;
+  ctx.beginPath(); ctx.ellipse(x,y,8,6,-0.4,0,Math.PI*2);
+  if(isWhole||isHalf){ctx.strokeStyle=sel?"#f472b6":"#1e293b";ctx.lineWidth=2;ctx.stroke();}
+  else{ctx.fillStyle=sel?"#f472b6":"#1e293b";ctx.fill();}
+  if(!isWhole){
+    const sl=44; ctx.strokeStyle=sel?"#f472b6":"#1e293b";ctx.lineWidth=1.8;
+    ctx.beginPath();
+    if(stemUp){ctx.moveTo(x+8,y);ctx.lineTo(x+8,y-sl);}
+    else{ctx.moveTo(x-8,y);ctx.lineTo(x-8,y+sl);}
+    ctx.stroke();
+    if(n.dur==="e"||n.dur==="s"){
+      const cnt=n.dur==="s"?2:1;
+      for(let i=0;i<cnt;i++){
+        ctx.fillStyle=sel?"#f472b6":"#1e293b";ctx.beginPath();
+        if(stemUp){ctx.moveTo(x+8,y-sl+i*7);ctx.quadraticCurveTo(x+22,y-sl+10+i*7,x+20,y-sl+18+i*7);ctx.quadraticCurveTo(x+18,y-sl+10+i*7,x+8,y-sl+6+i*7);}
+        else{ctx.moveTo(x-8,y+sl-i*7);ctx.quadraticCurveTo(x-22,y+sl-10-i*7,x-20,y+sl-18-i*7);ctx.quadraticCurveTo(x-18,y+sl-10-i*7,x-8,y+sl-6-i*7);}
+        ctx.fill();
+      }
+    }
+  }
+  if(sel){ctx.strokeStyle="#f472b6";ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(x,y,13,0,Math.PI*2);ctx.stroke();}
+  // lyric under note
+  if(n.lyric){ctx.fillStyle="#475569";ctx.font="13px sans-serif";ctx.textAlign="center";ctx.fillText(n.lyric,x,y+32);}
+  ctx.restore();
+}
+function drawRest(n,x){
+  const y=TREBLE_BOTTOM-2*SP, sel=n.id===state.selected, dur=DURS[n.dur].b;
+  ctx.strokeStyle=sel?"#f472b6":"#1e293b"; ctx.fillStyle=sel?"#f472b6":"#1e293b"; ctx.lineWidth=2;
+  if(dur>=4){ctx.fillRect(x-6,TREBLE_BOTTOM-2*SP,12,5);}
+  else if(dur===2){ctx.fillRect(x-6,TREBLE_BOTTOM-2*SP-4,12,5);}
+  else if(dur===1){ctx.beginPath();ctx.moveTo(x-2,y-18);ctx.bezierCurveTo(x+9,y-14,x-8,y-4,x+3,y+2);ctx.bezierCurveTo(x+10,y+5,x+9,y+12,x+3,y+16);ctx.stroke();}
+  else if(dur===0.5){ctx.beginPath();ctx.moveTo(x+4,y-18);ctx.lineTo(x-4,y);ctx.lineTo(x+2,y-6);ctx.stroke();ctx.beginPath();ctx.arc(x+3,y-4,4,Math.PI*0.3,Math.PI*1.6);ctx.stroke();}
+  else{ctx.beginPath();ctx.moveTo(x+4,y-18);ctx.lineTo(x-4,y);ctx.lineTo(x+2,y-6);ctx.stroke();ctx.beginPath();ctx.arc(x+3,y-4,4,Math.PI*0.3,Math.PI*1.6);ctx.stroke();ctx.beginPath();ctx.moveTo(x+4,y-10);ctx.lineTo(x-4,y+8);ctx.lineTo(x+2,y+2);ctx.stroke();}
+  if(sel){ctx.beginPath();ctx.arc(x,y-4,13,0,Math.PI*2);ctx.stroke();}
+}
+function drawTrebleClef(x,cy){
+  ctx.strokeStyle="#334155";ctx.fillStyle="#334155";ctx.lineWidth=3;ctx.lineCap="round";ctx.lineJoin="round";
+  ctx.beginPath();
+  ctx.moveTo(x-4,150);ctx.bezierCurveTo(x-18,138,x-12,118,x-3,116);ctx.bezierCurveTo(x+13,113,x+13,100,x-3,100);
+  ctx.bezierCurveTo(x-19,100,x-19,86,x-5,84);ctx.lineTo(x-4,58);ctx.stroke();
+  ctx.beginPath();ctx.arc(x-4,72,4,Math.PI*0.3,Math.PI*1.5);ctx.stroke();
+  ctx.beginPath();ctx.arc(x-7,103,6,0,Math.PI*2);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(x-4,150);ctx.quadraticCurveTo(x+2,153,x+6,146);ctx.stroke();
+}
+function drawBassClef(x,cy){
+  ctx.strokeStyle="#334155";ctx.fillStyle="#334155";ctx.lineWidth=3;ctx.lineCap="round";
+  ctx.beginPath();ctx.moveTo(x,150);ctx.bezierCurveTo(x,128,x+16,122,x+13,113);ctx.bezierCurveTo(x+11,105,x-3,106,x-6,116);ctx.stroke();
+  ctx.beginPath();ctx.arc(x-3,122,7,0,Math.PI*2);ctx.fill();
+  ctx.fillRect(x+13,106,3,9);ctx.fillRect(x+13,130,3,9);
+}
+/* ============================================================
+   ACTIONS
+   ============================================================ */
+function snapshot(){ state.undo.push(JSON.parse(JSON.stringify(state.notes))); if(state.undo.length>60)state.undo.shift(); state.redo=[]; }
+function placeAt(staff,y){
+  snapshot();
+  const isRest=state.dur==="r", beats=isRest?1:DURS[state.dur].b;
+  const note={id:nextId++,staff,staffPos:yPos(staff,y),accidental:isRest?"":state.acc,dur:isRest?"q":state.dur,beat:state.cursorBeat,lyric:""};
+  state.notes.push(note); state.cursorBeat+=beats; state.selected=null; render(); autosave();
+}
+function selectNoteAt(x,y){
+  const staves=activeStaves();
+  for(let i=state.notes.length-1;i>=0;i--){
+    const n=state.notes[i], nx=xOf(n.beat), ny=n.rest?(TREBLE_BOTTOM-2*SP):posY(n.staff,n.staffPos);
+    if(Math.abs(nx-x)<=14 && Math.abs(ny-y)<=14){ state.selected=n.id; return {note:n,staff:n.staff}; }
+  }
+  let best=null,bd=1e9;
+  for(const s of staves){ const d=Math.abs(y-(sTop(s)+sBot(s))/2); if(d<bd){bd=d;best=s;} }
+  return {note:null,staff:best};
+}
+function deleteSelected(){ if(state.selected==null)return; snapshot(); state.notes=state.notes.filter(n=>n.id!==state.selected); state.selected=null; render(); autosave(); }
+function undo(){ if(!state.undo.length)return; state.redo.push(JSON.parse(JSON.stringify(state.notes))); state.notes=state.undo.pop(); state.selected=null; render(); autosave(); }
+function redo(){ if(!state.redo.length)return; state.undo.push(JSON.parse(JSON.stringify(state.notes))); state.notes=state.redo.pop(); state.selected=null; render(); autosave(); }
+function clearAll(){ if(!state.notes.length)return; snapshot(); state.notes=[]; state.cursorBeat=0; state.selected=null; render(); autosave(); }
+function changeDur(k){
+  state.dur=k;
+  document.querySelectorAll("#durSeg button").forEach(b=>b.classList.toggle("active",b.dataset.dur===k));
+  if(state.selected){const n=state.notes.find(x=>x.id===state.selected);if(n&&!n.rest){n.dur=k;render();autosave();}}
+}
+function changeAcc(a){
+  state.acc=a;
+  document.querySelectorAll("#accSeg button").forEach(b=>b.classList.toggle("active",b.dataset.acc===a));
+  if(state.selected){const n=state.notes.find(x=>x.id===state.selected);if(n&&!n.rest){n.accidental=a;render();autosave();}}
+}
+function changeLayer(l){ state.layer=l; document.querySelectorAll("#layerseg button").forEach(b=>b.classList.toggle("active",b.dataset.layer===l)); }
+/* ============================================================
+   PRESETS — one-click melody + bass
+   ============================================================ */
+// helper to add a run of notes on a staff from a position array
+function addPreset(staff, posArr, durArr){
+  snapshot();
+  const beats=(durArr||posArr.map(()=>state.dur)).map(d=>DURS[d]?DURS[d].b:1);
+  posArr.forEach((p,i)=>{
+    state.notes.push({id:nextId++,staff,staffPos:p,accidental:"",dur:(durArr?durArr[i]:"q"),beat:state.cursorBeat,lyric:""});
+    state.cursorBeat+=beats[i];
+  });
+}
+const PRESETS={
+  twinkle(){ clearAll(false);
+    // Twinkle Twinkle (first phrase) on treble
+    addPreset("treble",[2,2,4,4,6,6,4, 2,2,1,1,0,0,-1], ["q","q","q","q","q","q","h","q","q","q","q","q","q","h"]);
+  },
+  happy(){ clearAll(false);
+    // C major scale up then down (treble), bass roots under
+    addPreset("treble",[5,6,7,8,9,11,12,13, 12,11,9,8,7,6,5], ["q","q","q","q","q","q","q","q","q","q","q","q","q","q","q"]);
+    addPreset("bass",[7,7,7,7,7,7,7,7, 7,7,7,7,7,7,7], ["w","w","w","w","w","w","w","w","w","w","w","w","w","w","w"]);
+  },
+  sad(){ clearAll(false);
+    // A minor mood
+    addPreset("treble",[9,8,7,6,5,7,4,5], ["q","q","q","q","q","h","q","h"]);
+    addPreset("bass",[3,1,0,-2,3,1,0,-2], ["q","q","q","q","q","q","q","q"]);
+  },
+  march(){ clearAll(false);
+    addPreset("treble",[2,2,4,2, 6,6,6,4, 2,2,4,2, 6,6,6,4], ["e","e","e","e","e","e","e","e","e","e","e","e","e","e","e","e"]);
+  },
+};
+/* ============================================================
+   PERSISTENCE
+   ============================================================ */
+function persist(){
+  const data={cursorBeat:state.cursorBeat,tempo:parseInt($("tempo").value,10)||90,num:state.num,den:state.den,
+    clefMode:state.clefMode,instrument:state.instrument,drums:state.drums,notes:state.notes,
+    lyrics:$("lyricText").value,songTitle:$("songTitle").value,voiceDur:state.voiceDuration||0,
+    voiceData:state.voice && state.voice.dataUrl ? state.voice.dataUrl : (state.voice ? state.voice.url : null)};
+  // keep stored blob small; if the recording is large, skip persisting the audio itself
+  const j=JSON.stringify(data);
+  try{ localStorage.setItem("music-studio",j); }
+  catch(e){ if(state.voice){ data.voiceData=null; try{localStorage.setItem("music-studio",JSON.stringify(data));}catch(e2){} } toast("Voice too long to auto-save — it will last for this session."); }
+}
+function autosave(){ persist(); }
+function save(){ persist(); $("status").textContent="Saved ✓"; toast("💾 Saved"); }
+function load(){
+  try{ if(restore(true)) toast("📂 Loaded"); else toast("Nothing saved yet"); }
+  catch(e){ toast("Load failed: "+e.message); }
+}
+function restore(showToast){
+  const raw=localStorage.getItem("music-studio"); if(!raw) return false;
+  const d=JSON.parse(raw);
+  state.notes=d.notes||[]; state.cursorBeat=d.cursorBeat||0;
+  $("tempo").value=d.tempo||90; state.num=d.num||4; state.den=d.den||4;
+  if(d.clefMode)state.clefMode=d.clefMode, $("clefMode").value=state.clefMode;
+  if(d.instrument)state.instrument=d.instrument, $("instrument").value=state.instrument;
+  if(d.drums)state.drums=d.drums, $("drums").value=state.drums;
+  if(d.lyrics!=null)$("lyricText").value=d.lyrics;
+  if(d.songTitle)$("songTitle").value=d.songTitle;
+  state.voiceDuration=d.voiceDur||0;
+  // restore a previously saved voice recording
+  if(d.voiceData){
+    state.voice={url:d.voiceData,startBeat:0,dataUrl:d.voiceData};
+    // decode the persisted clip for synced playback
+    const c=audio();
+    fetch(d.voiceData).then(r=>r.arrayBuffer()).then(b=>c.decodeAudioData(b)).then(buf=>{ voiceBuffer=buf; }).catch(()=>{});
+  }
+  state.selected=null; state.undo=[]; state.redo=[]; render(); renderVoiceUI();
+  return true;
+}
+function printScore(){
+  const esc=s=>s.replace(/[&<>"']/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m]));
+  const title=esc(($("songTitle").value||"My Song").trim());
+  const ly=$("lyricText").value.trim();
+  $("printLyrics").innerHTML=`<div class="ptitle">${title}</div>`+(ly?`<div class="plrics">${esc(ly)}</div>`:"");
+  window.print();
+}
+/* ============================================================
+   EXPORT / IMPORT SONG (backup & share as a .msong file)
+   ============================================================ */
+function collectSong(){
+  return {
+    app:"MusicStudio", version:1, exportedAt:new Date().toISOString(),
+    songTitle:$("songTitle").value||"My Song",
+    tempo:parseInt($("tempo").value,10)||90, num:state.num, den:state.den,
+    clefMode:state.clefMode, instrument:state.instrument, drums:state.drums,
+    cursorBeat:state.cursorBeat, notes:state.notes,
+    lyrics:$("lyricText").value,
+    voiceData: state.voice && state.voice.dataUrl ? state.voice.dataUrl : null,
+  };
+}
+function exportSongFile(){
+  const data=collectSong();
+  const safe=(data.songTitle||"my-song").trim().toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"")||"my-song";
+  const blob=new Blob([JSON.stringify(data)],{type:"application/json"});
+  const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download=safe+".msong"; a.click(); URL.revokeObjectURL(a.href);
+  toast("📤 Song exported as .msong file");
+}
+function importSongFile(){
+  const f=$("importFile").files[0];
+  if(!f){ toast("Choose a .msong file first"); return; }
+  const reader=new FileReader();
+  reader.onload=()=>{
+    try{
+      const d=JSON.parse(reader.result);
+      if(!d || d.app!=="MusicStudio"){ toast("That's not a Music Studio song file"); return; }
+      state.notes=d.notes||[]; state.cursorBeat=d.cursorBeat||0;
+      state.num=d.num||4; state.den=d.den||4; state.clefMode=d.clefMode||"grand";
+      state.instrument=d.instrument||"piano"; state.drums=d.drums||"off";
+      $("tempo").value=d.tempo||90; $("clefMode").value=state.clefMode;
+      $("instrument").value=state.instrument; $("drums").value=state.drums;
+      $("songTitle").value=d.songTitle||"My Song";
+      $("lyricText").value=d.lyrics||"";
+      state.voiceDuration=0; state.voice=null; voiceBuffer=null;
+      if(d.voiceData){ state.voice={url:d.voiceData,startBeat:0,dataUrl:d.voiceData};
+        const c=audio(); fetch(d.voiceData).then(r=>r.arrayBuffer()).then(b=>c.decodeAudioData(b)).then(buf=>{voiceBuffer=buf;state.voiceDuration=buf.duration;renderVoiceUI();}).catch(()=>{}); }
+      state.selected=null; state.undo=[]; state.redo=[];
+      render(); renderVoiceUI(); persist();
+      toast("📥 Song imported");
+    }catch(e){ toast("Import failed: "+e.message); }
+  };
+  reader.readAsText(f);
+  $("importFile").value="";
+}
+/* ============================================================
+   MIDI EXPORT
+   ============================================================ */
+function vlq(arr,value){let buf=value&0x7f;while((value>>=7)>0){buf=(buf<<8)|((value&0x7f)|0x80);}while(true){arr.push(buf&0xff);if(buf&0x80)buf>>=8;else break;}}
+function exportMidi(){
+  const TICKS=480, bpm=parseInt($("tempo").value,10)||90, uspq=Math.round(60000000/bpm);
+  const denPow=Math.round(Math.log2(state.den)); const events=[];
+  events.push({t:0,bytes:[0xFF,0x51,0x03,(uspq>>16)&255,(uspq>>8)&255,uspq&255]});
+  events.push({t:0,bytes:[0xFF,0x58,0x04,state.num,denPow,24,8]});
+  // melody channel 0 (piano-ish), bass channel 1
+  for(const n of state.notes){
+    if(n.rest)continue; const m=midiOf(n); if(m==null)continue;
+    const ch=n.staff==="bass"?1:0;
+    events.push({t:Math.round(n.beat*TICKS),bytes:[0x90|ch,m,96]});
+    events.push({t:Math.round((n.beat+DURS[n.dur].b)*TICKS),bytes:[0x80|ch,m,64]});
+  }
+  events.sort((a,b)=>a.t-b.t);
+  const lastT=events.length?events[events.length-1].t:0; events.push({t:lastT,bytes:[0xFF,0x2F,0x00]});
+  const data=[]; let last=0;
+  for(const e of events){vlq(data,e.t-last);data.push(...e.bytes);last=e.t;}
+  const header=[0x4D,0x54,0x68,0x64,0,0,0,6,0,0,0,1,(TICKS>>8)&255,TICKS&255];
+  const trk=[0x4D,0x54,0x72,0x6B,(data.length>>>24)&255,(data.length>>>16)&255,(data.length>>>8)&255,data.length&255];
+  const blob=new Blob([new Uint8Array([...header,...trk,...data])],{type:"audio/midi"});
+  const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="my-song.mid";a.click();URL.revokeObjectURL(a.href);
+  toast("🎼 MIDI downloaded");
+}
+/* ---- Export whole song as audio (WAV, notes + drums + voice) ---- */
+function exportAudio(){
+  const c=audio(); if(c.state==="suspended") c.resume();
+  const bpm=parseInt($("tempo").value,10)||90, bd=60/bpm;
+  // find the end of the last note or voice
+  let lastBeat=state.cursorBeat;
+  for(const n of state.notes) lastBeat=Math.max(lastBeat, n.beat + DURS[n.dur].b);
+  const voiceDur = voiceBuffer ? voiceBuffer.duration : 0;
+  const totalDur = Math.max(lastBeat*bd, (state.voice?(state.voice.startBeat||0)*bd:0)+voiceDur) + 0.6;
+  const sr=44100, len=Math.ceil(totalDur*sr);
+  const off=new OfflineAudioContext(2, len, sr);
+  const start=0.1;
+  const sorted=[...state.notes].sort((a,b)=>a.beat-b.beat);
+  for(const n of sorted){ if(n.rest)continue; const m=midiOf(n); if(m==null)continue; playTone(m,start+n.beat*bd,DURS[n.dur].b*bd,off); }
+  const drums=state.drums;
+  if(drums!=="off"){
+    const totalBeats=Math.max(state.cursorBeat,4), steps=drums==="beat"?4:8;
+    for(let b=0;b<totalBeats*steps;b++){ const t=start+(b/steps)*bd;
+      if(b%steps===0)playDrum("kick",t,off);
+      if(b%steps===steps/2)playDrum("snare",t,off);
+      playDrum("hihat",t,off); }
+  }
+  if(state.voice && voiceBuffer){
+    const v=off.createBufferSource(); v.buffer=voiceBuffer;
+    const vg=off.createGain(); vg.gain.value=vol(); v.connect(vg).connect(off.destination);
+    v.start(start + (state.voice.startBeat||0)*bd);
+  }
+  toast("🎧 Rendering audio…");
+  off.startRendering().then(buf=>{
+    // encode to 16-bit PCM WAV
+    const numCh=2, bytes=2, block=numCh*bytes, dataLen=buf.length*block, bufLen=44+dataLen;
+    const out=new ArrayBuffer(bufLen), dv=new DataView(out);
+    const writeStr=(o,s)=>{ for(let i=0;i<s.length;i++) dv.setUint8(o+i,s.charCodeAt(i)); };
+    writeStr(0,"RIFF"); dv.setUint32(4,bufLen-8,true); writeStr(8,"WAVE");
+    writeStr(12,"fmt "); dv.setUint32(16,16,true); dv.setUint16(20,1,true); dv.setUint16(22,numCh,true);
+    dv.setUint32(24,sr,true); dv.setUint32(28,sr*block,true); dv.setUint16(32,block,true); dv.setUint16(34,16,true);
+    writeStr(36,"data"); dv.setUint32(40,dataLen,true);
+    const chL=buf.getChannelData(0), chR=buf.getChannelData(1); let p=44;
+    for(let i=0;i<buf.length;i++){
+      for(const ch of [chL,chR]){
+        let s=Math.max(-1,Math.min(1,ch[i]));
+        dv.setInt16(p, s<0 ? s*0x8000 : s*0x7FFF, true); p+=2;
+      }
+    }
+    const blob=new Blob([out],{type:"audio/wav"});
+    const safe=(($("songTitle").value||"my-song").trim().toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,""))||"my-song";
+    const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download=safe+".wav"; a.click(); URL.revokeObjectURL(a.href);
+    toast("🎧 Audio exported as WAV (with voice)");
+  }).catch(err=>toast("Audio render failed: "+err.message));
+}
+/* ============================================================
+   AUDIO -> SHEET MUSIC (monophonic melody transcription)
+   ============================================================ */
+// YIN pitch detector — reliable fundamental-frequency estimation
+function yinPitch(frame,sr){
+  const W=frame.length, tauMax=Math.floor(sr/60), tauMin=Math.floor(sr/2000);
+  const diff=new Float32Array(tauMax+1);
+  for(let tau=tauMin; tau<=tauMax; tau++){ let sum=0; for(let i=0;i<W-tau;i++){const d=frame[i]-frame[i+tau];sum+=d*d;} diff[tau]=sum; }
+  const cmnd=new Float32Array(tauMax+1); cmnd[0]=1; let running=0;
+  for(let tau=1; tau<=tauMax; tau++){ running+=diff[tau]; cmnd[tau]= running===0?1:diff[tau]*tau/running; }
+  const thresh=0.15; let tauBest=-1;
+  for(let tau=tauMin; tau<=tauMax; tau++){
+    if(cmnd[tau]<thresh){ while(tau+1<=tauMax && cmnd[tau+1]<cmnd[tau])tau++; tauBest=tau; break; }
+  }
+  if(tauBest===-1){ let gmin=1,gi=tauMin; for(let tau=tauMin;tau<=tauMax;tau++){if(cmnd[tau]<gmin){gmin=cmnd[tau];gi=tau;}} if(gmin>0.4)return -1; tauBest=gi; }
+  let tau=tauBest; const s0=cmnd[tau-1],s1=cmnd[tau],s2=cmnd[tau+1]||s1;
+  const a=(s0+s2-2*s1)/2,b=(s2-s0)/2; if(a!==0){const dl=-b/(2*a);tau=tau+dl;}
+  return sr/tau;
+}
+function midiToTreble(m){
+  for(let p=-6;p<=22;p++){ const nat=naturalMidi("treble",p); const d=m-nat; if(d>=-1&&d<=1) return {pos:p,accidental:d===1?"#":d===-1?"b":""}; }
+  let best=-1,bd=1e9; for(let p=-6;p<=22;p++){const nat=naturalMidi("treble",p);const d=Math.abs(m-nat);if(d<bd){bd=d;best=p;}}
+  return {pos:best,accidental:m>naturalMidi("treble",best)?"#":m<naturalMidi("treble",best)?"b":""};
+}
+function transcribe(buf){
+  const sr=buf.sampleRate, ch=buf.numberOfChannels, len=buf.length, mono=new Float32Array(len);
+  for(let i=0;i<len;i++){let v=0;for(let c=0;c<ch;c++)v+=buf.getChannelData(c)[i];mono[i]=v/ch;}
+  const step=512, win=2048, rms=[], maxr=[0];
+  for(let s=0;s+win<=len;s+=step){let sum=0;for(let i=0;i<win;i++){const v=mono[s+i];sum+=v*v;}const r=Math.sqrt(sum/win);rms.push(r);if(r>maxr[0])maxr[0]=r;}
+  const th=Math.max(maxr[0]*0.02,0.002), frame=new Float32Array(win), pitches=[];
+  for(let fi=0;fi<rms.length;fi++){ for(let i=0;i<win;i++)frame[i]=mono[fi*step+i]; pitches.push(rms[fi]>th?yinPitch(frame,sr):-1); }
+  // segment into notes: a note changes only when a NEW pitch is sustained for several frames,
+  // so glitches at note boundaries are ignored instead of splitting/merging notes.
+  const hopT=step/sr, notes=[]; let curMidi=-1,curStart=-1, candMidi=-1,candStart=-1,candCount=0;
+  const commit=(midi,start,end)=>{ const dur=end-start; if(midi>0&&dur>0.1)notes.push({midi,start,dur}); };
+  for(let i=0;i<pitches.length;i++){
+    const f=pitches[i], t=i*hopT;
+    if(f>0){
+      const m=Math.round(69+12*Math.log2(f/440));
+      if(curMidi<0){ curMidi=m; curStart=t; candMidi=-1; candCount=0; }
+      else if(Math.abs(m-curMidi)<=1){ if(candMidi>=0&&Math.abs(m-candMidi)<=1)candCount++; else {candMidi=-1;candCount=0;} }
+      else {
+        if(candMidi<0||Math.abs(m-candMidi)>1){ candMidi=m; candStart=t; candCount=1; }
+        else candCount++;
+        if(candCount>=4){ commit(curMidi,curStart,candStart); curMidi=candMidi; curStart=candStart; candMidi=-1; candCount=0; }
+      }
+    } else {
+      if(curMidi>0)commit(curMidi,curStart,t);
+      curMidi=-1;curStart=-1;candMidi=-1;candCount=0;
+    }
+  }
+  if(curMidi>0)commit(curMidi,curStart,pitches.length*hopT);
+  if(notes.length<3)return [];
+  // estimate tempo from median inter-onset gap
+  const gaps=[]; for(let i=1;i<notes.length;i++){const g=notes[i].start-notes[i-1].start;if(g>0.15)gaps.push(g);}
+  let bpm=parseInt($("tempo").value,10)||90;
+  if(gaps.length>=2){ gaps.sort((a,b)=>a-b); const e=Math.round(60/gaps[Math.floor(gaps.length/2)]); if(e>=40&&e<=220)bpm=e; }
+  $("tempo").value=bpm; state.tempo=bpm; const bd=60/bpm;
+  const result=[]; let lastEnd=0;
+  for(const n of notes){ const {pos,accidental}=midiToTreble(n.midi);
+    let beat=Math.max(0,Math.round((n.start/bd)*2)/2); if(beat<lastEnd)beat=lastEnd;
+    const beats=n.dur/bd;
+    const dur=beats>=3.5?"w":beats>=1.5?"h":beats>=0.75?"q":beats>=0.4?"e":"s";
+    result.push({id:nextId++,staff:"treble",staffPos:pos,accidental,dur,beat,lyric:""});
+    lastEnd=beat+DURS[dur].b;
+  }
+  return result;
+}
+// --- Post-transcription cleanup: snap to scale + drop outliers ---
+const SCALES={ C:{maj:[0,2,4,5,7,9,11],min:[9,11,0,2,4,5,7]}, G:{maj:[7,9,11,0,2,4,6],min:[4,6,7,9,11,0,2]},
+  D:{maj:[2,4,6,7,9,11,1],min:[11,1,2,4,6,7,9]}, F:{maj:[5,7,9,10,0,2,4],min:[2,4,5,7,9,10,0]},
+  A:{maj:[9,11,1,2,4,6,8],min:[6,8,9,11,1,2,4]}, E:{maj:[4,6,8,9,11,1,3],min:[1,3,4,6,8,9,11]} };
+function nearestScaleMidi(m,key){ // m = MIDI; key like "C","G"... returns corrected MIDI snapped to that scale
+  const sc=SCALES[key]; if(!sc) return m;
+  const pc=((m%12)+12)%12; const deg=sc.indexOf(pc);
+  if(deg>=0) return m; // already in scale
+  // try each scale degree above/below
+  let best=m, bd=7; for(let i=0;i<sc.length;i++){
+    let cand=m+(sc[i]-pc); // same octave shift (may be +7/-5 for wraparound)
+    for(const adj of [-12,0,12]){ const cc=cand+adj; const d=Math.abs(cc-m); if(d<bd){bd=d;best=cc;} }
+  }
+  return best;
+}
+function cleanupNotes(notesArr){
+  if(!notesArr || notesArr.length<2) return notesArr;
+  // 1) outlier removal: a note is a likely glitch if its pitch is far from BOTH neighbors' trend
+  const mids=notesArr.map(n=>midiOf(n));
+  const filtered=[];
+  for(let i=0;i<notesArr.length;i++){
+    const m=mids[i]; if(m==null){ filtered.push(notesArr[i]); continue; }
+    const prev=notesArr[i-1]?midiOf(notesArr[i-1]):null;
+    const next=notesArr[i+1]?midiOf(notesArr[i+1]):null;
+    // isolated spike: far from BOTH neighbors, while those neighbors are close to each other (smooth line)
+    if(prev!=null && next!=null && Math.abs(m-prev)>=4 && Math.abs(m-next)>=4 && Math.abs(prev-next)<=3) continue;
+    filtered.push(notesArr[i]);
+  }
+  // 2) snap to scale
+  const key=$("scaleSel").value;
+  let out=filtered;
+  if(key){
+    out=filtered.map(n=>{
+      const m=midiOf(n); if(m==null||n.rest) return n;
+      const corr=nearestScaleMidi(m,key);
+      const {pos,accidental}=midiToTreble(corr);
+      return {...n, staffPos:pos, accidental};
+    });
+  }
+  return out;
+}
+function cleanSelected(){
+  if(!state.notes.length){ toast("Nothing to clean"); return; }
+  snapshot();
+  state.notes=cleanupNotes(state.notes); state.selected=null;
+  render(); autosave();
+  toast("🧹 Cleaned: outliers removed" + (state.scaleSel?" & snapped to scale":""));
+}
+async function importAudio(){
+  const f=$("audioFile").files[0]; if(!f){ toast("Choose an audio file first"); return; }
+  const c=audio(); if(c.state==="suspended")c.resume();
+  toast("🎧 Reading audio…");
+  let buf;
+  try{ buf=await c.decodeAudioData(await f.arrayBuffer()); }catch(e){ toast("Couldn't read that audio file"); return; }
+  toast("🎧 Detecting notes…");
+  const notes=transcribe(buf);
+  if(!notes.length){ toast("No clear melody found. Try a clean solo voice or one instrument."); return; }
+  const clean=cleanupNotes(notes);
+  snapshot();
+  state.notes=clean; state.selected=null;
+  state.cursorBeat=notes.length?notes[notes.length-1].beat+DURS[notes[notes.length-1].dur].b:0;
+  render(); autosave();
+  toast(`🎵 Created ${clean.length} notes from your audio${$("scaleSel").value?" (snapped to scale)":""}!`);
+}
+/* ============================================================
+   LYRICS
+   ============================================================ */
+function placeLyrics(){
+  const words=$("lyricText").value.split(/\s+/).filter(Boolean);
+  let w=0;
+  const ordered=[...state.notes].sort((a,b)=>a.beat-b.beat);
+  for(const n of ordered){ if(n.rest)continue; n.lyric = w<words.length?words[w++]:""; }
+  render(); toast(`📥 Placed ${Math.min(w,words.length)} word${w===1?"":"s"}`); autosave();
+}
+/* ============================================================
+   LEARN MODE (beginner suggestions)
+   ============================================================ */
+const LESSONS={
+  staff:{ic:"📐",t:"What are those lines?",body:`<p>Those <b>5 lines and 4 spaces</b> are called a <b>staff</b>. Each line and each space is a different <b>note</b> (pitch).</p><p>Notes that are <b>low</b> sit near the <b>bottom</b>. Notes that are <b>high</b> sit near the <b>top</b>. It's a ladder! 🪜</p><p>Top staff = <b>melody</b> (higher, the tune you hum). Bottom staff = <b>bass</b> (lower, the deep foundation).</p><p class="demo">Try it: go to Compose and click a note at the very bottom, then one at the very top. Play ▶ and hear them — one is low, one is high!</p>`},
+  clefs:{ic:"🎼",t:"Treble & Bass clef",body:`<p>The curly symbol <b>𝄞</b> is the <b>Treble clef</b> — it's for <b>melody</b> (higher notes, like singing or a flute).</p><p>The backwards "C" <b>𝄢</b> is the <b>Bass clef</b> — it's for <b>bass</b> (lower notes, like a tuba or the deep part of a piano).</p><p>You don't need to memorize them — just remember: <b>top = melody = high</b>, <b>bottom = bass = low</b>.</p>`},
+  notes:{ic:"⚫",t:"What are notes & rests?",body:`<p>A <b>note</b> (⚫) is a sound you hear. A <b>rest</b> (⏸) is a silence — a beat where nothing plays.</p><p>Different shapes = different <b>lengths</b>:</p><p class="demo">♩ Quarter = 1 beat (say "one")<br>𝅗𝅥 Half = 2 beats (say "one-two")<br>𝅝 Whole = 4 beats (say "one-two-three-four")<br>♪ Eighth = half a beat (fast!)</p><p>In Compose, pick a note value, then click to place it. Rests keep the rhythm but stay quiet.</p>`},
+  pitch:{ic:"🪜",t:"Higher & lower (pitch)",body:`<p><b>Pitch</b> just means how high or low a sound is. A bird sings <b>high</b> 🐦. A drum thumps <b>low</b> 🥁.</p><p>On the staff, <b>up = higher pitch</b>, <b>down = lower pitch</b>. That's the whole secret!</p><p><b>Drag any note up or down</b> to change its pitch. Try making a little "stairs" — place 3 notes going up, then play them. 🎶</p>`},
+  melody:{ic:"🎵",t:"Melody vs Bass",body:`<p><b>Melody</b> is the tune you can sing — "Happy Birthday" or "Twinkle Twinkle". It's on the <b>top staff</b>.</p><p><b>Bass</b> is the deep foundation underneath. It's on the <b>bottom staff</b>. Usually one deep note per beat.</p><p>Together they make your song feel full! Click <b>Melody</b> or <b>Bass</b> in Compose to pick which you're adding.</p>`},
+  scale:{ic:"🎹",t:"What is a scale?",body:`<p>A <b>scale</b> is notes going up in order — like climbing the rungs of a ladder. 🪜</p><p>The most famous is <b>Do Re Mi Fa Sol La Ti Do</b> — that's a major scale.</p><p>In Compose, click the <b>😄 Happy Scale</b> preset to hear one! It sounds bright and happy.</p>`},
+  practice:{ic:"💪",t:"First 5-minute practice",body:`<p><b>1.</b> Click <b>🌟 Twinkle</b> preset to hear a real song.</p><p><b>2.</b> Change the 🎹 instrument to <b>Music Box</b> and play again — same notes, different sound!</p><p><b>3.</b> Click 🥁 <b>Drum beat</b> and play — now there's a rhythm underneath.</p><p><b>4.</b> Add your own note: pick Quarter, click an empty spot, drag it up and down. You're composing! 🎉</p><p><b>5.</b> Put your own words in the <b>My Lyrics</b> tab and place them under your notes.</p>`},
+};
+function showLearn(){
+  const g=$("learnGrid"); g.innerHTML="";
+  const order=["staff","clefs","notes","pitch","melody","scale","practice"];
+  for(const k of order){
+    const L=LESSONS[k];
+    const d=document.createElement("div");d.className="card";
+    d.innerHTML=`<div class="ic">${L.ic}</div><h3>${L.t}</h3><p>${L.body.replace(/<[^>]+>/g," ").slice(0,90)}…</p>`;
+    d.onclick=()=>{g.classList.add("hide");const v=$("lessonView");v.innerHTML=`<span class="backlink">← All lessons</span><h2>${L.ic} ${L.t}</h2>${L.body}<div style="margin-top:20px"><button class="btn primary" onclick="goCompose()">✏️ Go compose</button></div>`;v.classList.remove("hide");
+      v.querySelector(".backlink").onclick=()=>{v.classList.add("hide");g.classList.remove("hide");};};
+    g.appendChild(d);
+  }
+}
+/* ============================================================
+   ONBOARDING (first-time helper)
+   ============================================================ */
+function showOnboard(){
+  if(state.onboardDone) return;
+  const o=$("onboard");
+  o.innerHTML=`<div class="obox">
+    <h2>👋 Welcome to Music Studio</h2>
+    <p>You've <b>never read or played music before?</b> Perfect — that's exactly who this is for. No music knowledge needed.</p>
+    <ul>
+      <li>🖱️ <b>Click</b> anywhere on the staff to place a note.</li>
+      <li>🪜 <b>Up = higher</b>, down = lower. That's all pitch is.</li>
+      <li>▶ Hit <b>Play</b> to hear your song instantly.</li>
+      <li>🌱 The <b>Learn</b> tab teaches you one tiny step at a time.</li>
+    </ul>
+    <p style="color:var(--muted);font-size:14px;">Try the <b>🌟 Twinkle</b> preset below Play to hear a real song right away.</p>
+    <div class="actions"><button class="btn ghost" id="skipOn">Skip</button><button class="btn primary" id="startOn">Start with a demo 🎵</button></div>
+  </div>`;
+  o.style.display="flex";
+  $("skipOn").onclick=()=>{o.style.display="none";state.onboardDone=true;};
+  $("startOn").onclick=()=>{o.style.display="none";state.onboardDone=true;applyPreset("twinkle");toast("🌟 Twinkle loaded — hit Play!");};
+}
+function goCompose(){ switchTab("compose"); }
+function switchTab(name){
+  document.querySelectorAll(".tab").forEach(t=>t.classList.toggle("active",t.dataset.tab===name));
+  ["compose","lyrics","learn"].forEach(n=>$("tab-"+n).classList.toggle("hide",n!==name));
+}
+function toast(msg){
+  const t=$("toast"); t.textContent=msg; t.classList.add("show");
+  clearTimeout(toast._t); toast._t=setTimeout(()=>t.classList.remove("show"),2200);
+}
+function applyPreset(k){ if(k==="none"){clearAll();return;} if(PRESETS[k])PRESETS[k](); render(); autosave(); }
+/* ============================================================
+   ADHD-FRIENDLY HELP (tooltips + guided tour)
+   ============================================================ */
+const tip=$("tooltip");
+let helpOn=false;
+function showTip(el,x,y){
+  const t=el.getAttribute("data-help"); if(!t) return;
+  tip.innerHTML=`<span class="tick">✦</span>${t}`;
+  tip.classList.add("show");
+  const pad=10, tw=tip.offsetWidth+24, th=tip.offsetHeight;
+  let tx=Math.min(x+14, window.innerWidth-tw), ty=y-th-12;
+  if(ty<8) ty=y+24;
+  tip.style.left=Math.max(8,tx)+"px"; tip.style.top=Math.max(8,ty)+"px";
+}
+function hideTip(){ tip.classList.remove("show"); }
+document.addEventListener("mouseover",e=>{
+  if(!helpOn) return;
+  const t=e.target.closest("[data-help]");
+  if(t) showTip(t,e.clientX,e.clientY);
+});
+document.addEventListener("mouseout",e=>{ if(e.target.closest && e.target.closest("[data-help]")) hideTip(); });
+$("helpBtn").addEventListener("click",()=>{
+  helpOn=!helpOn;
+  document.body.classList.toggle("help-on",helpOn);
+  $("helpBtn").textContent=helpOn?"💡 Help: on":"💡 Help";
+  toast(helpOn?"💡 Help on — hover any button to see what it does":"💡 Help off");
+  if(!helpOn) hideTip();
+});
+/* Guided tour — short, friendly, one idea per step */
+const TOUR=[
+  {n:"Welcome!", t:"This app helps you WRITE MUSIC even if you've never done it before. It works in a few easy steps.", do:"Just follow along — nothing here can break or go wrong."},
+  {n:"Start with a song", t:"Not sure where to begin? Click a preset like 🌟 Twinkle — it fills the staff with a real tune you can hear.", do:"<b>Try it:</b> press the ▶ Play my song button to hear it."},
+  {n:"The lines = a ladder", t:"Those 5 lines and 4 spaces are the staff. Notes near the TOP are HIGH sounds; notes near the BOTTOM are LOW.", do:"<b>Top staff</b> = melody (the tune). <b>Bottom staff</b> = bass (the deep part)."},
+  {n:"Add your own note", t:"To write your own music: pick a note value (Quarter is the easy default), then CLICK anywhere on the staff.", do:"<b>Try it:</b> click an empty spot on the staff. A note appears!"},
+  {n:"Change a note's pitch", t:"Click a note to select it, then DRAG it up or down to make it higher or lower. Up = higher, down = lower.", do:"You can also use the ↑ ↓ arrow keys, and Delete to remove a note."},
+  {n:"Change the sound", t:"In the top bar, pick a different 🎹 Instrument (Music Box is lovely) and add 🥁 Drums for a beat underneath.", do:"<b>Try it:</b> switch to Music Box, then press Play again — same notes, new sound!"},
+  {n:"Add words (lyrics)", t:"Go to the 🖊️ My Lyrics tab, type your words, then press 'Place under notes'. Each word lines up under a note.", do:"You can also click a note and type a single word for just that note."},
+  {n:"Hear yourself sing", t:"Press 🎙 Record, allow the microphone, sing along, then press 'Stop recording'. Your voice plays WITH your notes!", do:"Best on https:// or localhost for the mic to work."},
+  {n:"Turn audio into notes", t:"Have a song file or a recording? Press 🎧 Audio → sheet and pick the file. The app reads it and places the notes for you!", do:"Works best with one voice or one instrument alone."},
+  {n:"Keep & share your work", t:"Everything auto-saves. Use 💾 Save, or 📤 Export song to download a file you can keep or share.", do:"Print/PDF gives you paper sheet music; Audio (WAV) downloads your song as a sound file."},
+  {n:"You did it! 🎉", t:"That's the whole app. The 🌱 Learn tab has more lessons whenever you want them. Go make something beautiful!", do:"Start with 🌟 Twinkle → play → change the instrument → add your own notes."},
+];
+let tourI=0;
+function renderTour(){
+  const s=TOUR[tourI], m=$("tourModal");
+  let dots=""; TOUR.forEach((_,i)=>dots+=`<span class="${i===tourI?"on":""}"></span>`);
+  m.innerHTML=`<div class="tbox">
+    <div class="stepnum">Step ${tourI+1} of ${TOUR.length}</div>
+    <h2>${s.n}</h2>
+    <p>${s.t}</p>
+    <div class="do">${s.do}</div>
+    <div class="nav">
+      <button class="btn ghost" id="tourClose">✕ Close</button>
+      <button class="btn ghost" id="tourPrev" ${tourI===0?"disabled style='opacity:.4'":""}>← Back</button>
+      <div class="spacer"></div>
+      <div class="dots">${dots}</div>
+      <div class="spacer"></div>
+      <button class="btn primary" id="tourNext">${tourI===TOUR.length-1?"Done ✓":"Next →"}</button>
+    </div>
+  </div>`;
+  m.style.display="flex";
+  $("tourClose").onclick=()=>{m.style.display="none";};
+  $("tourPrev").onclick=()=>{ if(tourI>0){tourI--;renderTour();} };
+  $("tourNext").onclick=()=>{ if(tourI<TOUR.length-1){tourI++;renderTour();} else {m.style.display="none";} };
+}
+$("tourBtn").addEventListener("click",()=>{ tourI=0; renderTour(); });
+/* ============================================================
+   INTERACTION
+   ============================================================ */
+canvas.addEventListener("mousedown",e=>{
+  const x=e.offsetX,y=e.offsetY,hit=selectNoteAt(x,y);
+  if(hit.note){ state.selected=hit.note.id; if(!hit.note.rest)dragNote=hit.note; render(); $("selLyric").value=hit.note.lyric||""; }
+  else{ const staff=(hit.staff||activeStaves()[0]); if(staff)placeAt(staff,y); }
+});
+canvas.addEventListener("mousemove",e=>{ if(dragNote&&state.selected===dragNote.id){ dragNote.staffPos=Math.max(-6,Math.min(20,yPos(dragNote.staff,e.offsetY))); render(); } });
+window.addEventListener("mouseup",()=>{ if(dragNote)autosave(); dragNote=null; });
+document.addEventListener("keydown",e=>{
+  const tag=e.target.tagName; if(tag==="INPUT"||tag==="SELECT"||tag==="TEXTAREA")return;
+  if(state.selected==null)return; const n=state.notes.find(x=>x.id===state.selected); if(!n)return;
+  if(e.key==="Delete"||e.key==="Backspace")deleteSelected();
+  else if(e.key==="ArrowUp"){snapshot();n.staffPos++;render();}
+  else if(e.key==="ArrowDown"){snapshot();n.staffPos--;render();}
+});
+$("durSeg").addEventListener("click",e=>{const b=e.target.closest("button");if(b)changeDur(b.dataset.dur);});
+$("accSeg").addEventListener("click",e=>{const b=e.target.closest("button");if(b)changeAcc(b.dataset.acc);});
+$("layerseg").addEventListener("click",e=>{const b=e.target.closest("button");if(b)changeLayer(b.dataset.layer);});
+$("presetSeg").addEventListener("click",e=>{const b=e.target.closest("button");if(b)applyPreset(b.dataset.preset);});
+$("playBtn").addEventListener("click",play);
+$("stopBtn").addEventListener("click",stop);
+$("recBtn").addEventListener("click",()=>{ if(mediaRec && mediaRec.state==="recording") stopRec(); else startRec(); });
+$("clearVoiceBtn").addEventListener("click",clearVoice);
+$("undoBtn").addEventListener("click",undo);
+$("redoBtn").addEventListener("click",redo);
+$("printBtn").addEventListener("click",printScore);
+$("songTitle").addEventListener("input",()=>autosave());
+$("clearBtn").addEventListener("click",clearAll);
+$("saveBtn").addEventListener("click",save);
+$("loadBtn").addEventListener("click",load);
+$("exportSongBtn").addEventListener("click",exportSongFile);
+$("importSongBtn").addEventListener("click",()=>$("importFile").click());
+$("importFile").addEventListener("change",importSongFile);
+$("audioImportBtn").addEventListener("click",()=>{ $("audioNote").style.display="inline-flex"; $("audioFile").click(); });
+$("audioFile").addEventListener("change",importAudio);
+$("cleanupBtn").addEventListener("click",cleanSelected);
+$("scaleSel").addEventListener("change",e=>{ state.scaleSel=e.target.value; if(state.notes.length){ snapshot(); state.notes=cleanupNotes(state.notes); state.selected=null; render(); autosave(); toast("🧹 Re-snapped to "+$("scaleSel").options[$("scaleSel").selectedIndex].text); } });
+$("exportBtn").addEventListener("click",exportMidi);
+$("exportAudioBtn").addEventListener("click",exportAudio);
+$("placeLyrics").addEventListener("click",placeLyrics);
+$("clearLyrics").addEventListener("click",()=>{state.notes.forEach(n=>n.lyric="");$("lyricText").value="";render();toast("Lyrics cleared");autosave();});
+$("selLyric").addEventListener("input",e=>{ if(state.selected!=null){const n=state.notes.find(x=>x.id===state.selected);if(n){n.lyric=e.target.value;render();autosave();}} });
+$("timesig").addEventListener("change",e=>{const [num,den]=e.target.value.split(",").map(Number);state.num=num;state.den=den;render();autosave();});
+$("clefMode").addEventListener("change",e=>{state.clefMode=e.target.value;render();autosave();});
+$("instrument").addEventListener("change",e=>{state.instrument=e.target.value;});
+$("drums").addEventListener("change",e=>{state.drums=e.target.value;});
+$("tempo").addEventListener("input",()=>{state.tempo=parseInt($("tempo").value,10)||90;});
+document.querySelectorAll(".tab").forEach(t=>t.addEventListener("click",()=>switchTab(t.dataset.tab)));
+window.addEventListener("resize",render);
+restore(false);
+showLearn();
+showOnboard();
+renderVoiceUI();
+render();
+</script>
+</body>
+</html>

@@ -296,6 +296,16 @@ GUEST_EMAIL = 'honoredguest@brightmind.app'
 GUEST_ALIASES = {'honored guest', 'honoredguest', 'honored_guest', 'honored.guest', GUEST_EMAIL}
 GUEST_FREE_LOGINS = 5
 
+# Credits — a lightweight in-app currency for premium one-off tools (like the
+# Notation Studio) that sit on top of the regular subscription. New accounts
+# start with a free allotment; admins never spend credits.
+DEFAULT_STARTING_CREDITS = 100
+
+
+def _credits_balance(u: dict) -> int:
+    v = u.get('credits')
+    return int(v) if v is not None else DEFAULT_STARTING_CREDITS
+
 
 def _guest_active(u: dict) -> bool:
     """Honored Guest is 'active' for the first N logins."""
@@ -395,6 +405,7 @@ def _user_public_payload(u: dict) -> dict:
         'name': u.get('name'),
         'is_admin': bool(u.get('is_admin')),
         'is_guest': bool(u.get('is_guest')),
+        'credits': _credits_balance(u),
     }
     if u.get('is_guest'):
         used = int(u.get('guest_login_count') or 0)
@@ -425,6 +436,7 @@ async def signup(body: SignupReq, response: Response):
         'password_hash': hash_password(body.password),
         # Emails on the ADMIN_EMAILS list get admin (free access) automatically.
         'is_admin': body.email.lower() in ADMIN_EMAILS,
+        'credits': DEFAULT_STARTING_CREDITS,
         'created_at': now_iso(),
     }
     await users_col.insert_one(dict(user))
@@ -473,6 +485,7 @@ async def me(user=Depends(get_current_user)):
     # Ensure is_admin and is_guest are always present (default to False if not in DB)
     u['is_admin'] = bool(u.get('is_admin'))
     u['is_guest'] = bool(u.get('is_guest'))
+    u['credits'] = _credits_balance(u)
     if u.get('is_guest'):
         used = int(u.get('guest_login_count') or 0)
         remaining = max(0, GUEST_FREE_LOGINS - used)
@@ -490,6 +503,64 @@ async def me(user=Depends(get_current_user)):
     u['subscription_current_period_end'] = sub.get('current_period_end')
     u['subscription_cancel_at_period_end'] = bool(sub.get('cancel_at_period_end'))
     return u
+
+
+# -------- Credits (lightweight currency for one-off premium tools) --------
+class CreditsSpendReq(BaseModel):
+    amount: int = Field(..., gt=0, le=1000)
+    reason: Optional[str] = None
+
+
+@api.get('/credits/me')
+async def credits_me(user=Depends(get_current_user)):
+    u = await users_col.find_one({'id': user['id']}, {'_id': 0, 'credits': 1, 'is_admin': 1})
+    if u is None:
+        raise HTTPException(404, 'User not found')
+    if u.get('is_admin'):
+        return {'credits': None, 'unlimited': True}
+    return {'credits': _credits_balance(u), 'unlimited': False}
+
+
+@api.post('/credits/spend')
+async def credits_spend(body: CreditsSpendReq, user=Depends(get_current_user)):
+    """Atomically deduct credits for a premium one-off tool (e.g. the
+    Notation Studio). Admins bypass the charge entirely (unlimited access)."""
+    u = await users_col.find_one({'id': user['id']}, {'_id': 0, 'credits': 1, 'is_admin': 1})
+    if u is None:
+        raise HTTPException(404, 'User not found')
+    if u.get('is_admin'):
+        return {'ok': True, 'credits': None, 'unlimited': True}
+
+    current = _credits_balance(u)
+    if current < body.amount:
+        raise HTTPException(402, detail={
+            'error': 'insufficient_credits',
+            'credits': current,
+            'required': body.amount,
+        })
+
+    # Optimistic-concurrency update: only succeeds if the balance we read is
+    # still the balance in the DB, guarding against two simultaneous spends.
+    filt = {'id': user['id'], 'credits': current} if 'credits' in u else \
+           {'id': user['id'], 'credits': {'$exists': False}}
+    result = await users_col.find_one_and_update(
+        filt,
+        {'$set': {'credits': current - body.amount}},
+        return_document=True,
+        projection={'_id': 0, 'credits': 1},
+    )
+    if result is None:
+        # Someone else spent it first — re-check for a clean error message.
+        fresh = await users_col.find_one({'id': user['id']}, {'_id': 0, 'credits': 1})
+        fresh_bal = _credits_balance(fresh or {})
+        raise HTTPException(402, detail={
+            'error': 'insufficient_credits',
+            'credits': fresh_bal,
+            'required': body.amount,
+        })
+    new_balance = _credits_balance(result)
+    logger.info('credits spent: user=%s amount=%s reason=%s balance=%s', user['id'], body.amount, body.reason, new_balance)
+    return {'ok': True, 'credits': new_balance, 'unlimited': False}
 
 
 # -------- Conversations --------
@@ -841,6 +912,7 @@ async def post_analyze(
     )
     try:
         images_b64 = [base64.b64encode(b).decode('utf-8') for b in image_bytes] if image_bytes else None
+        user_profile = await _load_user_profile(user['id'])
         reply = await analyze_conversation(
             conv_id, history, text, model_key=model,
             participants=participants_payload,
@@ -848,6 +920,7 @@ async def post_analyze(
             user_role=user_role or None,
             extra_context=extra_context or None,
             images_b64=images_b64,
+            user_profile=user_profile,
         )
     except Exception as e:
         logger.exception('analyze failed')
@@ -902,10 +975,12 @@ async def post_analyze_followup(
     history = await _load_history(conv_id)
     try:
         images_b64 = [base64.b64encode(b).decode('utf-8') for b in image_bytes] if image_bytes else None
+        user_profile = await _load_user_profile(user['id'])
         reply = await chat_analyze_followup(
             conv_id, history, text or '',
             images_b64=images_b64,
             model_key=model,
+            user_profile=user_profile,
         )
     except Exception as e:
         logger.exception('analyze followup failed')
@@ -1110,6 +1185,7 @@ async def post_ad(
         attachments=image_attachments, mode='ad', model=model,
     )
     try:
+        user_profile = await _load_user_profile(user['id'])
         reply = await chat_ad(
             conv_id, history, text,
             brand=brand or None, product=product or None,
@@ -1117,6 +1193,7 @@ async def post_ad(
             tone=tone or None,
             image_b64=None, images_b64=images_b64 or None,
             model_key=model,
+            user_profile=user_profile,
         )
     except Exception as e:
         logger.exception('chat_ad failed')
@@ -1153,6 +1230,7 @@ async def post_music_video(
         attachments=image_attachments, mode='music_video', model=model,
     )
     try:
+        user_profile = await _load_user_profile(user['id'])
         reply = await chat_music_video(
             conv_id, history, text,
             song_title=song_title or None, artist=artist or None,
@@ -1160,6 +1238,7 @@ async def post_music_video(
             lyrics=lyrics or None, mood=mood or None,
             image_b64=None, images_b64=images_b64 or None,
             model_key=model,
+            user_profile=user_profile,
         )
     except Exception as e:
         logger.exception('chat_music_video failed')

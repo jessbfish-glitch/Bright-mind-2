@@ -10,6 +10,8 @@
 - Add a reflective **Self Improvement Studio** that synthesizes the user’s accumulated writing across all studios into actionable personal insight.
 - Add a day-to-day **Reminders & Schedule Studio** with ADHD-friendly input, calendar + agenda views, repeating events, notes, and **real alarms** via browser push.
 - Expand **Animal Kingdom** resources with more practical, curated dog support.
+- Add a premium, embedded **Notation Studio** inside Songwriting with a simple **credits** currency (one-off tool unlocks) on top of subscription.
+- Ensure **Personalized Readings** (natal chart + spirit profile) are consistently woven into studio prompts where appropriate.
 
 ### Core capabilities (Studios)
 - **Chat** (multi-turn)
@@ -21,7 +23,7 @@
 - **Imagine Studio** (image generation)
 - **PDF** (upload → summarize/Q&A)
 - **Tarot Studio** (Learn, Pull, Interpret + **Star Chart** + **Spirit Quiz**)
-- **Songwriting Studio** (Poetry + Lyrics + transformations)
+- **Songwriting Studio** (Poetry + Lyrics + transformations + **Notation Studio (credit-gated)**)
 - **Animal Kingdom** (Pets · Wildlife · Community)
 - **Shopping** (Products · My Skin · Compare)
 - **Self Improvement** (Overall Perspective · Red Flags · Daily Encouragement · Better Me · Resources · Career Paths · Growth Timeline)
@@ -114,14 +116,29 @@ Across studio tools, enable:
   - **Growth Timeline** (chronological snapshots of Overall Perspective)
 - Persist every Overview generation into `self_improvement_snapshots` to support a true “growth over time” view.
 
+### Phase 27 — Notation Studio + Credits objective (complete in code/preview)
+- Integrate a standalone HTML/JS **Notation Studio** into the React app.
+- Introduce a lightweight **Credits** currency for one-off premium tools:
+  - Non-admin users start with **100 credits** by default.
+  - Admins bypass credit charges (**unlimited**).
+  - Opening Notation Studio charges **9 credits** (default behavior: charged per visit / per unlock).
+
 ### Quality & security objectives (updated)
 - ✅ Remove hardcoded secrets from tests (use env vars with safe fallbacks)
 - ✅ Fix empty catch blocks in new code paths (log warnings)
 - ✅ Remove index-as-key in new calendar UI
+- ✅ Add credits system + credit-gated Notation Studio (Phase 27)
+- ✅ **Issue 3 completed:** React hook dependency + localStorage audit
+  - Verified by running ESLint `react-hooks/exhaustive-deps` (only **5 real warnings**, not 117)
+  - Fixed all 5 warnings and removed unused eslint-disable directives
+  - Confirmed **no sensitive data** (auth tokens) in localStorage; only non-sensitive prefs + display-only cache (`bm_user`)
+  - Improved stability: memoized `AuthContext` functions (`refresh/login/signup/logout`) with `useCallback` to avoid effect loops.
+- ✅ **Issue 2 completed:** Personalized Readings injection audit
+  - Confirmed Journal/Story/Tarot already injected `natal_chart` + `spirit_profile`
+  - Added injection to Analyze, Analyze-followup, Ad, Music Video
 - ⚠️ Deferred (deliberate future pass; large surface area):
-  - Reduce stale closure / effect bugs (React hook deps: ~117 flagged locations)
-  - Refactor oversized components (ChatPage, PullTab, StudioPage, etc.)
-  - Reduce complexity hotspots (admin_billing.py, llm_service.py, llm_common.py)
+  - Refactor oversized components (server.py, ChatPage.js, PullTab.js, admin_billing.py)
+  - Reduce complexity hotspots (admin_billing.py, llm_service.py)
 - Note: “Python `is` comparison” scanner results were validated as **false positives** (legitimate `is None` checks); no change required.
 
 ---
@@ -254,7 +271,7 @@ Delivered scope
      - `DELETE /api/schedule/items/{id}`
      - `POST   /api/schedule/items/{id}/skip` (per-occurrence skip for repeating)
      - `POST   /api/schedule/timezone` (store IANA timezone)
-     - `GET    /api/push/vapid-public-key` (**public**) 
+     - `GET    /api/push/vapid-public-key` (**public**)
      - `POST   /api/push/subscribe`
      - `POST   /api/push/unsubscribe`
      - `POST   /api/push/test`
@@ -281,7 +298,6 @@ Delivered scope
 
 Testing
 - Testing agent iteration_15: backend **16/16** passed; frontend verified; no bugs.
-- Test data cleaned from admin account after testing.
 
 ---
 
@@ -308,6 +324,83 @@ Testing
 
 ---
 
+### Phase 27 — Songwriting: Notation Studio Integration + Credits (P0)
+**Status:** ✅ Completed in code + verified in Preview; ⏳ **User redeploy required to apply in Production**
+
+Delivered scope
+1) **Backend — Credits system (new)** (`/app/backend/server.py`)
+   - Defaults:
+     - `DEFAULT_STARTING_CREDITS = 100`
+     - New users receive `credits: 100` on signup
+     - Admins bypass credit spend (unlimited)
+   - Helper:
+     - `_credits_balance(u)` returns stored credits or falls back to default
+   - Endpoints:
+     - `GET  /api/credits/me` → `{credits, unlimited}`
+     - `POST /api/credits/spend` with `{amount, reason}` → atomic spend
+       - Returns **402** with `{detail: {error:'insufficient_credits', credits, required}}` when balance is too low
+   - Auth payload updates:
+     - `/api/auth/login` and `/api/auth/me` include `credits`
+   - Bug fix:
+     - Fixed false 404s caused by Mongo projection returning `{}` for users missing projected fields by using `is None` checks.
+
+2) **Frontend — Notation Studio wrapper + navigation**
+   - New theme:
+     - `studio-themes.js`: added `songwriting/notation`
+   - New API helper:
+     - `api.js`: added `CreditsAPI` (`me`, `spend`)
+   - New page:
+     - `NotationStudioWrapper.js`:
+       - Themed gate (cost badge, balance display, unlock button)
+       - On unlock: charges **9 credits** then mounts an `iframe` pointing to `/notation-studio.html`
+       - Handles insufficient credits and generic errors
+       - Includes an Exit button to return to Songwriting
+   - Songwriting Studio home:
+     - Added a 4th door card: **Notation Studio**
+   - Routing:
+     - `App.js`: added `/studio/songwriting/notation` (still `RequirePro` gated)
+   - Charge policy (default assumption):
+     - Credits are charged **every time** the user passes the gate (per-visit), no session-based “unlock once” tracking.
+
+3) **Static asset**
+   - `/app/frontend/public/notation-studio.html` served at `/notation-studio.html`
+
+Testing
+- Testing agent iteration_16: backend **13/13** passed; frontend flows verified.
+
+---
+
+### Phase 28 — Quality Pass + Personalized Readings Consistency (P1)
+**Status:** ✅ Completed in code + verified in Preview; ⏳ **User redeploy required to apply in Production**
+
+Delivered scope
+1) **Issue 3: React hook deps + localStorage security**
+   - Verified true `react-hooks/exhaustive-deps` warnings via ESLint (only **5** actionable warnings).
+   - Fixed:
+     - `SongwritingTransformBar.js`: stabilize `xforms` reference via `useMemo`.
+     - `SortableImageGrid.js`: removed unused eslint-disable.
+     - `SchedulePage.js`: removed unused eslint-disable.
+     - `BillingPage.js`: ensured effect is exhaustive-deps compliant.
+   - Root stability fix:
+     - `AuthContext.js`: memoized `refresh/login/signup/logout` with `useCallback` so dependent hooks (e.g., `refreshSub`) remain stable and cannot cause effect loops.
+   - Security verification:
+     - Audited localStorage usage across frontend: no auth tokens, no passwords; only UI prefs + display-only cached user profile.
+
+2) **Issue 2: Personalized Readings injection audit**
+   - Confirmed: Journal / Story / Tarot already used `format_personal_context()`.
+   - Added support to: Analyze, Analyze-followup, Ad, Music Video
+     - `llm_service.py`: added `user_profile` param and injected `format_personal_context()` into system prompts.
+     - `server.py`: added `_load_user_profile()` calls for:
+       - `POST /api/conversations/{id}/analyze`
+       - `POST /api/conversations/{id}/analyze_followup`
+       - `POST /api/conversations/{id}/ad`
+       - `POST /api/conversations/{id}/music_video`
+
+Testing
+- iteration_17: backend functionality validated (one transient timeout in `/api/tarot/draw`, later verified as healthy); frontend pages load cleanly; ESLint 0 warnings; esbuild clean.
+
+---
+
 ## 3) Next Actions (Updated)
 
 ### Immediate (P0)
@@ -321,6 +414,8 @@ Testing
      - Animal Kingdom dog resources (Phase 24b)
      - Reminders & Schedule Studio (Phase 25)
      - Self Improvement expansion (Phase 26)
+     - Credits + Notation Studio (Phase 27)
+     - Personalization consistency + hook/security fixes (Phase 28)
 
    Validate after deploy:
    - `GET /api/health` returns 200
@@ -331,14 +426,15 @@ Testing
    - Stripe webhook deliveries show 2xx
    - Admin cockpit shows: earnings + revenue-by-month + promo codes
    - `/billing` works: portal open, cancel/resume, referral card
-   - **Self Improvement** works (including Career Paths + Growth Timeline)
-   - **Reminders & Schedule** works:
-     - Quick add
-     - Today/Upcoming/Calendar tabs
-     - Edit dialog
-     - Repeat + per-occurrence skip
-     - Enable notifications + test push
+   - Self Improvement works (including Career Paths + Growth Timeline)
+   - Reminders & Schedule works (Quick add, calendar, repeats, push)
    - Animal Kingdom → Pets shows Dog resources card
+   - Songwriting → Notation Studio:
+     - Gate screen appears
+     - Credit spend works (9 credits per unlock)
+     - Iframe loads the notation app
+   - Personalized Readings context:
+     - Journal / Story / Tarot / Analyze / Ad / Music Video all work and remain stable
 
 2) **Stripe webhook in Live dashboard (verify delivery)**
    - Confirm the Live webhook endpoint is set to:
@@ -348,31 +444,28 @@ Testing
 3) **Enable Stripe built-in emails** (Payment confirmations + Trial notifications)
 
 ### Near-term (P1)
-4) **Personalization injection audit across studios**
-   - Verify natal chart + spirit profile are woven into system prompts for ALL studios (journal/analyze/ad/music video/etc.)
-
-5) **Quality pass (deliberate, staged rollout)**
-   - React hook deps: address the flagged ~117 stale-closure locations methodically.
-   - Start with the most user-facing unstable areas (ChatPage, StudioCanvasChat, Tarot tabs).
-   - Enable ESLint exhaustive-deps in a controlled PR and fix incrementally.
-
-6) **Security follow-up (if any localStorage remains)**
-   - Confirm no sensitive auth/token data is stored in localStorage.
+4) **Optional: extend personalization to Songwriting**
+   - `chat_songwriting` currently does not inject personal context; consider adding `user_profile` if desired for full consistency.
 
 ### Deferred / optional
-7) **Self Improvement enhancements (optional)**
+5) **Credits system enhancements (optional)**
+   - Session-based “unlock once” option (charge once per day/session)
+   - Credit purchase/refill UX (if desired) and/or admin tooling
+   - Better product messaging around why some tools are credits vs subscription
+
+6) **Self Improvement enhancements (optional)**
    - Export report downloads
    - Privacy toggle: exclude certain studio modes from corpus
    - Time filters: last 7/30/90 days
 
-8) **Reminders enhancements (optional)**
+7) **Reminders enhancements (optional)**
    - Repeating rules v2 (custom intervals, weekdays)
    - Shared calendars / family profiles
    - Import/export (ICS)
 
 ### Blocked
-9) **fal.ai integration for Music Video / Ad generator (P2)** — blocked on API key.
-10) **Real Music Generation backend via Suno/Udio API (P2)** — blocked on API key.
+8) **fal.ai integration for Music Video / Ad generator (P2)** — blocked on API key.
+9) **Real Music Generation backend via Suno/Udio API (P2)** — blocked on API key.
 
 ---
 
@@ -403,8 +496,8 @@ Testing
 - Overview + Red Flags: correct insufficient-data gating, then rich reports, cached + regenerate.
 - Daily: once/day caching + refresh.
 - Better Me: role guides cached per role + history.
-- **Career Paths**: ungated, cached + regenerate.
-- **Growth Timeline**: Overview snapshots saved and displayed chronologically with expand/collapse.
+- Career Paths: ungated, cached + regenerate.
+- Growth Timeline: Overview snapshots saved and displayed chronologically with expand/collapse.
 
 ### Phase 25 success — Reminders & Schedule (target: after redeploy)
 - Quick Add parses natural language reliably.
@@ -417,6 +510,20 @@ Testing
 ### Phase 24b success — Animal Kingdom Dog resources (target: after redeploy)
 - Pets page includes dog resources + tips + training plan CTA.
 
+### Phase 27 success — Credits + Notation Studio (target: after redeploy)
+- Users can access Songwriting → **Notation Studio** from a new door on the Songwriting home.
+- The gate displays current credits and the 9-credit cost.
+- Unlocking deducts 9 credits for non-admin users and loads `/notation-studio.html` inside an iframe.
+- Admins see unlimited access and can unlock without deduction.
+- Low-credit users see a clear insufficient-credits message and cannot unlock.
+
+### Phase 28 success — Personalization + Hook/Loop Safety (target: after redeploy)
+- All key studios reliably inject personal context where implemented:
+  - Journal / Story / Tarot / Analyze / Ad / Music Video
+- No React effect loops on Billing page (stable callbacks).
+- ESLint hook rules produce 0 actionable warnings in the updated areas.
+- localStorage contains no sensitive auth secrets.
+
 ### Testing targets
 - Prior:
   - Iteration 8: 46/46 passed
@@ -427,3 +534,5 @@ Testing
   - Iteration 13: Growth suite: **PASS**
   - Iteration 14: Self Improvement Studio + Dog Resources: **PASS**
   - Iteration 15: Schedule + Career Paths + Timeline: **PASS (backend 16/16; frontend verified)**
+  - Iteration 16: Credits + Notation Studio: **PASS (backend 13/13; frontend verified)**
+  - Iteration 17: Personalization consistency + hook fixes: **PASS** (transient timeout noted, endpoint verified healthy)

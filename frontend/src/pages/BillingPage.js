@@ -39,7 +39,9 @@ export default function BillingPage() {
   const [busy, setBusy] = useState('');
 
   // Pull a fresh, complete snapshot (trial_end, period end, cancel flag) on mount.
-  useEffect(() => { refreshSub?.(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, []);
+  useEffect(() => {
+    refreshSub?.();
+  }, [refreshSub]);
 
   // Referral code — only for admins / active subscribers (403 otherwise → hide card).
   const [referral, setReferral] = useState(null);

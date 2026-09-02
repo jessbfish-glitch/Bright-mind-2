@@ -4,7 +4,7 @@
  */
 import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { Pencil, Mic2, Wand2 } from 'lucide-react';
+import { Pencil, Mic2, Wand2, Music } from 'lucide-react';
 import ThemedStudioShell from '@/components/ThemedStudioShell';
 import { STUDIO_THEMES } from '@/lib/studio-themes';
 
@@ -13,13 +13,14 @@ const DOORS = [
   { slug: 'songwriting/lyrics', to: '/studio/songwriting/lyrics', Icon: Mic2 },
   { slug: 'songwriting/lyrics', to: '/studio/songwriting/music',  Icon: Wand2,
     override: { label: 'AI Music', subtitle: 'Turn your lyrics into a full song \u2014 pick genre, instruments, vocals, even your own voice.' } },
+  { slug: 'songwriting/notation', to: '/studio/songwriting/notation', Icon: Music },
 ];
 
 export default function SongwritingHome() {
   const nav = useNavigate();
   return (
     <ThemedStudioShell slug="songwriting/poetry" backTo="/" backLabel="Studios" testId="songwriting-home">
-      <div className="mt-4 grid grid-cols-1 md:grid-cols-3 gap-5">
+      <div className="mt-4 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
         {DOORS.map((d, i) => {
           const t = STUDIO_THEMES[d.slug];
           const label = d.override?.label ?? t.label;

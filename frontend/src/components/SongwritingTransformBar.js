@@ -42,7 +42,7 @@ export default function SongwritingTransformBar({ values, value, onChange, disab
     return () => { alive = false; };
   }, []);
 
-  const xforms = opts?.transformations || [];
+  const xforms = useMemo(() => opts?.transformations || [], [opts]);
   const byId = useMemo(
     () => Object.fromEntries(xforms.map((x) => [x.id, x])),
     [xforms],

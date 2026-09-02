@@ -29,6 +29,7 @@ import {
 import SongwritingHome from '@/pages/songwriting/SongwritingHome';
 import { PoetryPage, LyricsPage } from '@/pages/songwriting/SongwritingSubPages';
 import MusicStudio from '@/pages/songwriting/MusicStudio';
+import NotationStudioWrapper from '@/pages/songwriting/NotationStudioWrapper';
 
 // Writing Studio — themed landing + 3 themed sub-pages
 import WritingHome from '@/pages/writing/WritingHome';
@@ -132,6 +133,7 @@ function App() {
               <Route path="/studio/songwriting/poetry"  element={<RequirePro><PoetryPage /></RequirePro>} />
               <Route path="/studio/songwriting/lyrics"  element={<RequirePro><LyricsPage /></RequirePro>} />
               <Route path="/studio/songwriting/music"   element={<RequirePro><MusicStudio /></RequirePro>} />
+              <Route path="/studio/songwriting/notation" element={<RequirePro><NotationStudioWrapper /></RequirePro>} />
 
               {/* Writing Studio: landing + themed sub-pages */}
               <Route path="/studio/writing"         element={<RequirePro><WritingHome /></RequirePro>} />

@@ -316,6 +316,12 @@ export const SelfImprovementAPI = {
   timeline:      () => api.get('/selfimprovement/timeline'),
 };
 
+// ----- Credits (lightweight currency for one-off premium tools) -----
+export const CreditsAPI = {
+  me: () => api.get('/credits/me'),
+  spend: (amount, reason) => api.post('/credits/spend', { amount, reason }),
+};
+
 // ----- Reminders & Schedule Studio -----
 export const ScheduleAPI = {
   list:   () => api.get('/schedule/items'),
