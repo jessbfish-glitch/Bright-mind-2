@@ -996,7 +996,7 @@ async def post_transcribe(
     language: str = Form('auto'),
     user=Depends(get_current_user),
 ):
-    """Transcribe an uploaded audio file via local faster-whisper (free, multilingual).
+    """Transcribe an uploaded audio file via OpenAI's hosted whisper-1 API.
 
     Accepts mp3/m4a/wav/ogg/webm/flac up to 25MB.
     language: 'auto' (detect) or ISO 639-1 like 'en','es','fr','de','pt','it','hi','ja','zh','ar','ru','nl','tr','pl','sv','ko'.
@@ -1809,7 +1809,7 @@ async def get_shared(share_token: str):
     conv = await convs_col.find_one({'share_token': share_token}, {'_id': 0, 'user_id': 0, 'share_token': 0})
     if not conv:
         raise HTTPException(404, 'Shared conversation not found')
-    cur = msgs_col.find({'conversation_id': conv['id']}, {'_id': 0}).sort('created_at', 1)
+    cur = msgs_col.find({'conversation_id': conv['id']}, {'_id': 0}).sort('created_at', 1).limit(2000)
     msgs = [_serialize_msg(m) async for m in cur]
     # Look up author display name (just first letter / first name)
     user_doc = None
@@ -1826,7 +1826,7 @@ async def get_shared(share_token: str):
 # -------- Analyze templates --------
 @api.get('/analyze-templates')
 async def list_templates(user=Depends(get_current_user)):
-    cur = templates_col.find({'user_id': user['id']}, {'_id': 0, 'user_id': 0}).sort('updated_at', -1)
+    cur = templates_col.find({'user_id': user['id']}, {'_id': 0, 'user_id': 0}).sort('updated_at', -1).limit(200)
     return [t async for t in cur]
 
 
