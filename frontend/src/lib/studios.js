@@ -6,7 +6,7 @@
    - the conversation modes it owns (used to filter "Your projects" lists)
 */
 import {
-  MessageSquare, Feather, Megaphone, Film, HeartHandshake, Sparkles,
+  MessageSquare, Feather, Megaphone, HeartHandshake, Sparkles,
   BookOpen, Eye, FileText, Image as ImageIcon, ScrollText, Moon, Music,
   PawPrint, ShoppingBag, Compass, CalendarClock,
 } from 'lucide-react';
@@ -99,24 +99,6 @@ const AD_PROMPTS = [
   'TV spot script (30s) for a credit union, no actors, just typography and music.',
   'Non-profit fundraiser email where guilt is forbidden.',
   'Spotify audio ad (15s) for meal-prep delivery aimed at night-shift workers.',
-];
-
-const MV_PROMPTS = [
-  'Indie-folk ballad, 92 BPM, leaving a small town for good. Golden-hour, handheld.',
-  'Synth-pop track about insomnia — neon, rain on windows, 3 a.m. convenience stores.',
-  'Hip-hop banger, 140 BPM, set entirely inside a half-empty community pool at night.',
-  'Acoustic memoir-style song about a grandmother — old home video aesthetic, 4:3 frame.',
-  'Dance-floor track at 124 BPM, no dancers — just a city waking up to it.',
-  'Country crossover about a long drive — single car, single road, weather changing.',
-  'K-pop concept video: four members, four rooms, one mirror that connects them.',
-  'Ambient electronic track with no lyrics — one continuous unbroken take.',
-  'R&B love song, but the love interest is never on camera. Only their effect.',
-  'Punk track, 180 BPM, single locked-off wide shot the entire video. Things escalate.',
-  'Lo-fi study beat — a fox runs across a frozen lake. That’s the whole video.',
-  'Trap song about coming home different — split the screen between before and after.',
-  'Spanish-language bachata, sunset rooftop, two dancers, the city below moves on without them.',
-  'Children’s choir cover of a heavy metal song. Take that seriously.',
-  'Phonk track at 150 BPM — a black cat is the protagonist; everything from cat POV.',
 ];
 
 const ANALYZE_PROMPTS = [
@@ -238,19 +220,6 @@ export const STUDIOS = [
     ],
   },
   {
-    key: 'music_video',
-    label: 'Music Video Studio',
-    tagline: 'Treatments & shot lists',
-    description: 'Build a director’s treatment and AI-ready video prompts for any song.',
-    icon: Film,
-    accentVar: 'pop-red',
-    shimmer: false,
-    convModes: ['music_video'],
-    subModes: [
-      { key: 'music_video', label: 'Music Video', mode: 'music_video', genre: null, icon: Film, prompts: MV_PROMPTS },
-    ],
-  },
-  {
     key: 'analysis',
     label: 'Analysis Studio',
     tagline: 'Conversations, images, documents',
@@ -296,15 +265,15 @@ export const STUDIOS = [
   },
   {
     key: 'songwriting',
-    label: 'Songwriting Studio',
-    tagline: 'Poetry & lyrics — genre, era, mood, transform',
-    description: 'Write poetry by form, or lyrics by genre + era + mood. Modernize with current slang, shorten, translate eras, match a reference song, and more.',
+    label: 'Music Studio',
+    tagline: 'Lyrics · AI Music · Music Video · Notation',
+    description: 'Write lyrics by genre + era + mood, turn them into a full song, build a music video treatment, or compose on a real staff — all things music, one place.',
     icon: Music,
     accentVar: 'pop-red',
     shimmer: false,
-    convModes: ['songwriting'],
+    convModes: ['songwriting', 'music_video'],
     subModes: [
-      { key: 'songwriting', label: 'Songwriting', mode: 'songwriting', genre: null, icon: Music, prompts: [] },
+      { key: 'songwriting', label: 'Music Studio', mode: 'songwriting', genre: null, icon: Music, prompts: [] },
     ],
     customRoute: '/studio/songwriting',
   },

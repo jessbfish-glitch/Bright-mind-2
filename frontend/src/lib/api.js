@@ -248,6 +248,12 @@ export const AudioAPI = {
   },
 };
 
+// ----- Saved Voice Memos (auto-backup of every dictation transcript) -----
+export const VoiceMemosAPI = {
+  list: () => api.get('/voice-memos'),
+  remove: (id) => api.delete(`/voice-memos/${id}`),
+};
+
 // ----- Public settings (no auth) -----
 export const SettingsAPI = {
   get: () => axios.get(`${API_BASE}/settings`, { timeout: 15000 }),

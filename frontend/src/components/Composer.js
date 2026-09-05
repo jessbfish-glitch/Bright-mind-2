@@ -1,12 +1,16 @@
-import { useRef, useState, useEffect } from 'react';
+import { useRef, useState, useEffect, useCallback } from 'react';
 import {
   Send, Mic, MicOff, Paperclip, X, AudioLines, FileText,
-  ImagePlus,
+  ImagePlus, History, Copy, Trash2, PlusCircle, Loader2 as LoaderIcon,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import {
+  Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle,
+} from '@/components/ui/dialog';
 import { toast } from 'sonner';
 import { MODE_BY_KEY } from '@/lib/modes';
 import SortableImageGrid from '@/components/SortableImageGrid';
+import { VoiceMemosAPI } from '@/lib/api';
 
 const PLACEHOLDERS = {
   chat: 'Ask anything\u2026 (Shift+Enter for newline, paste or attach up to 20 photos)',
@@ -39,6 +43,10 @@ export default function Composer({
   const [singleFile, setSingleFile] = useState(null); // used only for `pdf` mode
   const [images, setImages] = useState([]); // multi-image attachments for every IMAGE_MODE
   const [listening, setListening] = useState(false);
+  const [memosOpen, setMemosOpen] = useState(false);
+  const [memos, setMemos] = useState([]);
+  const [memosLoading, setMemosLoading] = useState(false);
+  const [memoBusyId, setMemoBusyId] = useState('');
   const fileInputRef = useRef(null);
   const pdfInputRef = useRef(null);
   const taRef = useRef(null);
@@ -53,11 +61,19 @@ export default function Composer({
     ta.style.height = Math.min(ta.scrollHeight, maxHeight) + 'px';
   }, [text, mode]);
 
-  // External seed (suggestions, library, get-a-prompt) pre-fills + focuses the input
+  // External seed (suggestions, library, get-a-prompt, voice transcripts)
+  // pre-fills or appends to the input + focuses it. Using this state-driven
+  // path (instead of poking the DOM directly) is what makes it survive
+  // re-renders — a raw `.value =` hack gets silently reverted by React the
+  // next time this controlled textarea re-renders.
   useEffect(() => {
     if (!seed || seed.key === undefined) return;
     if (typeof seed.text === 'string') {
-      setText(seed.text);
+      if (seed.append) {
+        setText((prev) => (prev ? `${prev}\n\n${seed.text}` : seed.text));
+      } else {
+        setText(seed.text);
+      }
     }
     if (seed.focus && taRef.current) {
       setTimeout(() => {
@@ -206,6 +222,47 @@ export default function Composer({
     r.start();
   };
 
+  const openMemos = useCallback(async () => {
+    setMemosOpen(true);
+    setMemosLoading(true);
+    try {
+      const { data } = await VoiceMemosAPI.list();
+      setMemos(Array.isArray(data) ? data : []);
+    } catch {
+      toast.error('Could not load saved voice memos');
+    } finally {
+      setMemosLoading(false);
+    }
+  }, []);
+
+  const insertMemo = (memo) => {
+    setText((prev) => (prev ? `${prev}\n\n${memo.text}` : memo.text));
+    setMemosOpen(false);
+    setTimeout(() => taRef.current?.focus(), 50);
+    toast.success('Transcript added to your message');
+  };
+
+  const copyMemo = async (memo) => {
+    try {
+      await navigator.clipboard.writeText(memo.text);
+      toast.success('Copied to clipboard');
+    } catch {
+      toast.error('Could not copy — select the text manually');
+    }
+  };
+
+  const deleteMemo = async (memo) => {
+    setMemoBusyId(memo.id);
+    try {
+      await VoiceMemosAPI.remove(memo.id);
+      setMemos((prev) => prev.filter((m) => m.id !== memo.id));
+    } catch {
+      toast.error('Could not delete that memo');
+    } finally {
+      setMemoBusyId('');
+    }
+  };
+
   const accept =
     mode === 'pdf' ? 'application/pdf' :
     mode === 'analyze' ? ANALYZE_ACCEPT :
@@ -344,6 +401,14 @@ export default function Composer({
               <AudioLines className="h-4 w-4" />
             </Button>
           )}
+          {showAudio && (
+            <Button variant="ghost" size="icon" className="h-10 w-10 shrink-0"
+                    onClick={openMemos}
+                    aria-label="Saved voice memos" title="Saved voice memos — never lose a transcript"
+                    data-testid="composer-voice-memos-button">
+              <History className="h-4 w-4" />
+            </Button>
+          )}
           <Button onClick={handleSend} disabled={sending}
                   className="h-10 rounded-xl px-3 sm:px-4 gap-1.5"
                   data-testid="composer-send-button">
@@ -357,6 +422,55 @@ export default function Composer({
           <span>{helperLine}</span>
         </div>
       </div>
+
+      <Dialog open={memosOpen} onOpenChange={setMemosOpen}>
+        <DialogContent className="max-w-md" data-testid="voice-memos-dialog">
+          <DialogHeader>
+            <DialogTitle className="font-display text-xl">Saved voice memos</DialogTitle>
+            <DialogDescription>
+              Every dictation is backed up here automatically — even if it never made it into a message.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="max-h-[60vh] overflow-y-auto space-y-2 -mx-1 px-1">
+            {memosLoading && (
+              <div className="flex items-center justify-center py-8 text-muted-foreground">
+                <LoaderIcon className="h-5 w-5 animate-spin" />
+              </div>
+            )}
+            {!memosLoading && memos.length === 0 && (
+              <div className="text-sm text-muted-foreground text-center py-8" data-testid="voice-memos-empty">
+                No saved memos yet — record or upload a voice clip and it'll show up here.
+              </div>
+            )}
+            {!memosLoading && memos.map((memo) => (
+              <div key={memo.id} className="rounded-xl border border-border p-3 space-y-2" data-testid="voice-memo-item">
+                <p className="text-sm leading-snug line-clamp-4 whitespace-pre-wrap">{memo.text}</p>
+                <div className="flex items-center justify-between text-[11px] text-muted-foreground">
+                  <span>
+                    {memo.created_at ? new Date(memo.created_at).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : ''}
+                    {memo.duration ? ` · ${Math.round(memo.duration)}s` : ''}
+                  </span>
+                  <div className="flex items-center gap-1">
+                    <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => copyMemo(memo)}
+                            aria-label="Copy transcript" title="Copy" data-testid="voice-memo-copy-button">
+                      <Copy className="h-3.5 w-3.5" />
+                    </Button>
+                    <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => insertMemo(memo)}
+                            aria-label="Insert into message" title="Insert into message" data-testid="voice-memo-insert-button">
+                      <PlusCircle className="h-3.5 w-3.5" />
+                    </Button>
+                    <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => deleteMemo(memo)}
+                            disabled={memoBusyId === memo.id}
+                            aria-label="Delete memo" title="Delete" data-testid="voice-memo-delete-button">
+                      {memoBusyId === memo.id ? <LoaderIcon className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
+                    </Button>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

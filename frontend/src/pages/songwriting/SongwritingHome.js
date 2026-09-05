@@ -1,35 +1,51 @@
 /**
- * SongwritingHome — landing page for the Songwriting Studio. Two world-doors:
- * Poetry and Lyrics, each linking into its own themed sub-page.
+ * SongwritingHome — landing page for the Music Studio (formerly "Songwriting
+ * Studio"). Four world-doors: Lyrics, AI Music, Music Video, and Notation —
+ * everything music-related lives here in one place.
  */
 import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { Pencil, Mic2, Wand2, Music } from 'lucide-react';
+import { toast } from 'sonner';
+import { Mic2, Wand2, Music, Film } from 'lucide-react';
 import ThemedStudioShell from '@/components/ThemedStudioShell';
 import { STUDIO_THEMES } from '@/lib/studio-themes';
+import { ConvAPI } from '@/lib/api';
 
 const DOORS = [
-  { slug: 'songwriting/poetry', to: '/studio/songwriting/poetry', Icon: Pencil },
   { slug: 'songwriting/lyrics', to: '/studio/songwriting/lyrics', Icon: Mic2 },
   { slug: 'songwriting/lyrics', to: '/studio/songwriting/music',  Icon: Wand2,
     override: { label: 'AI Music', subtitle: 'Turn your lyrics into a full song \u2014 pick genre, instruments, vocals, even your own voice.' } },
+  { slug: 'music_video', kind: 'music_video', Icon: Film,
+    override: { label: 'Music Video', subtitle: 'Build a director\u2019s treatment and AI-ready shot list for any song.' } },
   { slug: 'songwriting/notation', to: '/studio/songwriting/notation', Icon: Music },
 ];
 
 export default function SongwritingHome() {
   const nav = useNavigate();
+  const enterDoor = async (d) => {
+    if (d.kind === 'music_video') {
+      try {
+        const { data: conv } = await ConvAPI.create('Music Video', 'music_video');
+        nav(`/c/${conv.id}`);
+      } catch (e) {
+        toast.error(e?.response?.data?.detail || 'Could not start a new music video project');
+      }
+      return;
+    }
+    nav(d.to);
+  };
   return (
-    <ThemedStudioShell slug="songwriting/poetry" backTo="/" backLabel="Studios" testId="songwriting-home">
+    <ThemedStudioShell slug="songwriting/lyrics" backTo="/" backLabel="Studios" testId="songwriting-home">
       <div className="mt-4 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
         {DOORS.map((d, i) => {
           const t = STUDIO_THEMES[d.slug];
           const label = d.override?.label ?? t.label;
           const subtitle = d.override?.subtitle ?? t.subtitle;
-          const doorKey = d.to.split('/').pop();
+          const doorKey = d.kind || d.to.split('/').pop();
           return (
             <motion.button
-              key={d.to}
-              onClick={() => nav(d.to)}
+              key={doorKey}
+              onClick={() => enterDoor(d)}
               data-testid={`songwriting-door-${doorKey}`}
               initial={{ opacity: 0, y: 14 }}
               animate={{ opacity: 1, y: 0 }}

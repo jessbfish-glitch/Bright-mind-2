@@ -125,6 +125,7 @@ templates_col = db.analyze_templates
 settings_col = db.app_settings
 characters_col = db.characters
 relationships_col = db.relationships
+voice_memos_col = db.voice_memos
 
 # -------- App --------
 app = FastAPI(title='BrightMind AI')
@@ -167,6 +168,30 @@ async def _load_history(conv_id: str) -> List[dict]:
             continue
         history.append({'role': m['role'], 'content': m['text']})
     return history
+
+
+async def _recent_vision_images(conv_id: str, limit: int = 4) -> List[str]:
+    """Pull the most recent image(s) already shared in this conversation, as
+    plain base64 strings (no data-URI prefix), so a text-only FOLLOW-UP turn
+    in Vision mode (e.g. clicking a suggestion chip / prompt with no new
+    upload) still has the actual image to look at — not just its own past
+    text description of it. Without this, every vision follow-up effectively
+    loses the picture and answers "blind"."""
+    cur = msgs_col.find(
+        {'conversation_id': conv_id, 'attachments.kind': 'image'},
+        {'_id': 0, 'attachments': 1},
+    ).sort('created_at', -1).limit(limit * 2)  # a little slack since one msg can hold several images
+    out: List[str] = []
+    async for m in cur:
+        for att in (m.get('attachments') or []):
+            if att.get('kind') != 'image' or not att.get('data_uri'):
+                continue
+            uri = att['data_uri']
+            b64 = uri.split(',', 1)[1] if ',' in uri else uri
+            out.append(b64)
+            if len(out) >= limit:
+                return out
+    return out
 
 
 async def _load_user_profile(user_id: str) -> dict:
@@ -682,29 +707,47 @@ async def post_vision(
     for f in (images or []):
         if f and f.filename:
             files.append(f)
-    if not files:
-        raise HTTPException(400, 'Attach at least one image')
     if len(files) > 20:
         raise HTTPException(400, 'Max 20 images at once')
-    image_bytes: List[bytes] = []
-    image_attachments: List[dict] = []
-    for f in files:
-        raw = await f.read()
-        if len(raw) > 8 * 1024 * 1024:
-            raise HTTPException(400, f'Image too large (max 8MB each): {f.filename}')
-        image_bytes.append(raw)
-        b64 = base64.b64encode(raw).decode('utf-8')
-        data_uri = f'data:{f.content_type or "image/png"};base64,{b64}'
-        image_attachments.append({'kind': 'image', 'data_uri': data_uri, 'name': f.filename})
+
+    reused_prior_images = False
+    if not files:
+        # No NEW upload — this is a text-only FOLLOW-UP turn (e.g. a
+        # suggestion chip or a prompt-library click while already working on
+        # an image in this conversation). Instead of blocking the user or
+        # answering "blind", pull the most recently shared image(s) in this
+        # same conversation forward so the model can still actually see them.
+        carried = await _recent_vision_images(conv_id, limit=4)
+        if not carried:
+            raise HTTPException(400, 'Attach at least one image')
+        if not text.strip():
+            raise HTTPException(400, 'Add a question or instruction about the image')
+        image_bytes: List[bytes] = []
+        image_attachments: List[dict] = []
+        images_b64 = carried
+        reused_prior_images = True
+    else:
+        image_bytes = []
+        image_attachments = []
+        for f in files:
+            raw = await f.read()
+            if len(raw) > 8 * 1024 * 1024:
+                raise HTTPException(400, f'Image too large (max 8MB each): {f.filename}')
+            image_bytes.append(raw)
+            b64 = base64.b64encode(raw).decode('utf-8')
+            data_uri = f'data:{f.content_type or "image/png"};base64,{b64}'
+            image_attachments.append({'kind': 'image', 'data_uri': data_uri, 'name': f.filename})
+        images_b64 = [base64.b64encode(b).decode('utf-8') for b in image_bytes]
 
     history = await _load_history(conv_id)
+    display_text = text or ('(images)' if len(files) > 1 else ('(image)' if files else '(continuing on the same image)'))
     user_msg = await _save_message(
-        conv_id, 'user', text or ('(images)' if len(files) > 1 else '(image)'),
+        conv_id, 'user', display_text,
         attachments=image_attachments,
         mode='vision', model=model,
+        extra={'reused_prior_images': True} if reused_prior_images else None,
     )
     try:
-        images_b64 = [base64.b64encode(b).decode('utf-8') for b in image_bytes]
         # Pet context injection: keep every vision turn grounded if this conv is linked to a saved pet.
         prompt_text = text
         if conv.get('pet_id'):
@@ -1017,7 +1060,41 @@ async def post_transcribe(
     except Exception as e:
         logger.exception('transcribe failed')
         raise HTTPException(500, f'Transcription error: {e}')
+
+    # Persist every transcript server-side the moment it's produced — this is
+    # the safety net so a transcript is NEVER lost even if the composer UI
+    # fails to insert it (dropped click, navigation, browser refresh, etc.).
+    text = (result.get('text') or '').strip()
+    if text:
+        try:
+            await voice_memos_col.insert_one({
+                'id': make_id(),
+                'user_id': user['id'],
+                'text': text,
+                'language': result.get('language'),
+                'duration': result.get('duration'),
+                'created_at': now_iso(),
+            })
+        except Exception:
+            logger.exception('voice memo autosave failed (non-fatal)')
     return result
+
+
+@api.get('/voice-memos')
+async def list_voice_memos(user=Depends(get_current_user)):
+    """Saved voice-memo transcripts — the permanent backup of every dictation,
+    so a lost/closed composer never means a lost transcript."""
+    cur = voice_memos_col.find({'user_id': user['id']}, {'_id': 0, 'user_id': 0}) \
+        .sort('created_at', -1).limit(200)
+    return [m async for m in cur]
+
+
+@api.delete('/voice-memos/{memo_id}')
+async def delete_voice_memo(memo_id: str, user=Depends(get_current_user)):
+    res = await voice_memos_col.delete_one({'id': memo_id, 'user_id': user['id']})
+    if res.deleted_count == 0:
+        raise HTTPException(404, 'Voice memo not found')
+    return {'ok': True}
 
 
 # -------- Export --------

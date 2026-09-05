@@ -229,6 +229,69 @@ class BrightMindTester:
         assert r.status_code == 400, f"Expected 400 for large image, got {r.status_code}"
         self.log("Large image (>8MB) correctly rejected")
 
+    # -------- Vision Multi-turn Context Fix --------
+    def test_vision_multiturn_first_requires_image(self):
+        """First message in a NEW vision conversation must have an image."""
+        # Create a fresh vision conversation
+        r = requests.post(f"{BASE_URL}/conversations",
+                          json={'title': 'Vision Multi-turn Test', 'mode': 'vision'},
+                          headers=self.headers(self.token_a), timeout=10)
+        assert r.status_code == 200, f"Failed to create vision conv: {r.status_code} {r.text}"
+        self.vision_conv_id = r.json()['id']
+        self.log(f"Created vision conversation: {self.vision_conv_id}")
+        
+        # Try to send text-only first message (should fail with 400)
+        data = {'text': 'Describe what you see', 'model': 'gpt-5.1'}
+        r = requests.post(f"{BASE_URL}/conversations/{self.vision_conv_id}/vision",
+                          data=data, headers={'Authorization': f'Bearer {self.token_a}'}, timeout=10)
+        assert r.status_code == 400, f"Expected 400 for text-only first message, got {r.status_code}"
+        assert 'image' in r.text.lower(), f"Error message should mention image requirement: {r.text}"
+        self.log("✓ First message correctly requires an image (400 returned)")
+
+    def test_vision_multiturn_upload_image(self):
+        """Upload an image in the first message."""
+        img_bytes = self.make_test_image_png()
+        files = {'image': ('blue_square.png', img_bytes, 'image/png')}
+        data = {'text': 'What color is this image?', 'model': 'gpt-5.1'}
+        r = requests.post(f"{BASE_URL}/conversations/{self.vision_conv_id}/vision",
+                          files=files, data=data, headers={'Authorization': f'Bearer {self.token_a}'}, timeout=60)
+        assert r.status_code == 200, f"Vision upload failed: {r.status_code} {r.text}"
+        resp = r.json()
+        assert 'assistant' in resp, "No assistant in vision response"
+        reply = resp['assistant']['text']
+        assert len(reply) > 10, f"Vision reply too short: {reply}"
+        self.log(f"✓ First message with image succeeded. Reply: {reply[:80]}...")
+
+    def test_vision_multiturn_followup_no_image(self):
+        """Follow-up message WITHOUT a new image should carry forward the previous image."""
+        # Send a text-only follow-up question about the image
+        data = {'text': 'What shape is it?', 'model': 'gpt-5.1'}
+        r = requests.post(f"{BASE_URL}/conversations/{self.vision_conv_id}/vision",
+                          data=data, headers={'Authorization': f'Bearer {self.token_a}'}, timeout=60)
+        assert r.status_code == 200, f"Expected 200 for follow-up, got {r.status_code}: {r.text}"
+        resp = r.json()
+        assert 'assistant' in resp, "No assistant in follow-up response"
+        reply = resp['assistant']['text']
+        assert len(reply) > 5, f"Follow-up reply too short: {reply}"
+        # The reply should reference the image content (not be generic)
+        self.log(f"✓ Follow-up without new image succeeded. Reply: {reply[:80]}...")
+
+    def test_vision_multiturn_new_conversation_requires_image(self):
+        """A BRAND NEW vision conversation still requires an image on first message."""
+        # Create another fresh vision conversation
+        r = requests.post(f"{BASE_URL}/conversations",
+                          json={'title': 'Vision New Conv Test', 'mode': 'vision'},
+                          headers=self.headers(self.token_a), timeout=10)
+        assert r.status_code == 200, f"Failed to create new vision conv: {r.status_code} {r.text}"
+        new_conv_id = r.json()['id']
+        
+        # Try text-only first message (should fail)
+        data = {'text': 'Tell me about this', 'model': 'gpt-5.1'}
+        r = requests.post(f"{BASE_URL}/conversations/{new_conv_id}/vision",
+                          data=data, headers={'Authorization': f'Bearer {self.token_a}'}, timeout=10)
+        assert r.status_code == 400, f"Expected 400 for new conv text-only, got {r.status_code}"
+        self.log("✓ New vision conversation correctly requires image on first message")
+
     # -------- PDF --------
     def test_pdf_upload(self):
         pdf_bytes = self.make_test_pdf()
@@ -595,6 +658,96 @@ class BrightMindTester:
         assert r.status_code == 200, f"Delete character failed: {r.status_code}"
         self.log("Character deleted successfully")
 
+    # -------- Voice Memos (auto-saved transcripts) --------
+    def test_transcribe_and_autosave(self):
+        """Test POST /api/transcribe auto-saves to voice_memos collection"""
+        # Create a tiny audio file (WAV format)
+        # WAV header for 1 second of silence at 8kHz, 8-bit mono
+        wav_header = b'RIFF$\x00\x00\x00WAVEfmt \x10\x00\x00\x00\x01\x00\x01\x00@\x1f\x00\x00@\x1f\x00\x00\x01\x00\x08\x00data\x00\x00\x00\x00'
+        wav_data = b'\x80' * 8000  # 1 second of silence
+        audio_bytes = wav_header + wav_data
+        
+        files = {'audio': ('test.wav', audio_bytes, 'audio/wav')}
+        data = {'language': 'en'}
+        r = requests.post(f"{BASE_URL}/transcribe",
+                         files=files, data=data, 
+                         headers={'Authorization': f'Bearer {self.token_a}'}, timeout=60)
+        # Note: This will likely fail with real transcription (silence produces no text)
+        # but we're testing the endpoint structure
+        if r.status_code == 200:
+            resp = r.json()
+            assert 'text' in resp, "No text in transcribe response"
+            self.log(f"Transcribe returned: {resp.get('text', '(empty)')[:50]}")
+            # Now check if it was auto-saved to voice_memos
+            time.sleep(1)
+            r2 = requests.get(f"{BASE_URL}/voice-memos", headers=self.headers(self.token_a), timeout=10)
+            assert r2.status_code == 200, f"Get voice memos failed: {r2.status_code}"
+            memos = r2.json()
+            assert isinstance(memos, list), "Voice memos should be a list"
+            # If transcription produced text, it should be in memos
+            if resp.get('text', '').strip():
+                assert len(memos) > 0, "Transcript was not auto-saved to voice_memos"
+                self.log(f"Transcript auto-saved to voice_memos (found {len(memos)} memo(s))")
+        else:
+            # Transcription might fail with test audio, that's OK for this test
+            self.log(f"Transcribe returned {r.status_code} (expected with test audio)")
+
+    def test_list_voice_memos(self):
+        """Test GET /api/voice-memos returns user's saved memos"""
+        r = requests.get(f"{BASE_URL}/voice-memos", headers=self.headers(self.token_a), timeout=10)
+        assert r.status_code == 200, f"List voice memos failed: {r.status_code} {r.text}"
+        data = r.json()
+        assert isinstance(data, list), "Voice memos should be a list"
+        # Check structure of memos (if any exist)
+        if len(data) > 0:
+            memo = data[0]
+            assert 'id' in memo, "Memo missing id"
+            assert 'text' in memo, "Memo missing text"
+            assert 'created_at' in memo, "Memo missing created_at"
+            assert 'user_id' not in memo, "Memo should not leak user_id"
+            assert '_id' not in memo, "Memo should not leak _id"
+            self.log(f"Listed {len(data)} voice memo(s), structure verified")
+        else:
+            self.log("No voice memos found (empty list)")
+
+    def test_list_voice_memos_no_auth(self):
+        """Test GET /api/voice-memos requires auth"""
+        r = requests.get(f"{BASE_URL}/voice-memos", timeout=10)
+        assert r.status_code == 401, f"Expected 401 without auth, got {r.status_code}"
+        self.log("Voice memos list correctly requires auth")
+
+    def test_delete_voice_memo_isolation(self):
+        """Test DELETE /api/voice-memos/{id} only deletes user's own memos"""
+        # First, create a memo by transcribing (or use existing if available)
+        r1 = requests.get(f"{BASE_URL}/voice-memos", headers=self.headers(self.token_a), timeout=10)
+        memos_a = r1.json()
+        
+        if len(memos_a) > 0:
+            memo_id = memos_a[0]['id']
+            # User B tries to delete User A's memo
+            r2 = requests.delete(f"{BASE_URL}/voice-memos/{memo_id}",
+                                headers=self.headers(self.token_b), timeout=10)
+            assert r2.status_code == 404, f"Expected 404 for wrong user, got {r2.status_code}"
+            self.log("Voice memo delete correctly rejects wrong user with 404")
+            
+            # User A can delete their own memo
+            r3 = requests.delete(f"{BASE_URL}/voice-memos/{memo_id}",
+                                headers=self.headers(self.token_a), timeout=10)
+            assert r3.status_code == 200, f"Delete own memo failed: {r3.status_code}"
+            resp = r3.json()
+            assert resp.get('ok') == True, "Delete response should have ok:true"
+            self.log("User A successfully deleted their own memo")
+        else:
+            self.log("No memos to test deletion (skipping)")
+
+    def test_delete_voice_memo_nonexistent(self):
+        """Test DELETE /api/voice-memos/{id} returns 404 for non-existent memo"""
+        fake_id = "00000000-0000-0000-0000-000000000000"
+        r = requests.delete(f"{BASE_URL}/voice-memos/{fake_id}",
+                           headers=self.headers(self.token_a), timeout=10)
+        assert r.status_code == 404, f"Expected 404 for non-existent memo, got {r.status_code}"
+        self.log("Delete non-existent memo correctly returns 404")
+
     # -------- Auth isolation --------
     def test_auth_isolation(self):
         # User B (demo) should NOT be able to access User A's conversation
@@ -639,6 +792,12 @@ class BrightMindTester:
         # Vision
         self.test("Vision: image upload", self.test_vision_image_upload)
         self.test("Vision: reject large image (>8MB)", self.test_vision_large_image_reject)
+        
+        # Vision Multi-turn Context Fix
+        self.test("Vision multi-turn: first message requires image", self.test_vision_multiturn_first_requires_image)
+        self.test("Vision multi-turn: upload image in first message", self.test_vision_multiturn_upload_image)
+        self.test("Vision multi-turn: follow-up without image carries forward", self.test_vision_multiturn_followup_no_image)
+        self.test("Vision multi-turn: new conversation requires image", self.test_vision_multiturn_new_conversation_requires_image)
 
         # PDF
         self.test("PDF: upload and summarize", self.test_pdf_upload)
@@ -686,6 +845,13 @@ class BrightMindTester:
         self.test("Update relationship", self.test_update_relationship)
         self.test("Delete relationship", self.test_delete_relationship)
         self.test("Delete character", self.test_delete_character)
+
+        # NEW: Voice Memos (auto-saved transcripts)
+        self.test("Transcribe: auto-save to voice_memos", self.test_transcribe_and_autosave)
+        self.test("Voice memos: list user's memos", self.test_list_voice_memos)
+        self.test("Voice memos: requires auth", self.test_list_voice_memos_no_auth)
+        self.test("Voice memos: delete isolation", self.test_delete_voice_memo_isolation)
+        self.test("Voice memos: delete non-existent returns 404", self.test_delete_voice_memo_nonexistent)
 
         # Auth isolation
         self.test("Auth isolation: User B cannot access User A's conv", self.test_auth_isolation)

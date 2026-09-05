@@ -447,7 +447,21 @@ export default function ChatPage() {
       toast.error(mode === 'ad' ? 'Tell me about the brand, audience, or vibe' : 'Tell me the song — title, lyrics, or vibe');
       return;
     }
-    if (mode === 'vision' && imgs.length === 0) { toast.error('Attach at least one photo first'); return; }
+    if (mode === 'vision' && imgs.length === 0) {
+      // Only the FIRST turn in a vision conversation needs a fresh upload —
+      // once at least one image has been shared, follow-up prompts (e.g. a
+      // suggestion chip) should be able to keep asking about it without
+      // re-attaching. The backend carries the prior image(s) forward.
+      const hasPriorImage = messages.some((m) => (m.attachments || []).some((a) => a.kind === 'image'));
+      if (!hasPriorImage) {
+        toast.error('Attach at least one photo first');
+        return;
+      }
+      if (!text?.trim()) {
+        toast.error('Add a question or instruction about the image');
+        return;
+      }
+    }
     if (mode === 'pdf' && !file) { toast.error('Attach a PDF first'); return; }
     if (mode === 'image' && !text?.trim()) { toast.error('Enter a prompt'); return; }
     if (mode === 'analyze' && !text?.trim() && imgs.length === 0) {
@@ -710,16 +724,14 @@ export default function ChatPage() {
         open={audioDialogOpen}
         onOpenChange={setAudioDialogOpen}
         onTranscribed={(text) => {
-          const el = document.querySelector('[data-testid="composer-textarea"]');
-          if (el) {
-            const current = el.value || '';
-            const next = current ? `${current}\n\n${text}` : text;
-            el.value = next;
-            el.focus();
-            const nativeSetter = Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, 'value').set;
-            nativeSetter.call(el, next);
-            el.dispatchEvent(new Event('input', { bubbles: true }));
-          }
+          // State-driven insert (via the same seed mechanism Composer already
+          // trusts for prompts/library text) — NOT a raw DOM `.value =` poke.
+          // The DOM-hack approach used to get silently reverted by React the
+          // moment anything else re-rendered (e.g. this dialog closing right
+          // after), which is why transcripts used to "disappear". The full
+          // transcript is also auto-saved server-side (Saved voice memos) as
+          // a permanent backup regardless of what happens here.
+          setComposerSeed({ text, append: true, focus: true, key: Date.now() });
         }}
       />
 

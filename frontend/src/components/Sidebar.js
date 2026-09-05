@@ -1,4 +1,4 @@
-import { Sparkles, Plus, MessageSquare, Settings, MoreVertical, Pencil, Trash2, Search, X, Tag, Filter } from 'lucide-react';
+import { Plus, MessageSquare, Settings, MoreVertical, Pencil, Trash2, Search, X, Tag, Filter } from 'lucide-react';
 import { useState, useMemo } from 'react';
 import { Button } from '@/components/ui/button';
 import { ScrollArea } from '@/components/ui/scroll-area';
@@ -55,8 +55,8 @@ export default function Sidebar({
     <div className="flex flex-col h-full">
       <div className="p-4 border-b border-border">
         <div className="flex items-center gap-2.5 mb-4">
-          <div className="h-9 w-9 rounded-xl bm-gold-shimmer-bg flex items-center justify-center ring-1 ring-black/10 shadow-md">
-            <Sparkles className="h-4 w-4 text-black" />
+          <div className="h-9 w-9 rounded-xl flex items-center justify-center ring-1 ring-black/10 shadow-md bg-white/95 overflow-hidden">
+            <img src="/logo-icon.png" alt="" className="h-7 w-7 object-contain" data-testid="sidebar-logo" />
           </div>
           <div>
             <div className="font-display text-base font-semibold leading-tight" data-testid="sidebar-app-name">{settings?.app_name || 'BrightMind'}</div>

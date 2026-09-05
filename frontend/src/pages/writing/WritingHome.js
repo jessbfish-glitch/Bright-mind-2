@@ -7,7 +7,7 @@
  * Mirrors the Tarot/Songwriting landing pattern.
  */
 import { useNavigate } from 'react-router-dom';
-import { Feather, BookOpen, ScrollText } from 'lucide-react';
+import { Feather, BookOpen, ScrollText, PenLine } from 'lucide-react';
 import { motion } from 'framer-motion';
 import ThemedStudioShell from '@/components/ThemedStudioShell';
 import { STUDIO_THEMES } from '@/lib/studio-themes';
@@ -16,6 +16,8 @@ const DOORS = [
   { slug: 'journal',       to: '/studio/writing/journal', Icon: BookOpen },
   { slug: 'story/fiction', to: '/studio/writing/fiction', Icon: Feather },
   { slug: 'story/memoir',  to: '/studio/writing/memoir',  Icon: ScrollText },
+  { slug: 'songwriting/poetry', to: '/studio/writing/poetry', Icon: PenLine,
+    override: { label: 'Poetry', subtitle: 'Write poetry by form and style — sonnets, free verse, haiku, and more.' } },
 ];
 
 // We reuse the journal palette for the landing surface (warm, inviting).
@@ -30,9 +32,11 @@ export default function WritingHome() {
       backLabel="Studios"
       testId="writing-home"
     >
-      <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
+      <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
         {DOORS.map((d, i) => {
           const t = STUDIO_THEMES[d.slug];
+          const label = d.override?.label ?? t.label;
+          const subtitle = d.override?.subtitle ?? t.subtitle;
           return (
             <motion.button
               key={d.slug}
@@ -72,10 +76,10 @@ export default function WritingHome() {
                   </div>
                 </div>
                 <div className="font-display text-2xl font-bold" style={{ color: t.text }}>
-                  {t.label}
+                  {label}
                 </div>
                 <p className="mt-1.5 text-sm leading-snug" style={{ color: t.muted }}>
-                  {t.subtitle}
+                  {subtitle}
                 </p>
                 <div
                   aria-hidden
@@ -89,7 +93,7 @@ export default function WritingHome() {
       </div>
       <div className="mt-10 text-xs uppercase tracking-[0.22em]" style={{ color: STUDIO_THEMES[HOME_THEME_SLUG].muted }}>
         <Feather className="inline h-3 w-3 mr-1.5" />
-        Three rooms, one studio.
+        Four rooms, one studio.
       </div>
     </ThemedStudioShell>
   );

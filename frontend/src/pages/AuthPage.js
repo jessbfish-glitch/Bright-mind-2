@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Sparkles, Mail, Lock, User as UserIcon, ArrowRight, Brain, Zap, Eye } from 'lucide-react';
+import { Mail, Lock, User as UserIcon, ArrowRight, Brain, Zap, Eye } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuth } from '@/contexts/AuthContext';
 import { Button } from '@/components/ui/button';
@@ -36,8 +36,8 @@ export default function AuthPage() {
         <div className="bm-noise absolute inset-0" />
         <div className="relative z-10 flex flex-col justify-between p-12 w-full">
           <div className="flex items-center gap-3">
-            <div className="h-11 w-11 rounded-xl bm-gold-shimmer-bg flex items-center justify-center shadow-lg shadow-black/10 ring-1 ring-black/10">
-              <Sparkles className="h-5 w-5 text-black" />
+            <div className="h-11 w-11 rounded-xl flex items-center justify-center shadow-lg shadow-black/10 ring-1 ring-black/10 bg-white/95 overflow-hidden">
+              <img src="/logo-icon.png" alt="" className="h-9 w-9 object-contain" data-testid="auth-logo-desktop" />
             </div>
             <div>
               <div className="font-display text-xl font-semibold">BrightMind</div>
@@ -67,8 +67,8 @@ export default function AuthPage() {
       <div className="flex-1 flex items-center justify-center p-6 sm:p-12">
         <Card className="w-full max-w-md p-7 rounded-2xl shadow-sm border-border">
           <div className="flex items-center gap-3 lg:hidden mb-6">
-            <div className="h-10 w-10 rounded-xl bm-gold-shimmer-bg flex items-center justify-center ring-1 ring-black/10">
-              <Sparkles className="h-4 w-4 text-black" />
+            <div className="h-10 w-10 rounded-xl flex items-center justify-center ring-1 ring-black/10 bg-white/95 overflow-hidden">
+              <img src="/logo-icon.png" alt="" className="h-8 w-8 object-contain" data-testid="auth-logo-mobile" />
             </div>
             <div>
               <div className="font-display text-lg font-semibold">BrightMind</div>

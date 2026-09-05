@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
-import { Sparkles, ArrowRight, Lock } from 'lucide-react';
+import { ArrowRight, Lock } from 'lucide-react';
 import { SharedAPI } from '@/lib/api';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -29,8 +29,8 @@ export default function SharedView() {
       <header className="sticky top-0 z-20 bg-background/85 backdrop-blur border-b border-border">
         <div className="max-w-3xl mx-auto px-4 py-3 flex items-center justify-between">
           <Link to="/" className="flex items-center gap-2.5">
-            <div className="h-9 w-9 rounded-xl bm-gold-shimmer-bg flex items-center justify-center ring-1 ring-black/10">
-              <Sparkles className="h-4 w-4 text-black" />
+            <div className="h-9 w-9 rounded-xl flex items-center justify-center ring-1 ring-black/10 bg-white/95 overflow-hidden">
+              <img src="/logo-icon.png" alt="" className="h-7 w-7 object-contain" data-testid="shared-view-logo" />
             </div>
             <div>
               <div className="font-display text-base font-semibold leading-tight">BrightMind</div>

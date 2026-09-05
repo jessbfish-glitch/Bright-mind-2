@@ -7,6 +7,8 @@ import ThemedStudioShell from '@/components/ThemedStudioShell';
 import StudioPromptsAndProjects from '@/components/StudioPromptsAndProjects';
 import { STUDIO_BY_KEY } from '@/lib/studios';
 import { getTheme } from '@/lib/studio-themes';
+import { PoetryForm } from '@/pages/SongwritingStudio';
+import { useSongwritingOpts } from '@/pages/songwriting/SongwritingSubPages';
 
 const WRITING = STUDIO_BY_KEY['writing'];
 const SUB = (key) => WRITING.subModes.find((s) => s.key === key);
@@ -34,4 +36,21 @@ export function WritingFictionPage() {
 }
 export function WritingMemoirPage() {
   return <WritingSubPage themeSlug="story/memoir" subModeKey="memoir" testId="writing-memoir-page" />;
+}
+
+// Poetry — moved here from the Songwriting Studio ("Music Studio"). Uses the
+// same bespoke form (poem type/style/mood/length) as before, just re-homed
+// under Writing since it's page-based writing, not music.
+export function WritingPoetryPage() {
+  const { opts, loading } = useSongwritingOpts();
+  return (
+    <ThemedStudioShell
+      slug="songwriting/poetry"
+      backTo="/studio/writing"
+      backLabel="Writing Studio"
+      testId="writing-poetry-page"
+    >
+      <PoetryForm opts={opts} loading={loading} />
+    </ThemedStudioShell>
+  );
 }

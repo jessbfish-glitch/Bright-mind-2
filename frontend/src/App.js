@@ -25,18 +25,19 @@ import {
   SpiritQuizPage,
 } from '@/pages/tarot/TarotSubPages';
 
-// Songwriting Studio — themed landing + 2 themed sub-pages + Music mock
+// Songwriting Studio ("Music Studio") — themed landing + themed sub-pages + Music mock
 import SongwritingHome from '@/pages/songwriting/SongwritingHome';
-import { PoetryPage, LyricsPage } from '@/pages/songwriting/SongwritingSubPages';
+import { LyricsPage } from '@/pages/songwriting/SongwritingSubPages';
 import MusicStudio from '@/pages/songwriting/MusicStudio';
 import NotationStudioWrapper from '@/pages/songwriting/NotationStudioWrapper';
 
-// Writing Studio — themed landing + 3 themed sub-pages
+// Writing Studio — themed landing + 4 themed sub-pages (Journal, Fiction, Memoir, Poetry)
 import WritingHome from '@/pages/writing/WritingHome';
 import {
   WritingJournalPage,
   WritingFictionPage,
   WritingMemoirPage,
+  WritingPoetryPage,
 } from '@/pages/writing/WritingSubPages';
 
 // Analysis Studio — themed landing + 3 themed sub-pages
@@ -128,9 +129,8 @@ function App() {
               <Route path="/studio/tarot/chart"     element={<RequirePro><StarChartPage /></RequirePro>} />
               <Route path="/studio/tarot/quiz"      element={<RequirePro><SpiritQuizPage /></RequirePro>} />
 
-              {/* Songwriting Studio: landing + themed sub-pages */}
+              {/* Songwriting Studio ("Music Studio"): landing + themed sub-pages */}
               <Route path="/studio/songwriting"         element={<RequirePro><SongwritingHome /></RequirePro>} />
-              <Route path="/studio/songwriting/poetry"  element={<RequirePro><PoetryPage /></RequirePro>} />
               <Route path="/studio/songwriting/lyrics"  element={<RequirePro><LyricsPage /></RequirePro>} />
               <Route path="/studio/songwriting/music"   element={<RequirePro><MusicStudio /></RequirePro>} />
               <Route path="/studio/songwriting/notation" element={<RequirePro><NotationStudioWrapper /></RequirePro>} />
@@ -140,6 +140,9 @@ function App() {
               <Route path="/studio/writing/journal" element={<RequirePro><WritingJournalPage /></RequirePro>} />
               <Route path="/studio/writing/fiction" element={<RequirePro><WritingFictionPage /></RequirePro>} />
               <Route path="/studio/writing/memoir"  element={<RequirePro><WritingMemoirPage /></RequirePro>} />
+              <Route path="/studio/writing/poetry"  element={<RequirePro><WritingPoetryPage /></RequirePro>} />
+              {/* Legacy link safety net — Poetry used to live under Songwriting */}
+              <Route path="/studio/songwriting/poetry" element={<Navigate to="/studio/writing/poetry" replace />} />
 
               {/* Analysis Studio: landing + themed sub-pages */}
               <Route path="/studio/analysis"               element={<RequirePro><AnalysisHome /></RequirePro>} />

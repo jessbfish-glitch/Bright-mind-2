@@ -94,8 +94,8 @@ export default function StudiosHome() {
             <Menu className="h-4 w-4" />
           </button>
           <div className="flex items-center gap-2">
-            <span className="h-8 w-8 rounded-lg bm-gold-shimmer-bg flex items-center justify-center text-black">
-              <Sparkles className="h-4 w-4" />
+            <span className="h-8 w-8 rounded-lg flex items-center justify-center bg-white/95 overflow-hidden">
+              <img src="/logo-icon.png" alt="" className="h-6 w-6 object-contain" data-testid="studios-home-logo" />
             </span>
             <div>
               <div className="text-sm font-semibold leading-tight">{settings?.app_name || 'BrightMind'}</div>

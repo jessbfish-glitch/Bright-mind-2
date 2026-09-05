@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Bot, User as UserIcon, FileText, Download, Sparkles, Wand2,
+  User as UserIcon, FileText, Download, Sparkles, Wand2,
   Pencil, Check, X, Replace, Copy, Edit3,
 } from 'lucide-react';
 import { Markdown } from '@/components/Markdown';
@@ -155,10 +155,10 @@ export function MessageBubble({
   return (
     <div className={`flex gap-3 ${isUser ? 'flex-row-reverse' : 'flex-row'}`}
          data-testid="chat-message" data-role={msg.role} data-mode={msg.mode || ''}>
-      <div className={`h-9 w-9 shrink-0 rounded-xl flex items-center justify-center border border-border ${
-        isUser ? 'bg-secondary' : 'bm-gold-shimmer-bg ring-1 ring-black/10 border-transparent'
+      <div className={`h-9 w-9 shrink-0 rounded-xl flex items-center justify-center border overflow-hidden ${
+        isUser ? 'bg-secondary border-border' : 'bg-white/95 ring-1 ring-black/10 border-transparent'
       }`}>
-        {isUser ? <UserIcon className="h-4 w-4" /> : <Bot className="h-4 w-4 text-black" />}
+        {isUser ? <UserIcon className="h-4 w-4" /> : <img src="/logo-icon.png" alt="" className="h-6 w-6 object-contain" data-testid="assistant-avatar-logo" />}
       </div>
       <div className={`max-w-[85%] sm:max-w-[78%] ${isUser ? 'items-end' : 'items-start'} flex flex-col gap-2 min-w-0`}>
         {(cleanText || (isUser && msg.text)) ? (
