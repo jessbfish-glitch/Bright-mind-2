@@ -153,6 +153,17 @@ export default function StudiosHome() {
                   <div className={`text-[11px] tracking-[0.14em] uppercase mt-0.5 font-medium ${s.shimmer ? 'text-[hsl(var(--gold-dark))] dark:text-[hsl(var(--gold-bright))]' : `text-[hsl(var(--${s.accentVar}))]`}`}>{s.tagline}</div>
                   <p className="text-sm text-muted-foreground mt-2 leading-snug">{s.description}</p>
 
+                  {s.bullets && s.bullets.length > 0 && (
+                    <ul className="mt-3 space-y-1" data-testid={`studio-card-${s.key}-bullets`}>
+                      {s.bullets.slice(0, 3).map((b, i) => (
+                        <li key={i} className="text-[11.5px] text-muted-foreground flex items-start gap-1.5 leading-snug">
+                          <span className={`mt-[5px] h-1 w-1 rounded-full shrink-0 ${s.shimmer ? 'bg-[hsl(var(--gold))]' : `bg-[hsl(var(--${s.accentVar}))]`}`} />
+                          <span>{b}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+
                   <div className="mt-4 flex items-center gap-3 flex-wrap text-xs">
                     <span className="inline-flex items-center gap-1.5 rounded-full bg-secondary px-2.5 py-1 border border-border" data-testid={`studio-card-${s.key}-prompt-count`}>
                       <span className="font-semibold">{st.totalPrompts}</span>

@@ -706,6 +706,28 @@ export function getTheme(slug) {
 }
 
 /**
+ * Resolve which top-level studio (as defined in `studios.js` / STUDIO_BY_KEY)
+ * a given theme slug belongs to. Used by the per-studio "Library" feature in
+ * ThemedStudioShell to know which conversation `mode`s belong to the studio
+ * the user is currently inside.
+ */
+export function studioKeyForSlug(slug) {
+  if (!slug) return null;
+  if (slug.startsWith('tarot')) return 'tarot';
+  if (slug.startsWith('songwriting') || slug === 'music_video') return 'songwriting';
+  if (slug === 'journal' || slug.startsWith('story')) return 'writing';
+  if (['analyze', 'vision', 'pdf'].includes(slug)) return 'analysis';
+  if (slug.startsWith('animalkingdom')) return 'animalkingdom';
+  if (slug.startsWith('shopping')) return 'shopping';
+  if (slug.startsWith('selfimprovement')) return 'selfimprovement';
+  if (slug === 'schedule') return 'schedule';
+  if (slug === 'chat') return 'chat';
+  if (slug === 'imagine') return 'imagine';
+  if (slug === 'ad') return 'ad';
+  return null;
+}
+
+/**
  * Resolve a theme slug for a given (studio key, sub-mode key).
  *
  * Studios with subModes (writing, analysis) use the sub-mode key (or a

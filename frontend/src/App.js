@@ -75,6 +75,7 @@ import SchedulePage from '@/pages/schedule/SchedulePage';
 import ScheduleAlarmWatcher from '@/components/ScheduleAlarmWatcher';
 
 import SparkleCaret from '@/components/SparkleCaret';
+import InstallPromptBanner from '@/components/InstallPromptBanner';
 import '@/App.css';
 
 const RequireAuth = ({ children }) => {
@@ -179,6 +180,7 @@ function App() {
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
             <ScheduleAlarmWatcher />
+            <InstallPromptBanner />
             <Toaster richColors closeButton position="top-right" />
           </BrowserRouter>
           </SubscriptionProvider>

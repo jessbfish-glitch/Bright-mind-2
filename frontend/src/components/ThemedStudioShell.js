@@ -7,18 +7,56 @@
  *     `var(--studio-accent)` / `var(--studio-surface)` etc. auto-theme.
  *   - Renders a dramatic header (`hero.kind` controls the visual treatment).
  *   - Fades + slides the content in on mount (subtle, ~280ms).
- *   - Provides a sticky back link and an optional sub-nav slot.
+ *   - Provides a sticky, prominent "Back to Studios" link and an optional
+ *     sub-nav slot.
+ *   - Provides a per-studio "Library" — a slide-over listing every saved
+ *     interaction that belongs to the current studio, with quick open,
+ *     markdown export, and delete.
  *
  * Usage:
  *   <ThemedStudioShell slug="tarot/pull" backTo="/studio/tarot" subnav={...}>
  *     <YourTabContent />
  *   </ThemedStudioShell>
  */
+import { useState } from 'react';
 import { motion } from 'framer-motion';
-import { Link } from 'react-router-dom';
-import { ArrowLeft } from 'lucide-react';
-import { getTheme } from '@/lib/studio-themes';
+import { Link, useNavigate } from 'react-router-dom';
+import { toast } from 'sonner';
+import { ArrowLeft, Library as LibraryIcon, FileDown, Trash2 } from 'lucide-react';
+import { getTheme, studioKeyForSlug } from '@/lib/studio-themes';
+import { STUDIO_BY_KEY } from '@/lib/studios';
+import { ConvAPI } from '@/lib/api';
 import MagicalBackground from '@/components/MagicalBackground';
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
+
+function formatLibDate(iso) {
+  if (!iso) return '—';
+  const d = new Date(iso);
+  const diff = (Date.now() - d.getTime()) / 1000;
+  if (diff < 60) return 'just now';
+  if (diff < 3600) return `${Math.floor(diff / 60)}m ago`;
+  if (diff < 86400) return `${Math.floor(diff / 3600)}h ago`;
+  if (diff < 86400 * 7) return `${Math.floor(diff / 86400)}d ago`;
+  return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+}
+
+function downloadMd(id, title) {
+  fetch(ConvAPI.exportUrl(id), { credentials: 'include' })
+    .then(async (r) => {
+      if (!r.ok) throw new Error('Download failed');
+      return r.blob();
+    })
+    .then((blob) => {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `${(title || 'conversation').replace(/[^\w-]+/g, '_').slice(0, 60)}.md`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    })
+    .catch(() => toast.error('Download failed'));
+}
 
 export function ThemedStudioShell({
   slug,
@@ -29,6 +67,40 @@ export function ThemedStudioShell({
   testId,
 }) {
   const t = getTheme(slug);
+  const nav = useNavigate();
+
+  const studioKey = studioKeyForSlug(slug);
+  const studioMeta = studioKey ? STUDIO_BY_KEY[studioKey] : null;
+
+  const [libraryOpen, setLibraryOpen] = useState(false);
+  const [libraryLoading, setLibraryLoading] = useState(false);
+  const [libraryConvs, setLibraryConvs] = useState([]);
+
+  const openLibrary = async () => {
+    setLibraryOpen(true);
+    setLibraryLoading(true);
+    try {
+      const { data } = await ConvAPI.list();
+      const modes = studioMeta?.convModes || [];
+      const filtered = (data || []).filter((c) => modes.includes(c.mode || 'chat'));
+      filtered.sort((a, b) => (b.updated_at || '').localeCompare(a.updated_at || ''));
+      setLibraryConvs(filtered);
+    } catch {
+      toast.error('Could not load your library');
+    } finally {
+      setLibraryLoading(false);
+    }
+  };
+
+  const deleteFromLibrary = async (id) => {
+    try {
+      await ConvAPI.remove(id);
+      setLibraryConvs((prev) => prev.filter((c) => c.id !== id));
+      toast.success('Deleted');
+    } catch {
+      toast.error('Could not delete');
+    }
+  };
 
   // CSS custom properties that scope this page's "world".
   // Children components can read these via `style={{ background: 'var(--studio-accent)' }}`.
@@ -138,7 +210,7 @@ export function ThemedStudioShell({
           }}
         />
       )}
-      {/* Sticky back nav */}
+      {/* Sticky header: back nav + library + subnav */}
       <header
         className="h-14 sticky top-0 z-30 flex items-center px-5 sm:px-8 border-b backdrop-blur-md"
         style={{
@@ -148,15 +220,27 @@ export function ThemedStudioShell({
       >
         <Link
           to={backTo}
-          className="inline-flex items-center gap-1.5 text-xs uppercase tracking-[0.18em] hover:opacity-100 opacity-70 transition-opacity"
-          style={{ color: t.muted }}
+          className="inline-flex items-center gap-1.5 text-xs uppercase tracking-[0.18em] rounded-full pl-2.5 pr-3.5 py-1.5 border font-medium hover:opacity-100 opacity-85 transition-opacity"
+          style={{ color: t.accent, borderColor: `${t.accent}44`, background: `${t.accent}12` }}
           data-testid="themed-back-link"
         >
           <ArrowLeft className="h-3.5 w-3.5" />
           {backLabel}
         </Link>
-        {subnav && (
-          <div className="ml-auto flex items-center gap-1">
+
+        {(studioMeta || subnav) && (
+          <div className="ml-auto flex items-center gap-2">
+            {studioMeta && (
+              <button
+                onClick={openLibrary}
+                className="inline-flex items-center gap-1.5 rounded-full px-3 h-7 text-[11px] uppercase tracking-[0.18em] border transition-opacity hover:opacity-100 opacity-80"
+                style={{ color: t.accent, borderColor: `${t.accent}44`, background: `${t.accent}12` }}
+                data-testid="themed-library-button"
+              >
+                <LibraryIcon className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">Library</span>
+              </button>
+            )}
             {subnav}
           </div>
         )}
@@ -175,6 +259,54 @@ export function ThemedStudioShell({
       >
         {children}
       </motion.main>
+
+      {/* Per-studio interaction library */}
+      <Sheet open={libraryOpen} onOpenChange={setLibraryOpen}>
+        <SheetContent side="right" className="w-full sm:max-w-md p-0 flex flex-col" data-testid="studio-library-sheet">
+          <SheetHeader className="p-4 border-b border-border">
+            <SheetTitle>{studioMeta?.label || 'Library'} · Interactions</SheetTitle>
+          </SheetHeader>
+          <div className="flex-1 overflow-y-auto p-3 space-y-2">
+            {libraryLoading && <p className="text-sm text-muted-foreground p-4">Loading…</p>}
+            {!libraryLoading && libraryConvs.length === 0 && (
+              <p className="text-sm text-muted-foreground p-4">Nothing saved here yet — start a project in this studio and it will show up here automatically.</p>
+            )}
+            {!libraryLoading && libraryConvs.map((c) => (
+              <div key={c.id} className="rounded-xl border border-border p-3 flex items-start justify-between gap-2" data-testid="library-item">
+                <button
+                  className="text-left flex-1 min-w-0"
+                  onClick={() => { setLibraryOpen(false); nav(`/c/${c.id}`); }}
+                  data-testid="library-item-open"
+                >
+                  <div className="text-sm font-medium line-clamp-1">{c.title || 'Untitled'}</div>
+                  <div className="text-[11px] text-muted-foreground mt-0.5">{formatLibDate(c.updated_at)}</div>
+                </button>
+                <div className="flex items-center gap-1 shrink-0">
+                  <button
+                    onClick={() => downloadMd(c.id, c.title)}
+                    title="Download markdown"
+                    className="h-8 w-8 inline-flex items-center justify-center rounded-lg hover:bg-secondary"
+                    data-testid="library-item-export"
+                  >
+                    <FileDown className="h-3.5 w-3.5" />
+                  </button>
+                  <button
+                    onClick={() => deleteFromLibrary(c.id)}
+                    title="Delete"
+                    className="h-8 w-8 inline-flex items-center justify-center rounded-lg hover:bg-destructive/10 text-destructive"
+                    data-testid="library-item-delete"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+          <div className="p-3 border-t border-border text-[11px] text-muted-foreground">
+            Open any item to view or edit it, then use “Print / Save as PDF” from the ⋮ menu to export.
+          </div>
+        </SheetContent>
+      </Sheet>
     </div>
   );
 }

@@ -4,6 +4,7 @@
    - accent color (tight palette: gold / lime / red / teal)
    - 15+ curated prompts per sub-mode
    - the conversation modes it owns (used to filter "Your projects" lists)
+   - a short `bullets` list used on the Studios Home cards for onboarding
 */
 import {
   MessageSquare, Feather, Megaphone, HeartHandshake, Sparkles,
@@ -176,6 +177,7 @@ const IMAGINE_PROMPTS = [
 /* Studios definition.
    accentVar: CSS var name (without --) used for hero / left borders / chips.
    shimmer: when true, headline elements use the gold-shimmer gradient.
+   bullets: 3 short onboarding lines shown on the Studios Home card.
 */
 export const STUDIOS = [
   {
@@ -183,6 +185,11 @@ export const STUDIOS = [
     label: 'Chat',
     tagline: 'Ask anything',
     description: 'Quick answers, decisions, drafts — the everyday assistant.',
+    bullets: [
+      'Ask anything — planning, drafting, research, quick decisions',
+      'Switch between GPT, Claude, and Gemini models anytime',
+      'Every chat saves automatically to your history',
+    ],
     icon: MessageSquare,
     accentVar: 'gold',
     shimmer: true,
@@ -196,6 +203,11 @@ export const STUDIOS = [
     label: 'Writing Studio',
     tagline: 'Journal · Fiction · Memoir',
     description: 'Reflect, invent, remember — your voice on the page.',
+    bullets: [
+      'Journal privately with voice dictation and photo attachments',
+      'Write longform fiction with character sheets & continuity tracking',
+      'Turn real memories into polished memoir prose',
+    ],
     icon: Feather,
     accentVar: 'pop-lime',
     shimmer: false,
@@ -211,6 +223,11 @@ export const STUDIOS = [
     label: 'Ad Studio',
     tagline: 'Headlines, scripts, campaigns',
     description: 'Generate copy, scripts, and visual direction with a senior creative director.',
+    bullets: [
+      'Generate headlines, scripts, and full campaign concepts',
+      'Get multiple creative variations per brief',
+      'Built for every screen — social, video, print, and audio',
+    ],
     icon: Megaphone,
     accentVar: 'pop-red',
     shimmer: false,
@@ -224,6 +241,11 @@ export const STUDIOS = [
     label: 'Analysis Studio',
     tagline: 'Conversations, images, documents',
     description: 'Decode messages, read images, summarize PDFs — see what you couldn’t before.',
+    bullets: [
+      'Decode tricky texts & conversations with a trauma-informed read',
+      'Upload photos for instant Vision analysis and OCR',
+      'Summarize and Q&A any PDF document',
+    ],
     icon: HeartHandshake,
     accentVar: 'pop-teal',
     shimmer: false,
@@ -239,6 +261,11 @@ export const STUDIOS = [
     label: 'Imagine Studio',
     tagline: 'AI image generation',
     description: 'Sketch ideas with OpenAI gpt-image-1 or Gemini Nano Banana.',
+    bullets: [
+      'Generate images with OpenAI or Gemini Nano Banana',
+      'Refine results with natural-language follow-up prompts',
+      'Great for moodboards, illustrations, and concept art',
+    ],
     icon: Sparkles,
     accentVar: 'gold-bright',
     shimmer: true,
@@ -252,6 +279,11 @@ export const STUDIOS = [
     label: 'Tarot Studio',
     tagline: 'Learn · Pull a reading · Interpret your pull',
     description: 'Study the Rider–Waite–Smith deck, pull spreads with AI interpretation, or enter cards you drew IRL.',
+    bullets: [
+      'Learn the 78-card deck at your own pace',
+      'Pull a real spread with AI-guided interpretation',
+      'Get your natal star chart and spirit-archetype quiz',
+    ],
     icon: Moon,
     accentVar: 'pop-red',
     shimmer: false,
@@ -268,6 +300,11 @@ export const STUDIOS = [
     label: 'Music Studio',
     tagline: 'Lyrics · AI Music · Music Video · Notation',
     description: 'Write lyrics by genre + era + mood, turn them into a full song, build a music video treatment, or compose on a real staff — all things music, one place.',
+    bullets: [
+      'Write lyrics by era, genre, and mood',
+      'Compose real sheet music in the Notation Studio',
+      'Draft a full music video treatment for your song',
+    ],
     icon: Music,
     accentVar: 'pop-red',
     shimmer: false,
@@ -282,6 +319,11 @@ export const STUDIOS = [
     label: 'Animal Kingdom',
     tagline: 'Pets · Wildlife · Community',
     description: 'Care for the pets you love, learn wild-animal facts, and help homeless and feral animals with real resources.',
+    bullets: [
+      'Identify breeds, decode body language, and get daily care tips',
+      'Learn fascinating wildlife facts and conservation info',
+      'Find real resources for rescue, TNR, and fostering',
+    ],
     icon: PawPrint,
     accentVar: 'pop-lime',
     shimmer: false,
@@ -296,6 +338,11 @@ export const STUDIOS = [
     label: 'Shopping',
     tagline: 'Products · My Skin · Compare',
     description: 'Decode ingredients & recalls, get a real skin routine from a quiz + photo, and settle any this-vs-that question fast.',
+    bullets: [
+      'Decode ingredients, recalls, and hidden health concerns',
+      'Get a personalized skincare routine from a quiz + photo',
+      'Settle any this-vs-that shopping decision fast',
+    ],
     icon: ShoppingBag,
     accentVar: 'pop-red',
     shimmer: false,
@@ -309,7 +356,12 @@ export const STUDIOS = [
     key: 'selfimprovement',
     label: 'Self Improvement',
     tagline: 'Overall Perspective · Red Flags · Daily Encouragement · Better Me · Resources',
-    description: 'Take stock of everything you\u2019ve shared across the app — communication style, self-awareness, self-esteem, and where to grow next.',
+    description: 'Take stock of everything you’ve shared across the app — communication style, self-awareness, self-esteem, and where to grow next.',
+    bullets: [
+      'See your communication style and self-awareness patterns',
+      'Get an honest, compassionate read on your red flags',
+      'Track your growth over time with saved snapshots',
+    ],
     icon: Compass,
     accentVar: 'pop-teal',
     shimmer: false,
@@ -323,7 +375,12 @@ export const STUDIOS = [
     key: 'schedule',
     label: 'Reminders & Schedule',
     tagline: 'Calendar · Reminders · Alarms',
-    description: 'Quick-add events and reminders in plain English, see them on a calendar or agenda, and get real alarms — even when this tab isn\u2019t open.',
+    description: 'Quick-add events and reminders in plain English, see them on a calendar or agenda, and get real alarms — even when this tab isn’t open.',
+    bullets: [
+      'Quick-add events and reminders in plain English',
+      'See everything on a calendar or agenda view',
+      'Get real push-notification alarms, even with the tab closed',
+    ],
     icon: CalendarClock,
     accentVar: 'pop-lime',
     shimmer: false,

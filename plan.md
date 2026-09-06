@@ -13,6 +13,7 @@
 - Add a premium, embedded **Notation Studio** inside Songwriting with a simple **credits** currency (one-off tool unlocks) on top of subscription.
 - Ensure **Personalized Readings** (natal chart + spirit profile) are consistently woven into studio prompts where appropriate.
 - Ensure **deployment readiness** under Emergent production constraints (resource limits, dependency install stability, bounded queries, safe env defaults).
+- **NEW (Phase 30 UX objective):** Make navigation studio-first (easy “Back to Studios”), preserve records per studio (Library), and improve onboarding and mobile installability.
 
 ### Core capabilities (Studios)
 - **Chat** (multi-turn)
@@ -140,6 +141,48 @@ Notes / verified false-positives (not actioned)
 - `.gitignore missing` warning: **FALSE** — `/app/.gitignore` exists and already excludes `memory/test_credentials.md`.
 - Admin password/hash mismatch: **FALSE** — verified via `bcrypt.checkpw()`.
 
+### Phase 30 — Navigation / Library / Onboarding / PWA UX Overhaul (P0)
+**Status:** ✅ Completed in code + verified in Preview via screenshots.
+
+Delivered scope
+1) **Studio-first global navigation**
+   - **Sidebar:** `Back to Studios` is now the prominent primary button (gold, full-width). `New chat` remains but is demoted to a secondary outline button.
+   - **TopBar:** added a visible `Studios` button linking to `/`.
+
+2) **Per-studio Interaction Library**
+   - Added a `Library` button to the themed studio header (top-right).
+   - Opens a right-side Sheet listing **only** interactions belonging to the current studio.
+   - Filtering uses existing conversation `mode` fields (`STUDIO_BY_KEY[studioKey].convModes`) and a new helper `studioKeyForSlug()` in `studio-themes.js`.
+   - Actions:
+     - **Open** interaction (navigates to `/c/:id`)
+     - **Export Markdown** (download `.md`)
+     - **Delete** interaction
+   - **PDF export workflow:** user opens any interaction to view/edit, then uses the existing `Print / Save as PDF` action from the ⋮ menu (reused; not rebuilt).
+
+3) **Studio Hub bullet-point introductions**
+   - Added `bullets: string[]` (3 short onboarding lines) to every studio card definition.
+   - `StudiosHome.js` renders these bullets under each studio’s description.
+
+4) **Distinct studio vibes audit**
+   - Audited `studio-themes.js` (30+ entries) and confirmed every studio/sub-page has unique `accent/accent2/bg` palettes.
+   - No code changes required.
+
+5) **Mobile install polish (PWA prompt)**
+   - Added `InstallPromptBanner.js`:
+     - Uses the native `beforeinstallprompt` event (Chrome/Android/Desktop) to show an install CTA.
+     - Shows iOS Safari “Add to Home Screen” instructions (manual path).
+     - Dismissal is remembered in `localStorage`.
+   - Mounted globally in `App.js`.
+
+Verification
+- `esbuild` bundling test: ✅ no compile errors.
+- Playwright screenshots:
+  - Desktop 1920×800: ✅ bullets visible, nav button visible, library opens.
+  - Mobile 390×844: ✅ bullets render cleanly; no horizontal overflow besides expected fixed toaster.
+
+Deferred
+- **PayPal integration:** explicitly deferred by user (“Skip for now”), no live credentials provided.
+
 ---
 
 ## 2) Implementation Steps
@@ -225,31 +268,23 @@ Notes / verified false-positives (not actioned)
 ### Phase 29 — Deployment Readiness Fixes (P0)
 **Status:** ✅ Completed in code + verified in Preview; ⏳ User redeploy required.
 
+### Phase 30 — Navigation/Library/Bullets/PWA prompt (P0)
+**Status:** ✅ Completed in code + verified in Preview; ⏳ User redeploy required.
+
 ---
 
 ## 3) Next Actions (Updated)
 
 ### Immediate (P0)
 1) **Redeploy to Production**
-   - Required to ship ALL completed phases:
-     - Phase 20 (reliability)
-     - Phase 21 (Stripe live)
-     - Phase 22 (monetization suite)
-     - Phase 23 (growth suite)
-     - Phase 24 (self improvement)
-     - Phase 24b (dog resources)
-     - Phase 25 (reminders & schedule)
-     - Phase 26 (career paths + timeline)
-     - Phase 27 (credits + notation studio)
-     - Phase 28 (personalization + hook safety)
-     - **Phase 29 (deployment readiness fixes: hosted STT, env typo fix, bounded queries)**
+   - Required to ship ALL completed phases, including **Phase 30**.
 
    Validate after deploy:
    - `GET /api/health` returns 200
    - `GET /api/health/db` returns 200
    - Login + cookie session works in browser
    - `POST /api/transcribe` works (hosted whisper-1; no pod ML load)
-   - Create checkout session produces `cs_live_*`
+   - Stripe checkout session produces `cs_live_*`
    - Complete checkout → user gains access
    - Stripe webhook deliveries show 2xx
    - Admin cockpit shows earnings + revenue-by-month + promo codes
@@ -261,39 +296,56 @@ Notes / verified false-positives (not actioned)
      - Gate screen appears
      - Credit spend works (9 credits per unlock)
      - Iframe loads the notation app
-   - Personalized Readings context:
-     - Journal / Story / Tarot / Analyze / Ad / Music Video all remain stable
+   - Personalized Readings context remains stable
+   - **Phase 30 UX checks:**
+     - Sidebar shows prominent `Back to Studios`
+     - Themed pages show pill back-link + `Library` button
+     - Library filters by studio and opens interactions
+     - Studios Home shows bullet onboarding lines
+     - Install banner appears (non-standalone + not dismissed)
 
-2) **Stripe webhook in Live dashboard (verify delivery)**
+2) **Focused test pass for Phase 30 UI/UX** (budget-aware)
+   - Confirm:
+     - Desktop + mobile responsive layout
+     - Library sheet works across multiple studios
+     - Export Markdown downloads
+     - Delete removes conversation and updates list
+     - Back-to-studios navigation works from chat and themed pages
+     - InstallPromptBanner dismissal persistence
+
+3) **Stripe webhook in Live dashboard (verify delivery)**
    - Confirm the Live webhook endpoint:
      - `https://<your-production-domain>/api/stripe/webhook`
    - Verify event deliveries are 2xx.
 
-3) **Enable Stripe built-in emails** (Payment confirmations + Trial notifications)
+4) **Enable Stripe built-in emails** (Payment confirmations + Trial notifications)
 
 ### Near-term (P1)
-4) **Optional: extend personalization to Songwriting**
+5) **Optional: extend personalization to Songwriting**
    - `chat_songwriting` does not currently inject personal context; add `user_profile` for full consistency if desired.
 
 ### Deferred / optional
-5) **Credits system enhancements**
+6) **Credits system enhancements**
    - Session/day-based “unlock once” option.
    - Credit purchase/refill UX + admin tooling.
    - Messaging: why some tools use credits vs subscription.
 
-6) **Self Improvement enhancements**
+7) **Self Improvement enhancements**
    - Export report downloads.
    - Privacy toggle: exclude certain studio modes from corpus.
    - Time filters: last 7/30/90 days.
 
-7) **Reminders enhancements**
+8) **Reminders enhancements**
    - Custom repeat rules v2.
    - Shared calendars / family profiles.
    - ICS import/export.
 
+9) **PayPal integration** (Deferred)
+   - Resume only if/when user provides PayPal live credentials and confirms pricing + product structure.
+
 ### Blocked
-8) **fal.ai integration for Music Video / Ad generator (P2)** — blocked on API key.
-9) **Real Music Generation backend via Suno/Udio API (P2)** — blocked on API key.
+10) **fal.ai integration for Music Video / Ad generator (P2)** — blocked on API key.
+11) **Real Music Generation backend via Suno/Udio API (P2)** — blocked on API key.
 
 ---
 
@@ -358,6 +410,15 @@ Notes / verified false-positives (not actioned)
 - No unexpected DB-name split (DB_NAME correctly set).
 - Public/shared + template list endpoints are bounded by sane limits.
 
+### Phase 30 success — Studio-first navigation + Library + onboarding + installability (after redeploy)
+- `Back to Studios` is obvious and accessible across pages.
+- Themed pages show a clear back pill in the header.
+- Per-studio Library lists only that studio’s interactions.
+- Library items open correctly and can be exported (md) and deleted.
+- PDF export is possible via existing Print/Save flow.
+- Studios Home cards show clear bullet onboarding.
+- Users see an install prompt on supported browsers; iOS users see correct A2HS instructions; dismissal persists.
+
 ### Testing targets
 - Prior:
   - Iteration 8: 46/46 passed
@@ -370,4 +431,5 @@ Notes / verified false-positives (not actioned)
   - Iteration 15: Schedule + Career Paths + Timeline: PASS
   - Iteration 16: Credits + Notation Studio: PASS
   - Iteration 17: Personalization consistency + hook fixes: PASS
-  - **Deployment readiness fix session:** Hosted STT + env fix + bounded queries: verified via curl + restart; deployment_agent reports no BLOCKERS
+  - Deployment readiness fix session: Hosted STT + env fix + bounded queries: verified via curl + restart; deployment_agent reports no BLOCKERS
+  - **Phase 30 UI/UX:** Verified via desktop + mobile Playwright screenshots; recommend one focused automated test pass before production redeploy.

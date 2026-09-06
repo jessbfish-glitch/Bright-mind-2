@@ -1,22 +1,34 @@
 [
   {
-    "content": "Revenue chart: monthly buckets in earnings endpoint + recharts graph in EarningsCard",
-    "status": "in_progress"
+    "content": "Add global 'Back to Studios' button (Sidebar + TopBar)",
+    "status": "completed"
   },
   {
-    "content": "Referral rewards: GET /api/referral/me (create-once personal promo code) + billing page share card",
-    "status": "pending"
+    "content": "Add per-studio Interaction Library (Sheet) in ThemedStudioShell with view/export/delete",
+    "status": "completed"
   },
   {
-    "content": "Verify themed worlds: screenshot Ad + Music Video studios",
-    "status": "pending"
+    "content": "Add bullet-point studio introductions on Studios Home",
+    "status": "completed"
   },
   {
-    "content": "Verify personalization: confirm profile context flows into journal/tarot prompts",
-    "status": "pending"
+    "content": "Add PWA install-prompt banner (Option A)",
+    "status": "completed"
   },
   {
-    "content": "Run testing agent + fix any issues",
-    "status": "pending"
+    "content": "Audit distinct studio vibes/color themes",
+    "status": "completed"
+  },
+  {
+    "content": "Verify frontend compiles + screenshot QA (desktop+mobile)",
+    "status": "completed"
+  },
+  {
+    "content": "PayPal integration - deferred by user, skipped",
+    "status": "cancelled"
+  },
+  {
+    "content": "Run testing_agent for regression pass on new features",
+    "status": "completed"
   }
 ]

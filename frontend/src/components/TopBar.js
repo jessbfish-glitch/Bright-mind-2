@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
-import { Menu, Eye, EyeOff, MoreVertical, Download, FileDown, Printer, Link2, FileText } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { Menu, Eye, EyeOff, MoreVertical, Download, FileDown, Printer, Link2, FileText, LayoutGrid } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
@@ -71,6 +72,16 @@ export default function TopBar({
         >
           <Menu className="h-5 w-5" />
         </Button>
+
+        <Link
+          to="/"
+          className="hidden sm:inline-flex items-center gap-1.5 h-9 px-3 rounded-xl text-xs font-medium border border-border hover:bg-secondary hover:border-foreground/30 transition-colors shrink-0"
+          title="Back to Studios"
+          data-testid="topbar-back-to-studios"
+        >
+          <LayoutGrid className="h-3.5 w-3.5" />
+          <span className="hidden md:inline">Studios</span>
+        </Link>
 
         <div className="flex-1 min-w-0 flex items-center gap-2">
           {editing && conv ? (
@@ -201,4 +212,3 @@ function _downloadAuthed(url, filename) {
       import('sonner').then(({ toast }) => toast.error(e.message || 'Download failed'));
     });
 }
-

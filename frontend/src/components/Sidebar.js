@@ -1,5 +1,6 @@
-import { Plus, MessageSquare, Settings, MoreVertical, Pencil, Trash2, Search, X, Tag, Filter } from 'lucide-react';
+import { Plus, MessageSquare, Settings, MoreVertical, Pencil, Trash2, Search, X, Tag, Filter, LayoutGrid } from 'lucide-react';
 import { useState, useMemo } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import {
@@ -21,6 +22,7 @@ export default function Sidebar({
 }) {
   const { logout } = useAuth();
   const { settings } = useAppSettings();
+  const nav = useNavigate();
   const [renamingId, setRenamingId] = useState(null);
   const [renameValue, setRenameValue] = useState('');
   const [query, setQuery] = useState('');
@@ -33,6 +35,7 @@ export default function Sidebar({
   };
 
   const newChatTestId = variant === 'mobile' ? 'new-chat-button-mobile' : 'new-chat-button';
+  const backTestId = variant === 'mobile' ? 'back-to-studios-button-mobile' : 'back-to-studios-button';
 
   const allTags = useMemo(() => {
     const s = new Set();
@@ -63,12 +66,24 @@ export default function Sidebar({
             <div className="text-[10px] text-muted-foreground tracking-[0.14em] uppercase" data-testid="sidebar-app-tagline">{settings?.tagline || 'Uniquely You'}</div>
           </div>
         </div>
+
+        {/* Primary global nav — always visible, takes you back to the studio picker. */}
+        <Button
+          onClick={() => nav('/')}
+          className="w-full h-11 rounded-xl gap-2 font-semibold"
+          data-testid={backTestId}
+        >
+          <LayoutGrid className="h-4 w-4" /> Back to Studios
+        </Button>
+
+        {/* Secondary action — starts a fresh conversation inside the current context. */}
         <Button
           onClick={onNewChat}
-          className="w-full h-11 rounded-xl gap-2"
+          variant="outline"
+          className="w-full h-9 rounded-xl gap-2 mt-2 text-xs"
           data-testid={newChatTestId}
         >
-          <Plus className="h-4 w-4" /> New chat
+          <Plus className="h-3.5 w-3.5" /> New chat
         </Button>
       </div>
 
