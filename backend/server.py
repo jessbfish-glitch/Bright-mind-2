@@ -126,6 +126,7 @@ settings_col = db.app_settings
 characters_col = db.characters
 relationships_col = db.relationships
 voice_memos_col = db.voice_memos
+picture_books_col = db.picture_books
 
 # -------- App --------
 app = FastAPI(title='BrightMind AI')
@@ -364,6 +365,13 @@ class ChatReq(BaseModel):
 class ImageGenReq(BaseModel):
     prompt: str
     provider: str = 'openai'
+
+
+class PictureBookCreateReq(BaseModel):
+    conversation_id: str
+    book_id: Optional[str] = None   # append target, when append=True
+    append: bool = False
+    provider: str = 'openai'  # 'openai' | 'gemini'
 
 
 class AnalyzeParticipant(BaseModel):
@@ -818,6 +826,189 @@ async def post_image_gen(conv_id: str, body: ImageGenReq, user=Depends(get_curre
     )
     await _autotitle_if_needed(conv, body.prompt)
     return {'user': _serialize_msg(user_msg), 'assistant': _serialize_msg(assistant_msg)}
+
+
+# -------- Picture Books (Writing Studio → illustrated flip-book) --------
+DEFAULT_BOOK_STYLE = 'warm, gentle storybook watercolor illustration, soft colors, simple friendly shapes'
+_BOOK_BG_TASKS: set = set()  # keep strong refs so asyncio doesn't GC running tasks
+
+
+def _serialize_book(b: dict) -> dict:
+    b = dict(b)
+    b.pop('_id', None)
+    return b
+
+
+async def _plan_book_pages(story_text: str, style_hint: str) -> List[dict]:
+    """Ask the LLM to split story text into picture-book-sized pages, each with
+    its own short illustration prompt written in a consistent art style."""
+    words = len(story_text.split())
+    target_pages = max(4, min(16, round(words / 110) or 4))
+    sys_msg = (
+        "You are a children's-picture-book editor. Split the given story text into "
+        f"exactly {target_pages} picture-book pages, in order. Each page is a short, vivid "
+        "beat of the story (1-3 sentences), staying as close to the author's own words as "
+        "possible — light edits for pacing are fine, don't invent new plot. For every page "
+        "also write a short, concrete illustration prompt describing what to draw for that "
+        f"page, all written in this SAME consistent art style: \"{style_hint}\".\n\n"
+        'Return STRICT JSON only, no prose, no markdown fence:\n'
+        '{"pages": [{"text": "<page text>", "illustration_prompt": "<image prompt>"}]}'
+    )
+    chat = LlmChat(
+        api_key=os.environ.get('EMERGENT_LLM_KEY', ''),
+        session_id=f'bookplan-{make_id()}',
+        system_message=sys_msg,
+    ).with_model('openai', 'gpt-5.1')
+    reply = await chat.send_message(UserMessage(text=story_text[:14000]))
+    raw = (reply or '').strip()
+    if raw.startswith('```'):
+        raw = raw.strip('`')
+        if raw.lower().startswith('json'):
+            raw = raw[4:].lstrip()
+    try:
+        data = json.loads(raw)
+    except Exception:
+        start, end = raw.find('{'), raw.rfind('}')
+        if start >= 0 and end > start:
+            data = json.loads(raw[start:end + 1])
+        else:
+            raise ValueError('Could not parse picture book plan')
+    return data.get('pages') or []
+
+
+async def _gen_one_page_image(prompt: str, provider: str) -> Optional[str]:
+    try:
+        if provider == 'gemini':
+            return await generate_image_gemini(prompt)
+        return await generate_image_openai(prompt)
+    except Exception:
+        logger.exception('picture book page image failed')
+        return None
+
+
+async def _run_book_generation(book_id: str, story_text: str, style_hint: str,
+                                provider: str, start_order: int):
+    """Background job: plan pages, then generate all page images CONCURRENTLY
+    (so a 4-16 page book finishes in ~one image's worth of time, not N times
+    that) and stream results into Mongo as they land so the client can poll
+    and render pages progressively instead of waiting on one giant request."""
+    try:
+        pages_plan = await _plan_book_pages(story_text, style_hint)
+        if not pages_plan:
+            raise ValueError('The model returned no pages')
+        skeleton = [{
+            'id': make_id(),
+            'text': (p.get('text') or '').strip(),
+            'illustration_prompt': (p.get('illustration_prompt') or '').strip(),
+            'image_data_uri': None,
+            'status': 'pending',
+            'order': start_order + i,
+        } for i, p in enumerate(pages_plan)]
+        await picture_books_col.update_one(
+            {'id': book_id},
+            {'$push': {'pages': {'$each': skeleton}}, '$set': {'updated_at': now_iso()}},
+        )
+
+        sem = asyncio.Semaphore(4)  # cap concurrent image calls to be provider-friendly
+
+        async def _fill(page):
+            async with sem:
+                prompt = page['illustration_prompt'] or page['text']
+                img_b64 = await _gen_one_page_image(prompt, provider) if prompt else None
+                await picture_books_col.update_one(
+                    {'id': book_id, 'pages.id': page['id']},
+                    {'$set': {
+                        'pages.$.image_data_uri': f'data:image/png;base64,{img_b64}' if img_b64 else None,
+                        'pages.$.status': 'ready' if img_b64 else 'failed',
+                        'updated_at': now_iso(),
+                    }},
+                )
+
+        await asyncio.gather(*[_fill(p) for p in skeleton])
+        await picture_books_col.update_one({'id': book_id}, {'$set': {'status': 'ready', 'updated_at': now_iso()}})
+    except Exception:
+        logger.exception('picture book generation failed for %s', book_id)
+        await picture_books_col.update_one({'id': book_id}, {'$set': {'status': 'error', 'updated_at': now_iso()}})
+
+
+@api.post('/picture-books')
+async def create_or_extend_picture_book(body: PictureBookCreateReq, user=Depends(get_current_user)):
+    conv = await _user_owns_conv(user['id'], body.conversation_id)
+    msgs = await msgs_col.find(
+        {'conversation_id': body.conversation_id}, {'_id': 0},
+    ).sort('created_at', 1).to_list(length=1000)
+    story_text = '\n\n'.join(
+        (m.get('text') or '') for m in msgs if m.get('role') == 'assistant' and m.get('text')
+    ).strip()
+    if not story_text:
+        raise HTTPException(400, 'This conversation has no story text yet to illustrate')
+
+    existing = None
+    if body.append and body.book_id:
+        existing = await picture_books_col.find_one({'id': body.book_id, 'user_id': user['id']})
+        if not existing:
+            raise HTTPException(404, 'Picture book not found')
+
+    style_hint = (existing or {}).get('style_hint') or DEFAULT_BOOK_STYLE
+    start_order = len(existing.get('pages') or []) if existing else 0
+    now = now_iso()
+
+    if existing:
+        book_id = existing['id']
+        await picture_books_col.update_one({'id': book_id}, {'$set': {'status': 'generating', 'updated_at': now}})
+    else:
+        book_id = make_id()
+        book = {
+            'id': book_id,
+            'user_id': user['id'],
+            'conversation_id': body.conversation_id,
+            'title': conv.get('title') or 'My Picture Book',
+            'style_hint': style_hint,
+            'status': 'generating',
+            'pages': [],
+            'created_at': now,
+            'updated_at': now,
+        }
+        await picture_books_col.insert_one(dict(book))
+
+    # Kick off generation in the background and return immediately — the
+    # client polls GET /picture-books/{id} and renders pages as they arrive.
+    task = asyncio.create_task(
+        _run_book_generation(book_id, story_text, style_hint, body.provider, start_order)
+    )
+    _BOOK_BG_TASKS.add(task)
+    task.add_done_callback(_BOOK_BG_TASKS.discard)
+
+    book = await picture_books_col.find_one({'id': book_id}, {'_id': 0})
+    return _serialize_book(book)
+
+
+@api.get('/picture-books')
+async def list_picture_books(conversation_id: Optional[str] = None, user=Depends(get_current_user)):
+    q = {'user_id': user['id']}
+    if conversation_id:
+        q['conversation_id'] = conversation_id
+    books = await picture_books_col.find(q, {'_id': 0}).sort('updated_at', -1).to_list(length=200)
+    out = []
+    for b in books:
+        pages = b.pop('pages', []) or []
+        b['pages_count'] = len(pages)
+        out.append(b)
+    return out
+
+
+@api.get('/picture-books/{book_id}')
+async def get_picture_book(book_id: str, user=Depends(get_current_user)):
+    book = await picture_books_col.find_one({'id': book_id, 'user_id': user['id']}, {'_id': 0})
+    if not book:
+        raise HTTPException(404, 'Picture book not found')
+    return book
+
+
+@api.delete('/picture-books/{book_id}')
+async def delete_picture_book(book_id: str, user=Depends(get_current_user)):
+    await picture_books_col.delete_one({'id': book_id, 'user_id': user['id']})
+    return {'ok': True}
 
 
 async def _collect_images(

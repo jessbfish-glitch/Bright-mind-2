@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, useCallback, useMemo } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { toast } from 'sonner';
-import { ConvAPI, PromptsAPI, CastAPI, RelationsAPI, TarotAPI, SongwritingAPI } from '@/lib/api';
+import { ConvAPI, PromptsAPI, CastAPI, RelationsAPI, TarotAPI, SongwritingAPI, PictureBookAPI } from '@/lib/api';
 import { useAuth } from '@/contexts/AuthContext';
 import { usePrefs } from '@/contexts/PrefsContext';
 import Sidebar from '@/components/Sidebar';
@@ -22,8 +22,13 @@ import CharacterSheetDrawer from '@/components/CharacterSheetDrawer';
 import ContinuityDrawer from '@/components/ContinuityDrawer';
 import SceneCastPicker from '@/components/SceneCastPicker';
 import SongwritingTransformBar from '@/components/SongwritingTransformBar';
+import PictureBookViewer from '@/components/PictureBookViewer';
 import { useAppSettings } from '@/contexts/AppSettingsContext';
 import { Sheet, SheetContent } from '@/components/ui/sheet';
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
+  AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 
 const MODELS = [
   { key: 'gpt-5.1', label: 'GPT-5.1', provider: 'OpenAI' },
@@ -58,6 +63,11 @@ export default function ChatPage() {
   const [historyOpen, setHistoryOpen] = useState(false);
   const [briefOpen, setBriefOpen] = useState(false);
   const [castOpen, setCastOpen] = useState(false);
+  const [bookViewerOpen, setBookViewerOpen] = useState(false);
+  const [activeBookId, setActiveBookId] = useState(null);
+  const [bookChoiceOpen, setBookChoiceOpen] = useState(false);
+  const [existingBook, setExistingBook] = useState(null);
+  const [bookBusy, setBookBusy] = useState(false);
   const [castStats, setCastStats] = useState({ characters: 0, relationships: 0 });
   const [cast, setCast] = useState([]);
   const [sceneCastIds, setSceneCastIds] = useState([]);
@@ -228,6 +238,37 @@ export default function ChatPage() {
       window.print();
       setTimeout(() => document.body.classList.remove('bm-print-analysis-only'), 500);
     }, 50);
+  };
+
+  const handleIllustrateBook = async () => {
+    if (!activeId) return;
+    try {
+      const { data } = await PictureBookAPI.listForConv(activeId);
+      if (data && data.length > 0) {
+        setExistingBook(data[0]);
+        setBookChoiceOpen(true);
+      } else {
+        await createPictureBook(false, null);
+      }
+    } catch {
+      toast.error('Could not check for an existing picture book');
+    }
+  };
+
+  const createPictureBook = async (append, bookId) => {
+    setBookBusy(true);
+    try {
+      const { data } = append
+        ? await PictureBookAPI.append(activeId, bookId, imageProvider)
+        : await PictureBookAPI.create(activeId, imageProvider);
+      setActiveBookId(data.id);
+      setBookChoiceOpen(false);
+      setBookViewerOpen(true);
+    } catch (e) {
+      toast.error(e?.response?.data?.detail || 'Could not start the picture book');
+    } finally {
+      setBookBusy(false);
+    }
   };
 
   const handleDelete = async (id) => {
@@ -618,6 +659,11 @@ export default function ChatPage() {
           onExportAnalysisPdf={handleExportAnalysisPdf}
           onOpenShare={() => activeConv && setShareDialogOpen(true)}
           hasAnalysis={hasAnalysis}
+          onIllustrateBook={
+            (mode === 'story' || mode === 'journal') && activeId && hasAssistantMessage
+              ? handleIllustrateBook
+              : undefined
+          }
         />
 
         <ModeSwitcher
@@ -807,6 +853,42 @@ export default function ChatPage() {
         onCountChange={setCastStats}
         onOpenContinuity={() => { setCastOpen(false); setContinuityOpen(true); }}
       />
+
+      <PictureBookViewer
+        bookId={activeBookId}
+        open={bookViewerOpen}
+        onOpenChange={setBookViewerOpen}
+      />
+
+      <AlertDialog open={bookChoiceOpen} onOpenChange={setBookChoiceOpen}>
+        <AlertDialogContent data-testid="picture-book-choice-dialog">
+          <AlertDialogHeader>
+            <AlertDialogTitle>You already have a picture book here</AlertDialogTitle>
+            <AlertDialogDescription>
+              &ldquo;{existingBook?.title}&rdquo; already has {existingBook?.pages_count ?? ''} page(s) from this story.
+              Add these new pages as the next chapter, or start a brand new picture book instead?
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={bookBusy}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => createPictureBook(false, null)}
+              disabled={bookBusy}
+              className="bg-secondary text-foreground hover:bg-secondary/80"
+              data-testid="picture-book-start-new"
+            >
+              Start a new one
+            </AlertDialogAction>
+            <AlertDialogAction
+              onClick={() => createPictureBook(true, existingBook?.id)}
+              disabled={bookBusy}
+              data-testid="picture-book-add-chapter"
+            >
+              Add as next chapter
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <ContinuityDrawer
         open={continuityOpen}

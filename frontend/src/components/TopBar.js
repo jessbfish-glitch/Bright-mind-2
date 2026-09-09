@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { Menu, Eye, EyeOff, MoreVertical, Download, FileDown, Printer, Link2, FileText, LayoutGrid } from 'lucide-react';
+import { Menu, Eye, EyeOff, MoreVertical, Download, FileDown, Printer, Link2, FileText, LayoutGrid, BookOpen } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
@@ -39,7 +39,7 @@ export default function TopBar({
   conv, model, onChangeModel, models, mode,
   focusMode, onToggleFocus, onOpenMobileSidebar, onRename,
   onChangeTags, allTags, onExportPdf, onExportAnalysisPdf, onOpenShare,
-  hasAnalysis,
+  hasAnalysis, onIllustrateBook,
 }) {
   const [editing, setEditing] = useState(false);
   const [title, setTitle] = useState(conv?.title || '');
@@ -161,6 +161,14 @@ export default function TopBar({
               <DropdownMenuItem onClick={onExportPdf} data-testid="export-pdf-button">
                 <Printer className="h-4 w-4 mr-2" /> Print / Save as PDF
               </DropdownMenuItem>
+              {onIllustrateBook && (
+                <>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem onClick={onIllustrateBook} data-testid="illustrate-picture-book-button">
+                    <BookOpen className="h-4 w-4 mr-2" /> Illustrate as Picture Book
+                  </DropdownMenuItem>
+                </>
+              )}
               {hasAnalysis && (
                 <>
                   <DropdownMenuSeparator />

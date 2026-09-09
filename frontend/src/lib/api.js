@@ -34,6 +34,16 @@ export const AuthAPI = {
   me: () => api.get('/auth/me'),
 };
 
+export const PictureBookAPI = {
+  listForConv: (conversationId) => api.get('/picture-books', { params: { conversation_id: conversationId } }),
+  create: (conversationId, provider = 'openai') =>
+    api.post('/picture-books', { conversation_id: conversationId, provider }),
+  append: (conversationId, bookId, provider = 'openai') =>
+    api.post('/picture-books', { conversation_id: conversationId, append: true, book_id: bookId, provider }),
+  get: (bookId) => api.get(`/picture-books/${bookId}`),
+  remove: (bookId) => api.delete(`/picture-books/${bookId}`),
+};
+
 export const ConvAPI = {
   list: () => api.get('/conversations'),
   create: (title, mode, extra) => api.post('/conversations', { title, mode, ...(extra || {}) }),

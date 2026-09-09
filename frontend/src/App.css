@@ -505,3 +505,49 @@ code, pre, kbd, samp {
         display: none !important;
     }
 }
+
+/* Picture Book PDF export — the printable pages are portaled to
+   document.body as a sibling of #root, so we simply swap visibility
+   between the two at print time instead of fighting the Dialog's own
+   fixed/overlay positioning. */
+.bm-picture-book-print-root { display: none; }
+@media print {
+    body.bm-print-picture-book #root { display: none !important; }
+    body.bm-print-picture-book .bm-picture-book-print-root {
+        display: block !important;
+        background: #fff !important;
+    }
+    .bm-book-print-page {
+        page-break-after: always;
+        min-height: 100vh;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 24px;
+        padding: 32px;
+        box-sizing: border-box;
+    }
+    .bm-book-print-page:last-child { page-break-after: auto; }
+    .bm-book-print-page img {
+        max-width: 85%;
+        max-height: 68vh;
+        object-fit: contain;
+        border-radius: 12px;
+    }
+    .bm-book-print-page p {
+        font-family: 'Playfair Display', serif;
+        font-size: 20px;
+        line-height: 1.5;
+        text-align: center;
+        max-width: 620px;
+        color: #1a1a1a;
+    }
+    .bm-book-print-title {
+        font-family: 'Playfair Display', serif;
+        font-size: 34px;
+        font-weight: 600;
+        text-align: center;
+    }
+}
+

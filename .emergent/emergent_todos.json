@@ -1,34 +1,50 @@
 [
   {
-    "content": "Add global 'Back to Studios' button (Sidebar + TopBar)",
+    "content": "Apply new refined logo everywhere",
     "status": "completed"
   },
   {
-    "content": "Add per-studio Interaction Library (Sheet) in ThemedStudioShell with view/export/delete",
+    "content": "Picture-book maker in Writing Studio (illustrate story, chapters, PDF export)",
     "status": "completed"
   },
   {
-    "content": "Add bullet-point studio introductions on Studios Home",
-    "status": "completed"
+    "content": "Add first-time-only welcome/intro modal on Studios home",
+    "status": "pending"
   },
   {
-    "content": "Add PWA install-prompt banner (Option A)",
-    "status": "completed"
+    "content": "Investigate + fix image-generation bug",
+    "status": "pending"
   },
   {
-    "content": "Audit distinct studio vibes/color themes",
-    "status": "completed"
+    "content": "Fix Notation Studio note-click audio regression",
+    "status": "pending"
   },
   {
-    "content": "Verify frontend compiles + screenshot QA (desktop+mobile)",
-    "status": "completed"
+    "content": "Add global 'Home' button in every studio",
+    "status": "pending"
   },
   {
-    "content": "PayPal integration - deferred by user, skipped",
-    "status": "cancelled"
+    "content": "Add AI model usage guide near model picker",
+    "status": "pending"
   },
   {
-    "content": "Run testing_agent for regression pass on new features",
-    "status": "completed"
+    "content": "Build Financial Studio",
+    "status": "pending"
+  },
+  {
+    "content": "Build People/Contacts feature",
+    "status": "pending"
+  },
+  {
+    "content": "Integrate lyrics with notation in Music Studio",
+    "status": "pending"
+  },
+  {
+    "content": "Prepare Capacitor Android wrapper",
+    "status": "pending"
+  },
+  {
+    "content": "Full regression test pass with testing_agent",
+    "status": "pending"
   }
 ]
