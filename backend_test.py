@@ -1522,6 +1522,171 @@ A peaceful sight."""
         self.log(f'Studio refine (spirit_quiz question): updated_canvas is null (no rewrite) ✓')
     
     
+    # ========== Audio Transcription Tests (Live Dictation save_memo parameter) ==========
+    def test_transcribe_with_save_memo_false(self):
+        """POST /api/transcribe with save_memo=false does NOT create voice memo"""
+        if not self.user_token:
+            self.log('⚠️  WARNING: No user token, skipping', 'WARN')
+            return
+        
+        # Get current voice memos count
+        r = self.req('GET', 'voice-memos', token=self.user_token)
+        assert r.status_code == 200, f'Get voice memos failed: {r.status_code} {r.text}'
+        memos_before = r.json()
+        count_before = len(memos_before)
+        
+        # Create a minimal silent audio file
+        import wave
+        import struct
+        import tempfile
+        import os
+        
+        with tempfile.NamedTemporaryFile(suffix='.wav', delete=False) as tmp:
+            tmp_path = tmp.name
+            with wave.open(tmp_path, 'wb') as wav:
+                wav.setnchannels(1)
+                wav.setsampwidth(2)
+                wav.setframerate(16000)
+                # 0.5 second of silence
+                for _ in range(8000):
+                    wav.writeframes(struct.pack('<h', 0))
+        
+        try:
+            # Transcribe with save_memo=false
+            with open(tmp_path, 'rb') as f:
+                files = {'audio': ('test.wav', f, 'audio/wav')}
+                data = {'language': 'auto', 'save_memo': 'false'}
+                r = requests.post(f'{API_BASE}/transcribe', files=files, data=data, 
+                                headers={'Authorization': f'Bearer {self.user_token}'}, timeout=60)
+            
+            assert r.status_code == 200, f'Transcribe failed: {r.status_code} {r.text}'
+            result = r.json()
+            assert 'text' in result, 'No text in transcribe response'
+            
+            # Check voice memos count - should be unchanged
+            r = self.req('GET', 'voice-memos', token=self.user_token)
+            assert r.status_code == 200, f'Get voice memos failed: {r.status_code} {r.text}'
+            memos_after = r.json()
+            count_after = len(memos_after)
+            
+            assert count_after == count_before, f'Voice memo was created when save_memo=false! Before: {count_before}, After: {count_after}'
+            self.log(f'Transcribe with save_memo=false: no memo created (count={count_after}) ✓')
+        finally:
+            os.unlink(tmp_path)
+    
+    def test_transcribe_with_save_memo_true(self):
+        """POST /api/transcribe with save_memo=true creates voice memo"""
+        if not self.user_token:
+            self.log('⚠️  WARNING: No user token, skipping', 'WARN')
+            return
+        
+        # Get current voice memos count
+        r = self.req('GET', 'voice-memos', token=self.user_token)
+        assert r.status_code == 200, f'Get voice memos failed: {r.status_code} {r.text}'
+        memos_before = r.json()
+        count_before = len(memos_before)
+        
+        # Create a minimal silent audio file
+        import wave
+        import struct
+        import tempfile
+        import os
+        
+        with tempfile.NamedTemporaryFile(suffix='.wav', delete=False) as tmp:
+            tmp_path = tmp.name
+            with wave.open(tmp_path, 'wb') as wav:
+                wav.setnchannels(1)
+                wav.setsampwidth(2)
+                wav.setframerate(16000)
+                # 0.5 second of silence
+                for _ in range(8000):
+                    wav.writeframes(struct.pack('<h', 0))
+        
+        try:
+            # Transcribe with save_memo=true
+            with open(tmp_path, 'rb') as f:
+                files = {'audio': ('test.wav', f, 'audio/wav')}
+                data = {'language': 'auto', 'save_memo': 'true'}
+                r = requests.post(f'{API_BASE}/transcribe', files=files, data=data, 
+                                headers={'Authorization': f'Bearer {self.user_token}'}, timeout=60)
+            
+            assert r.status_code == 200, f'Transcribe failed: {r.status_code} {r.text}'
+            result = r.json()
+            assert 'text' in result, 'No text in transcribe response'
+            
+            # Check voice memos count - should increase by 1
+            r = self.req('GET', 'voice-memos', token=self.user_token)
+            assert r.status_code == 200, f'Get voice memos failed: {r.status_code} {r.text}'
+            memos_after = r.json()
+            count_after = len(memos_after)
+            
+            assert count_after == count_before + 1, f'Voice memo was NOT created when save_memo=true! Before: {count_before}, After: {count_after}'
+            
+            # Clean up - delete the memo we just created
+            new_memo = memos_after[0]  # Most recent
+            self.req('DELETE', f'voice-memos/{new_memo["id"]}', token=self.user_token)
+            
+            self.log(f'Transcribe with save_memo=true: memo created (count={count_after}) ✓')
+        finally:
+            os.unlink(tmp_path)
+    
+    def test_transcribe_default_saves_memo(self):
+        """POST /api/transcribe without save_memo parameter defaults to saving"""
+        if not self.user_token:
+            self.log('⚠️  WARNING: No user token, skipping', 'WARN')
+            return
+        
+        # Get current voice memos count
+        r = self.req('GET', 'voice-memos', token=self.user_token)
+        assert r.status_code == 200, f'Get voice memos failed: {r.status_code} {r.text}'
+        memos_before = r.json()
+        count_before = len(memos_before)
+        
+        # Create a minimal silent audio file
+        import wave
+        import struct
+        import tempfile
+        import os
+        
+        with tempfile.NamedTemporaryFile(suffix='.wav', delete=False) as tmp:
+            tmp_path = tmp.name
+            with wave.open(tmp_path, 'wb') as wav:
+                wav.setnchannels(1)
+                wav.setsampwidth(2)
+                wav.setframerate(16000)
+                # 0.5 second of silence
+                for _ in range(8000):
+                    wav.writeframes(struct.pack('<h', 0))
+        
+        try:
+            # Transcribe without save_memo parameter (should default to true)
+            with open(tmp_path, 'rb') as f:
+                files = {'audio': ('test.wav', f, 'audio/wav')}
+                data = {'language': 'auto'}  # No save_memo parameter
+                r = requests.post(f'{API_BASE}/transcribe', files=files, data=data, 
+                                headers={'Authorization': f'Bearer {self.user_token}'}, timeout=60)
+            
+            assert r.status_code == 200, f'Transcribe failed: {r.status_code} {r.text}'
+            result = r.json()
+            assert 'text' in result, 'No text in transcribe response'
+            
+            # Check voice memos count - should increase by 1 (default behavior)
+            r = self.req('GET', 'voice-memos', token=self.user_token)
+            assert r.status_code == 200, f'Get voice memos failed: {r.status_code} {r.text}'
+            memos_after = r.json()
+            count_after = len(memos_after)
+            
+            assert count_after == count_before + 1, f'Voice memo was NOT created by default! Before: {count_before}, After: {count_after}'
+            
+            # Clean up - delete the memo we just created
+            new_memo = memos_after[0]  # Most recent
+            self.req('DELETE', f'voice-memos/{new_memo["id"]}', token=self.user_token)
+            
+            self.log(f'Transcribe default behavior: memo created (count={count_after}) ✓')
+        finally:
+            os.unlink(tmp_path)
+    
+    
     # ========== Billing & Subscription Tests (Phase 17) ==========
     def test_admin_billing_earnings_no_auth(self):
         """GET /api/admin/billing/earnings requires admin token"""
@@ -1807,6 +1972,13 @@ A peaceful sight."""
             self.run_test('Studio refine - song_poetry rewrite (updated_canvas non-null)', self.test_studio_refine_song_poetry_rewrite)
             self.run_test('Studio refine - star_chart question (updated_canvas null)', self.test_studio_refine_star_chart_question)
             self.run_test('Studio refine - spirit_quiz question (updated_canvas null)', self.test_studio_refine_spirit_quiz_question)
+        
+        # Audio Transcription Tests (Live Dictation save_memo parameter)
+        self.log('\n🎤 Testing Audio Transcription (Live Dictation save_memo parameter)...')
+        if self.user_token:
+            self.run_test('Transcribe with save_memo=false (no memo created)', self.test_transcribe_with_save_memo_false)
+            self.run_test('Transcribe with save_memo=true (memo created)', self.test_transcribe_with_save_memo_true)
+            self.run_test('Transcribe default behavior (memo created)', self.test_transcribe_default_saves_memo)
         
         # Billing & Subscription Tests (Phase 17 - Monetization)
         self.log('\n💳 Testing Billing & Subscription (Phase 17 - Monetization)...')

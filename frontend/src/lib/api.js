@@ -258,10 +258,14 @@ export const TemplatesAPI = {
 };
 
 export const AudioAPI = {
-  transcribe: (file, language = 'auto', onProgress) => {
+  // saveMemo=false is used for short live-dictation chunks (composer mic
+  // button) so the "saved voice memos" list isn't spammed with fragments —
+  // the transcribed words already land straight in the composer text.
+  transcribe: (file, language = 'auto', onProgress, saveMemo = true) => {
     const fd = new FormData();
     fd.append('audio', file);
     fd.append('language', language || 'auto');
+    fd.append('save_memo', saveMemo ? 'true' : 'false');
     return api.post('/transcribe', fd, {
       headers: { 'Content-Type': 'multipart/form-data' },
       timeout: 300000,

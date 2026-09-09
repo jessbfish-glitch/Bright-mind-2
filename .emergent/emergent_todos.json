@@ -1,42 +1,26 @@
 [
   {
-    "content": "Build People/Contacts feature (backend + Analysis Studio 'People' room + AI-suggest link picker)",
+    "content": "Explore existing speech-to-text (Whisper via Emergent key) and TTS implementation",
     "status": "completed"
   },
   {
-    "content": "Add first-time-only welcome/intro modal on Studios home",
-    "status": "pending"
+    "content": "Clarify with user: live dictation vs recorded-memo STT vs TTS",
+    "status": "completed"
   },
   {
-    "content": "Build Financial Studio (Bills, Budget, Money Ideas, Resources)",
-    "status": "pending"
+    "content": "Backend: add save_memo flag to /api/transcribe so live-dictation chunks don't spam Saved Voice Memos",
+    "status": "completed"
   },
   {
-    "content": "Investigate + fix image-generation bug",
-    "status": "pending"
+    "content": "Frontend: replace browser-only SpeechRecognition mic button with Emergent-managed chunked live dictation (MediaRecorder + /api/transcribe)",
+    "status": "completed"
   },
   {
-    "content": "Fix Notation Studio note-click audio regression",
-    "status": "pending"
+    "content": "Verify via esbuild + curl (save_memo true/false) + screenshot (desktop & mobile, listening/transcribing/stopped states)",
+    "status": "completed"
   },
   {
-    "content": "Add global 'Home' button in every studio",
-    "status": "pending"
-  },
-  {
-    "content": "Add AI model usage guide near model picker",
-    "status": "pending"
-  },
-  {
-    "content": "Integrate lyrics with notation in Music Studio",
-    "status": "pending"
-  },
-  {
-    "content": "Prepare Capacitor Android wrapper",
-    "status": "pending"
-  },
-  {
-    "content": "Full regression test pass with testing_agent",
-    "status": "pending"
+    "content": "Run testing agent for regression pass on Composer + audio flows",
+    "status": "completed"
   }
 ]

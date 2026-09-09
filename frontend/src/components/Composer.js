@@ -10,7 +10,7 @@ import {
 import { toast } from 'sonner';
 import { MODE_BY_KEY } from '@/lib/modes';
 import SortableImageGrid from '@/components/SortableImageGrid';
-import { VoiceMemosAPI } from '@/lib/api';
+import { VoiceMemosAPI, AudioAPI } from '@/lib/api';
 
 const PLACEHOLDERS = {
   chat: 'Ask anything\u2026 (Shift+Enter for newline, paste or attach up to 20 photos)',
@@ -43,6 +43,7 @@ export default function Composer({
   const [singleFile, setSingleFile] = useState(null); // used only for `pdf` mode
   const [images, setImages] = useState([]); // multi-image attachments for every IMAGE_MODE
   const [listening, setListening] = useState(false);
+  const [dictBusy, setDictBusy] = useState(false);
   const [memosOpen, setMemosOpen] = useState(false);
   const [memos, setMemos] = useState([]);
   const [memosLoading, setMemosLoading] = useState(false);
@@ -50,7 +51,11 @@ export default function Composer({
   const fileInputRef = useRef(null);
   const pdfInputRef = useRef(null);
   const taRef = useRef(null);
-  const recogRef = useRef(null);
+  // Live-dictation refs (Emergent-managed Whisper, chunked for near-real-time text)
+  const dictStreamRef = useRef(null);
+  const dictRecorderRef = useRef(null);
+  const dictTimerRef = useRef(null);
+  const dictStopRef = useRef(false);
 
   // Auto-resize
   useEffect(() => {
@@ -200,27 +205,95 @@ export default function Composer({
     e.target.value = '';
   };
 
-  const toggleMic = () => {
-    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SR) { toast.error('Voice input not supported in this browser'); return; }
-    if (listening) { recogRef.current?.stop(); return; }
-    const r = new SR();
-    r.lang = 'en-US';
-    r.interimResults = true;
-    r.continuous = BIG_MODES.includes(mode);
-    r.onresult = (ev) => {
-      let finalT = '';
-      for (let i = ev.resultIndex; i < ev.results.length; i++) {
-        if (ev.results[i].isFinal) finalT += ev.results[i][0].transcript + ' ';
+  // ---- Live dictation (Emergent-managed Whisper, chunked ~4.5s segments) ----
+  // Records short segments continuously while the mic is "on", uploads each
+  // finished segment to /api/transcribe, and appends the transcribed words
+  // to the composer as they arrive — giving a near-live "talk to type" feel
+  // without depending on the browser's (patchy, Chrome-only) built-in
+  // speech recognition engine.
+  const startDictationSegment = useCallback((stream) => {
+    const mime = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
+      ? 'audio/webm;codecs=opus'
+      : (MediaRecorder.isTypeSupported('audio/webm') ? 'audio/webm' : '');
+    let mr;
+    try {
+      mr = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined);
+    } catch {
+      toast.error('Could not start the microphone recorder');
+      return;
+    }
+    const chunks = [];
+    mr.ondataavailable = (e) => { if (e.data && e.data.size > 0) chunks.push(e.data); };
+    mr.onstop = async () => {
+      const blob = new Blob(chunks, { type: mr.mimeType || 'audio/webm' });
+      if (blob.size > 900) {
+        setDictBusy(true);
+        try {
+          const file = new File([blob], `dictation-${Date.now()}.webm`, { type: blob.type });
+          const { data } = await AudioAPI.transcribe(file, 'auto', undefined, false);
+          const piece = (data?.text || '').trim();
+          if (piece) {
+            setText((prev) => (prev && !/\s$/.test(prev) ? prev + ' ' : prev) + piece);
+          }
+        } catch (err) {
+          if (process.env.NODE_ENV !== 'production') console.warn('[dictation] chunk failed:', err);
+        } finally {
+          setDictBusy(false);
+        }
       }
-      if (finalT) setText((prev) => (prev && !prev.endsWith(' ') ? prev + ' ' : prev) + finalT);
+      if (!dictStopRef.current && dictStreamRef.current) {
+        startDictationSegment(dictStreamRef.current);
+      }
     };
-    r.onend = () => setListening(false);
-    r.onerror = (e) => { if (e.error !== 'no-speech') toast.error('Voice error: ' + e.error); setListening(false); };
-    recogRef.current = r;
-    setListening(true);
-    r.start();
+    dictRecorderRef.current = mr;
+    mr.start();
+    dictTimerRef.current = setTimeout(() => {
+      if (mr.state !== 'inactive') mr.stop();
+    }, 4500);
+  }, []);
+
+  const toggleMic = async () => {
+    if (listening) {
+      dictStopRef.current = true;
+      if (dictTimerRef.current) { clearTimeout(dictTimerRef.current); dictTimerRef.current = null; }
+      if (dictRecorderRef.current && dictRecorderRef.current.state !== 'inactive') {
+        dictRecorderRef.current.stop();
+      }
+      if (dictStreamRef.current) {
+        dictStreamRef.current.getTracks().forEach((t) => t.stop());
+        dictStreamRef.current = null;
+      }
+      setListening(false);
+      return;
+    }
+    if (!navigator.mediaDevices?.getUserMedia) {
+      toast.error('Microphone not supported in this browser');
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      dictStreamRef.current = stream;
+      dictStopRef.current = false;
+      setListening(true);
+      startDictationSegment(stream);
+    } catch {
+      toast.error('Microphone permission denied');
+    }
   };
+
+  // Stop dictation cleanly on unmount so the mic isn't left hot after nav.
+  useEffect(() => {
+    return () => {
+      dictStopRef.current = true;
+      if (dictTimerRef.current) clearTimeout(dictTimerRef.current);
+      if (dictRecorderRef.current && dictRecorderRef.current.state !== 'inactive') {
+        try { dictRecorderRef.current.stop(); } catch { /* already stopped */ }
+      }
+      if (dictStreamRef.current) {
+        dictStreamRef.current.getTracks().forEach((t) => t.stop());
+      }
+    };
+  }, []);
 
   const openMemos = useCallback(async () => {
     setMemosOpen(true);
@@ -294,6 +367,7 @@ export default function Composer({
     mode === 'music_video' ? 'Design MV' : 'Send';
 
   const helperLine = (() => {
+    if (listening) return dictBusy ? 'Transcribing what you just said\u2026' : 'Listening\u2026 speak now, tap the mic to stop';
     if (sending) {
       if (mode === 'image') return 'Generating image\u2026 this can take ~10s';
       if (mode === 'analyze') return 'Reading carefully\u2026 ~15s';
@@ -389,9 +463,12 @@ export default function Composer({
           <Button variant="ghost" size="icon"
                   className={`h-10 w-10 shrink-0 ${listening ? 'bm-mic-listening' : ''}`}
                   onClick={toggleMic}
-                  aria-label={listening ? 'Stop voice input' : 'Start voice input'}
+                  aria-label={listening ? 'Stop live dictation' : 'Start live dictation'}
+                  title={listening ? 'Stop live dictation' : 'Live dictation (Emergent-managed speech-to-text)'}
                   data-testid="composer-mic-button">
-            {listening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
+            {listening
+              ? (dictBusy ? <LoaderIcon className="h-4 w-4 animate-spin" /> : <MicOff className="h-4 w-4" />)
+              : <Mic className="h-4 w-4" />}
           </Button>
           {showAudio && (
             <Button variant="ghost" size="icon" className="h-10 w-10 shrink-0"

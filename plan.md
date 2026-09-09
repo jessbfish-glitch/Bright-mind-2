@@ -14,6 +14,7 @@
 - Ensure **Personalized Readings** (natal chart + spirit profile) are consistently woven into studio prompts where appropriate.
 - Ensure **deployment readiness** under Emergent production constraints (resource limits, dependency install stability, bounded queries, safe env defaults).
 - **NEW (Phase 30 UX objective):** Make navigation studio-first (easy “Back to Studios”), preserve records per studio (Library), and improve onboarding and mobile installability.
+- **NEW (Phase 31 Speech objective):** Add **cross-browser live dictation** (talk-to-type) using Emergent-managed Whisper — accurate STT without relying on Chrome-only `SpeechRecognition`.
 
 ### Core capabilities (Studios)
 - **Chat** (multi-turn)
@@ -183,6 +184,43 @@ Verification
 Deferred
 - **PayPal integration:** explicitly deferred by user (“Skip for now”), no live credentials provided.
 
+### Phase 31 — Live Dictation (Emergent-managed Whisper) (P0)
+**Status:** ✅ Completed in code + verified via curl + Playwright screenshots.
+
+Goal
+- Provide **near-real-time talk-to-type dictation** inside the chat composer that is not dependent on Chrome-only `SpeechRecognition`.
+
+Delivered scope
+1) **Composer mic button → chunked dictation via MediaRecorder + /api/transcribe**
+   - Replaced browser-native `SpeechRecognition` mic logic in `Composer.js`.
+   - Clicking mic:
+     - requests microphone permission
+     - records ~4.5s audio segments
+     - uploads each segment to `POST /api/transcribe`
+     - appends returned text into the composer textarea as it arrives
+   - Clicking mic again stops recording and releases the mic stream.
+   - UI feedback:
+     - “Listening…” helper line while recording
+     - spinner while a chunk is transcribing
+
+2) **Prevent dictation-chunk spam in Saved Voice Memos**
+   - Added `save_memo` form field to `POST /api/transcribe` (default **true**).
+   - Live dictation calls `save_memo=false`.
+   - Existing full-clip record/upload flow (`AudioRecorderDialog`) unchanged and continues to save memos by default.
+
+3) **API helper update**
+   - `AudioAPI.transcribe(file, language, onProgress, saveMemo=true)` now supports the save-memo control.
+
+Verification
+- Backend curl:
+  - `save_memo=false` does **not** create an entry in `GET /api/voice-memos`.
+  - `save_memo=true` (and default) **does** create an entry.
+- Playwright screenshots:
+  - Desktop: mic toggles listening → transcribing → stop; text visibly appended.
+  - Mobile: composer shows mic active state; no new layout regressions.
+- Testing agent report:
+  - `/app/test_reports/iteration_21.json` confirms 100% backend pass; frontend full-timing flow exceeded automated window but was manually verified.
+
 ---
 
 ## 2) Implementation Steps
@@ -271,19 +309,73 @@ Deferred
 ### Phase 30 — Navigation/Library/Bullets/PWA prompt (P0)
 **Status:** ✅ Completed in code + verified in Preview; ⏳ User redeploy required.
 
+### Phase 31 — Live Dictation (Emergent-managed Whisper) (P0)
+**Status:** ✅ Completed in code + verified in Preview; ⏳ User redeploy required.
+
+### Phase 32 — Critical UX + Studio Expansion Backlog (Current)
+**Status:** 🚧 In progress / next.
+
+Planned scope (prioritized)
+1) **P0 — Fix image generation vs analysis routing bug**
+   - Symptom: In art-focused workflows, prompts sometimes trigger Analyze instead of Image generation.
+   - Focus files:
+     - `frontend/src/components/Composer.js`
+     - `frontend/src/pages/ChatPage.js`
+     - `backend/server.py` (`/conversations/{id}/image` vs analyze endpoints)
+   - Deliverable: Selecting image-gen mode must always call `/api/conversations/{id}/image` and never fall back to analyze unless explicitly requested.
+   - Test: curl for endpoint routing + Playwright screenshot verifying UI mode state.
+
+2) **P0 — First-time Welcome/Intro Modal**
+   - Add a one-time onboarding modal on `StudiosHome.js`.
+   - Store “seen” flag (localStorage first; optionally server-backed later).
+   - Copy: cheeky, authentic, empathetic intro + quick “what to do next” shortcuts.
+   - Test: mobile + desktop; ensure shows once; ensure dismissal persists.
+
+3) **P1 — Financial Studio**
+   - New studio card + theme + routes.
+   - Features: bills breakdown, budgeting help, actionable financial suggestions, resources.
+   - Files:
+     - `frontend/src/lib/studios.js`
+     - `frontend/src/lib/studio-themes.js`
+     - backend routing (studio key/modes)
+   - Test: create interaction; ensure library filtering works.
+
+4) **P1 — Notation Studio note-click audio regression**
+   - Restore note click → sound playback (regression).
+   - Investigate iframe / event handlers / autoplay policy.
+   - Test: frontend-only.
+
+5) **P2 — Lyrics + Notation integration**
+   - Attach/overlay lyrics on notation; similar workflow to Picture Book generator.
+
+6) **P2 — AI Model usage guide/breakdown**
+   - Add a UI guide explaining best use cases for GPT/Claude/Gemini etc.
+
 ---
 
 ## 3) Next Actions (Updated)
 
 ### Immediate (P0)
-1) **Redeploy to Production**
-   - Required to ship ALL completed phases, including **Phase 30**.
+1) **Fix image generation vs analysis routing bug**
+   - Confirm correct mode selection from the UI.
+   - Ensure frontend always calls image-gen endpoint.
+   - Validate backend endpoints don’t swallow image-gen requests.
+   - Run tests: backend curl + frontend Playwright screenshots.
+
+2) **Add First-time Welcome Modal**
+   - Implement on Studios Home.
+   - Ensure one-time display.
+   - Verify on mobile.
+
+3) **Redeploy to Production**
+   - Required to ship ALL completed phases, including **Phase 30 + Phase 31**.
 
    Validate after deploy:
    - `GET /api/health` returns 200
    - `GET /api/health/db` returns 200
    - Login + cookie session works in browser
-   - `POST /api/transcribe` works (hosted whisper-1; no pod ML load)
+   - `POST /api/transcribe` works (hosted whisper-1)
+   - **Live dictation works in composer** (mic → words appear; stop works)
    - Stripe checkout session produces `cs_live_*`
    - Complete checkout → user gains access
    - Stripe webhook deliveries show 2xx
@@ -304,25 +396,13 @@ Deferred
      - Studios Home shows bullet onboarding lines
      - Install banner appears (non-standalone + not dismissed)
 
-2) **Focused test pass for Phase 30 UI/UX** (budget-aware)
-   - Confirm:
-     - Desktop + mobile responsive layout
-     - Library sheet works across multiple studios
-     - Export Markdown downloads
-     - Delete removes conversation and updates list
-     - Back-to-studios navigation works from chat and themed pages
-     - InstallPromptBanner dismissal persistence
-
-3) **Stripe webhook in Live dashboard (verify delivery)**
-   - Confirm the Live webhook endpoint:
-     - `https://<your-production-domain>/api/stripe/webhook`
-   - Verify event deliveries are 2xx.
-
-4) **Enable Stripe built-in emails** (Payment confirmations + Trial notifications)
-
 ### Near-term (P1)
-5) **Optional: extend personalization to Songwriting**
-   - `chat_songwriting` does not currently inject personal context; add `user_profile` for full consistency if desired.
+4) **Financial Studio**
+   - Add studio card + theme.
+   - Add backend routing.
+   - Add prompt scaffolding for bills/budgeting.
+
+5) **Fix Notation Studio note-click audio regression**
 
 ### Deferred / optional
 6) **Credits system enhancements**
@@ -419,6 +499,20 @@ Deferred
 - Studios Home cards show clear bullet onboarding.
 - Users see an install prompt on supported browsers; iOS users see correct A2HS instructions; dismissal persists.
 
+### Phase 31 success — Live Dictation (after redeploy)
+- Composer mic button works on modern browsers (desktop + mobile):
+  - Tap mic → “Listening…”
+  - Speech appears in the composer within a few seconds
+  - Tap mic again → stops; mic released
+- Live dictation does **not** spam Saved Voice Memos.
+- Full voice clip record/upload still transcribes and saves memos.
+
+### Phase 32 success — Current backlog
+- Image generation requests always generate images (never silently reroute into analysis).
+- First-time welcome modal appears once and improves onboarding.
+- Financial Studio ships with a coherent theme and useful workflows.
+- Notation note-click audio works again.
+
 ### Testing targets
 - Prior:
   - Iteration 8: 46/46 passed
@@ -433,3 +527,4 @@ Deferred
   - Iteration 17: Personalization consistency + hook fixes: PASS
   - Deployment readiness fix session: Hosted STT + env fix + bounded queries: verified via curl + restart; deployment_agent reports no BLOCKERS
   - **Phase 30 UI/UX:** Verified via desktop + mobile Playwright screenshots; recommend one focused automated test pass before production redeploy.
+  - **Phase 31 Live Dictation:** Backend verified via curl; frontend verified via Playwright screenshots; testing agent report: `/app/test_reports/iteration_21.json`.

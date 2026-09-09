@@ -1425,12 +1425,17 @@ async def post_analyze_followup(
 async def post_transcribe(
     audio: UploadFile = File(...),
     language: str = Form('auto'),
+    save_memo: str = Form('true'),
     user=Depends(get_current_user),
 ):
-    """Transcribe an uploaded audio file via OpenAI's hosted whisper-1 API.
+    """Transcribe an uploaded audio file via OpenAI's hosted whisper-1 API
+    (Emergent-managed speech-to-text — no separate API key needed).
 
     Accepts mp3/m4a/wav/ogg/webm/flac up to 25MB.
     language: 'auto' (detect) or ISO 639-1 like 'en','es','fr','de','pt','it','hi','ja','zh','ar','ru','nl','tr','pl','sv','ko'.
+    save_memo: 'false' skips the auto-backup — used for short live-dictation
+    chunks (composer mic button) so the memo list isn't spammed with
+    fragments; the full sentence already lands directly in the composer.
     """
     raw = await audio.read()
     if not raw:
@@ -1453,7 +1458,7 @@ async def post_transcribe(
     # the safety net so a transcript is NEVER lost even if the composer UI
     # fails to insert it (dropped click, navigation, browser refresh, etc.).
     text = (result.get('text') or '').strip()
-    if text:
+    if text and str(save_memo).lower() != 'false':
         try:
             await voice_memos_col.insert_one({
                 'id': make_id(),
