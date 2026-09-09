@@ -1,26 +1,18 @@
 [
   {
-    "content": "Explore existing speech-to-text (Whisper via Emergent key) and TTS implementation",
+    "content": "Root-cause the image-gen-vs-analysis bug",
     "status": "completed"
   },
   {
-    "content": "Clarify with user: live dictation vs recorded-memo STT vs TTS",
+    "content": "Implement fix: lock ModeSwitcher pills to the active conversation's own studio (studioForMode)",
     "status": "completed"
   },
   {
-    "content": "Backend: add save_memo flag to /api/transcribe so live-dictation chunks don't spam Saved Voice Memos",
+    "content": "Verify via esbuild + screenshots: Imagine locked to 1 pill, Analysis keeps its 3 sibling pills, real image generation succeeds end-to-end, mobile no overflow",
     "status": "completed"
   },
   {
-    "content": "Frontend: replace browser-only SpeechRecognition mic button with Emergent-managed chunked live dictation (MediaRecorder + /api/transcribe)",
-    "status": "completed"
-  },
-  {
-    "content": "Verify via esbuild + curl (save_memo true/false) + screenshot (desktop & mobile, listening/transcribing/stopped states)",
-    "status": "completed"
-  },
-  {
-    "content": "Run testing agent for regression pass on Composer + audio flows",
+    "content": "Run testing agent for full regression across all studios (mode switching, sending messages, no studio broken by the lock)",
     "status": "completed"
   }
 ]

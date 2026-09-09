@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, useCallback, useMemo } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import { ConvAPI, PromptsAPI, CastAPI, RelationsAPI, TarotAPI, SongwritingAPI, PictureBookAPI } from '@/lib/api';
+import { studioForMode } from '@/lib/studios';
 import { useAuth } from '@/contexts/AuthContext';
 import { usePrefs } from '@/contexts/PrefsContext';
 import Sidebar from '@/components/Sidebar';
@@ -610,6 +611,16 @@ export default function ChatPage() {
   };
 
   const activeConv = conversations.find((c) => c.id === activeId);
+  // Once a conversation exists, its `mode` is permanent (set at creation and
+  // never changed server-side) — it IS the studio this thread belongs to.
+  // We lock the ModeSwitcher pills to that studio's sibling modes so a stray
+  // tap on an unrelated pill (e.g. "Vision" next to "Imagine") can't silently
+  // reroute the next send to the wrong endpoint (this was the root cause of
+  // art prompts sometimes triggering image *analysis* instead of *generation*
+  // — the pill bar previously exposed all 11 modes on every conversation,
+  // regardless of which studio actually owned it).
+  const lockedStudio = activeConv?.mode ? studioForMode(activeConv.mode) : null;
+  const allowedModes = lockedStudio ? lockedStudio.convModes : null; // null = unrestricted (no conv yet)
 
   return (
     <div className="h-screen w-full flex bg-background text-foreground overflow-hidden">
@@ -674,6 +685,8 @@ export default function ChatPage() {
         <ModeSwitcher
           mode={mode}
           onChangeMode={setMode}
+          allowedModes={allowedModes}
+          lockedStudioLabel={lockedStudio?.label}
           enabledFeatures={appSettings?.features}
           storyGenre={storyGenre}
           onChangeStoryGenre={setStoryGenre}

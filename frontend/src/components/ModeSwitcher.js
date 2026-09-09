@@ -1,7 +1,7 @@
 import { useRef } from 'react';
 import { MODES } from '@/lib/modes';
 import {
-  ChevronLeft, ChevronRight, Shuffle, History, Library, ClipboardList, Users,
+  ChevronLeft, ChevronRight, Shuffle, History, Library, ClipboardList, Users, Lock,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
@@ -15,6 +15,8 @@ import {
  */
 export default function ModeSwitcher({
   mode, onChangeMode,
+  allowedModes = null,
+  lockedStudioLabel = '',
   storyGenre, onChangeStoryGenre,
   imageProvider, onChangeImageProvider,
   onPromptShuffle,
@@ -46,7 +48,14 @@ export default function ModeSwitcher({
     return map[key] !== false;
   };
 
-  const visibleModes = MODES.filter((m) => isModeEnabled(m.key));
+  const featureVisibleModes = MODES.filter((m) => isModeEnabled(m.key));
+  // Lock the pill bar to the active conversation's own studio (see ChatPage's
+  // `allowedModes` comment) so a stray tap can never silently reroute a send
+  // to the wrong endpoint (e.g. Analyze/Vision instead of Imagine).
+  const visibleModes = allowedModes
+    ? featureVisibleModes.filter((m) => allowedModes.includes(m.key))
+    : featureVisibleModes;
+  const isLocked = !!allowedModes && visibleModes.length < featureVisibleModes.length;
   const promptable = ['journal', 'story', 'ad', 'music_video'].includes(mode);
 
   const scrollBy = (dx) => {
@@ -233,6 +242,19 @@ export default function ModeSwitcher({
               </SelectContent>
             </Select>
           )}
+        </div>
+      )}
+
+      {isLocked && (
+        <div
+          className="px-3 sm:px-10 pb-2 text-[11px] text-muted-foreground flex items-center gap-1"
+          data-testid="mode-switcher-locked-hint"
+        >
+          <Lock className="h-3 w-3 shrink-0" />
+          <span>
+            This conversation belongs to {lockedStudioLabel || 'its studio'} — start a new one from
+            Studios to use other tools.
+          </span>
         </div>
       )}
     </div>

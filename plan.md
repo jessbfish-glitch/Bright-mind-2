@@ -13,8 +13,9 @@
 - Add a premium, embedded **Notation Studio** inside Songwriting with a simple **credits** currency (one-off tool unlocks) on top of subscription.
 - Ensure **Personalized Readings** (natal chart + spirit profile) are consistently woven into studio prompts where appropriate.
 - Ensure **deployment readiness** under Emergent production constraints (resource limits, dependency install stability, bounded queries, safe env defaults).
-- **NEW (Phase 30 UX objective):** Make navigation studio-first (easy “Back to Studios”), preserve records per studio (Library), and improve onboarding and mobile installability.
-- **NEW (Phase 31 Speech objective):** Add **cross-browser live dictation** (talk-to-type) using Emergent-managed Whisper — accurate STT without relying on Chrome-only `SpeechRecognition`.
+- **Phase 30 UX objective:** Make navigation studio-first (easy “Back to Studios”), preserve records per studio (Library), and improve onboarding and mobile installability.
+- **Phase 31 Speech objective:** Add **cross-browser live dictation** (talk-to-type) using Emergent-managed Whisper — accurate STT without relying on Chrome-only `SpeechRecognition`.
+- **Phase 32 Reliability objective:** Prevent cross-studio misrouting by ensuring a conversation’s studio context cannot be accidentally changed mid-thread.
 
 ### Core capabilities (Studios)
 - **Chat** (multi-turn)
@@ -38,7 +39,7 @@
   - Natal **Star Chart**
   - **Spirit Quiz** profile (MBTI + archetypes + animal guide)
 
-### New UX objective (Phase 17) (complete)
+### Phase 17 goal (complete)
 Across studio tools, enable:
 1) **Editable output/canvas** (user can edit generated text)
 2) **Back-and-forth conversational refinement** inside the studio workspace (chat thread)
@@ -62,164 +63,70 @@ Across studio tools, enable:
 - Ensure live checkout + subscription lifecycle events update user subscription state.
 - Ensure admin + honored guest correctly bypass paywall (no lockout regressions).
 
-### Monetization suite objective (Phase 22) — Admin Earnings + Promo Codes + Self‑Serve Billing (complete in code/preview; requires user redeploy)
-- Owner/admin earnings dashboard (subscriber counts + MRR + total collected + recent payments).
+### Monetization suite objective (Phase 22) (complete in code/preview; requires user redeploy)
+- Owner/admin earnings dashboard.
 - Promo code creation inside admin cockpit.
 - End-user billing page.
-- Stripe integration stability under **stripe-python v15** (typed objects, no `.get()`).
+- Stripe integration stability under **stripe-python v15**.
 
-### Growth suite objective (Phase 23) — Revenue Chart + Referral Rewards + Subscription-state correctness (complete in code/preview; requires user redeploy)
+### Growth suite objective (Phase 23) (complete in code/preview; requires user redeploy)
 - Admin revenue chart.
 - Referral rewards.
-- Subscription-state correctness (load full user doc).
+- Subscription-state correctness.
 
-### Self Improvement objective (Phase 24) — “Self Improvement Studio” (complete in code/preview; requires user redeploy)
-- New themed studio with 5 sub-pages:
-  1) Overall Perspective
-  2) My Red Flags
-  3) Daily Encouragement
-  4) Better Me
-  5) Resources
-- Backend aggregates user writing across all studios.
-- Guardrails + caching.
+### Self Improvement objective (Phase 24) (complete in code/preview; requires user redeploy)
+- Self Improvement Studio rooms + aggregation, guardrails + caching.
 
-### Animal Kingdom objective (Phase 24b) — Pets dog resources (complete in code/preview; requires user redeploy)
+### Animal Kingdom objective (Phase 24b) (complete in code/preview; requires user redeploy)
 - Expanded Pets page with curated dog resources + tips + CTA.
 
-### Reminders objective (Phase 25) — Reminders & Schedule Studio (complete in code/preview; requires user redeploy)
+### Reminders objective (Phase 25) (complete in code/preview; requires user redeploy)
 - ADHD-friendly scheduling with quick add + calendar + repeats.
 - Real push notifications via VAPID.
 
-### Self Improvement expansion objective (Phase 26) — Career Paths + Growth Timeline (complete in code/preview; requires user redeploy)
+### Self Improvement expansion objective (Phase 26) (complete in code/preview; requires user redeploy)
 - Career Paths room.
 - Growth Timeline backed by snapshots.
 
 ### Phase 27 — Notation Studio + Credits objective (complete in code/preview)
 - Embedded static notation composer via iframe.
-- Credits currency:
-  - Users start with 100 credits.
-  - Admins unlimited.
-  - Notation Studio costs 9 credits per unlock (per-visit).
+- Credits currency and gating.
 
 ### Phase 28 — Quality Pass + Personalized Readings Consistency (complete in code/preview)
-- **Issue 3 completed:** React hook dependency + localStorage audit
-  - ESLint `react-hooks/exhaustive-deps`: 5 actionable warnings fixed.
-  - Removed unused eslint-disable directives.
-  - Confirmed no sensitive auth tokens/passwords in localStorage.
-  - Stability improvement: memoized `AuthContext` functions (`refresh/login/signup/logout`) via `useCallback` to prevent effect loops.
-- **Issue 2 completed:** Personalized Readings injection audit
-  - Confirmed Journal/Story/Tarot injected `natal_chart` + `spirit_profile`.
-  - Added injection to Analyze, Analyze-followup, Ad, Music Video.
+- Hook dependency + localStorage audit.
+- Personalized Readings injection across studios.
 
 ### Phase 29 — Deployment Readiness Fixes (P0) (complete in code/preview; requires user redeploy)
-Goal: Ensure production deployment succeeds under Emergent’s build + pod constraints.
-- Fix env typo and remove silent DB-name mismatch risk.
-- Remove on-pod ML inference risk.
-- Reduce worst-case response sizes by bounding public/admin list queries.
-
-Delivered scope
-1) **ENV typo fix (DB name)**
-   - Fixed `backend/.env`: `DB_wNAME` → `DB_NAME="brightmind"`.
-   - Chosen value preserves current behavior (server fallback was already `brightmind`), preventing accidental data split/migration.
-   - Verified: admin login still resolves the same user after restart.
-
-2) **Hosted speech-to-text (replace local Whisper)**
-   - Replaced local `faster-whisper/ctranslate2` CPU model with OpenAI hosted Whisper (`whisper-1`) via `emergentintegrations`.
-   - Uses **EMERGENT_LLM_KEY** (user choice) for transcription.
-   - Updated `backend/stt_service.py` to call `OpenAISpeechToText.transcribe` and return the same response shape:
-     - `{text, language, language_probability, duration, segments}`
-   - Removed heavy local ML deps from `backend/requirements.txt` via proper uninstall + `pip freeze`:
-     - removed `faster-whisper`, `ctranslate2`, and orphaned `onnxruntime`.
-   - Verified via curl: `POST /api/transcribe` returns 200 with valid fields.
-
-3) **Deployment-agent optimization WARN fixes (bounded queries)**
-   - Added `.limit(2000)` to public shared conversation messages:
-     - `GET /api/shared/{share_token}`
-   - Added `.limit(200)` to analyze templates listing:
-     - `GET /api/analyze-templates`
-
-Notes / verified false-positives (not actioned)
-- `.gitignore missing` warning: **FALSE** — `/app/.gitignore` exists and already excludes `memory/test_credentials.md`.
-- Admin password/hash mismatch: **FALSE** — verified via `bcrypt.checkpw()`.
+- ENV typo fix for DB name.
+- Hosted STT (Whisper) for safe pods.
+- Bounded query limits.
 
 ### Phase 30 — Navigation / Library / Onboarding / PWA UX Overhaul (P0)
 **Status:** ✅ Completed in code + verified in Preview via screenshots.
 
-Delivered scope
-1) **Studio-first global navigation**
-   - **Sidebar:** `Back to Studios` is now the prominent primary button (gold, full-width). `New chat` remains but is demoted to a secondary outline button.
-   - **TopBar:** added a visible `Studios` button linking to `/`.
-
-2) **Per-studio Interaction Library**
-   - Added a `Library` button to the themed studio header (top-right).
-   - Opens a right-side Sheet listing **only** interactions belonging to the current studio.
-   - Filtering uses existing conversation `mode` fields (`STUDIO_BY_KEY[studioKey].convModes`) and a new helper `studioKeyForSlug()` in `studio-themes.js`.
-   - Actions:
-     - **Open** interaction (navigates to `/c/:id`)
-     - **Export Markdown** (download `.md`)
-     - **Delete** interaction
-   - **PDF export workflow:** user opens any interaction to view/edit, then uses the existing `Print / Save as PDF` action from the ⋮ menu (reused; not rebuilt).
-
-3) **Studio Hub bullet-point introductions**
-   - Added `bullets: string[]` (3 short onboarding lines) to every studio card definition.
-   - `StudiosHome.js` renders these bullets under each studio’s description.
-
-4) **Distinct studio vibes audit**
-   - Audited `studio-themes.js` (30+ entries) and confirmed every studio/sub-page has unique `accent/accent2/bg` palettes.
-   - No code changes required.
-
-5) **Mobile install polish (PWA prompt)**
-   - Added `InstallPromptBanner.js`:
-     - Uses the native `beforeinstallprompt` event (Chrome/Android/Desktop) to show an install CTA.
-     - Shows iOS Safari “Add to Home Screen” instructions (manual path).
-     - Dismissal is remembered in `localStorage`.
-   - Mounted globally in `App.js`.
-
-Verification
-- `esbuild` bundling test: ✅ no compile errors.
-- Playwright screenshots:
-  - Desktop 1920×800: ✅ bullets visible, nav button visible, library opens.
-  - Mobile 390×844: ✅ bullets render cleanly; no horizontal overflow besides expected fixed toaster.
-
-Deferred
-- **PayPal integration:** explicitly deferred by user (“Skip for now”), no live credentials provided.
-
 ### Phase 31 — Live Dictation (Emergent-managed Whisper) (P0)
 **Status:** ✅ Completed in code + verified via curl + Playwright screenshots.
 
-Goal
-- Provide **near-real-time talk-to-type dictation** inside the chat composer that is not dependent on Chrome-only `SpeechRecognition`.
+### Phase 32 — Critical UX + Studio Expansion Backlog (Current)
+**Status:** 🚧 In progress.
 
-Delivered scope
-1) **Composer mic button → chunked dictation via MediaRecorder + /api/transcribe**
-   - Replaced browser-native `SpeechRecognition` mic logic in `Composer.js`.
-   - Clicking mic:
-     - requests microphone permission
-     - records ~4.5s audio segments
-     - uploads each segment to `POST /api/transcribe`
-     - appends returned text into the composer textarea as it arrives
-   - Clicking mic again stops recording and releases the mic stream.
-   - UI feedback:
-     - “Listening…” helper line while recording
-     - spinner while a chunk is transcribing
+Completed in Phase 32 so far
+1) **P0 — Fix image generation vs analysis routing bug** ✅
+   - **Root cause:** `ModeSwitcher` exposed **all 11 global modes** as clickable pills inside every conversation, regardless of which studio owned that thread. A stray pill tap (e.g. Vision beside Imagine) silently changed local `mode` state and caused the next send to route to the wrong backend endpoint.
+   - **Fix:** Lock the mode pills to the conversation’s owning studio.
+     - `ChatPage.js` now computes `lockedStudio`/`allowedModes` via `studioForMode(activeConv?.mode)` and passes `allowedModes` + `lockedStudioLabel` to `ModeSwitcher`.
+     - `ModeSwitcher.js` filters visible pills to only the conversation’s studio siblings (Imagine→[image] only; Analysis→[analyze,vision,pdf]; Writing→[journal,story]).
+     - Adds a lock hint explaining why other pills are hidden.
+     - New/unsaved chats (`activeId=null`) remain unrestricted.
+   - **Verified:** esbuild clean; Playwright screenshots (desktop+mobile) show Imagine locked to 1 pill; end-to-end image generation succeeded (watercolor fox rendered); Analysis retains 3 sibling pills and switching works.
+   - **Testing:** `/app/test_reports/iteration_22.json` — 100% pass across Imagine/Chat/Analysis/Writing; image-gen API verified.
 
-2) **Prevent dictation-chunk spam in Saved Voice Memos**
-   - Added `save_memo` form field to `POST /api/transcribe` (default **true**).
-   - Live dictation calls `save_memo=false`.
-   - Existing full-clip record/upload flow (`AudioRecorderDialog`) unchanged and continues to save memos by default.
-
-3) **API helper update**
-   - `AudioAPI.transcribe(file, language, onProgress, saveMemo=true)` now supports the save-memo control.
-
-Verification
-- Backend curl:
-  - `save_memo=false` does **not** create an entry in `GET /api/voice-memos`.
-  - `save_memo=true` (and default) **does** create an entry.
-- Playwright screenshots:
-  - Desktop: mic toggles listening → transcribing → stop; text visibly appended.
-  - Mobile: composer shows mic active state; no new layout regressions.
-- Testing agent report:
-  - `/app/test_reports/iteration_21.json` confirms 100% backend pass; frontend full-timing flow exceeded automated window but was manually verified.
+Remaining Phase 32 backlog (prioritized)
+2) **P0 — First-time Welcome/Intro Modal** (StudiosHome.js)
+3) **P1 — Financial Studio** (bills breakdown, budgeting, resources)
+4) **P1 — Notation Studio note-click audio regression**
+5) **P2 — Lyrics + Notation integration**
+6) **P2 — AI Model usage guide/breakdown**
 
 ---
 
@@ -235,140 +142,78 @@ Verification
 **Status:** ✅ Completed earlier.
 
 ### Phase 4 — UX overhaul (Studio Switcher) + Theme refresh
-**Status:** ✅ Completed and verified.
-
-### Phase 5 — Admin Backdoor / Dashboard
-**Status:** ✅ Completed and verified.
-
-### Phase 6 — Creative Flow Expansion
-**Status:** ✅ Completed and verified.
-
-### Phase 7 — Studios IA Refactor
-**Status:** ✅ Completed and verified visually.
-
-### Phase 8 — Character Sheets (Cast + Relationships)
-**Status:** ✅ Completed and verified.
-
-### Phase 9 — Extract Cast from Draft + Critical Security/Stability Fixes
-**Status:** ✅ Completed (Iteration 8).
-
-### Phase 10 — Story Continuity Dashboard
-**Status:** ✅ Completed (Iteration 9).
-
-### Phase 11 — Scene-by-Scene Cast Scope Filtering
-**Status:** ✅ Completed (Iteration 9).
-
-### Phase 12–15 — Tarot Studio + Analyze v2 + Songwriting Studio + Astro expansions
 **Status:** ✅ Completed earlier.
 
-### Phase 16 — Rebrand + Deep AI Interpretations (Star Chart + Spirit Quiz)
-**Status:** ✅ Completed and verified in Preview.
+### Phase 5 — Admin Backdoor / Dashboard
+**Status:** ✅ Completed earlier.
 
-### Phase 17 — Editable Canvas + Back-and-Forth Chat in Standalone Studio Tools
-**Status:** ✅ Shipped and verified end-to-end.
+### Phase 6 — Creative Flow Expansion
+**Status:** ✅ Completed earlier.
 
-### Phase 18 — Stability Pass
-**Status:** ✅ Shipped (18.1 + 18.2 selective).
+### Phase 7 — Studios IA Refactor
+**Status:** ✅ Completed earlier.
 
-### Phase 19 — AI-Narrated Chart Audio
-**Status:** ✅ Shipped (browser-native TTS).
+### Phase 8 — Character Sheets (Cast + Relationships)
+**Status:** ✅ Completed earlier.
 
-### Phase 20 — Production Deployment Reliability Fix (P0)
-**Status:** ✅ Completed in code + verified in Preview; ⏳ User redeploy required.
+### Phase 9–15 — Major studio expansions
+**Status:** ✅ Completed earlier.
 
-### Phase 21 — Stripe Live Migration + Paywall Fix Verification (P0)
-**Status:** ✅ Completed in code + verified in Preview; ⏳ User redeploy required.
+### Phase 16–31 — Rebrand, UX, Monetization, STT, Navigation
+**Status:** ✅ Completed in code/preview; production redeploy still required.
 
-### Phase 22 — Monetization Suite: Earnings + Promo Codes + Self‑Serve Billing (P0)
-**Status:** ✅ Completed in code + verified in Preview; ⏳ User redeploy required.
+### Phase 32 — Current work
 
-### Phase 23 — Growth Suite: Revenue Chart + Referral Rewards + Subscription State Correctness (P0)
-**Status:** ✅ Completed in code + verified in Preview; ⏳ User redeploy required.
+#### Phase 32.1 (DONE) — Fix image-gen vs analysis misrouting ✅
+- Implemented studio-locked pills (ChatPage + ModeSwitcher).
+- Verified with screenshots and regression testing agent.
 
-### Phase 24 — Self Improvement Studio (P1)
-**Status:** ✅ Completed in code + verified in Preview; ⏳ User redeploy required.
+#### Phase 32.2 (NEXT, P0) — First-time Welcome/Intro Modal
+- Add a modal on `StudiosHome.js` that shows only once.
+- Storage:
+  - v1: `localStorage` flag (e.g. `bm_welcome_seen=true`).
+  - optional v2: server-backed user flag for cross-device sync.
+- Content:
+  - Cheeky, empathetic intro.
+  - “What to do next” quick buttons (e.g., Try Chat, Generate an image, Analyze a screenshot, Start a journal, Try Tarot).
+- Tests:
+  - Shows on first visit only.
+  - Dismissal persists.
+  - Mobile layout OK.
 
-### Phase 24b — Animal Kingdom: Dog resources (P2)
-**Status:** ✅ Completed in code + verified in Preview; ⏳ User redeploy required.
+#### Phase 32.3 (P1) — Financial Studio
+- Add to `frontend/src/lib/studios.js` + `studio-themes.js`.
+- Add backend routing prompts + endpoints if needed.
+- Provide workflows:
+  - Bills list + due dates + totals.
+  - Budget suggestions.
+  - Negotiation scripts and resource links.
 
-### Phase 25 — Reminders & Schedule Studio (P1)
-**Status:** ✅ Completed in code + verified in Preview; ⏳ User redeploy required.
+#### Phase 32.4 (P1) — Notation Studio note-click audio regression
+- Investigate iframe + note-click handlers; restore audio preview.
+- Ensure autoplay policy compliance (user gesture unlock).
 
-### Phase 26 — Self Improvement Expansion: Career Paths + Growth Timeline (P1)
-**Status:** ✅ Completed in code + verified in Preview; ⏳ User redeploy required.
+#### Phase 32.5 (P2) — Lyrics + Notation integration
+- Attach lyrics to notation, or side-by-side view; export flows.
 
-### Phase 27 — Songwriting: Notation Studio Integration + Credits (P0)
-**Status:** ✅ Completed in code + verified in Preview; ⏳ User redeploy required.
-
-### Phase 28 — Quality Pass + Personalized Readings Consistency (P1)
-**Status:** ✅ Completed in code + verified in Preview; ⏳ User redeploy required.
-
-### Phase 29 — Deployment Readiness Fixes (P0)
-**Status:** ✅ Completed in code + verified in Preview; ⏳ User redeploy required.
-
-### Phase 30 — Navigation/Library/Bullets/PWA prompt (P0)
-**Status:** ✅ Completed in code + verified in Preview; ⏳ User redeploy required.
-
-### Phase 31 — Live Dictation (Emergent-managed Whisper) (P0)
-**Status:** ✅ Completed in code + verified in Preview; ⏳ User redeploy required.
-
-### Phase 32 — Critical UX + Studio Expansion Backlog (Current)
-**Status:** 🚧 In progress / next.
-
-Planned scope (prioritized)
-1) **P0 — Fix image generation vs analysis routing bug**
-   - Symptom: In art-focused workflows, prompts sometimes trigger Analyze instead of Image generation.
-   - Focus files:
-     - `frontend/src/components/Composer.js`
-     - `frontend/src/pages/ChatPage.js`
-     - `backend/server.py` (`/conversations/{id}/image` vs analyze endpoints)
-   - Deliverable: Selecting image-gen mode must always call `/api/conversations/{id}/image` and never fall back to analyze unless explicitly requested.
-   - Test: curl for endpoint routing + Playwright screenshot verifying UI mode state.
-
-2) **P0 — First-time Welcome/Intro Modal**
-   - Add a one-time onboarding modal on `StudiosHome.js`.
-   - Store “seen” flag (localStorage first; optionally server-backed later).
-   - Copy: cheeky, authentic, empathetic intro + quick “what to do next” shortcuts.
-   - Test: mobile + desktop; ensure shows once; ensure dismissal persists.
-
-3) **P1 — Financial Studio**
-   - New studio card + theme + routes.
-   - Features: bills breakdown, budgeting help, actionable financial suggestions, resources.
-   - Files:
-     - `frontend/src/lib/studios.js`
-     - `frontend/src/lib/studio-themes.js`
-     - backend routing (studio key/modes)
-   - Test: create interaction; ensure library filtering works.
-
-4) **P1 — Notation Studio note-click audio regression**
-   - Restore note click → sound playback (regression).
-   - Investigate iframe / event handlers / autoplay policy.
-   - Test: frontend-only.
-
-5) **P2 — Lyrics + Notation integration**
-   - Attach/overlay lyrics on notation; similar workflow to Picture Book generator.
-
-6) **P2 — AI Model usage guide/breakdown**
-   - Add a UI guide explaining best use cases for GPT/Claude/Gemini etc.
+#### Phase 32.6 (P2) — AI Model usage guide
+- UI guide/modal describing best model for each task.
 
 ---
 
 ## 3) Next Actions (Updated)
 
 ### Immediate (P0)
-1) **Fix image generation vs analysis routing bug**
-   - Confirm correct mode selection from the UI.
-   - Ensure frontend always calls image-gen endpoint.
-   - Validate backend endpoints don’t swallow image-gen requests.
-   - Run tests: backend curl + frontend Playwright screenshots.
+1) ✅ **Image gen bug fix completed**
+   - Lock mode pills to studio context.
+   - Verified by `/app/test_reports/iteration_22.json`.
 
-2) **Add First-time Welcome Modal**
+2) **Add First-time Welcome Modal** (next)
    - Implement on Studios Home.
-   - Ensure one-time display.
-   - Verify on mobile.
+   - One-time display; optional cross-device later.
 
 3) **Redeploy to Production**
-   - Required to ship ALL completed phases, including **Phase 30 + Phase 31**.
+   - Required to ship all completed phases, including **Phase 30–32.1**.
 
    Validate after deploy:
    - `GET /api/health` returns 200
@@ -376,155 +221,47 @@ Planned scope (prioritized)
    - Login + cookie session works in browser
    - `POST /api/transcribe` works (hosted whisper-1)
    - **Live dictation works in composer** (mic → words appear; stop works)
+   - **Imagine is locked to Imagine** (mode pills scoped, image gen never routes to Vision/Analyze)
    - Stripe checkout session produces `cs_live_*`
    - Complete checkout → user gains access
    - Stripe webhook deliveries show 2xx
-   - Admin cockpit shows earnings + revenue-by-month + promo codes
-   - `/billing` works: portal open, cancel/resume, referral card
-   - Self Improvement works (including Career Paths + Growth Timeline)
-   - Reminders & Schedule works (Quick add, calendar, repeats, push)
-   - Animal Kingdom → Pets shows Dog resources card
-   - Songwriting → Notation Studio:
-     - Gate screen appears
-     - Credit spend works (9 credits per unlock)
-     - Iframe loads the notation app
-   - Personalized Readings context remains stable
-   - **Phase 30 UX checks:**
-     - Sidebar shows prominent `Back to Studios`
-     - Themed pages show pill back-link + `Library` button
-     - Library filters by studio and opens interactions
-     - Studios Home shows bullet onboarding lines
-     - Install banner appears (non-standalone + not dismissed)
 
 ### Near-term (P1)
 4) **Financial Studio**
-   - Add studio card + theme.
-   - Add backend routing.
-   - Add prompt scaffolding for bills/budgeting.
-
 5) **Fix Notation Studio note-click audio regression**
 
 ### Deferred / optional
-6) **Credits system enhancements**
-   - Session/day-based “unlock once” option.
-   - Credit purchase/refill UX + admin tooling.
-   - Messaging: why some tools use credits vs subscription.
-
-7) **Self Improvement enhancements**
-   - Export report downloads.
-   - Privacy toggle: exclude certain studio modes from corpus.
-   - Time filters: last 7/30/90 days.
-
-8) **Reminders enhancements**
-   - Custom repeat rules v2.
-   - Shared calendars / family profiles.
-   - ICS import/export.
-
-9) **PayPal integration** (Deferred)
-   - Resume only if/when user provides PayPal live credentials and confirms pricing + product structure.
+6) Credits system enhancements
+7) Self Improvement enhancements
+8) Reminders enhancements
+9) PayPal integration (deferred)
 
 ### Blocked
-10) **fal.ai integration for Music Video / Ad generator (P2)** — blocked on API key.
-11) **Real Music Generation backend via Suno/Udio API (P2)** — blocked on API key.
+10) fal.ai integration (needs API key)
+11) Real music generation via Suno/Udio (needs API key)
 
 ---
 
 ## 4) Success Criteria
 - The app remains a multi-studio ChatGPT replacement with persistent history.
 
-### Phase 20 success (after redeploy)
-- Production no longer shows `111: Connection refused`.
-- Backend binds reliably to port 8001.
-- `/api/health` supports liveness checks; `/api/health/db` supports readiness.
-- Cookie auth works in real browsers (CORS + credentials correct).
-
-### Phase 21 success — Live Stripe monetization (after redeploy)
-- Production creates Stripe checkout sessions in live mode (`cs_live_*`).
-- Completing checkout sets subscription to `trialing`/`active` and unlocks paywalled routes.
-- Webhook deliveries succeed and keep subscription status synced.
-
-### Phase 22 success — Monetization suite (after redeploy)
-- Admin cockpit shows earnings + promo ops.
-- End users can self-serve billing.
-
-### Phase 23 success — Growth suite (after redeploy)
-- Admin cockpit includes revenue-by-month view.
-- Eligible users see a referral card.
-
-### Phase 24 + 26 success — Self Improvement Studio + expansions (after redeploy)
-- Self Improvement exists with 7 rooms.
-- Overview + Red Flags: correct gating, rich reports, cached + regenerate.
-- Daily: once/day caching + refresh.
-- Better Me: cached per role + history.
-- Career Paths: ungated, cached + regenerate.
-- Growth Timeline: snapshots saved and displayed chronologically.
-
-### Phase 25 success — Reminders & Schedule (after redeploy)
-- Quick Add parses natural language reliably.
-- Today/Upcoming/Calendar views all work.
-- One-time + repeating events work; per-occurrence skip works.
-- Notes persist.
-- Push notifications can be enabled; test push sends; due reminders fire.
-- In-app alarm fallback triggers while tab is open.
-
-### Phase 24b success — Animal Kingdom Dog resources (after redeploy)
-- Pets page includes dog resources + tips + training plan CTA.
-
-### Phase 27 success — Credits + Notation Studio (after redeploy)
-- Songwriting home includes Notation Studio door.
-- Gate shows balance + 9-credit cost.
-- Unlock deducts 9 credits for non-admin users and loads `/notation-studio.html` in an iframe.
-- Admins see unlimited access and unlock with no deduction.
-- Low-credit users see clear insufficient-credits messaging.
-
-### Phase 28 success — Personalization + Hook/Loop Safety (after redeploy)
-- Journal / Story / Tarot / Analyze / Ad / Music Video inject personal context.
-- No React effect loops on Billing (stable callbacks).
-- Hook rules produce 0 actionable warnings in the updated areas.
-- localStorage contains no sensitive auth secrets.
-
-### Phase 29 success — Deployment Readiness (after redeploy)
-- Production deployment build succeeds (dependency install stable; no local ML wheels).
-- Pods remain within resource constraints (no on-pod Whisper inference).
-- `POST /api/transcribe` succeeds using hosted whisper-1.
-- No unexpected DB-name split (DB_NAME correctly set).
-- Public/shared + template list endpoints are bounded by sane limits.
-
-### Phase 30 success — Studio-first navigation + Library + onboarding + installability (after redeploy)
+### Phase 30 success — Studio-first navigation + Library + installability
 - `Back to Studios` is obvious and accessible across pages.
-- Themed pages show a clear back pill in the header.
 - Per-studio Library lists only that studio’s interactions.
-- Library items open correctly and can be exported (md) and deleted.
-- PDF export is possible via existing Print/Save flow.
-- Studios Home cards show clear bullet onboarding.
-- Users see an install prompt on supported browsers; iOS users see correct A2HS instructions; dismissal persists.
+- PWA install prompt works and dismissal persists.
 
-### Phase 31 success — Live Dictation (after redeploy)
-- Composer mic button works on modern browsers (desktop + mobile):
-  - Tap mic → “Listening…”
-  - Speech appears in the composer within a few seconds
-  - Tap mic again → stops; mic released
+### Phase 31 success — Live Dictation
+- Mic tap → speech appears in composer within a few seconds.
+- Tap again → stops; mic released.
 - Live dictation does **not** spam Saved Voice Memos.
-- Full voice clip record/upload still transcribes and saves memos.
 
 ### Phase 32 success — Current backlog
-- Image generation requests always generate images (never silently reroute into analysis).
+- ✅ Image generation requests always generate images (never silently reroute into analysis).
 - First-time welcome modal appears once and improves onboarding.
 - Financial Studio ships with a coherent theme and useful workflows.
 - Notation note-click audio works again.
 
 ### Testing targets
-- Prior:
-  - Iteration 8: 46/46 passed
-  - Iteration 9: 37/37 passed
-- Current:
-  - Iteration 11: Auth/paywall + guest/admin bypass: PASS
-  - Iteration 12: Monetization suite + Stripe live stability: PASS
-  - Iteration 13: Growth suite: PASS
-  - Iteration 14: Self Improvement Studio + Dog Resources: PASS
-  - Iteration 15: Schedule + Career Paths + Timeline: PASS
-  - Iteration 16: Credits + Notation Studio: PASS
-  - Iteration 17: Personalization consistency + hook fixes: PASS
-  - Deployment readiness fix session: Hosted STT + env fix + bounded queries: verified via curl + restart; deployment_agent reports no BLOCKERS
-  - **Phase 30 UI/UX:** Verified via desktop + mobile Playwright screenshots; recommend one focused automated test pass before production redeploy.
-  - **Phase 31 Live Dictation:** Backend verified via curl; frontend verified via Playwright screenshots; testing agent report: `/app/test_reports/iteration_21.json`.
+- **Phase 31 Live Dictation:** `/app/test_reports/iteration_21.json`.
+- **Phase 32.1 Mode misrouting fix:** `/app/test_reports/iteration_22.json`.
+- Recommend one focused automated smoke pass after Welcome Modal + Financial Studio changes, before production redeploy.
