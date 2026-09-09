@@ -1,14 +1,14 @@
 [
   {
-    "content": "Apply new refined logo everywhere",
-    "status": "completed"
-  },
-  {
-    "content": "Picture-book maker in Writing Studio (illustrate story, chapters, PDF export)",
+    "content": "Build People/Contacts feature (backend + Analysis Studio 'People' room + AI-suggest link picker)",
     "status": "completed"
   },
   {
     "content": "Add first-time-only welcome/intro modal on Studios home",
+    "status": "pending"
+  },
+  {
+    "content": "Build Financial Studio (Bills, Budget, Money Ideas, Resources)",
     "status": "pending"
   },
   {
@@ -25,14 +25,6 @@
   },
   {
     "content": "Add AI model usage guide near model picker",
-    "status": "pending"
-  },
-  {
-    "content": "Build Financial Studio",
-    "status": "pending"
-  },
-  {
-    "content": "Build People/Contacts feature",
     "status": "pending"
   },
   {

@@ -11,6 +11,7 @@ import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator,
 } from '@/components/ui/dropdown-menu';
 import TagsEditor from '@/components/TagsEditor';
+import ContactLinkBar from '@/components/ContactLinkBar';
 import { ConvAPI } from '@/lib/api';
 
 const MODE_LABEL = {
@@ -39,7 +40,7 @@ export default function TopBar({
   conv, model, onChangeModel, models, mode,
   focusMode, onToggleFocus, onOpenMobileSidebar, onRename,
   onChangeTags, allTags, onExportPdf, onExportAnalysisPdf, onOpenShare,
-  hasAnalysis, onIllustrateBook,
+  hasAnalysis, onIllustrateBook, onContactLinked,
 }) {
   const [editing, setEditing] = useState(false);
   const [title, setTitle] = useState(conv?.title || '');
@@ -185,8 +186,15 @@ export default function TopBar({
         )}
       </div>
       {conv && onChangeTags && (
-        <div className="px-3 sm:px-4 pb-2 -mt-1">
+        <div className="px-3 sm:px-4 pb-2 -mt-1 flex items-center gap-2 flex-wrap">
           <TagsEditor tags={conv.tags || []} onChange={onChangeTags} allTags={allTags} compact={false} />
+          {mode === 'analyze' && (
+            <ContactLinkBar
+              conversationId={conv.id}
+              contactId={conv.contact_id}
+              onLinked={onContactLinked}
+            />
+          )}
         </div>
       )}
     </div>

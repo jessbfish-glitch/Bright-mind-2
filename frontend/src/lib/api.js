@@ -44,11 +44,23 @@ export const PictureBookAPI = {
   remove: (bookId) => api.delete(`/picture-books/${bookId}`),
 };
 
+export const ContactsAPI = {
+  list: () => api.get('/contacts'),
+  create: (name, relationship_type, notes, phone) =>
+    api.post('/contacts', { name, relationship_type, notes, phone }),
+  get: (id) => api.get(`/contacts/${id}`),
+  update: (id, body) => api.patch(`/contacts/${id}`, body),
+  remove: (id) => api.delete(`/contacts/${id}`),
+  suggest: (conversationId) => api.post('/contacts/suggest', { conversation_id: conversationId }),
+  regenerateBreakdown: (id) => api.post(`/contacts/${id}/breakdown`),
+};
+
 export const ConvAPI = {
   list: () => api.get('/conversations'),
   create: (title, mode, extra) => api.post('/conversations', { title, mode, ...(extra || {}) }),
   rename: (id, title) => api.patch(`/conversations/${id}`, { title }),
   setTags: (id, tags) => api.patch(`/conversations/${id}`, { tags }),
+  update: (id, body) => api.patch(`/conversations/${id}`, body),
   remove: (id) => api.delete(`/conversations/${id}`),
   messages: (id) => api.get(`/conversations/${id}/messages`),
   chat: (id, text, model, files) => {

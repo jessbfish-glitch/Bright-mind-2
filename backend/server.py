@@ -127,6 +127,7 @@ characters_col = db.characters
 relationships_col = db.relationships
 voice_memos_col = db.voice_memos
 picture_books_col = db.picture_books
+contacts_col = db.contacts
 
 # -------- App --------
 app = FastAPI(title='BrightMind AI')
@@ -355,6 +356,26 @@ class ConversationUpdate(BaseModel):
     title: Optional[str] = None
     tags: Optional[List[str]] = None
     mode: Optional[str] = None
+    contact_id: Optional[str] = None
+    unlink_contact: Optional[bool] = False
+
+
+class ContactCreate(BaseModel):
+    name: str
+    relationship_type: Optional[str] = 'Other'
+    notes: Optional[str] = ''
+    phone: Optional[str] = None
+
+
+class ContactUpdate(BaseModel):
+    name: Optional[str] = None
+    relationship_type: Optional[str] = None
+    notes: Optional[str] = None
+    phone: Optional[str] = None
+
+
+class ContactSuggestReq(BaseModel):
+    conversation_id: str
 
 
 class ChatReq(BaseModel):
@@ -642,6 +663,13 @@ async def update_conversation(conv_id: str, body: ConversationUpdate, user=Depen
                 seen.add(t)
                 clean.append(t)
         updates['tags'] = clean[:12]
+    if body.unlink_contact:
+        updates['contact_id'] = None
+    elif body.contact_id is not None:
+        contact = await contacts_col.find_one({'id': body.contact_id, 'user_id': user['id']})
+        if not contact:
+            raise HTTPException(404, 'Contact not found')
+        updates['contact_id'] = body.contact_id
     await convs_col.update_one({'id': conv_id, 'user_id': user['id']}, {'$set': updates})
     conv = await convs_col.find_one({'id': conv_id}, {'_id': 0})
     return conv
@@ -1009,6 +1037,175 @@ async def get_picture_book(book_id: str, user=Depends(get_current_user)):
 async def delete_picture_book(book_id: str, user=Depends(get_current_user)):
     await picture_books_col.delete_one({'id': book_id, 'user_id': user['id']})
     return {'ok': True}
+
+
+# -------- People / Contacts memory (lives inside Analysis Studio) --------
+def _serialize_contact(c: dict) -> dict:
+    c = dict(c)
+    c.pop('_id', None)
+    return c
+
+
+async def _require_contact(contact_id: str, user_id: str) -> dict:
+    contact = await contacts_col.find_one({'id': contact_id, 'user_id': user_id})
+    if not contact:
+        raise HTTPException(404, 'Contact not found')
+    return contact
+
+
+@api.get('/contacts')
+async def list_contacts(user=Depends(get_current_user)):
+    contacts = await contacts_col.find({'user_id': user['id']}, {'_id': 0}).sort('updated_at', -1).to_list(length=500)
+    if contacts:
+        ids = [c['id'] for c in contacts]
+        counts = await convs_col.aggregate([
+            {'$match': {'user_id': user['id'], 'contact_id': {'$in': ids}}},
+            {'$group': {'_id': '$contact_id', 'count': {'$sum': 1}}},
+        ]).to_list(length=len(ids))
+        count_map = {c['_id']: c['count'] for c in counts}
+        for c in contacts:
+            c['linked_conversations_count'] = count_map.get(c['id'], 0)
+    return contacts
+
+
+@api.post('/contacts')
+async def create_contact(body: ContactCreate, user=Depends(get_current_user)):
+    if not body.name or not body.name.strip():
+        raise HTTPException(400, 'Name is required')
+    now = now_iso()
+    contact = {
+        'id': make_id(),
+        'user_id': user['id'],
+        'name': body.name.strip()[:80],
+        'relationship_type': (body.relationship_type or 'Other')[:40],
+        'notes': (body.notes or '')[:2000],
+        'phone': body.phone,
+        'breakdown_text': None,
+        'breakdown_updated_at': None,
+        'created_at': now,
+        'updated_at': now,
+    }
+    await contacts_col.insert_one(dict(contact))
+    return _serialize_contact(contact)
+
+
+@api.get('/contacts/{contact_id}')
+async def get_contact(contact_id: str, user=Depends(get_current_user)):
+    contact = await contacts_col.find_one({'id': contact_id, 'user_id': user['id']}, {'_id': 0})
+    if not contact:
+        raise HTTPException(404, 'Contact not found')
+    convs = await convs_col.find(
+        {'user_id': user['id'], 'contact_id': contact_id}, {'_id': 0},
+    ).sort('updated_at', -1).to_list(length=200)
+    contact['linked_conversations'] = [
+        {'id': c['id'], 'title': c.get('title'), 'mode': c.get('mode'), 'updated_at': c.get('updated_at')}
+        for c in convs
+    ]
+    return contact
+
+
+@api.patch('/contacts/{contact_id}')
+async def update_contact(contact_id: str, body: ContactUpdate, user=Depends(get_current_user)):
+    await _require_contact(contact_id, user['id'])
+    updates = {'updated_at': now_iso()}
+    if body.name is not None and body.name.strip():
+        updates['name'] = body.name.strip()[:80]
+    if body.relationship_type is not None:
+        updates['relationship_type'] = body.relationship_type[:40]
+    if body.notes is not None:
+        updates['notes'] = body.notes[:2000]
+    if body.phone is not None:
+        updates['phone'] = body.phone
+    await contacts_col.update_one({'id': contact_id}, {'$set': updates})
+    return await get_contact(contact_id, user)
+
+
+@api.delete('/contacts/{contact_id}')
+async def delete_contact(contact_id: str, user=Depends(get_current_user)):
+    await contacts_col.delete_one({'id': contact_id, 'user_id': user['id']})
+    await convs_col.update_many({'user_id': user['id'], 'contact_id': contact_id}, {'$set': {'contact_id': None}})
+    return {'ok': True}
+
+
+@api.post('/contacts/suggest')
+async def suggest_contacts(body: ContactSuggestReq, user=Depends(get_current_user)):
+    """Look at a conversation's text and suggest first names of people it
+    seems to be ABOUT — the user still has to confirm before anything links."""
+    await _user_owns_conv(user['id'], body.conversation_id)
+    msgs = await msgs_col.find(
+        {'conversation_id': body.conversation_id}, {'_id': 0},
+    ).sort('created_at', 1).to_list(length=200)
+    text = '\n'.join((m.get('text') or '')[:600] for m in msgs)[:8000].strip()
+    if not text:
+        return {'names': []}
+    existing = await contacts_col.find({'user_id': user['id']}, {'_id': 0, 'name': 1}).to_list(length=200)
+    existing_names = [c['name'] for c in existing]
+    sys_msg = (
+        "You help identify which real person (first name only) a conversation is ABOUT — e.g. a "
+        "partner, parent, friend, or coworker being discussed. Do NOT include the app user "
+        "themself. If a name matches one of these existing contacts (case-insensitive), reuse "
+        f"that exact spelling: {', '.join(existing_names) if existing_names else '(none yet)'}.\n"
+        'Return STRICT JSON only: {"names": ["Name1", "Name2"]} — at most 3, best guess first. '
+        'If genuinely unclear, return {"names": []}. No prose, no markdown fence.'
+    )
+    chat = LlmChat(
+        api_key=os.environ.get('EMERGENT_LLM_KEY', ''),
+        session_id=f'suggest-{make_id()}',
+        system_message=sys_msg,
+    ).with_model('openai', 'gpt-5.1')
+    names = []
+    try:
+        reply = await chat.send_message(UserMessage(text=text))
+        raw = (reply or '').strip().strip('`')
+        if raw.lower().startswith('json'):
+            raw = raw[4:].lstrip()
+        start, end = raw.find('{'), raw.rfind('}')
+        data = json.loads(raw[start:end + 1]) if start >= 0 and end > start else {}
+        names = [n for n in (data.get('names') or []) if isinstance(n, str) and n.strip()][:3]
+    except Exception:
+        logger.exception('contact suggest failed')
+    return {'names': names}
+
+
+@api.post('/contacts/{contact_id}/breakdown')
+async def generate_contact_breakdown(contact_id: str, user=Depends(get_current_user)):
+    contact = await _require_contact(contact_id, user['id'])
+    convs = await convs_col.find(
+        {'user_id': user['id'], 'contact_id': contact_id}, {'_id': 0},
+    ).to_list(length=200)
+    if not convs:
+        raise HTTPException(400, 'No conversations are linked to this person yet')
+    conv_ids = [c['id'] for c in convs]
+    msgs = await msgs_col.find(
+        {'conversation_id': {'$in': conv_ids}}, {'_id': 0},
+    ).sort('created_at', 1).to_list(length=2000)
+    corpus = '\n\n---\n\n'.join((m.get('text') or '')[:1200] for m in msgs if m.get('text'))[:16000]
+    if not corpus.strip():
+        raise HTTPException(400, 'Not enough content yet to build a breakdown')
+    sys_msg = (
+        f"You are a warm, emotionally intelligent relationship coach. Below are excerpts from the "
+        f"user's private conversations about a person named {contact['name']} "
+        f"(relationship: {contact.get('relationship_type') or 'Other'}). Write a short, honest, "
+        "compassionate breakdown of this relationship for the user's eyes only: (1) a one-line "
+        "overall read on where things stand, (2) 2-4 patterns you notice (positive or concerning), "
+        "(3) one gentle, practical suggestion. Keep it warm and non-clinical, under 180 words, plain "
+        "text with short paragraphs — no markdown headers."
+    )
+    chat = LlmChat(
+        api_key=os.environ.get('EMERGENT_LLM_KEY', ''),
+        session_id=f'breakdown-{make_id()}',
+        system_message=sys_msg,
+    ).with_model('openai', 'gpt-5.1')
+    try:
+        reply = await chat.send_message(UserMessage(text=corpus))
+    except Exception as e:
+        raise HTTPException(500, f'Could not generate breakdown: {e}')
+    now = now_iso()
+    await contacts_col.update_one(
+        {'id': contact_id},
+        {'$set': {'breakdown_text': (reply or '').strip(), 'breakdown_updated_at': now, 'updated_at': now}},
+    )
+    return await get_contact(contact_id, user)
 
 
 async def _collect_images(

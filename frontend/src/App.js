@@ -47,6 +47,7 @@ import {
   AnalysisImagesPage,
   AnalysisDocumentsPage,
 } from '@/pages/analysis/AnalysisSubPages';
+import AnalysisPeoplePage from '@/pages/analysis/AnalysisPeoplePage';
 
 // Animal Kingdom Studio — themed landing + 3 sub-pages
 import AnimalKingdomHome from '@/pages/animalkingdom/AnimalKingdomHome';
@@ -150,6 +151,7 @@ function App() {
               <Route path="/studio/analysis/conversations" element={<RequirePro><AnalysisConversationsPage /></RequirePro>} />
               <Route path="/studio/analysis/images"        element={<RequirePro><AnalysisImagesPage /></RequirePro>} />
               <Route path="/studio/analysis/documents"     element={<RequirePro><AnalysisDocumentsPage /></RequirePro>} />
+              <Route path="/studio/analysis/people"        element={<RequirePro><AnalysisPeoplePage /></RequirePro>} />
 
               {/* Animal Kingdom Studio: landing + themed sub-pages */}
               <Route path="/studio/animalkingdom"           element={<RequirePro><AnimalKingdomHome /></RequirePro>} />

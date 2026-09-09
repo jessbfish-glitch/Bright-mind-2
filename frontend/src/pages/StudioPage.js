@@ -11,13 +11,14 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { toast } from 'sonner';
 import {
-  Search, Plus, Clock, ArrowUpRight, LogOut, Send, X, Check,
+  Search, Plus, Clock, ArrowUpRight, LogOut, Send, X, Check, Users,
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { ConvAPI } from '@/lib/api';
 import { STUDIO_BY_KEY } from '@/lib/studios';
 import { getStudioThemeSlug, getTheme } from '@/lib/studio-themes';
 import ThemedStudioShell from '@/components/ThemedStudioShell';
+import ContactsPanel from '@/components/ContactsPanel';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Button } from '@/components/ui/button';
@@ -77,7 +78,11 @@ export default function StudioPage() {
   const clearAll = () => { setSelected(new Set()); setCustomText(''); };
 
   // Hooks MUST run unconditionally (no early returns before them).
-  const activeSub = studio ? (studio.subModes.find((s) => s.key === tab) || studio.subModes[0]) : null;
+  const hasPeopleTab = studio?.key === 'analysis';
+  const isPeopleTab = hasPeopleTab && tab === 'people';
+  const activeSub = studio && !isPeopleTab
+    ? (studio.subModes.find((s) => s.key === tab) || studio.subModes[0])
+    : null;
   const filteredPrompts = useMemo(() => {
     const list = activeSub?.prompts || [];
     if (!query.trim()) return list;
@@ -93,7 +98,7 @@ export default function StudioPage() {
 
   // Compute themed slug AFTER all hooks are declared, so the
   // ThemedStudioShell wrapper sees the correct theme for the active tab.
-  const themeSlug = getStudioThemeSlug(studio?.key, tab);
+  const themeSlug = getStudioThemeSlug(studio?.key, isPeopleTab ? 'analyze' : tab);
   const theme = themeSlug ? getTheme(themeSlug) : null;
 
   // Composed message = selected prompts (in click order) + custom text
@@ -161,6 +166,21 @@ export default function StudioPage() {
               </button>
             );
           })}
+          {hasPeopleTab && (
+            <button
+              onClick={() => setTab('people')}
+              data-testid="studio-tab-people"
+              className="inline-flex items-center gap-1.5 rounded-full px-3 h-7 text-[11px] uppercase tracking-[0.18em] transition-opacity"
+              style={{
+                background:  isPeopleTab ? `${theme?.accent ?? '#888'}26` : 'transparent',
+                color:       isPeopleTab ? theme?.accent : theme?.muted,
+                border:      `1px solid ${isPeopleTab ? `${theme?.accent ?? '#888'}55` : 'transparent'}`,
+              }}
+            >
+              <Users className="h-3 w-3" />
+              <span>People</span>
+            </button>
+          )}
         </div>
       )}
       <button
@@ -198,10 +218,29 @@ export default function StudioPage() {
           </button>
         );
       })}
+      {hasPeopleTab && (
+        <button
+          onClick={() => setTab('people')}
+          className="inline-flex items-center gap-1.5 rounded-full px-3 h-8 text-[11px] uppercase tracking-[0.18em] transition-opacity"
+          style={{
+            background:  isPeopleTab ? `${theme?.accent ?? '#888'}26` : 'transparent',
+            color:       isPeopleTab ? theme?.accent : theme?.muted,
+            border:      `1px solid ${isPeopleTab ? `${theme?.accent ?? '#888'}55` : (theme?.border ?? '#ccc')}`,
+          }}
+        >
+          <Users className="h-3.5 w-3.5" />
+          <span>People</span>
+        </button>
+      )}
     </div>
   );
 
-  const body = (
+  const body = isPeopleTab ? (
+    <div className="mt-4" data-testid="studio-people-body">
+      {mobileSubmodes}
+      <ContactsPanel theme={theme} />
+    </div>
+  ) : (
     <AnimatePresence mode="wait">
       <motion.div
         key={tab}

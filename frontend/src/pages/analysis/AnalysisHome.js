@@ -5,7 +5,7 @@
  *   /studio/analysis/documents      (PDF Q&A)
  */
 import { useNavigate } from 'react-router-dom';
-import { HeartHandshake, Eye, FileText } from 'lucide-react';
+import { HeartHandshake, Eye, FileText, Users } from 'lucide-react';
 import { motion } from 'framer-motion';
 import ThemedStudioShell from '@/components/ThemedStudioShell';
 import { STUDIO_THEMES } from '@/lib/studio-themes';
@@ -14,6 +14,7 @@ const DOORS = [
   { slug: 'analyze', to: '/studio/analysis/conversations', Icon: HeartHandshake },
   { slug: 'vision',  to: '/studio/analysis/images',        Icon: Eye },
   { slug: 'pdf',     to: '/studio/analysis/documents',     Icon: FileText },
+  { slug: 'analyze', to: '/studio/analysis/people', Icon: Users, override: { label: 'People', subtitle: 'A private memory of who you talk about, with relationship breakdowns.' } },
 ];
 
 const HOME_THEME_SLUG = 'analyze';
@@ -30,11 +31,13 @@ export default function AnalysisHome() {
       <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
         {DOORS.map((d, i) => {
           const t = STUDIO_THEMES[d.slug];
+          const label = d.override?.label ?? t.label;
+          const subtitle = d.override?.subtitle ?? t.subtitle;
           return (
             <motion.button
-              key={d.slug}
+              key={d.to}
               onClick={() => nav(d.to)}
-              data-testid={`analysis-door-${d.slug}`}
+              data-testid={`analysis-door-${d.to.split('/').pop()}`}
               initial={{ opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.32, delay: i * 0.05, ease: [0.2, 0.7, 0.2, 1] }}
@@ -69,10 +72,10 @@ export default function AnalysisHome() {
                   </div>
                 </div>
                 <div className="font-display text-2xl font-bold" style={{ color: t.text }}>
-                  {t.label}
+                  {label}
                 </div>
                 <p className="mt-1.5 text-sm leading-snug" style={{ color: t.muted }}>
-                  {t.subtitle}
+                  {subtitle}
                 </p>
                 <div
                   aria-hidden

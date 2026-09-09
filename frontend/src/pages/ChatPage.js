@@ -225,6 +225,10 @@ export default function ChatPage() {
     } catch { toast.error('Could not update tags'); }
   };
 
+  const handleContactLinked = (contactId) => {
+    setConversations((prev) => prev.map((c) => (c.id === activeId ? { ...c, contact_id: contactId } : c)));
+  };
+
   const handleExportPdf = () => {
     if (!activeId) return;
     document.body.classList.remove('bm-print-analysis-only');
@@ -664,6 +668,7 @@ export default function ChatPage() {
               ? handleIllustrateBook
               : undefined
           }
+          onContactLinked={handleContactLinked}
         />
 
         <ModeSwitcher
