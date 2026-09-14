@@ -10,6 +10,7 @@ import Sidebar from '@/components/Sidebar';
 import TopBar from '@/components/TopBar';
 import { Sheet, SheetContent } from '@/components/ui/sheet';
 import { Menu, LogOut } from 'lucide-react';
+import WelcomeModal from '@/components/WelcomeModal';
 
 function formatRel(iso) {
   if (!iso) return '—';
@@ -52,6 +53,7 @@ export default function StudiosHome() {
 
   return (
     <div className="flex h-screen bg-background text-foreground overflow-hidden">
+      <WelcomeModal />
       {/* Desktop sidebar */}
       <div className="hidden lg:block w-72 shrink-0 border-r border-border">
         <Sidebar

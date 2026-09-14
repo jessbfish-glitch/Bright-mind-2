@@ -1,12 +1,19 @@
 /**
  * Themed sub-pages for the Writing Studio: Journal, Fiction, Memoir.
- * Each wraps the shared `StudioPromptsAndProjects` body in `ThemedStudioShell`
- * with its own theme slug and the matching sub-mode locked.
+ *
+ * These are reached directly (e.g. a bookmark or the browser back button) —
+ * normal navigation from WritingHome now skips straight to a fresh chat
+ * (see WritingHome.js). So each of these immediately creates a project in
+ * its sub-mode and redirects, rather than showing the old "prompt library"
+ * page first.
  */
+import { useEffect, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { toast } from 'sonner';
+import { Loader2 } from 'lucide-react';
 import ThemedStudioShell from '@/components/ThemedStudioShell';
-import StudioPromptsAndProjects from '@/components/StudioPromptsAndProjects';
 import { STUDIO_BY_KEY } from '@/lib/studios';
-import { getTheme } from '@/lib/studio-themes';
+import { startProject } from '@/lib/startProject';
 import { PoetryForm } from '@/pages/SongwritingStudio';
 import { useSongwritingOpts } from '@/pages/songwriting/SongwritingSubPages';
 
@@ -14,8 +21,20 @@ const WRITING = STUDIO_BY_KEY['writing'];
 const SUB = (key) => WRITING.subModes.find((s) => s.key === key);
 
 function WritingSubPage({ themeSlug, subModeKey, testId }) {
-  const theme = getTheme(themeSlug);
+  const nav = useNavigate();
   const subMode = SUB(subModeKey);
+  const [error, setError] = useState(false);
+  const startedRef = useRef(false);
+
+  useEffect(() => {
+    if (startedRef.current) return;
+    startedRef.current = true;
+    startProject(nav, subMode, WRITING.label).catch((e) => {
+      toast.error(e?.response?.data?.detail || 'Could not start a new project');
+      setError(true);
+    });
+  }, [nav, subMode]);
+
   return (
     <ThemedStudioShell
       slug={themeSlug}
@@ -23,7 +42,13 @@ function WritingSubPage({ themeSlug, subModeKey, testId }) {
       backLabel="Writing Studio"
       testId={testId}
     >
-      <StudioPromptsAndProjects studio={WRITING} subMode={subMode} theme={theme} />
+      <div className="min-h-[40vh] flex items-center justify-center">
+        {error ? (
+          <p className="text-sm text-muted-foreground">Couldn&apos;t start this project — go back and try again.</p>
+        ) : (
+          <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+        )}
+      </div>
     </ThemedStudioShell>
   );
 }

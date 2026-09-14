@@ -1,18 +1,26 @@
 [
   {
-    "content": "Root-cause the image-gen-vs-analysis bug",
+    "content": "StudioPage.js: auto-create+redirect instead of prompt-library gate (Chat/Ad/MV/Imagine)",
     "status": "completed"
   },
   {
-    "content": "Implement fix: lock ModeSwitcher pills to the active conversation's own studio (studioForMode)",
+    "content": "WritingHome.js + AnalysisHome.js doors: skip straight to chat (Journal/Fiction/Memoir/Analyze/Vision/PDF)",
     "status": "completed"
   },
   {
-    "content": "Verify via esbuild + screenshots: Imagine locked to 1 pill, Analysis keeps its 3 sibling pills, real image generation succeeds end-to-end, mobile no overflow",
+    "content": "WritingSubPages.js + AnalysisSubPages.js: safety-net auto-redirect for direct/bookmarked URLs",
     "status": "completed"
   },
   {
-    "content": "Run testing agent for full regression across all studios (mode switching, sending messages, no studio broken by the lock)",
+    "content": "Verify via esbuild + screenshots (desktop+mobile): all doors land directly in chat, sibling pills intact, no overflow",
+    "status": "completed"
+  },
+  {
+    "content": "Run testing agent regression pass on navigation change",
+    "status": "completed"
+  },
+  {
+    "content": "Welcome Modal on StudiosHome (first-time, once via localStorage)",
     "status": "completed"
   }
 ]

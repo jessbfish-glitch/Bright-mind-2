@@ -1,21 +1,27 @@
 /**
- * WritingHome — Writing Studio landing.  Three themed "world doors" linking to:
- *   /studio/writing/journal
- *   /studio/writing/fiction
- *   /studio/writing/memoir
- *
+ * WritingHome — Writing Studio landing.  Three themed "world doors" that now
+ * skip straight into a fresh chat (no "prompt library" click-through):
+ *   Journal, Fiction, Memoir → create a project + land in /c/:id directly.
+ *   Poetry keeps its own bespoke generator page (not chat-based).
  * Mirrors the Tarot/Songwriting landing pattern.
  */
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Feather, BookOpen, ScrollText, PenLine } from 'lucide-react';
+import { toast } from 'sonner';
+import { Feather, BookOpen, ScrollText, PenLine, Loader2 } from 'lucide-react';
 import { motion } from 'framer-motion';
 import ThemedStudioShell from '@/components/ThemedStudioShell';
 import { STUDIO_THEMES } from '@/lib/studio-themes';
+import { STUDIO_BY_KEY } from '@/lib/studios';
+import { startProject } from '@/lib/startProject';
+
+const WRITING = STUDIO_BY_KEY['writing'];
+const SUB = (key) => WRITING.subModes.find((s) => s.key === key);
 
 const DOORS = [
-  { slug: 'journal',       to: '/studio/writing/journal', Icon: BookOpen },
-  { slug: 'story/fiction', to: '/studio/writing/fiction', Icon: Feather },
-  { slug: 'story/memoir',  to: '/studio/writing/memoir',  Icon: ScrollText },
+  { slug: 'journal',       subModeKey: 'journal', Icon: BookOpen },
+  { slug: 'story/fiction', subModeKey: 'fiction', Icon: Feather },
+  { slug: 'story/memoir',  subModeKey: 'memoir',  Icon: ScrollText },
   { slug: 'songwriting/poetry', to: '/studio/writing/poetry', Icon: PenLine,
     override: { label: 'Poetry', subtitle: 'Write poetry by form and style — sonnets, free verse, haiku, and more.' } },
 ];
@@ -25,6 +31,20 @@ const HOME_THEME_SLUG = 'journal';
 
 export default function WritingHome() {
   const nav = useNavigate();
+  const [creating, setCreating] = useState(false);
+
+  const openDoor = async (d) => {
+    if (creating) return;
+    if (!d.subModeKey) { nav(d.to); return; }
+    setCreating(true);
+    try {
+      await startProject(nav, SUB(d.subModeKey), WRITING.label);
+    } catch (e) {
+      toast.error(e?.response?.data?.detail || 'Could not start a new project');
+      setCreating(false);
+    }
+  };
+
   return (
     <ThemedStudioShell
       slug={HOME_THEME_SLUG}
@@ -40,13 +60,14 @@ export default function WritingHome() {
           return (
             <motion.button
               key={d.slug}
-              onClick={() => nav(d.to)}
+              onClick={() => openDoor(d)}
+              disabled={creating}
               data-testid={`writing-door-${d.slug.replace('/', '-')}`}
               initial={{ opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.32, delay: i * 0.05, ease: [0.2, 0.7, 0.2, 1] }}
               whileHover={{ y: -3 }}
-              className="group relative text-left rounded-2xl border overflow-hidden p-5 transition-shadow"
+              className="group relative text-left rounded-2xl border overflow-hidden p-5 transition-shadow disabled:opacity-60"
               style={{
                 background: t.mode === 'dark' ? '#0d1220' : '#ffffff',
                 borderColor: t.border,
@@ -69,7 +90,7 @@ export default function WritingHome() {
                       borderColor: `${t.accent}44`,
                     }}
                   >
-                    <d.Icon className="h-4 w-4" />
+                    {creating ? <Loader2 className="h-4 w-4 animate-spin" /> : <d.Icon className="h-4 w-4" />}
                   </div>
                   <div className="text-[10px] uppercase tracking-[0.22em]" style={{ color: t.muted }}>
                     Enter
