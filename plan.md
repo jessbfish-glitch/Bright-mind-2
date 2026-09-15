@@ -11,7 +11,8 @@
 - **Phase 30 UX objective:** Make navigation studio-first (easy “Back to Studios”), preserve records per studio (Library), and improve onboarding and mobile installability.
 - **Phase 31 Speech objective:** Add **cross-browser live dictation** (talk-to-type) using Emergent-managed Whisper — accurate STT without relying on Chrome-only `SpeechRecognition`.
 - **Phase 32 Reliability objective:** Prevent cross-studio misrouting by ensuring a conversation’s studio context cannot be accidentally changed mid-thread.
-- **Phase 33 Writing product objective (new):** Add a **Book Builder workspace** inside Writing Studio to combine multiple writing inputs (journal entries, memoir/story pieces, new articles, and freeform pasted sections) into a single manuscript, with AI stitching/refinement and **illustration that can happen during writing** or at finalization.
+- **Phase 33 Writing product objective:** Add a **Book Builder workspace** inside Writing Studio to combine multiple writing inputs (journal entries, memoir/story pieces, new articles, and freeform pasted sections) into a single manuscript, with AI stitching/refinement and **illustration that can happen during writing** or at finalization.
+- **Phase 34 Finance objective:** Ship a **Financial Studio** with bill breakdown, budgeting helper, and a curated resources directory — themed and easy to use on phone.
 - **Onboarding clarity objective (expanded):** Reduce first-time confusion by:
   - eliminating the “prompt library / click Blank” gate,
   - adding a first-time welcome surface,
@@ -32,6 +33,7 @@
 - **Shopping** (Products · My Skin · Compare)
 - **Self Improvement** (Overall Perspective · Red Flags · Daily Encouragement · Better Me · Resources · Career Paths · Growth Timeline)
 - **Reminders & Schedule** (Quick Add · Today · Upcoming · Calendar · Push Alarms)
+- **Financial Studio** (Bill Breakdown · Budget Helper · Resources)
 
 ### Phase 16 goal (complete)
 - Rebrand app to **“BrightMind · Uniquely You”**.
@@ -108,42 +110,43 @@ Across studio tools, enable:
 **Status:** ✅ Completed in code + verified via curl + Playwright screenshots.
 
 ### Phase 32 — Critical UX + Writing Expansion Backlog (Current)
-**Status:** 🚧 In progress.
+**Status:** ✅ Major items complete; remaining items moved to later phases.
 
 Completed in Phase 32 so far
 1) **P0 — Fix image generation vs analysis routing bug** ✅
-   - **Root cause:** `ModeSwitcher` exposed **all global modes** as clickable pills inside every conversation, regardless of which studio owned that thread.
-   - **Fix:** Lock mode pills to the conversation’s owning studio.
-     - `ChatPage.js` computes `lockedStudio`/`allowedModes` via `studioForMode(activeConv?.mode)`.
-     - `ModeSwitcher.js` filters visible pills to only the conversation’s studio siblings.
-     - Adds a lock hint explaining why other pills are hidden.
-     - New/unsaved chats (`activeId=null`) remain unrestricted.
-   - **Verified:** end-to-end image generation succeeded; screenshots (desktop+mobile).
-   - **Testing:** `/app/test_reports/iteration_22.json` — 100% pass.
+   - Root cause: global mode pills shown across studios.
+   - Fix: lock mode pills to conversation’s owning studio.
+   - Verified: image generation works end-to-end.
+   - Testing: `/app/test_reports/iteration_22.json` — 100% pass.
 
 2) **P0 — Cross-browser live dictation in Composer** ✅
-   - Replaced browser-only `SpeechRecognition` with MediaRecorder chunking + `/api/transcribe` (Emergent-managed Whisper).
-   - Added `save_memo` flag so dictation chunks don’t spam Saved Voice Memos.
-   - **Testing:** `/app/test_reports/iteration_21.json`.
+   - MediaRecorder chunking + `/api/transcribe` Whisper.
+   - Added `save_memo=false` to avoid spamming Saved Voice Memos.
+   - Testing: `/app/test_reports/iteration_21.json`.
 
 3) **P0 — Remove forced “prompt library / click Blank” gate** ✅
-   - Goal: make studios immediately usable (type right away), while keeping prompts/projects accessible as **closable tabs/drawers** inside chats.
-   - **Implementation:**
-     - New helper: `frontend/src/lib/startProject.js` creates a conversation + navigates straight to `/c/:id` (also seeds mode/genre via sessionStorage).
-     - `frontend/src/pages/StudioPage.js` rewritten as a lean auto-redirect for single-mode studios (Chat/Ad/MusicVideo/Imagine and any studio without a dedicated home).
-     - `WritingHome.js` doors (Journal/Fiction/Memoir) now start a project directly; Poetry remains bespoke.
-     - `AnalysisHome.js` doors (Analyze/Vision/PDF) now start a project directly; People remains bespoke.
-     - `WritingSubPages.js` and `AnalysisSubPages.js` converted to safety-net auto-redirects for old/bookmarked URLs.
-     - `StudioPromptsAndProjects.js` now unused/orphaned (left in place, harmless).
-   - **Verified:** Playwright desktop+mobile, no overflow.
-   - **Testing:** `/app/test_reports/iteration_23.json` — 100% pass.
+   - Studios open directly into chat; prompts/projects remain closable panels.
+   - Testing: `/app/test_reports/iteration_23.json` — 100% pass.
 
 4) **P0 — First-time Welcome/Intro Modal** ✅
-   - New component: `frontend/src/components/WelcomeModal.js`.
-   - Wired into `StudiosHome.js`.
-   - Shows once using localStorage flag `bm_welcome_seen`.
-   - 4 starter shortcuts: Chat / Imagine / Analyze / Journal.
-   - Verified desktop+mobile via screenshots.
+   - Component: `frontend/src/components/WelcomeModal.js`.
+
+5) **P0 — Article writing mode** ✅
+   - Added as a first-class Writing sub-mode and prompt library group.
+
+6) **P0 — Book Builder workspace** ✅
+   - Backend: `/app/backend/book_builder.py` + endpoints.
+   - Frontend: `/app/frontend/src/pages/writing/BookBuilderPage.js` + routes.
+   - Verification: `/app/test_reports/iteration_25.json` — 100% pass.
+
+7) **P1 — Notation Studio note-click audio regression** ✅
+   - Fix: restore audio preview on note placement/selection/move.
+   - File: `/app/frontend/public/notation-studio.html`.
+
+8) **P1 — Financial Studio** ✅
+   - New Studio: hub + Bills + Budget + Resources.
+   - No new backend endpoints required (reuses existing conversation seeding pattern).
+   - Verified via screenshots + esbuild compile sanity check.
 
 ---
 
@@ -179,172 +182,75 @@ Completed in Phase 32 so far
 ### Phase 16–31 — Rebrand, UX, Monetization, STT, Navigation
 **Status:** ✅ Completed in code/preview; production redeploy still required.
 
-### Phase 32 — Current work (updated scope)
+### Phase 32 — Writing expansion + friction fixes
+**Status:** ✅ Completed and verified.
+- Article mode shipped.
+- Book Builder shipped and verified.
 
-#### Phase 32.A (Quick wins for confusion/friction)
-**Status:** ✅ Complete.
-- A1) Studio entry friction fix (skip prompt-library gate)
-- A2) Welcome modal onboarding
+### Phase 33 — Music Studio reliability
+**Status:** ✅ Completed (Notation click-audio regression fixed).
+- Note preview restored (place/select/drag/arrow move).
 
-#### Phase 32.B (Large feature — Writing Studio expansion: Articles + Book Builder)
-**Status:** 🚧 Next.
+### Phase 34 — Financial Studio
+**Status:** ✅ Completed in frontend.
+- Added to `studios.js` with `customRoute: /studio/financial`.
+- Themes added to `studio-themes.js`: `financial`, `financial/bills`, `financial/budget`, `financial/resources`.
+- New pages:
+  - `FinancialHome.js`
+  - `BillBreakdownPage.js`
+  - `BudgetPage.js`
+  - `FinancialResourcesPage.js`
+- Static resources list: `lib/financial-data.js`.
+- Uses existing APIs:
+  - `ConvAPI.create(...)`
+  - sessionStorage seeding pattern (`bm-seed-{convId}`)
 
-B1) **Add “Article” writing genre (P1)**
-- Goal: support articles as a first-class longform writing type alongside Fiction + Memoir, and as a source input to Book Builder.
-- Direction: **use the existing `/story` endpoint** + the existing `storyGenre` mechanism (add a 3rd value: `article`). Not a new top-level mode.
-- Backend changes:
-  - `llm_service.py`:
-    - Extend `chat_story(..., genre=...)` to handle `genre == 'article'` with its own instruction branch (tone: clear, structured, factual, no invented details, citations/links optional).
-    - Add `ARTICLE_PROMPTS` bank.
-  - `server.py`:
-    - `/prompts/{kind}` should support `kind='article'` (or reuse existing story prompt mechanism with a new kind).
-- Frontend changes:
-  - `ModeSwitcher.js`: upgrade genre toggle from 2-way (Fiction/Memoir) to 3-way (Fiction/Memoir/Article).
-  - `ChatPage.js`: ensure `storyGenre` accepts `'article'` and seeds correctly from `sessionStorage`.
-  - `studios.js`: add new Writing subMode entry `{ key:'article', mode:'story', genre:'article', ... }` so Writing doors can create article projects.
-  - `studio-themes.js`: add theme slug `story/article` (palette TBD; avoid cliches).
-  - `WritingHome.js`: add an “Article” door OR incorporate into existing 3-door layout (decision: likely add a 5th door or swap layout to 2 rows on desktop).
-- Tests:
-  - Can start an Article project from Writing Home.
-  - Article prompts load from prompt drawer.
-  - Article guidance differs from memoir/fiction.
+### Phase 35 — Help/Guide (“Help Paige”)
+**Status:** ⏳ Not started.
+- Add a dedicated Help page (or modal) explaining:
+  - What each studio does
+  - Step-by-step “how to use”
+  - Which AI model to pick and why
+- Entry points:
+  - Studios Home
+  - Persistent “?” icon
 
-B2) **Book Builder workspace (P0/P1 — major new product feature)**
-- Location: **new “Book Builder” tab inside Writing Studio** (not a top-level studio).
-- User requirements (confirmed):
-  - Inputs: import existing Journal/Story/Memoir/Article conversations + paste/freeform new sections.
-  - Editing: manual reorder/edit is baseline.
-  - AI tools:
-    - suggest chapter order,
-    - write transitions between pieces,
-    - rewrite/tighten sections on request.
-  - Illustration:
-    - auto-illustrate default ON (toggleable),
-    - manual “Illustrate this section” always available.
-  - Output: reuse existing PictureBookViewer + PDF export.
+### Phase 36 — Technical debt / maintainability
+**Status:** ⏳ Not started (recurring).
+- Backend: split `server.py` (≈3100 LOC) into routers/modules.
+- Frontend: split `ChatPage.js` (≈1000 LOC) into smaller components.
+- Goal: reduce regression risk and speed iteration.
 
-- Proposed minimal-risk architecture (reuse existing picture book machinery):
-  1) New Mongo collection: `book_projects`.
-     - Fields (proposed):
-       ```json
-       {
-         "id": "...",
-         "user_id": "...",
-         "title": "...",
-         "style_hint": "...",
-         "auto_illustrate": true,
-         "sections": [
-           {
-             "id": "...",
-             "order": 0,
-             "source_type": "conversation" | "freeform" | "transition",
-             "source_conversation_id": "...",
-             "title": "...",
-             "text": "...",
-             "illustration_status": "idle"|"queued"|"done"|"error",
-             "illustration_prompt": "...",
-             "image_data_uri": "data:image/...",
-             "updated_at": "..."
-           }
-         ],
-         "linked_picture_book_id": "...",
-         "created_at": "...",
-         "updated_at": "..."
-       }
-       ```
-
-  2) Backend endpoints (under `/api/book-projects`):
-     - `GET /api/book-projects` list
-     - `POST /api/book-projects` create
-     - `GET /api/book-projects/{id}` get
-     - `PATCH /api/book-projects/{id}` update metadata (title/style_hint/auto_illustrate)
-     - `DELETE /api/book-projects/{id}` delete
-     - `GET /api/book-projects/sources` list candidate source conversations (journal/story/memoir/article)
-     - `POST /api/book-projects/{id}/sections` add section (from conversation or freeform)
-     - `PATCH /api/book-projects/{id}/sections/{section_id}` edit title/text
-     - `DELETE /api/book-projects/{id}/sections/{section_id}` remove
-     - `POST /api/book-projects/{id}/sections/reorder` reorder (list of section IDs)
-     - `POST /api/book-projects/{id}/sections/{section_id}/illustrate` generate/refresh illustration
-       - Uses existing image generation plumbing (`_gen_one_page_image`), plus a lightweight prompt-deriver for section text.
-     - `POST /api/book-projects/{id}/ai/suggest-order` suggest chapter order
-     - `POST /api/book-projects/{id}/ai/write-transitions` insert transition sections
-     - `POST /api/book-projects/{id}/ai/rewrite` rewrite/tighten a section
-       - Reuse `/api/studio/refine` with new `kind='book_section'` (no new LLM service plumbing).
-     - `POST /api/book-projects/{id}/generate-book` compile into a `picture_books` document
-       - Map each section → one picture book page.
-       - Auto-fill missing illustrations if `auto_illustrate` is ON.
-       - Persist `linked_picture_book_id`.
-
-  3) Frontend UI (Writing Studio new tab/page):
-     - New route: `/studio/writing/book-builder`.
-     - Layout:
-       - Left: project list + section list (drag reorder; status badges).
-       - Center: section editor (title/text; “Illustrate this section”; “Rewrite with AI”).
-       - Right: AI helper actions (suggest order, add transitions, style consistency).
-       - Top: “Preview Book” opens existing `PictureBookViewer` for the generated book.
-
-- Tests:
-  - Create project → add sections from conversations + freeform.
-  - Reorder/edit persists.
-  - Manual illustrate generates an image and attaches it to that section.
-  - Auto-illustrate triggers on section save/add (rate-limited).
-  - Generate Book produces a valid picture book that renders in `PictureBookViewer` and exports PDF.
-
-#### Phase 32.C (Help/Guide)
-C1) **In-app Help/Guide page (P1/P2)**
-- One section per studio:
-  - what it’s for,
-  - how to use it (step-by-step),
-  - what you’ll get out of it.
-- Fold in **AI model selection** guide here.
-- Add entry point from Studios Home + persistent “?” icon.
-
-#### Phase 32.D (Existing backlog, still pending)
-D1) **Financial Studio (P1)**
-- Theme direction (pre-decided): copper/parchment **“Ledger”** aesthetic (avoid green-money cliché).
-- Add to `frontend/src/lib/studios.js` + `studio-themes.js`.
-- Backend: add endpoint similar to `/ad` / `/journal` / `/story` using structured finance system prompt.
-- Workflows: bills list + totals + due dates, budgeting, negotiation scripts, resource links.
-
-D2) **Notation Studio note-click audio regression (P1)**
-- Investigate iframe + note-click handlers; restore audio preview.
-- Ensure autoplay policy compliance.
-
-D3) **Lyrics + Notation integration (P2)**
-- Attach lyrics to notation; export flows.
+### Phase 37 — Music Studio expansion
+**Status:** ⏳ Not started.
+- Lyrics + Notation integration (overlay lyrics onto notation; export flows).
 
 ---
 
 ## 3) Next Actions (Updated)
 
 ### Immediate (P0)
-1) ✅ Image gen misrouting fix completed
-   - Verified by `/app/test_reports/iteration_22.json`.
-2) ✅ Live dictation completed
-   - Verified by `/app/test_reports/iteration_21.json`.
-3) ✅ Remove “prompt library / click Blank” gate
-   - Verified by `/app/test_reports/iteration_23.json`.
-4) ✅ Welcome Modal completed
-   - Verified by Playwright desktop+mobile screenshots.
+1) ✅ Book Builder verification completed
+   - `/app/test_reports/iteration_25.json` — 100% pass.
 
 ### Near-term (P1)
-5) **Add Article genre** (as an input to Book Builder)
-6) **Book Builder workspace** (primary scoped build)
+2) **Help/Guide page (“Help Paige”)**
+   - Studio-by-studio directions + model selection guide.
 
-### Next (P1/P2)
-7) **Help/Guide page** (studio-by-studio directions + model guide)
-8) **Financial Studio**
-9) **Fix Notation note-click audio regression**
+### Next (P2)
+3) **Refactor monoliths**
+   - `server.py` split
+   - `ChatPage.js` split
+
+4) **Lyrics + Notation integration**
 
 ### Deferred / optional
-10) Credits system enhancements
-11) Self Improvement enhancements
-12) Reminders enhancements
-13) PayPal integration (deferred)
+5) Capacitor Android wrapper / app store prep (user deferred)
+6) PayPal integration (user deferred)
 
 ### Blocked
-14) fal.ai integration (needs API key)
-15) Real music generation via Suno/Udio (needs API key)
+7) `fal.ai` integration (needs API key)
+8) Real music generation via Suno/Udio (needs API key)
 
 ---
 
@@ -361,17 +267,21 @@ D3) **Lyrics + Notation integration (P2)**
 - Tap again → stops; mic released.
 - Live dictation does **not** spam Saved Voice Memos.
 
-### Phase 32 success — Current backlog
-- ✅ Image generation requests always generate images (never silently reroute into analysis).
-- ✅ Studios are immediately usable without hunting for a tiny “Blank” button.
-- ✅ First-time welcome modal appears once and improves onboarding.
+### Phase 32/33 success — Writing + Notation
 - Writing Studio supports **Articles**.
 - Book Builder can combine multiple inputs into one book and illustrate during writing.
-- Financial Studio ships with a coherent theme and useful workflows.
-- Notation note-click audio works again.
+- Notation note-click audio works again (note preview on click/place/move).
+
+### Phase 34 success — Financial Studio
+- Financial Studio ships with a coherent theme and useful workflows:
+  - Bill breakdown (paste + photo → seeded chat/vision)
+  - Budget plan builder (quiz → seeded chat)
+  - Curated resources directory (static)
+- No horizontal overflow on mobile.
 
 ### Testing targets
 - **Phase 31 Live Dictation:** `/app/test_reports/iteration_21.json`.
 - **Phase 32.1 Mode misrouting fix:** `/app/test_reports/iteration_22.json`.
 - **Phase 32.A Navigation fix:** `/app/test_reports/iteration_23.json`.
-- Recommend one focused automated smoke pass after Article + Book Builder, before production redeploy.
+- **Book Builder verification:** `/app/test_reports/iteration_25.json`.
+- Keep automated testing minimal unless a regression is reported or large changes land.

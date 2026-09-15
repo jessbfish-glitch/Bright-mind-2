@@ -107,8 +107,8 @@ JOURNAL_SYSTEM = (
 
 STORY_SYSTEM = (
     "You are BrightMind's writing collaborator — a thoughtful, generous co-writer for "
-    "both fiction and memoir/autobiographical work. You help the user develop their "
-    "story with craft and respect for their voice.\n\n"
+    "fiction, memoir/autobiographical work, AND nonfiction articles/essays. You help "
+    "the user develop their piece with craft and respect for their voice.\n\n"
     "Always read what they sent carefully. Decide whether they want (a) a continuation "
     "or scene, (b) editorial feedback, (c) brainstorming directions, or (d) a "
     "specific craft fix (dialogue, pacing, voice). Match the request — don't default "
@@ -243,6 +243,24 @@ STORY_PROMPTS_MEMOIR = [
     "Describe a day that felt ordinary at the time but turned out to be a hinge.",
 ]
 
+
+STORY_PROMPTS_ARTICLE = [
+    "Explain a topic you'll name to a smart reader who knows nothing about it yet.",
+    "A clear how-to write-up for something you do that people always ask about.",
+    "An opinion piece arguing a position you actually hold — steel-manned, not strawmanned.",
+    "A comparison piece: two options, the honest trade-offs, a clear recommendation.",
+    "A myth-busting article on a topic you'll name — what people get wrong and why.",
+    "A first-person account of something you learned the hard way, written for others.",
+    "A round-up: the 7 best resources/tools/ideas on a topic, with why each made the cut.",
+    "A short explainer on a news story or concept, written for someone with 2 minutes.",
+    "A 'what I wish I knew before' piece on a decision, purchase, or life stage.",
+    "An interview-style Q&A on a topic you'll name, questions and answers both.",
+    "A step-by-step guide with numbered sections and a clear takeaway at the end.",
+    "A think-piece connecting two things that don't obviously belong together.",
+    "A plain-English breakdown of a complicated document, law, or process.",
+    "A profile piece on a person, place, or idea you'll describe.",
+    "A concise briefing memo: what happened, why it matters, what's next.",
+]
 
 
 
@@ -567,7 +585,7 @@ async def chat_analyze_followup(session_id: str, history: List[Dict],
 
 
 def random_prompt(kind: str) -> str:
-    """kind: 'journal' | 'fiction' | 'memoir' | 'ad' | 'music_video'
+    """kind: 'journal' | 'fiction' | 'memoir' | 'article' | 'ad' | 'music_video'
 
     NOTE: `random` (not `secrets`) is intentional — these are creative writing
     prompts, not cryptographic material.  Picking a journal prompt is the same
@@ -580,6 +598,8 @@ def random_prompt(kind: str) -> str:
         bank = JOURNAL_PROMPTS
     elif kind == 'memoir':
         bank = STORY_PROMPTS_MEMOIR
+    elif kind == 'article':
+        bank = STORY_PROMPTS_ARTICLE
     elif kind == 'ad':
         bank = AD_PROMPTS
     elif kind in ('music_video', 'mv'):
@@ -685,7 +705,7 @@ async def chat_story(session_id: str, history: List[Dict], user_text: str,
                      model_key: Optional[str] = None,
                      cast_block: Optional[str] = None,
                      user_profile: Optional[Dict] = None) -> str:
-    """Story-writing collaborator. genre in {'fiction','memoir'}.
+    """Story-writing collaborator. genre in {'fiction','memoir','article'}.
 
     When cast_block is non-empty, it is appended to the system prompt so the
     model honors character voices, relationships, and flags out-of-character
@@ -703,13 +723,24 @@ async def chat_story(session_id: str, history: List[Dict], user_text: str,
         provider, model = _resolve_model(model_key, 'gpt-5.1')
 
     genre = (genre or 'fiction').lower()
-    if genre not in ('fiction', 'memoir'):
+    if genre not in ('fiction', 'memoir', 'article'):
         genre = 'fiction'
+    if genre == 'memoir':
+        genre_note = ("This is autobiographical / memoir work \u2014 honor factual truth; "
+                       "imagine sparingly and mark invented details.")
+    elif genre == 'article':
+        genre_note = (
+            "This is a NONFICTION ARTICLE / ESSAY, not a story \u2014 clarity and structure "
+            "matter more than scene-craft. Use clear headers/subheads within '## The work', "
+            "state claims plainly, flag anything unverifiable as `[unverified \u2014 confirm]`, "
+            "never invent statistics, quotes, or sources. For '## Three directions you could "
+            "take next', suggest three different ANGLES or follow-up pieces (not plot branches). "
+            "'## Illustration ideas' should suggest header/cover imagery, not story scenes."
+        )
+    else:
+        genre_note = "This is fiction \u2014 invent freely; favor specificity over abstraction."
     sys_msg = STORY_SYSTEM + (
-        f"\n\nThe user is working in: **{genre.upper()}**. "
-        + ("This is autobiographical / memoir work \u2014 honor factual truth; "
-           "imagine sparingly and mark invented details." if genre == 'memoir'
-           else "This is fiction \u2014 invent freely; favor specificity over abstraction.")
+        f"\n\nThe user is working in: **{genre.upper()}**. " + genre_note
     )
     if cast_block:
         sys_msg = sys_msg + cast_block

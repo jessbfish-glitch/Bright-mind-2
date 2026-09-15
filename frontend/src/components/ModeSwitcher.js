@@ -187,6 +187,11 @@ export default function ModeSwitcher({
                   className={`px-2.5 py-1 text-xs rounded-lg ${storyGenre === 'memoir' ? 'bg-card shadow-sm text-[hsl(var(--pop-red))]' : 'text-muted-foreground'}`}
                   data-testid="story-genre-memoir"
                 >Memoir</button>
+                <button
+                  onClick={() => onChangeStoryGenre('article')}
+                  className={`px-2.5 py-1 text-xs rounded-lg ${storyGenre === 'article' ? 'bg-card shadow-sm text-[hsl(var(--pop-red))]' : 'text-muted-foreground'}`}
+                  data-testid="story-genre-article"
+                >Article</button>
               </div>
             )}
             {mode === 'image' && (
@@ -229,6 +234,11 @@ export default function ModeSwitcher({
                 className={`px-2.5 py-1 text-xs rounded-lg ${storyGenre === 'memoir' ? 'bg-card shadow-sm text-[#B91C1C] dark:text-[#FCA5A5]' : 'text-muted-foreground'}`}
                 data-testid="story-genre-memoir-mobile"
               >Memoir</button>
+              <button
+                onClick={() => onChangeStoryGenre('article')}
+                className={`px-2.5 py-1 text-xs rounded-lg ${storyGenre === 'article' ? 'bg-card shadow-sm text-[#B91C1C] dark:text-[#FCA5A5]' : 'text-muted-foreground'}`}
+                data-testid="story-genre-article-mobile"
+              >Article</button>
             </div>
           )}
           {mode === 'image' && (

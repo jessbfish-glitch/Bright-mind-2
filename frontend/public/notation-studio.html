@@ -527,6 +527,14 @@ function placeAt(staff,y){
   const isRest=state.dur==="r", beats=isRest?1:DURS[state.dur].b;
   const note={id:nextId++,staff,staffPos:yPos(staff,y),accidental:isRest?"":state.acc,dur:isRest?"q":state.dur,beat:state.cursorBeat,lyric:""};
   state.notes.push(note); state.cursorBeat+=beats; state.selected=null; render(); autosave();
+  if(!isRest) previewNote(note);
+}
+function previewNote(note){
+  if(!note||note.rest) return;
+  const m=midiOf(note); if(m==null) return;
+  const c=audio();
+  if(c.state==="suspended") c.resume();
+  playTone(m, c.currentTime+0.01, 0.35);
 }
 function selectNoteAt(x,y){
   const staves=activeStaves();
@@ -1023,17 +1031,17 @@ $("tourBtn").addEventListener("click",()=>{ tourI=0; renderTour(); });
    ============================================================ */
 canvas.addEventListener("mousedown",e=>{
   const x=e.offsetX,y=e.offsetY,hit=selectNoteAt(x,y);
-  if(hit.note){ state.selected=hit.note.id; if(!hit.note.rest)dragNote=hit.note; render(); $("selLyric").value=hit.note.lyric||""; }
+  if(hit.note){ state.selected=hit.note.id; if(!hit.note.rest){dragNote=hit.note; previewNote(hit.note);} render(); $("selLyric").value=hit.note.lyric||""; }
   else{ const staff=(hit.staff||activeStaves()[0]); if(staff)placeAt(staff,y); }
 });
 canvas.addEventListener("mousemove",e=>{ if(dragNote&&state.selected===dragNote.id){ dragNote.staffPos=Math.max(-6,Math.min(20,yPos(dragNote.staff,e.offsetY))); render(); } });
-window.addEventListener("mouseup",()=>{ if(dragNote)autosave(); dragNote=null; });
+window.addEventListener("mouseup",()=>{ if(dragNote){autosave();previewNote(dragNote);} dragNote=null; });
 document.addEventListener("keydown",e=>{
   const tag=e.target.tagName; if(tag==="INPUT"||tag==="SELECT"||tag==="TEXTAREA")return;
   if(state.selected==null)return; const n=state.notes.find(x=>x.id===state.selected); if(!n)return;
   if(e.key==="Delete"||e.key==="Backspace")deleteSelected();
-  else if(e.key==="ArrowUp"){snapshot();n.staffPos++;render();}
-  else if(e.key==="ArrowDown"){snapshot();n.staffPos--;render();}
+  else if(e.key==="ArrowUp"){snapshot();n.staffPos++;render();previewNote(n);}
+  else if(e.key==="ArrowDown"){snapshot();n.staffPos--;render();previewNote(n);}
 });
 $("durSeg").addEventListener("click",e=>{const b=e.target.closest("button");if(b)changeDur(b.dataset.dur);});
 $("accSeg").addEventListener("click",e=>{const b=e.target.closest("button");if(b)changeAcc(b.dataset.acc);});

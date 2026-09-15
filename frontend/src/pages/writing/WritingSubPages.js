@@ -62,6 +62,9 @@ export function WritingFictionPage() {
 export function WritingMemoirPage() {
   return <WritingSubPage themeSlug="story/memoir" subModeKey="memoir" testId="writing-memoir-page" />;
 }
+export function WritingArticlePage() {
+  return <WritingSubPage themeSlug="story/article" subModeKey="article" testId="writing-article-page" />;
+}
 
 // Poetry — moved here from the Songwriting Studio ("Music Studio"). Uses the
 // same bespoke form (poem type/style/mood/length) as before, just re-homed

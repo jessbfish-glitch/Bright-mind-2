@@ -32,6 +32,7 @@ STUDIO_REFINE_KIND_LABELS: Dict[str, Tuple[str, str]] = {
     'ad':             ('your ad concept', 'advertising craft'),
     'music_video':    ('your music-video treatment', 'directorial treatment craft'),
     'chat':           ("the assistant's prior reply", 'general assistance'),
+    'book_section':   ('one section of your book manuscript', 'book editing \u2014 pacing, clarity, and voice consistency'),
 }
 
 # Astrology / archetypal / tarot domains get an extra "framing" line that

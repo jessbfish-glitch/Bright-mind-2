@@ -242,6 +242,25 @@ export const STUDIO_THEMES = {
     hero: { kind: 'intimate', glyph: '◊', label: 'Story · Memoir' },
     grain: 0.04,
   },
+  'story/article': {
+    label: 'Article',
+    subtitle: 'Clear, well-structured nonfiction — essays, explainers, and write-ups that hold up.',
+    mode: 'light',
+    accent:    '#3730a3',        // deep indigo ink (editorial desk)
+    accent2:   '#b45309',        // warm brass
+    surface:   '#f5f6fb',        // cool paper, faint blue-grey tint
+    text:      '#12131f',        // near-black ink
+    muted:     '#6b7085',
+    border:    '#e3e5f0',
+    studioFamily: 'writing',
+    bg:
+      'radial-gradient(950px 620px at 88% -10%, #c7d2fe4a 0%, transparent 60%), ' +
+      'radial-gradient(700px 480px at 6% 108%, #fde68a3a 0%, transparent 60%), ' +
+      'radial-gradient(420px 320px at 50% 50%, #a5b4fc30 0%, transparent 70%), ' +
+      '#f5f6fb',
+    hero: { kind: 'editorial', glyph: '¶', label: 'Story · Article' },
+    grain: 0.04,
+  },
   'journal': {
     label: 'Journal',
     subtitle: 'Reflective writing with prompts shaped to what you actually want to unblock.',
@@ -699,6 +718,86 @@ export const STUDIO_THEMES = {
     hero: { kind: 'editor', glyph: '⏰', label: 'Reminders & Schedule' },
     grain: 0.03,
   },
+
+  // ─── Financial Studio ────────────────────────────────────────────────
+  // A "ledger & vault" world: unexpected pairing — warm brass/copper (the
+  // coin, the fixture) against cool graphite slate (the ledger, the
+  // safe door) — deliberately avoiding the obvious money-green cliché.
+  'financial': {
+    label: 'Financial Studio',
+    subtitle: 'Bill Breakdown · Budget Helper · Resources — clarity, not judgment.',
+    mode: 'dark',
+    accent:    '#c08a4e',       // warm brass / coin copper
+    accent2:   '#64748b',       // graphite slate
+    surface:   '#0d1117',       // deep vault charcoal-navy
+    text:      '#f3f1ec',
+    muted:     '#8b93a3',
+    border:    '#1f2530',
+    studioFamily: 'default',
+    bg:
+      'radial-gradient(1100px 700px at 50% -10%, #2b2416 0%, transparent 65%), ' +
+      'radial-gradient(700px 500px at 92% 100%, #1e2530 0%, transparent 60%), ' +
+      'radial-gradient(500px 380px at 8% 100%, #c08a4e22 0%, transparent 60%), ' +
+      '#0d1117',
+    hero: { kind: 'spotlight', glyph: '◈', label: 'Financial Studio' },
+    grain: 0.05,
+  },
+  'financial/bills': {
+    label: 'The Ledger',
+    subtitle: 'Paste a bill or snap a photo — I\u2019ll break it down line by line and flag what looks off.',
+    mode: 'light',
+    accent:    '#92400e',       // deep copper ledger ink
+    accent2:   '#475569',       // slate counter
+    surface:   '#f6f4f0',       // warm ledger paper
+    text:      '#1c140a',
+    muted:     '#7a6d5c',
+    border:    '#e6ddd0',
+    studioFamily: 'default',
+    bg:
+      'radial-gradient(900px 600px at 15% -10%, #fde8cf55 0%, transparent 60%), ' +
+      'radial-gradient(700px 500px at 100% 105%, #cbd5e155 0%, transparent 60%), ' +
+      'radial-gradient(420px 300px at 55% 50%, #92400e18 0%, transparent 70%), ' +
+      '#f6f4f0',
+    hero: { kind: 'editorial', glyph: '≡', label: 'Financial · Bills' },
+    grain: 0.04,
+  },
+  'financial/budget': {
+    label: 'The Vault',
+    subtitle: 'Your income, expenses, and goals in — a real, personalized budget plan out.',
+    mode: 'dark',
+    accent:    '#ca8a04',       // brass-gold vault handle
+    accent2:   '#475569',       // slate door
+    surface:   '#0a0e14',       // deep vault black
+    text:      '#f5f2ea',
+    muted:     '#8a8f9c',
+    border:    '#1b212c',
+    studioFamily: 'default',
+    bg:
+      'radial-gradient(1000px 650px at 60% -10%, #4a3a1230 0%, transparent 65%), ' +
+      'radial-gradient(600px 400px at 5% 100%, #1e293b50 0%, transparent 60%), ' +
+      'radial-gradient(380px 280px at 80% 25%, #ca8a0420 0%, transparent 70%), ' +
+      '#0a0e14',
+    hero: { kind: 'analytical', glyph: '▣', label: 'Financial · Budget' },
+    grain: 0.05,
+  },
+  'financial/resources': {
+    label: 'The Directory',
+    subtitle: 'Free credit counseling, debt relief, and assistance programs worth your time.',
+    mode: 'light',
+    accent:    '#334155',       // slate ink
+    accent2:   '#b5651d',       // copper counter
+    surface:   '#f1f4f6',       // cool directory grey
+    text:      '#151a21',
+    muted:     '#647089',
+    border:    '#dde3ea',
+    studioFamily: 'default',
+    bg:
+      'radial-gradient(900px 600px at 12% -10%, #dbe4ea55 0%, transparent 60%), ' +
+      'radial-gradient(700px 500px at 100% 105%, #f2d8b855 0%, transparent 60%), ' +
+      '#f1f4f6',
+    hero: { kind: 'editor', glyph: '§', label: 'Financial · Resources' },
+    grain: 0.04,
+  },
 };
 
 export function getTheme(slug) {
@@ -721,6 +820,7 @@ export function studioKeyForSlug(slug) {
   if (slug.startsWith('shopping')) return 'shopping';
   if (slug.startsWith('selfimprovement')) return 'selfimprovement';
   if (slug === 'schedule') return 'schedule';
+  if (slug.startsWith('financial')) return 'financial';
   if (slug === 'chat') return 'chat';
   if (slug === 'imagine') return 'imagine';
   if (slug === 'ad') return 'ad';
@@ -742,6 +842,7 @@ export function getStudioThemeSlug(studioKey, subModeKey) {
     if (subModeKey === 'journal') return 'journal';
     if (subModeKey === 'fiction') return 'story/fiction';
     if (subModeKey === 'memoir')  return 'story/memoir';
+    if (subModeKey === 'article') return 'story/article';
     return 'journal';
   }
   if (studioKey === 'analysis') {
@@ -773,6 +874,12 @@ export function getStudioThemeSlug(studioKey, subModeKey) {
     return 'selfimprovement';
   }
   if (studioKey === 'schedule') return 'schedule';
+  if (studioKey === 'financial') {
+    if (subModeKey === 'bills')     return 'financial/bills';
+    if (subModeKey === 'budget')    return 'financial/budget';
+    if (subModeKey === 'resources') return 'financial/resources';
+    return 'financial';
+  }
   // Single-mode studios — slug equals the studio key.
   if (STUDIO_THEMES[studioKey]) return studioKey;
   return null;

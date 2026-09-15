@@ -11,7 +11,7 @@
  */
 import { ConvAPI } from '@/lib/api';
 
-export async function startProject(nav, subMode, studioLabel) {
+export async function startProject(nav, subMode, studioLabel, prompt = '') {
   if (!subMode) return null;
   const titleSeed = (subMode.label || studioLabel || 'New project').slice(0, 60);
   const { data: conv } = await ConvAPI.create(titleSeed, subMode.mode);
@@ -20,7 +20,7 @@ export async function startProject(nav, subMode, studioLabel) {
   sessionStorage.setItem(`bm-seed-${conv.id}`, JSON.stringify({
     mode: subMode.mode,
     genre: subMode.genre || null,
-    prompt: '',
+    prompt: prompt || '',
   }));
   nav(`/c/${conv.id}`, { replace: true });
   return conv;

@@ -3,6 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import { ConvAPI, PromptsAPI, CastAPI, RelationsAPI, TarotAPI, SongwritingAPI, PictureBookAPI } from '@/lib/api';
 import { studioForMode } from '@/lib/studios';
+import { startProject } from '@/lib/startProject';
 import { useAuth } from '@/contexts/AuthContext';
 import { usePrefs } from '@/contexts/PrefsContext';
 import Sidebar from '@/components/Sidebar';
@@ -812,10 +813,27 @@ export default function ChatPage() {
         open={libraryOpen}
         onOpenChange={setLibraryOpen}
         onUsePrompt={(p) => {
-          if (p.mode) setMode(p.mode);
-          if (p.genre) setStoryGenre(p.genre);
-          seedComposer(p.prompt);
-          toast.success('Prompt loaded \u2014 edit and send when ready');
+          const targetMode = p.mode || mode;
+          const inScope = !allowedModes || allowedModes.includes(targetMode);
+          if (inScope) {
+            if (p.mode) setMode(p.mode);
+            if (p.genre) setStoryGenre(p.genre);
+            seedComposer(p.prompt);
+            toast.success('Prompt loaded \u2014 edit and send when ready');
+            return;
+          }
+          // This conversation is locked to a different studio (e.g. Chat) —
+          // start a fresh conversation in the prompt's own studio instead of
+          // silently rerouting the current thread (same guardrail as the
+          // mode-switcher pill lock).
+          const targetStudio = studioForMode(targetMode);
+          const subMode = targetStudio?.subModes?.find(
+            (s) => s.mode === targetMode && (s.genre || null) === (p.genre || null)
+          ) || targetStudio?.subModes?.find((s) => s.mode === targetMode)
+            || { mode: targetMode, genre: p.genre || null, label: targetStudio?.label };
+          startProject(nav, subMode, targetStudio?.label, p.prompt)
+            .then(() => toast.success('Started a new ' + (targetStudio?.label || 'project') + ' with that prompt'))
+            .catch(() => toast.error('Could not start a new project'));
         }}
       />
 

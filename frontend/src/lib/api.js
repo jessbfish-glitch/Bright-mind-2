@@ -44,6 +44,24 @@ export const PictureBookAPI = {
   remove: (bookId) => api.delete(`/picture-books/${bookId}`),
 };
 
+export const BookBuilderAPI = {
+  sources: () => api.get('/book-projects/sources'),
+  list: () => api.get('/book-projects'),
+  create: (title) => api.post('/book-projects', { title }),
+  get: (id) => api.get(`/book-projects/${id}`),
+  update: (id, body) => api.patch(`/book-projects/${id}`, body),
+  remove: (id) => api.delete(`/book-projects/${id}`),
+  addSection: (id, body) => api.post(`/book-projects/${id}/sections`, body),
+  updateSection: (id, sectionId, body) => api.patch(`/book-projects/${id}/sections/${sectionId}`, body),
+  removeSection: (id, sectionId) => api.delete(`/book-projects/${id}/sections/${sectionId}`),
+  reorderSections: (id, order) => api.post(`/book-projects/${id}/sections/reorder`, { order }),
+  illustrateSection: (id, sectionId, provider = 'openai') =>
+    api.post(`/book-projects/${id}/sections/${sectionId}/illustrate`, { provider }),
+  suggestOrder: (id) => api.post(`/book-projects/${id}/suggest-order`, {}),
+  writeTransitions: (id) => api.post(`/book-projects/${id}/write-transitions`, {}),
+  generateBook: (id, provider = 'openai') => api.post(`/book-projects/${id}/generate-book`, { provider }, { timeout: 120000 }),
+};
+
 export const ContactsAPI = {
   list: () => api.get('/contacts'),
   create: (name, relationship_type, notes, phone) =>

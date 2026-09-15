@@ -31,14 +31,16 @@ import { LyricsPage } from '@/pages/songwriting/SongwritingSubPages';
 import MusicStudio from '@/pages/songwriting/MusicStudio';
 import NotationStudioWrapper from '@/pages/songwriting/NotationStudioWrapper';
 
-// Writing Studio — themed landing + 4 themed sub-pages (Journal, Fiction, Memoir, Poetry)
+// Writing Studio — themed landing + 5 themed sub-pages (Journal, Fiction, Memoir, Article, Poetry)
 import WritingHome from '@/pages/writing/WritingHome';
 import {
   WritingJournalPage,
   WritingFictionPage,
   WritingMemoirPage,
+  WritingArticlePage,
   WritingPoetryPage,
 } from '@/pages/writing/WritingSubPages';
+import BookBuilderPage from '@/pages/writing/BookBuilderPage';
 
 // Analysis Studio — themed landing + 3 themed sub-pages
 import AnalysisHome from '@/pages/analysis/AnalysisHome';
@@ -74,6 +76,12 @@ import CareerPathsPage from '@/pages/selfimprovement/CareerPathsPage';
 // Reminders & Schedule Studio — single themed page (quick add + calendar/agenda)
 import SchedulePage from '@/pages/schedule/SchedulePage';
 import ScheduleAlarmWatcher from '@/components/ScheduleAlarmWatcher';
+
+// Financial Studio — themed landing + 3 sub-pages
+import FinancialHome from '@/pages/financial/FinancialHome';
+import BillBreakdownPage from '@/pages/financial/BillBreakdownPage';
+import BudgetPage from '@/pages/financial/BudgetPage';
+import FinancialResourcesPage from '@/pages/financial/FinancialResourcesPage';
 
 import SparkleCaret from '@/components/SparkleCaret';
 import InstallPromptBanner from '@/components/InstallPromptBanner';
@@ -142,7 +150,10 @@ function App() {
               <Route path="/studio/writing/journal" element={<RequirePro><WritingJournalPage /></RequirePro>} />
               <Route path="/studio/writing/fiction" element={<RequirePro><WritingFictionPage /></RequirePro>} />
               <Route path="/studio/writing/memoir"  element={<RequirePro><WritingMemoirPage /></RequirePro>} />
+              <Route path="/studio/writing/article" element={<RequirePro><WritingArticlePage /></RequirePro>} />
               <Route path="/studio/writing/poetry"  element={<RequirePro><WritingPoetryPage /></RequirePro>} />
+              <Route path="/studio/writing/book-builder" element={<RequirePro><BookBuilderPage /></RequirePro>} />
+              <Route path="/studio/writing/book-builder/:projectId" element={<RequirePro><BookBuilderPage /></RequirePro>} />
               {/* Legacy link safety net — Poetry used to live under Songwriting */}
               <Route path="/studio/songwriting/poetry" element={<Navigate to="/studio/writing/poetry" replace />} />
 
@@ -176,6 +187,12 @@ function App() {
 
               {/* Reminders & Schedule Studio: single themed page */}
               <Route path="/studio/schedule" element={<RequirePro><SchedulePage /></RequirePro>} />
+
+              {/* Financial Studio: landing + themed sub-pages */}
+              <Route path="/studio/financial"           element={<RequirePro><FinancialHome /></RequirePro>} />
+              <Route path="/studio/financial/bills"     element={<RequirePro><BillBreakdownPage /></RequirePro>} />
+              <Route path="/studio/financial/budget"    element={<RequirePro><BudgetPage /></RequirePro>} />
+              <Route path="/studio/financial/resources" element={<RequirePro><FinancialResourcesPage /></RequirePro>} />
 
               <Route path="/studio/:key" element={<RequirePro><StudioPage /></RequirePro>} />
               <Route path="/c/:convId" element={<RequirePro><ChatPage /></RequirePro>} />

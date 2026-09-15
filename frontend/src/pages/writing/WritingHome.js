@@ -1,14 +1,15 @@
 /**
- * WritingHome — Writing Studio landing.  Three themed "world doors" that now
- * skip straight into a fresh chat (no "prompt library" click-through):
- *   Journal, Fiction, Memoir → create a project + land in /c/:id directly.
+ * WritingHome — Writing Studio landing.  Themed "world doors" that skip
+ * straight into a fresh chat (no "prompt library" click-through):
+ *   Journal, Fiction, Memoir, Article → create a project + land in /c/:id.
  *   Poetry keeps its own bespoke generator page (not chat-based).
+ *   Book Builder opens the manuscript-assembly workspace (not a plain chat).
  * Mirrors the Tarot/Songwriting landing pattern.
  */
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
-import { Feather, BookOpen, ScrollText, PenLine, Loader2 } from 'lucide-react';
+import { Feather, BookOpen, ScrollText, PenLine, Newspaper, Loader2, Library } from 'lucide-react';
 import { motion } from 'framer-motion';
 import ThemedStudioShell from '@/components/ThemedStudioShell';
 import { STUDIO_THEMES } from '@/lib/studio-themes';
@@ -22,8 +23,11 @@ const DOORS = [
   { slug: 'journal',       subModeKey: 'journal', Icon: BookOpen },
   { slug: 'story/fiction', subModeKey: 'fiction', Icon: Feather },
   { slug: 'story/memoir',  subModeKey: 'memoir',  Icon: ScrollText },
+  { slug: 'story/article', subModeKey: 'article', Icon: Newspaper },
   { slug: 'songwriting/poetry', to: '/studio/writing/poetry', Icon: PenLine,
     override: { label: 'Poetry', subtitle: 'Write poetry by form and style — sonnets, free verse, haiku, and more.' } },
+  { slug: 'journal', to: '/studio/writing/book-builder', Icon: Library,
+    override: { label: 'Book Builder', subtitle: 'Combine journal entries, chapters, and articles into one illustrated book.' } },
 ];
 
 // We reuse the journal palette for the landing surface (warm, inviting).
@@ -52,17 +56,18 @@ export default function WritingHome() {
       backLabel="Studios"
       testId="writing-home"
     >
-      <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
+      <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
         {DOORS.map((d, i) => {
           const t = STUDIO_THEMES[d.slug];
           const label = d.override?.label ?? t.label;
           const subtitle = d.override?.subtitle ?? t.subtitle;
+          const doorId = (d.override?.label || t.label).toLowerCase().replace(/\s+/g, '-');
           return (
             <motion.button
-              key={d.slug}
+              key={doorId}
               onClick={() => openDoor(d)}
               disabled={creating}
-              data-testid={`writing-door-${d.slug.replace('/', '-')}`}
+              data-testid={`writing-door-${doorId}`}
               initial={{ opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.32, delay: i * 0.05, ease: [0.2, 0.7, 0.2, 1] }}
@@ -114,7 +119,7 @@ export default function WritingHome() {
       </div>
       <div className="mt-10 text-xs uppercase tracking-[0.22em]" style={{ color: STUDIO_THEMES[HOME_THEME_SLUG].muted }}>
         <Feather className="inline h-3 w-3 mr-1.5" />
-        Four rooms, one studio.
+        Six rooms, one studio.
       </div>
     </ThemedStudioShell>
   );

@@ -1,0 +1,518 @@
+"""Book Builder router — the Writing Studio's manuscript-assembly workspace.
+
+Lets a user pull together separate things they've already written (journal
+entries, fiction chapters, memoir pieces, articles) — or paste fresh text —
+into ONE ordered manuscript, get AI help arranging/bridging/rewriting it,
+illustrate any section (manually or automatically), and finally compile the
+whole thing into the existing `picture_books` collection so the current
+flip-through viewer + PDF export work completely unmodified.
+
+Design note: each Book Builder "section" IS one eventual picture-book
+"page" — illustrating happens per-section as the user builds the book, not
+as a separate re-planning pass at the end. "Generate/Finalize Book" just
+maps the ordered sections straight into a picture_books doc, illustrating
+any still-missing pages as a last step.
+
+  GET    /api/book-projects/sources              — candidate source conversations
+  GET    /api/book-projects                       — list my book projects
+  POST   /api/book-projects                       — create a new project
+  GET    /api/book-projects/{id}                  — get one (incl. sections)
+  PATCH  /api/book-projects/{id}                  — update title/style/auto_illustrate
+  DELETE /api/book-projects/{id}
+  POST   /api/book-projects/{id}/sections          — add a section (conv or freeform)
+  PATCH  /api/book-projects/{id}/sections/{sid}    — edit text/title
+  DELETE /api/book-projects/{id}/sections/{sid}
+  POST   /api/book-projects/{id}/sections/reorder  — bulk reorder
+  POST   /api/book-projects/{id}/sections/{sid}/illustrate — manual illustrate (async)
+  POST   /api/book-projects/{id}/suggest-order     — AI suggests + applies a new order
+  POST   /api/book-projects/{id}/write-transitions — AI inserts bridging sections
+  POST   /api/book-projects/{id}/generate-book     — compile into a picture_books doc
+
+"Rewrite this section on request" deliberately has NO new endpoint here — it
+reuses the existing generic /api/studio/refine (kind='book_section'), then
+the client PATCHes the section with the returned updated_canvas.
+"""
+import asyncio
+import json
+import logging
+import os
+import uuid as _uuid
+from datetime import datetime, timezone
+from typing import List, Optional
+
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel
+
+from emergentintegrations.llm.chat import LlmChat, UserMessage
+from llm_service import generate_image_openai, generate_image_gemini
+
+logger = logging.getLogger('brightmind.bookbuilder')
+
+DEFAULT_STYLE = 'warm, gentle storybook watercolor illustration, soft colors, simple friendly shapes'
+_BG_TASKS: set = set()  # keep strong refs so asyncio doesn't GC running background tasks
+
+
+def _now_iso() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+def _make_id() -> str:
+    return str(_uuid.uuid4())
+
+
+def _new_section(source_type: str, source_conversation_id: Optional[str], title: str, text: str, order: int) -> dict:
+    return {
+        'id': _make_id(),
+        'order': order,
+        'source_type': source_type,
+        'source_conversation_id': source_conversation_id,
+        'title': title or '',
+        'text': text or '',
+        'illustration_status': 'none',  # none | generating | ready | failed
+        'illustration_prompt': None,
+        'image_data_uri': None,
+        'created_at': _now_iso(),
+        'updated_at': _now_iso(),
+    }
+
+
+def _source_type_for(mode: Optional[str], genre: Optional[str]) -> str:
+    if mode == 'journal':
+        return 'journal'
+    if mode == 'story':
+        return genre or 'fiction'
+    return 'freeform'
+
+
+def _strip_json_fence(raw: str) -> str:
+    raw = (raw or '').strip()
+    if raw.startswith('```'):
+        raw = raw.strip('`')
+        if raw.lower().startswith('json'):
+            raw = raw[4:].lstrip()
+    return raw
+
+
+async def _derive_illustration_prompt(text: str, style_hint: str, title: str = '') -> str:
+    """One lightweight LLM call: turn a section's prose into a single concrete
+    illustration prompt, in the book's chosen art style."""
+    snippet = (text or title or '').strip()[:2500]
+    if not snippet:
+        return ''
+    sys_msg = (
+        "You write ONE concise, concrete image-generation prompt describing what to "
+        "illustrate for the given passage of a book. Focus on a single vivid moment or "
+        f"image, not a summary of the whole passage. Art style to use: \"{style_hint}\".\n"
+        "Return ONLY the prompt text \u2014 no quotes, no preamble, no explanation."
+    )
+    chat = LlmChat(
+        api_key=os.environ.get('EMERGENT_LLM_KEY', ''),
+        session_id=f'bookbuilder-illus-{_make_id()}',
+        system_message=sys_msg,
+    ).with_model('openai', 'gpt-5.1')
+    reply = await chat.send_message(UserMessage(text=snippet))
+    return (reply or '').strip().strip('"')
+
+
+async def _gen_image(prompt: str, provider: str) -> Optional[str]:
+    if not prompt:
+        return None
+    try:
+        return await (generate_image_gemini(prompt) if provider == 'gemini' else generate_image_openai(prompt))
+    except Exception:
+        logger.exception('book builder image generation failed')
+        return None
+
+
+def build_router(get_current_user, db):
+    router = APIRouter()
+    projects_col = db.book_projects
+    picture_books_col = db.picture_books
+    convs_col = db.conversations
+    msgs_col = db.messages
+
+    async def _get_owned(project_id: str, user_id: str) -> dict:
+        doc = await projects_col.find_one({'id': project_id, 'user_id': user_id})
+        if not doc:
+            raise HTTPException(404, 'Book project not found')
+        return doc
+
+    def _section_or_404(proj: dict, section_id: str) -> dict:
+        section = next((s for s in proj.get('sections', []) if s['id'] == section_id), None)
+        if not section:
+            raise HTTPException(404, 'Section not found')
+        return section
+
+    async def _illustrate_section_bg(project_id: str, section_id: str, style_hint: str, provider: str):
+        try:
+            proj = await projects_col.find_one({'id': project_id})
+            if not proj:
+                return
+            section = next((s for s in proj.get('sections', []) if s['id'] == section_id), None)
+            if not section:
+                return
+            prompt = await _derive_illustration_prompt(section.get('text', ''), style_hint, section.get('title', ''))
+            img_b64 = await _gen_image(prompt, provider)
+            await projects_col.update_one(
+                {'id': project_id, 'sections.id': section_id},
+                {'$set': {
+                    'sections.$.illustration_prompt': prompt,
+                    'sections.$.image_data_uri': f'data:image/png;base64,{img_b64}' if img_b64 else None,
+                    'sections.$.illustration_status': 'ready' if img_b64 else 'failed',
+                    'updated_at': _now_iso(),
+                }},
+            )
+        except Exception:
+            logger.exception('book section illustration bg task failed for %s/%s', project_id, section_id)
+            await projects_col.update_one(
+                {'id': project_id, 'sections.id': section_id},
+                {'$set': {'sections.$.illustration_status': 'failed', 'updated_at': _now_iso()}},
+            )
+
+    def _kick_off_illustration(project_id: str, section_id: str, style_hint: str, provider: str = 'openai'):
+        task = asyncio.create_task(_illustrate_section_bg(project_id, section_id, style_hint, provider))
+        _BG_TASKS.add(task)
+        task.add_done_callback(_BG_TASKS.discard)
+
+    # ---------------------------------------------------------------- CRUD --
+
+    class CreateProjectReq(BaseModel):
+        title: str = 'Untitled Book'
+
+    @router.get('/api/book-projects/sources')
+    async def list_sources(user=Depends(get_current_user)):
+        """Existing Journal/Fiction/Memoir/Article conversations the user can
+        pull into a book, each with a short preview of its written content."""
+        convs = await convs_col.find(
+            {'user_id': user['id'], 'mode': {'$in': ['journal', 'story']}},
+            {'_id': 0, 'id': 1, 'title': 1, 'mode': 1, 'created_at': 1, 'updated_at': 1},
+        ).sort('updated_at', -1).to_list(length=300)
+        out = []
+        for c in convs:
+            msgs = await msgs_col.find(
+                {'conversation_id': c['id'], 'role': 'assistant'}, {'_id': 0, 'text': 1},
+            ).sort('created_at', 1).to_list(length=50)
+            text = '\n\n'.join((m.get('text') or '') for m in msgs).strip()
+            if not text:
+                continue
+            out.append({
+                'conversation_id': c['id'],
+                'title': c.get('title') or 'Untitled',
+                'mode': c.get('mode'),
+                'preview': text[:220],
+                'word_count': len(text.split()),
+                'updated_at': c.get('updated_at') or c.get('created_at'),
+            })
+        return out
+
+    @router.get('/api/book-projects')
+    async def list_projects(user=Depends(get_current_user)):
+        docs = await projects_col.find({'user_id': user['id']}, {'_id': 0}).sort('updated_at', -1).to_list(length=200)
+        for d in docs:
+            d['sections_count'] = len(d.get('sections') or [])
+            d.pop('sections', None)
+        return docs
+
+    @router.post('/api/book-projects')
+    async def create_project(body: CreateProjectReq, user=Depends(get_current_user)):
+        now = _now_iso()
+        doc = {
+            'id': _make_id(), 'user_id': user['id'], 'title': (body.title or 'Untitled Book').strip()[:120],
+            'style_hint': DEFAULT_STYLE, 'auto_illustrate': True, 'sections': [],
+            'linked_picture_book_id': None, 'created_at': now, 'updated_at': now,
+        }
+        await projects_col.insert_one(dict(doc))
+        doc.pop('_id', None)
+        return doc
+
+    @router.get('/api/book-projects/{project_id}')
+    async def get_project(project_id: str, user=Depends(get_current_user)):
+        doc = await _get_owned(project_id, user['id'])
+        doc.pop('_id', None)
+        doc['sections'] = sorted(doc.get('sections', []), key=lambda s: s.get('order', 0))
+        return doc
+
+    class UpdateProjectReq(BaseModel):
+        title: Optional[str] = None
+        style_hint: Optional[str] = None
+        auto_illustrate: Optional[bool] = None
+
+    @router.patch('/api/book-projects/{project_id}')
+    async def update_project(project_id: str, body: UpdateProjectReq, user=Depends(get_current_user)):
+        await _get_owned(project_id, user['id'])
+        patch = {k: v for k, v in body.dict(exclude_unset=True).items() if v is not None}
+        if patch:
+            patch['updated_at'] = _now_iso()
+            await projects_col.update_one({'id': project_id}, {'$set': patch})
+        doc = await projects_col.find_one({'id': project_id}, {'_id': 0})
+        return doc
+
+    @router.delete('/api/book-projects/{project_id}')
+    async def delete_project(project_id: str, user=Depends(get_current_user)):
+        await projects_col.delete_one({'id': project_id, 'user_id': user['id']})
+        return {'ok': True}
+
+    # ------------------------------------------------------------ Sections --
+
+    class AddSectionReq(BaseModel):
+        source_type: Optional[str] = None  # 'journal'|'fiction'|'memoir'|'article'|'freeform'
+        source_conversation_id: Optional[str] = None
+        title: Optional[str] = None
+        text: Optional[str] = None
+
+    @router.post('/api/book-projects/{project_id}/sections')
+    async def add_section(project_id: str, body: AddSectionReq, user=Depends(get_current_user)):
+        proj = await _get_owned(project_id, user['id'])
+        text = (body.text or '').strip()
+        title = (body.title or '').strip()
+        source_type = body.source_type or 'freeform'
+
+        if body.source_conversation_id:
+            conv = await convs_col.find_one({'id': body.source_conversation_id, 'user_id': user['id']})
+            if not conv:
+                raise HTTPException(404, 'Source conversation not found')
+            if not body.source_type:
+                source_type = _source_type_for(conv.get('mode'), None)
+            msgs = await msgs_col.find(
+                {'conversation_id': body.source_conversation_id, 'role': 'assistant'}, {'_id': 0, 'text': 1},
+            ).sort('created_at', 1).to_list(length=200)
+            imported = '\n\n'.join((m.get('text') or '') for m in msgs).strip()
+            text = text or imported
+            title = title or conv.get('title') or 'Untitled'
+
+        if not text:
+            raise HTTPException(400, 'Nothing to add \u2014 paste some text or pick a source with content')
+
+        order = len(proj.get('sections') or [])
+        section = _new_section(source_type, body.source_conversation_id, title, text, order)
+        await projects_col.update_one(
+            {'id': project_id}, {'$push': {'sections': section}, '$set': {'updated_at': _now_iso()}},
+        )
+        if proj.get('auto_illustrate', True):
+            section['illustration_status'] = 'generating'
+            await projects_col.update_one(
+                {'id': project_id, 'sections.id': section['id']},
+                {'$set': {'sections.$.illustration_status': 'generating'}},
+            )
+            _kick_off_illustration(project_id, section['id'], proj.get('style_hint') or DEFAULT_STYLE)
+        return section
+
+    class UpdateSectionReq(BaseModel):
+        text: Optional[str] = None
+        title: Optional[str] = None
+
+    @router.patch('/api/book-projects/{project_id}/sections/{section_id}')
+    async def update_section(project_id: str, section_id: str, body: UpdateSectionReq, user=Depends(get_current_user)):
+        proj = await _get_owned(project_id, user['id'])
+        _section_or_404(proj, section_id)
+        patch = {}
+        if body.text is not None:
+            patch['sections.$.text'] = body.text
+        if body.title is not None:
+            patch['sections.$.title'] = body.title
+        if not patch:
+            raise HTTPException(400, 'Nothing to update')
+        patch['sections.$.updated_at'] = _now_iso()
+        await projects_col.update_one({'id': project_id, 'sections.id': section_id}, {'$set': patch})
+        proj = await projects_col.find_one({'id': project_id}, {'_id': 0})
+        return next((s for s in proj['sections'] if s['id'] == section_id), None)
+
+    @router.delete('/api/book-projects/{project_id}/sections/{section_id}')
+    async def delete_section(project_id: str, section_id: str, user=Depends(get_current_user)):
+        proj = await _get_owned(project_id, user['id'])
+        _section_or_404(proj, section_id)
+        remaining = [s for s in proj.get('sections', []) if s['id'] != section_id]
+        remaining.sort(key=lambda s: s.get('order', 0))
+        for i, s in enumerate(remaining):
+            s['order'] = i
+        await projects_col.update_one({'id': project_id}, {'$set': {'sections': remaining, 'updated_at': _now_iso()}})
+        return {'ok': True}
+
+    class ReorderReq(BaseModel):
+        order: List[str]
+
+    @router.post('/api/book-projects/{project_id}/sections/reorder')
+    async def reorder_sections(project_id: str, body: ReorderReq, user=Depends(get_current_user)):
+        proj = await _get_owned(project_id, user['id'])
+        by_id = {s['id']: s for s in proj.get('sections', [])}
+        final: List[dict] = []
+        for sid in body.order:
+            if sid in by_id and sid not in [s['id'] for s in final]:
+                final.append(by_id[sid])
+        for sid, s in by_id.items():
+            if s not in final:
+                final.append(s)
+        for i, s in enumerate(final):
+            s['order'] = i
+        await projects_col.update_one({'id': project_id}, {'$set': {'sections': final, 'updated_at': _now_iso()}})
+        return {'sections': final}
+
+    class IllustrateReq(BaseModel):
+        provider: str = 'openai'
+
+    @router.post('/api/book-projects/{project_id}/sections/{section_id}/illustrate')
+    async def illustrate_section(project_id: str, section_id: str, body: IllustrateReq, user=Depends(get_current_user)):
+        proj = await _get_owned(project_id, user['id'])
+        _section_or_404(proj, section_id)
+        await projects_col.update_one(
+            {'id': project_id, 'sections.id': section_id},
+            {'$set': {'sections.$.illustration_status': 'generating', 'updated_at': _now_iso()}},
+        )
+        _kick_off_illustration(project_id, section_id, proj.get('style_hint') or DEFAULT_STYLE, body.provider)
+        return {'ok': True, 'status': 'generating'}
+
+    # ------------------------------------------------- AI assist: order/bridge --
+
+    @router.post('/api/book-projects/{project_id}/suggest-order')
+    async def suggest_order(project_id: str, user=Depends(get_current_user)):
+        proj = await _get_owned(project_id, user['id'])
+        sections = sorted(proj.get('sections', []), key=lambda s: s.get('order', 0))
+        if len(sections) < 2:
+            return {'sections': sections}
+        listing = '\n'.join(
+            f"{i + 1}. id={s['id']} | title={s.get('title') or '(untitled)'} | excerpt: {(s.get('text') or '')[:220]}"
+            for i, s in enumerate(sections)
+        )
+        sys_msg = (
+            "You are a book editor. Given a numbered list of manuscript sections (id, title, "
+            "excerpt), decide the best reading order for the finished book \u2014 for narrative/"
+            "logical flow, not necessarily the order given. If the sections read like diary/"
+            "journal entries, chronological order is usually correct. Return STRICT JSON only, "
+            "no prose, no markdown fence, using ALL ids given exactly once:\n"
+            '{"order": ["<id>", "<id>", ...]}'
+        )
+        chat = LlmChat(
+            api_key=os.environ.get('EMERGENT_LLM_KEY', ''),
+            session_id=f'bookbuilder-order-{project_id}',
+            system_message=sys_msg,
+        ).with_model('openai', 'gpt-5.1')
+        reply = await chat.send_message(UserMessage(text=listing))
+        try:
+            data = json.loads(_strip_json_fence(reply))
+            valid_ids = {s['id'] for s in sections}
+            new_order = [i for i in data.get('order', []) if i in valid_ids]
+        except Exception:
+            logger.exception('suggest_order: could not parse LLM reply')
+            raise HTTPException(500, 'Could not parse a suggested order \u2014 try again')
+        by_id = {s['id']: s for s in sections}
+        final = [by_id[sid] for sid in new_order]
+        for sid, s in by_id.items():
+            if sid not in new_order:
+                final.append(s)
+        for i, s in enumerate(final):
+            s['order'] = i
+        await projects_col.update_one({'id': project_id}, {'$set': {'sections': final, 'updated_at': _now_iso()}})
+        return {'sections': final}
+
+    @router.post('/api/book-projects/{project_id}/write-transitions')
+    async def write_transitions(project_id: str, user=Depends(get_current_user)):
+        proj = await _get_owned(project_id, user['id'])
+        sections = sorted(proj.get('sections', []), key=lambda s: s.get('order', 0))
+        if len(sections) < 2:
+            raise HTTPException(400, 'Add at least 2 sections before writing transitions')
+        sys_msg = (
+            "You are a book editor writing a SHORT connective transition passage (2-4 sentences) "
+            "that bridges two consecutive sections of a manuscript so the book reads as one "
+            "continuous piece. Match the voice and tone of the surrounding text exactly. Return "
+            "ONLY the transition text \u2014 no preamble, no quotes, no headers."
+        )
+        new_sections: List[dict] = [sections[0]]
+        for i in range(len(sections) - 1):
+            a, b = sections[i], sections[i + 1]
+            chat = LlmChat(
+                api_key=os.environ.get('EMERGENT_LLM_KEY', ''),
+                session_id=f'bookbuilder-transition-{project_id}-{i}-{_make_id()}',
+                system_message=sys_msg,
+            ).with_model('openai', 'gpt-5.1')
+            prompt = (
+                f"END of the previous section:\n{(a.get('text') or '')[-800:]}\n\n"
+                f"START of the next section:\n{(b.get('text') or '')[:800]}\n\n"
+                "Write the bridging transition now."
+            )
+            reply = await chat.send_message(UserMessage(text=prompt))
+            transition_text = (reply or '').strip()
+            if transition_text:
+                new_sections.append(_new_section('transition', None, 'Transition', transition_text, 0))
+            new_sections.append(b)
+        for i, s in enumerate(new_sections):
+            s['order'] = i
+        await projects_col.update_one({'id': project_id}, {'$set': {'sections': new_sections, 'updated_at': _now_iso()}})
+        return {'sections': new_sections}
+
+    # ---------------------------------------- Finalize: compile picture book --
+
+    async def _finish_book_illustrations(book_id: str, missing_pages: List[dict], style_hint: str, provider: str):
+        try:
+            sem = asyncio.Semaphore(4)
+
+            async def _fill(page):
+                async with sem:
+                    prompt = page.get('illustration_prompt') or await _derive_illustration_prompt(page.get('text', ''), style_hint)
+                    img_b64 = await _gen_image(prompt, provider)
+                    await picture_books_col.update_one(
+                        {'id': book_id, 'pages.id': page['id']},
+                        {'$set': {
+                            'pages.$.illustration_prompt': prompt,
+                            'pages.$.image_data_uri': f'data:image/png;base64,{img_b64}' if img_b64 else None,
+                            'pages.$.status': 'ready' if img_b64 else 'failed',
+                            'updated_at': _now_iso(),
+                        }},
+                    )
+            await asyncio.gather(*[_fill(p) for p in missing_pages])
+            await picture_books_col.update_one({'id': book_id}, {'$set': {'status': 'ready', 'updated_at': _now_iso()}})
+        except Exception:
+            logger.exception('book builder finalize failed for %s', book_id)
+            await picture_books_col.update_one({'id': book_id}, {'$set': {'status': 'error', 'updated_at': _now_iso()}})
+
+    class GenerateBookReq(BaseModel):
+        provider: str = 'openai'
+
+    @router.post('/api/book-projects/{project_id}/generate-book')
+    async def generate_book(project_id: str, body: GenerateBookReq, user=Depends(get_current_user)):
+        proj = await _get_owned(project_id, user['id'])
+        sections = sorted(proj.get('sections', []), key=lambda s: s.get('order', 0))
+        if not sections:
+            raise HTTPException(400, 'Add at least one section first')
+        style_hint = proj.get('style_hint') or DEFAULT_STYLE
+        now = _now_iso()
+
+        pages = [{
+            'id': s['id'],
+            'text': s.get('text', ''),
+            'illustration_prompt': s.get('illustration_prompt') or '',
+            'image_data_uri': s.get('image_data_uri'),
+            'status': s.get('illustration_status') or 'none',
+            'order': s.get('order', i),
+        } for i, s in enumerate(sections)]
+
+        book_id = proj.get('linked_picture_book_id')
+        existing_book = await picture_books_col.find_one({'id': book_id, 'user_id': user['id']}) if book_id else None
+        if existing_book:
+            await picture_books_col.update_one(
+                {'id': book_id},
+                {'$set': {'pages': pages, 'title': proj.get('title'), 'style_hint': style_hint,
+                          'status': 'generating', 'updated_at': now}},
+            )
+        else:
+            book_id = _make_id()
+            await picture_books_col.insert_one({
+                'id': book_id, 'user_id': user['id'], 'conversation_id': None,
+                'book_project_id': project_id,
+                'title': proj.get('title') or 'My Book', 'style_hint': style_hint,
+                'status': 'generating', 'pages': pages, 'created_at': now, 'updated_at': now,
+            })
+            await projects_col.update_one({'id': project_id}, {'$set': {'linked_picture_book_id': book_id, 'updated_at': now}})
+
+        # Auto-fill any pages still missing an illustration as part of finalizing.
+        missing = [p for p in pages if not p.get('image_data_uri')]
+        if missing:
+            task = asyncio.create_task(_finish_book_illustrations(book_id, missing, style_hint, body.provider))
+            _BG_TASKS.add(task)
+            task.add_done_callback(_BG_TASKS.discard)
+        else:
+            await picture_books_col.update_one({'id': book_id}, {'$set': {'status': 'ready', 'updated_at': _now_iso()}})
+
+        book = await picture_books_col.find_one({'id': book_id}, {'_id': 0})
+        return book
+
+    return router

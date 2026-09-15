@@ -1,14 +1,14 @@
 import { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import {
-  BookOpen, Feather, Megaphone, Film, Library, Search, ArrowRight, Loader2,
+  BookOpen, Feather, Megaphone, Film, Library, Search, ArrowRight, Loader2, Newspaper,
 } from 'lucide-react';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from '@/components/ui/sheet';
 import { Input } from '@/components/ui/input';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { PromptsAPI } from '@/lib/api';
 
-const ICON_MAP = { BookOpen, Feather, Megaphone, Film };
+const ICON_MAP = { BookOpen, Feather, Megaphone, Film, Newspaper };
 
 export default function PromptLibraryDrawer({ open, onOpenChange, onUsePrompt }) {
   const [groups, setGroups] = useState([]);
@@ -64,7 +64,7 @@ export default function PromptLibraryDrawer({ open, onOpenChange, onUsePrompt })
         </SheetHeader>
 
         <Tabs value={tab} onValueChange={setTab} className="flex-1 flex flex-col min-h-0">
-          <TabsList className="mx-5 mt-3 grid grid-cols-5 h-9 shrink-0">
+          <TabsList className="mx-5 mt-3 grid grid-cols-6 h-9 shrink-0">
             {(filtered.length ? filtered : groups).map((g) => {
               const Ic = ICON_MAP[g.icon] || BookOpen;
               return (
@@ -91,7 +91,7 @@ export default function PromptLibraryDrawer({ open, onOpenChange, onUsePrompt })
                     <button
                       key={p || `${g.key}-${i}`}
                       onClick={() => {
-                        onUsePrompt && onUsePrompt({ prompt: p, mode: g.mode, genre: g.key === 'memoir' ? 'memoir' : (g.key === 'fiction' ? 'fiction' : undefined) });
+                        onUsePrompt && onUsePrompt({ prompt: p, mode: g.mode, genre: ['fiction', 'memoir', 'article'].includes(g.key) ? g.key : undefined });
                         onOpenChange(false);
                       }}
                       className="group w-full text-left p-3 rounded-xl border border-border bg-card hover:border-[hsl(var(--gold))]/40 hover:shadow-sm transition-all flex items-start gap-3"

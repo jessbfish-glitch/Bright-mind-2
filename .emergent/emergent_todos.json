@@ -1,26 +1,42 @@
 [
   {
-    "content": "StudioPage.js: auto-create+redirect instead of prompt-library gate (Chat/Ad/MV/Imagine)",
+    "content": "Backend: Article genre in chat_story + ARTICLE prompts bank + /prompts endpoints",
     "status": "completed"
   },
   {
-    "content": "WritingHome.js + AnalysisHome.js doors: skip straight to chat (Journal/Fiction/Memoir/Analyze/Vision/PDF)",
+    "content": "Frontend: Article subMode, theme, WritingHome door, 3-way genre toggle",
     "status": "completed"
   },
   {
-    "content": "WritingSubPages.js + AnalysisSubPages.js: safety-net auto-redirect for direct/bookmarked URLs",
+    "content": "Fix regression risk: Prompt Library cross-studio guard (start new project instead of hijacking locked conversation)",
     "status": "completed"
   },
   {
-    "content": "Verify via esbuild + screenshots (desktop+mobile): all doors land directly in chat, sibling pills intact, no overflow",
+    "content": "Verify via esbuild + screenshots + live message send (Article genre produces nonfiction tone, cross-studio guard works)",
     "status": "completed"
   },
   {
-    "content": "Run testing agent regression pass on navigation change",
-    "status": "completed"
+    "content": "Run testing agent for Article genre + guard fix",
+    "status": "in_progress"
   },
   {
-    "content": "Welcome Modal on StudiosHome (first-time, once via localStorage)",
-    "status": "completed"
+    "content": "Book Builder: design + build book_projects backend collection + endpoints",
+    "status": "pending"
+  },
+  {
+    "content": "Book Builder: build workspace UI (new tab in Writing Studio)",
+    "status": "pending"
+  },
+  {
+    "content": "Book Builder: wire illustration (manual + auto), AI suggest-order, transitions, rewrite-on-request",
+    "status": "pending"
+  },
+  {
+    "content": "Book Builder: generate-book -> reuse PictureBookViewer for final output",
+    "status": "pending"
+  },
+  {
+    "content": "Test Book Builder end to end",
+    "status": "pending"
   }
 ]

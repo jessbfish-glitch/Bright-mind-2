@@ -1593,7 +1593,7 @@ async def post_journal(
 async def post_story(
     conv_id: str,
     text: str = Form(''),
-    genre: str = Form('fiction'),  # 'fiction' | 'memoir'
+    genre: str = Form('fiction'),  # 'fiction' | 'memoir' | 'article'
     model: str = Form('gpt-5.1'),
     scene_cast: str = Form(''),  # comma-separated character IDs limiting on-stage cast for this turn
     image: Optional[UploadFile] = File(None),
@@ -1722,8 +1722,8 @@ async def post_music_video(
 # -------- Prompts library --------
 @api.get('/prompts/{kind}')
 async def get_prompt(kind: str, user=Depends(get_current_user)):
-    """kind: 'journal' | 'fiction' | 'memoir' | 'ad' | 'music_video' — returns one random curated prompt."""
-    if kind not in ('journal', 'fiction', 'memoir', 'ad', 'music_video'):
+    """kind: 'journal' | 'fiction' | 'memoir' | 'article' | 'ad' | 'music_video' — returns one random curated prompt."""
+    if kind not in ('journal', 'fiction', 'memoir', 'article', 'ad', 'music_video'):
         raise HTTPException(400, 'Unknown prompt kind')
     return {'kind': kind, 'prompt': random_prompt(kind)}
 
@@ -1732,16 +1732,17 @@ async def get_prompt(kind: str, user=Depends(get_current_user)):
 async def get_prompt_library(user=Depends(get_current_user)):
     """Return the full curated prompt banks, grouped for the Prompt Library drawer."""
     from llm_service import (
-        JOURNAL_PROMPTS, STORY_PROMPTS_FICTION, STORY_PROMPTS_MEMOIR,
+        JOURNAL_PROMPTS, STORY_PROMPTS_FICTION, STORY_PROMPTS_MEMOIR, STORY_PROMPTS_ARTICLE,
         AD_PROMPTS, MV_PROMPTS,
     )
     return {
         'groups': [
-            {'key': 'journal',     'mode': 'journal',     'label': 'Journal',       'icon': 'BookOpen',       'prompts': JOURNAL_PROMPTS},
-            {'key': 'fiction',     'mode': 'story',       'label': 'Story · Fiction','icon': 'Feather',        'prompts': STORY_PROMPTS_FICTION},
-            {'key': 'memoir',      'mode': 'story',       'label': 'Story · Memoir', 'icon': 'Feather',        'prompts': STORY_PROMPTS_MEMOIR},
-            {'key': 'ad',          'mode': 'ad',          'label': 'Ad Generator',   'icon': 'Megaphone',      'prompts': AD_PROMPTS},
-            {'key': 'music_video', 'mode': 'music_video', 'label': 'Music Video',    'icon': 'Film',           'prompts': MV_PROMPTS},
+            {'key': 'journal',     'mode': 'journal',     'label': 'Journal',        'icon': 'BookOpen',  'prompts': JOURNAL_PROMPTS},
+            {'key': 'fiction',     'mode': 'story',       'label': 'Story · Fiction','icon': 'Feather',   'prompts': STORY_PROMPTS_FICTION},
+            {'key': 'memoir',      'mode': 'story',       'label': 'Story · Memoir', 'icon': 'Feather',   'prompts': STORY_PROMPTS_MEMOIR},
+            {'key': 'article',     'mode': 'story',       'label': 'Story · Article','icon': 'Newspaper', 'prompts': STORY_PROMPTS_ARTICLE},
+            {'key': 'ad',          'mode': 'ad',          'label': 'Ad Generator',   'icon': 'Megaphone', 'prompts': AD_PROMPTS},
+            {'key': 'music_video', 'mode': 'music_video', 'label': 'Music Video',    'icon': 'Film',      'prompts': MV_PROMPTS},
         ],
     }
 
@@ -2984,6 +2985,11 @@ _schedule_module.configure_vapid(
     os.environ.get('VAPID_CLAIM_EMAIL', 'admin@brightmind.dev'),
 )
 app.include_router(_build_schedule_router(get_current_user, db))
+
+# Book Builder — Writing Studio's manuscript-assembly workspace (combine
+# journal/story/article entries or fresh text into one illustrated book).
+from book_builder import build_router as _build_book_builder_router  # noqa: E402
+app.include_router(_build_book_builder_router(get_current_user, db))
 
 # CORS — when CORS_ORIGINS is the wildcard '*', browsers (correctly) reject
 # `Access-Control-Allow-Credentials: true` paired with `Access-Control-Allow-Origin: *`.

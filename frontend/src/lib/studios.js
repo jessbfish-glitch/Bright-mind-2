@@ -9,7 +9,7 @@
 import {
   MessageSquare, Feather, Megaphone, HeartHandshake, Sparkles,
   BookOpen, Eye, FileText, Image as ImageIcon, ScrollText, Moon, Music,
-  PawPrint, ShoppingBag, Compass, CalendarClock,
+  PawPrint, ShoppingBag, Compass, CalendarClock, Newspaper, Wallet,
 } from 'lucide-react';
 
 const CHAT_PROMPTS = [
@@ -82,6 +82,24 @@ const MEMOIR_PROMPTS = [
   'Three Christmases I remember in different homes.',
   'A version of me my closest friend doesn’t know.',
   'A small kindness from a stranger I’ve never forgotten.',
+];
+
+const ARTICLE_PROMPTS = [
+  'Explain a topic I\u2019ll name to a smart reader who knows nothing about it yet.',
+  'A clear how-to write-up for something I do that people always ask me about.',
+  'An opinion piece arguing a position I actually hold — steel-manned, not strawmanned.',
+  'A comparison piece: two options, the honest trade-offs, a clear recommendation.',
+  'A myth-busting article on a topic I\u2019ll name — what people get wrong and why.',
+  'A first-person account of something I learned the hard way, written for others.',
+  'A round-up: the 7 best resources/tools/ideas on a topic, with why each made the cut.',
+  'A short explainer on a news story or concept, written for someone with 2 minutes.',
+  'A "what I wish I knew before" piece on a decision, purchase, or life stage.',
+  'An interview-style Q&A on a topic I\u2019ll name, questions and answers both.',
+  'A step-by-step guide with numbered sections and a clear takeaway at the end.',
+  'A think-piece connecting two things that don\u2019t obviously belong together.',
+  'A plain-English breakdown of a complicated document, law, or process.',
+  'A profile piece on a person, place, or idea I\u2019ll describe.',
+  'A concise briefing memo: what happened, why it matters, what\u2019s next.',
 ];
 
 const AD_PROMPTS = [
@@ -201,12 +219,12 @@ export const STUDIOS = [
   {
     key: 'writing',
     label: 'Writing Studio',
-    tagline: 'Journal · Fiction · Memoir',
-    description: 'Reflect, invent, remember — your voice on the page.',
+    tagline: 'Journal · Fiction · Memoir · Article',
+    description: 'Reflect, invent, remember, explain — your voice on the page.',
     bullets: [
       'Journal privately with voice dictation and photo attachments',
       'Write longform fiction with character sheets & continuity tracking',
-      'Turn real memories into polished memoir prose',
+      'Turn real memories into polished memoir prose, or draft a clear article',
     ],
     icon: Feather,
     accentVar: 'pop-lime',
@@ -216,6 +234,7 @@ export const STUDIOS = [
       { key: 'journal', label: 'Journal',  mode: 'journal', genre: null,       icon: BookOpen, prompts: JOURNAL_PROMPTS },
       { key: 'fiction', label: 'Fiction',  mode: 'story',   genre: 'fiction',  icon: Feather,  prompts: FICTION_PROMPTS },
       { key: 'memoir',  label: 'Memoir',   mode: 'story',   genre: 'memoir',   icon: ScrollText, prompts: MEMOIR_PROMPTS },
+      { key: 'article', label: 'Article',  mode: 'story',   genre: 'article',  icon: Newspaper, prompts: ARTICLE_PROMPTS },
     ],
   },
   {
@@ -389,6 +408,25 @@ export const STUDIOS = [
       { key: 'schedule', label: 'Reminders & Schedule', mode: 'chat', genre: null, icon: CalendarClock, prompts: [] },
     ],
     customRoute: '/studio/schedule',
+  },
+  {
+    key: 'financial',
+    label: 'Financial Studio',
+    tagline: 'Bill Breakdown · Budget Helper · Resources',
+    description: 'Decode confusing bills, build a real budget from your numbers, and find free financial help — no judgment, just clarity.',
+    bullets: [
+      'Break down any bill line-by-line and spot overcharges',
+      'Get a personalized budget plan from your actual income & expenses',
+      'Find free credit counseling, debt relief, and assistance resources',
+    ],
+    icon: Wallet,
+    accentVar: 'pop-teal',
+    shimmer: false,
+    convModes: ['chat'],
+    subModes: [
+      { key: 'financial', label: 'Financial Studio', mode: 'chat', genre: null, icon: Wallet, prompts: [] },
+    ],
+    customRoute: '/studio/financial',
   },
 ];
 
