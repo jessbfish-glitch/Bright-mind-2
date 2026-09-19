@@ -240,6 +240,8 @@ function SectionCard({
               >
                 {section.illustration_status === 'generating'
                   ? <><Loader2 className="h-3.5 w-3.5 animate-spin" /> Illustrating…</>
+                  : section.illustration_status === 'failed'
+                  ? <><ImageIcon className="h-3.5 w-3.5 text-destructive" /> Failed — tap to retry</>
                   : <><ImageIcon className="h-3.5 w-3.5" /> {section.image_data_uri ? 'Re-illustrate' : 'Illustrate this section'}</>}
               </Button>
               <Button size="sm" variant="ghost" className="h-8 gap-1.5 text-xs text-destructive hover:text-destructive ml-auto" onClick={() => onDelete(section.id)} data-testid={`book-section-delete-${section.id}`}>
@@ -248,11 +250,13 @@ function SectionCard({
             </div>
           </div>
 
-          <div className="shrink-0 w-16 h-16 rounded-lg overflow-hidden border flex items-center justify-center bg-muted" style={{ borderColor: theme.border }} data-testid={`book-section-thumb-${section.id}`}>
+          <div className="shrink-0 w-16 h-16 rounded-lg overflow-hidden border flex items-center justify-center bg-muted" style={{ borderColor: section.illustration_status === 'failed' ? 'hsl(var(--destructive))' : theme.border }} data-testid={`book-section-thumb-${section.id}`}>
             {section.illustration_status === 'generating' ? (
               <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
             ) : section.image_data_uri ? (
               <img src={section.image_data_uri} alt="" className="w-full h-full object-cover" />
+            ) : section.illustration_status === 'failed' ? (
+              <ImageIcon className="h-4 w-4 text-destructive" />
             ) : (
               <ImageIcon className="h-4 w-4 text-muted-foreground/50" />
             )}

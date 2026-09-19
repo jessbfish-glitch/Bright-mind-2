@@ -2991,6 +2991,12 @@ app.include_router(_build_schedule_router(get_current_user, db))
 from book_builder import build_router as _build_book_builder_router  # noqa: E402
 app.include_router(_build_book_builder_router(get_current_user, db))
 
+# Snapshots — one-shot shareable links for standalone studio outputs that
+# aren't backed by a saved conversation (Star Chart, Spirit Quiz, Self
+# Improvement reports, "Better Me" guides).
+from snapshots import build_router as _build_snapshots_router  # noqa: E402
+app.include_router(_build_snapshots_router(get_current_user, db))
+
 # CORS — when CORS_ORIGINS is the wildcard '*', browsers (correctly) reject
 # `Access-Control-Allow-Credentials: true` paired with `Access-Control-Allow-Origin: *`.
 # We use httpOnly cookies for auth, so the safe behaviour is:

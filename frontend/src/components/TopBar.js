@@ -144,6 +144,28 @@ export default function TopBar({
         </Button>
 
         {conv && (
+          <>
+            <Button
+              variant="outline" size="sm"
+              onClick={onOpenShare}
+              className="h-9 gap-1.5 hidden sm:inline-flex"
+              data-testid="topbar-share-button"
+            >
+              <Link2 className="h-3.5 w-3.5" /> Share
+              {conv.share_token && <span className="text-[10px] text-[hsl(var(--gold-dark))] dark:text-[hsl(var(--gold-bright))] font-medium">ON</span>}
+            </Button>
+            <Button
+              variant="outline" size="sm"
+              onClick={onExportPdf}
+              className="h-9 gap-1.5 hidden sm:inline-flex"
+              data-testid="topbar-pdf-button"
+            >
+              <Printer className="h-3.5 w-3.5" /> PDF
+            </Button>
+          </>
+        )}
+
+        {conv && (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button variant="ghost" size="icon" aria-label="More" data-testid="topbar-more-button">
@@ -151,16 +173,16 @@ export default function TopBar({
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-56">
-              <DropdownMenuItem onClick={onOpenShare} data-testid="topbar-share-button">
+              <DropdownMenuItem onClick={onOpenShare} className="sm:hidden" data-testid="topbar-share-button-mobile">
                 <Link2 className="h-4 w-4 mr-2" /> Share public link
                 {conv.share_token && <span className="ml-auto text-[10px] text-[hsl(var(--gold-dark))] dark:text-[hsl(var(--gold-bright))] font-medium">ON</span>}
               </DropdownMenuItem>
-              <DropdownMenuSeparator />
+              <DropdownMenuItem onClick={onExportPdf} className="sm:hidden" data-testid="export-pdf-button-mobile">
+                <Printer className="h-4 w-4 mr-2" /> Print / Save as PDF
+              </DropdownMenuItem>
+              <DropdownMenuSeparator className="sm:hidden" />
               <DropdownMenuItem onClick={downloadMarkdown} data-testid="export-markdown-button">
                 <FileDown className="h-4 w-4 mr-2" /> Export as Markdown
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={onExportPdf} data-testid="export-pdf-button">
-                <Printer className="h-4 w-4 mr-2" /> Print / Save as PDF
               </DropdownMenuItem>
               {onIllustrateBook && (
                 <>

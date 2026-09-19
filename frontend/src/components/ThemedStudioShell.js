@@ -22,7 +22,7 @@ import { useState } from 'react';
 import { motion } from 'framer-motion';
 import { Link, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
-import { ArrowLeft, Library as LibraryIcon, FileDown, Trash2 } from 'lucide-react';
+import { ArrowLeft, Library as LibraryIcon, FileDown, Trash2, Printer } from 'lucide-react';
 import { getTheme, studioKeyForSlug } from '@/lib/studio-themes';
 import { STUDIO_BY_KEY } from '@/lib/studios';
 import { ConvAPI } from '@/lib/api';
@@ -100,6 +100,14 @@ export function ThemedStudioShell({
     } catch {
       toast.error('Could not delete');
     }
+  };
+
+  const printAsPdf = () => {
+    document.body.classList.add('bm-print-themed-only');
+    setTimeout(() => {
+      window.print();
+      setTimeout(() => document.body.classList.remove('bm-print-themed-only'), 500);
+    }, 50);
   };
 
   // CSS custom properties that scope this page's "world".
@@ -212,6 +220,7 @@ export function ThemedStudioShell({
       )}
       {/* Sticky header: back nav + library + subnav */}
       <header
+        data-print-hide="true"
         className="h-14 sticky top-0 z-30 flex items-center px-5 sm:px-8 border-b backdrop-blur-md"
         style={{
           borderColor: t.border,
@@ -230,6 +239,16 @@ export function ThemedStudioShell({
 
         {(studioMeta || subnav) && (
           <div className="ml-auto flex items-center gap-2">
+            <button
+              onClick={printAsPdf}
+              className="inline-flex items-center gap-1.5 rounded-full px-3 h-7 text-[11px] uppercase tracking-[0.18em] border transition-opacity hover:opacity-100 opacity-80"
+              style={{ color: t.accent, borderColor: `${t.accent}44`, background: `${t.accent}12` }}
+              data-testid="themed-pdf-button"
+              title="Print / Save as PDF"
+            >
+              <Printer className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">PDF</span>
+            </button>
             {studioMeta && (
               <button
                 onClick={openLibrary}
@@ -322,7 +341,7 @@ function ThemedHero({ theme: t }) {
   // Oversized-serif treatment for poetry: huge ¶ glyph as backdrop.
   if (k === 'oversized-serif') {
     return (
-      <section className="relative max-w-6xl mx-auto px-5 sm:px-8 pt-10 sm:pt-14 pb-6 overflow-hidden">
+      <section data-print-hide="true" className="relative max-w-6xl mx-auto px-5 sm:px-8 pt-10 sm:pt-14 pb-6 overflow-hidden">
         <div
           aria-hidden
           className="pointer-events-none absolute right-0 top-0 select-none leading-none"
@@ -345,7 +364,7 @@ function ThemedHero({ theme: t }) {
   // Cosmos / cinema / record-label / visualizer / spotlight — all dark, glyph as subtle medallion
   if (isDark) {
     return (
-      <section className="relative max-w-6xl mx-auto px-5 sm:px-8 pt-10 sm:pt-14 pb-6">
+      <section data-print-hide="true" className="relative max-w-6xl mx-auto px-5 sm:px-8 pt-10 sm:pt-14 pb-6">
         <div className="flex items-center gap-3 mb-5">
           <div
             className="h-10 w-10 rounded-full flex items-center justify-center text-lg shrink-0 ring-1"
@@ -367,7 +386,7 @@ function ThemedHero({ theme: t }) {
 
   // Light-mode treatments — editorial, meditative, intimate, poster — share a clean layout.
   return (
-    <section className="relative max-w-6xl mx-auto px-5 sm:px-8 pt-10 sm:pt-14 pb-6">
+    <section data-print-hide="true" className="relative max-w-6xl mx-auto px-5 sm:px-8 pt-10 sm:pt-14 pb-6">
       <div className="flex items-center gap-3 mb-5">
         <div
           className="h-10 w-10 rounded-full flex items-center justify-center text-lg shrink-0 ring-1"

@@ -50,6 +50,11 @@ logger = logging.getLogger('brightmind.bookbuilder')
 
 DEFAULT_STYLE = 'warm, gentle storybook watercolor illustration, soft colors, simple friendly shapes'
 _BG_TASKS: set = set()  # keep strong refs so asyncio doesn't GC running background tasks
+# Caps concurrent image-gen calls across ALL auto-illustrate-on-add triggers.
+# Without this, adding several sections back-to-back (e.g. importing 5+
+# journal entries) fires that many parallel LLM image calls at once, which
+# is exactly what made things feel "slow" / silently fail under load.
+_ILLUSTRATE_SEM = asyncio.Semaphore(3)
 
 
 def _now_iso() -> str:
@@ -145,14 +150,15 @@ def build_router(get_current_user, db):
 
     async def _illustrate_section_bg(project_id: str, section_id: str, style_hint: str, provider: str):
         try:
-            proj = await projects_col.find_one({'id': project_id})
-            if not proj:
-                return
-            section = next((s for s in proj.get('sections', []) if s['id'] == section_id), None)
-            if not section:
-                return
-            prompt = await _derive_illustration_prompt(section.get('text', ''), style_hint, section.get('title', ''))
-            img_b64 = await _gen_image(prompt, provider)
+            async with _ILLUSTRATE_SEM:
+                proj = await projects_col.find_one({'id': project_id})
+                if not proj:
+                    return
+                section = next((s for s in proj.get('sections', []) if s['id'] == section_id), None)
+                if not section:
+                    return
+                prompt = await _derive_illustration_prompt(section.get('text', ''), style_hint, section.get('title', ''))
+                img_b64 = await _gen_image(prompt, provider)
             await projects_col.update_one(
                 {'id': project_id, 'sections.id': section_id},
                 {'$set': {

@@ -237,6 +237,15 @@ export const SharedAPI = {
   get: (token) => axios.get(`${API_BASE}/shared/${token}`, { timeout: 30000 }),
 };
 
+export const SnapshotAPI = {
+  // One-shot shareable link for standalone studio content (Star Chart,
+  // Spirit Quiz, Self Improvement reports) that isn't backed by a saved
+  // conversation. Creating one immediately mints a public link.
+  create: (title, content, source) => api.post('/snapshots', { title, content, source }),
+  revoke: (id) => api.delete(`/snapshots/${id}`),
+  getPublic: (token) => axios.get(`${API_BASE}/snapshots/public/${token}`, { timeout: 30000 }),
+};
+
 export const TarotAPI = {
   learn: () => axios.get(`${API_BASE}/tarot/learn`, { timeout: 20000 }),
   draw: (spreadId, allowReversed = true) =>

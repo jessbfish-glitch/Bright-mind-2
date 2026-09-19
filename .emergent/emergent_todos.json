@@ -1,42 +1,26 @@
 [
   {
-    "content": "Backend: Article genre in chat_story + ARTICLE prompts bank + /prompts endpoints",
+    "content": "PDF/Share feature — DONE",
     "status": "completed"
   },
   {
-    "content": "Frontend: Article subMode, theme, WritingHome door, 3-way genre toggle",
+    "content": "Help Paige guide page — DONE",
     "status": "completed"
   },
   {
-    "content": "Fix regression risk: Prompt Library cross-studio guard (start new project instead of hijacking locked conversation)",
+    "content": "Book Builder fix: added concurrency cap on auto-illustrate + clear failed-state UI — DONE, verified via curl",
     "status": "completed"
   },
   {
-    "content": "Verify via esbuild + screenshots + live message send (Article genre produces nonfiction tone, cross-studio guard works)",
-    "status": "completed"
-  },
-  {
-    "content": "Run testing agent for Article genre + guard fix",
-    "status": "in_progress"
-  },
-  {
-    "content": "Book Builder: design + build book_projects backend collection + endpoints",
+    "content": "QUEUED: Razorpay alongside Stripe",
     "status": "pending"
   },
   {
-    "content": "Book Builder: build workspace UI (new tab in Writing Studio)",
+    "content": "QUEUED: Admin Activity Log",
     "status": "pending"
   },
   {
-    "content": "Book Builder: wire illustration (manual + auto), AI suggest-order, transitions, rewrite-on-request",
-    "status": "pending"
-  },
-  {
-    "content": "Book Builder: generate-book -> reuse PictureBookViewer for final output",
-    "status": "pending"
-  },
-  {
-    "content": "Test Book Builder end to end",
+    "content": "QUEUED: Live Conversation Analysis tab in Analysis Studio (mockup provided)",
     "status": "pending"
   }
 ]

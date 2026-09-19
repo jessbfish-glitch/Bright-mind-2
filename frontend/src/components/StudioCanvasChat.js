@@ -29,6 +29,7 @@ import {
 import { toast } from 'sonner';
 import { Markdown } from '@/components/Markdown';
 import { SpeechControls } from '@/components/SpeechControls';
+import { QuickShareButton } from '@/components/QuickShareButton';
 import { StudioAPI } from '@/lib/api';
 
 const ROLE_LABEL = { user: 'You', assistant: 'BrightMind' };
@@ -202,6 +203,9 @@ export function StudioCanvasChat({
             </CardDescription>
           </div>
           <div className="flex items-center gap-1.5 flex-wrap">
+            {hasCanvas && !editing && (
+              <QuickShareButton title={title} content={canvas} source={kind} testId={`${testId}-share`} />
+            )}
             {hasCanvas && !editing && (
               <SpeechControls
                 text={canvas}

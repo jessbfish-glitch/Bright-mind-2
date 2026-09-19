@@ -1,0 +1,84 @@
+/**
+ * SharedSnapshotView — public, read-only viewer for one-shot snapshot
+ * links created via QuickShareButton (Star Chart, Spirit Quiz, Self
+ * Improvement reports, etc). Simpler than SharedView (which renders a
+ * full conversation) — just a title + markdown body.
+ */
+import { useEffect, useState } from 'react';
+import { useParams, Link } from 'react-router-dom';
+import { ArrowRight, Lock } from 'lucide-react';
+import { SnapshotAPI } from '@/lib/api';
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { Markdown } from '@/components/Markdown';
+
+export default function SharedSnapshotView() {
+  const { token } = useParams();
+  const [data, setData] = useState(null);
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let cancel = false;
+    setLoading(true);
+    SnapshotAPI.getPublic(token)
+      .then(({ data }) => { if (!cancel) setData(data); })
+      .catch((e) => { if (!cancel) setError(e?.response?.data?.detail || 'Link not found'); })
+      .finally(() => { if (!cancel) setLoading(false); });
+    return () => { cancel = true; };
+  }, [token]);
+
+  return (
+    <div className="min-h-screen bg-background text-foreground">
+      <header className="sticky top-0 z-20 bg-background/85 backdrop-blur border-b border-border">
+        <div className="max-w-3xl mx-auto px-4 py-3 flex items-center justify-between">
+          <Link to="/" className="flex items-center gap-2.5">
+            <div className="h-9 w-9 rounded-xl flex items-center justify-center ring-1 ring-black/10 bg-white/95 overflow-hidden">
+              <img src="/logo-icon.png" alt="" className="h-7 w-7 object-contain" data-testid="shared-snapshot-logo" />
+            </div>
+            <div>
+              <div className="font-display text-base font-semibold leading-tight">BrightMind</div>
+              <div className="text-[10px] text-muted-foreground tracking-[0.14em] uppercase">Shared · read-only</div>
+            </div>
+          </Link>
+          <Link to="/auth">
+            <Button variant="outline" className="rounded-xl gap-1 h-9">
+              Try BrightMind <ArrowRight className="h-3.5 w-3.5" />
+            </Button>
+          </Link>
+        </div>
+      </header>
+
+      <main className="max-w-3xl mx-auto px-4 py-6 space-y-5">
+        {loading && (
+          <div className="text-center py-20 text-muted-foreground" data-testid="shared-snapshot-loading">Loading…</div>
+        )}
+        {!loading && error && (
+          <Card className="p-8 text-center rounded-2xl" data-testid="shared-snapshot-error">
+            <Lock className="h-8 w-8 mx-auto text-muted-foreground mb-3" />
+            <div className="font-display text-xl font-semibold mb-1">This link is dead</div>
+            <div className="text-sm text-muted-foreground">{error}</div>
+            <Link to="/" className="inline-block mt-4">
+              <Button className="rounded-xl">Go to BrightMind</Button>
+            </Link>
+          </Card>
+        )}
+        {!loading && data && (
+          <Card className="p-6 rounded-2xl border-border" data-testid="shared-snapshot-card">
+            <h1 className="font-display text-2xl font-semibold leading-tight">{data.title || 'Untitled'}</h1>
+            <div className="text-sm text-muted-foreground mt-1 mb-5">
+              Shared by <span className="font-medium text-foreground">{data.author_name || 'Anonymous'}</span>
+              {data.created_at && <> · {new Date(data.created_at).toLocaleDateString()}</>}
+            </div>
+            <div className="prose prose-sm max-w-none dark:prose-invert leading-relaxed">
+              <Markdown content={data.content} />
+            </div>
+          </Card>
+        )}
+      </main>
+      <footer className="max-w-3xl mx-auto px-4 py-10 text-center text-xs text-muted-foreground">
+        Made with <Link to="/" className="font-medium text-foreground hover:underline">BrightMind</Link> — calm AI for busy minds.
+      </footer>
+    </div>
+  );
+}

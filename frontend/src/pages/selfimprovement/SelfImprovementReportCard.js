@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Loader2, RotateCcw, Sparkles } from 'lucide-react';
 import { toast } from 'sonner';
 import { Markdown } from '@/components/Markdown';
+import { QuickShareButton } from '@/components/QuickShareButton';
 
 export function SelfImprovementReportCard({
   icon: Icon,
@@ -55,16 +56,19 @@ export function SelfImprovementReportCard({
             <CardDescription>{description}</CardDescription>
           </div>
           {report && !report.insufficient_data && (
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => load(true)}
-              disabled={regenerating}
-              data-testid={`${testId}-regenerate`}
-            >
-              {regenerating ? <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" /> : <RotateCcw className="h-3.5 w-3.5 mr-1.5" />}
-              {regenerateLabel}
-            </Button>
+            <div className="flex items-center gap-1.5">
+              <QuickShareButton title={title} content={report.content} source={testId} testId={`${testId}-share`} />
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => load(true)}
+                disabled={regenerating}
+                data-testid={`${testId}-regenerate`}
+              >
+                {regenerating ? <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" /> : <RotateCcw className="h-3.5 w-3.5 mr-1.5" />}
+                {regenerateLabel}
+              </Button>
+            </div>
           )}
         </div>
       </CardHeader>

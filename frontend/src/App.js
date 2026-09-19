@@ -7,6 +7,8 @@ import { SubscriptionProvider, useSubscription } from '@/contexts/SubscriptionCo
 import AuthPage from '@/pages/AuthPage';
 import ChatPage from '@/pages/ChatPage';
 import SharedView from '@/pages/SharedView';
+import SharedSnapshotView from '@/pages/SharedSnapshotView';
+import HelpPage from '@/pages/HelpPage';
 import AdminPage from '@/pages/AdminPage';
 import StudiosHome from '@/pages/StudiosHome';
 import StudioPage from '@/pages/StudioPage';
@@ -120,6 +122,8 @@ function App() {
             <SparkleCaret />
             <Routes>
               <Route path="/share/:token" element={<SharedView />} />
+              <Route path="/note/:token" element={<SharedSnapshotView />} />
+              <Route path="/help" element={<HelpPage />} />
               <Route path="/admin" element={<AdminPage />} />
               <Route path="/auth" element={<RedirectIfAuthed><AuthPage /></RedirectIfAuthed>} />
 

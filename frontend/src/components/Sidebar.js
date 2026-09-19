@@ -1,4 +1,4 @@
-import { Plus, MessageSquare, Settings, MoreVertical, Pencil, Trash2, Search, X, Tag, Filter, LayoutGrid } from 'lucide-react';
+import { Plus, MessageSquare, Settings, MoreVertical, Pencil, Trash2, Search, X, Tag, Filter, LayoutGrid, HelpCircle } from 'lucide-react';
 import { useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
@@ -266,6 +266,15 @@ export default function Sidebar({
           <div className="text-sm font-medium truncate">{user?.name || 'You'}</div>
           <div className="text-xs text-muted-foreground truncate">{user?.email}</div>
         </div>
+        <Button
+          variant="ghost" size="icon"
+          onClick={() => nav('/help')}
+          aria-label="Help & Guide"
+          title="Help & Guide"
+          data-testid="open-help-button"
+        >
+          <HelpCircle className="h-4 w-4" />
+        </Button>
         <Button
           variant="ghost" size="icon"
           onClick={onOpenSettings}

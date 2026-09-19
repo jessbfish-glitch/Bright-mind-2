@@ -464,6 +464,32 @@ code, pre, kbd, samp {
     .bm-gold-text, .bm-gold-shimmer-bg { animation: none; }
 }
 
+/* Themed studio shell print (Tarot, Songwriting, Writing, Analysis,
+   Animal Kingdom, Shopping, Self Improvement, Schedule, Financial, etc.) */
+@media print {
+    body.bm-print-themed-only .mb-layer,
+    body.bm-print-themed-only [data-print-hide="true"],
+    body.bm-print-themed-only #emergent-badge {
+        display: none !important;
+    }
+    body.bm-print-themed-only { background: #fff !important; }
+    body.bm-print-themed-only main {
+        margin-top: 0 !important;
+        padding-top: 0 !important;
+        max-width: 100% !important;
+    }
+    body.bm-print-themed-only main,
+    body.bm-print-themed-only main * {
+        color: #000 !important;
+        background: transparent !important;
+        box-shadow: none !important;
+        text-shadow: none !important;
+        -webkit-text-fill-color: #000 !important;
+        border-color: #ccc !important;
+    }
+    body.bm-print-themed-only .bm-md a { color: #000 !important; text-decoration: underline; }
+}
+
 /* Print styles for PDF export */
 @media print {
     aside,

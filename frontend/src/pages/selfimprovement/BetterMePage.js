@@ -11,6 +11,7 @@ import { Badge } from '@/components/ui/badge';
 import { Loader2, Wrench, RotateCcw, Sparkles } from 'lucide-react';
 import { toast } from 'sonner';
 import { Markdown } from '@/components/Markdown';
+import { QuickShareButton } from '@/components/QuickShareButton';
 import { SelfImprovementAPI } from '@/lib/api';
 import { BETTER_ROLE_PRESETS } from '@/lib/selfimprovement-data';
 
@@ -116,15 +117,18 @@ export default function BetterMePage() {
                 {role ? `Better ${role}` : 'Your guide'}
               </CardTitle>
               {report && (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => generate(role, true)}
-                  disabled={loading}
-                  data-testid="si-better-regenerate"
-                >
-                  <RotateCcw className="h-3.5 w-3.5 mr-1.5" /> Regenerate
-                </Button>
+                <div className="flex items-center gap-1.5">
+                  <QuickShareButton title={role ? `Better ${role}` : 'Better Me'} content={report.content} source="si_better" testId="si-better-share" />
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => generate(role, true)}
+                    disabled={loading}
+                    data-testid="si-better-regenerate"
+                  >
+                    <RotateCcw className="h-3.5 w-3.5 mr-1.5" /> Regenerate
+                  </Button>
+                </div>
               )}
             </div>
           </CardHeader>
