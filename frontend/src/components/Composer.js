@@ -34,6 +34,43 @@ const BIG_MODES = ['analyze', 'journal', 'story', 'ad', 'music_video'];
 const IMAGE_MODES = ['chat', 'vision', 'analyze', 'journal', 'story', 'ad', 'music_video'];
 const MAX_IMAGES = 20;
 
+// ---- Client-side image compression ----------------------------------------
+// Raw phone-camera photos routinely land at 3–12MB each. Uploading 20 of
+// those uncompressed (up to ~200MB) is what actually breaks multi-image
+// batches — slow mobile uploads time out, and large multipart bodies can
+// get rejected upstream. Downscaling + re-encoding to JPEG client-side
+// keeps a 20-photo batch to a few MB total, so it reliably makes it to the
+// backend (which still hard-caps each file at 8MB as a safety net).
+const MAX_DIM = 1600;          // long-edge cap, px — plenty for vision analysis
+const JPEG_QUALITY = 0.82;
+const SKIP_COMPRESS_UNDER = 350 * 1024; // already small — not worth the CPU
+
+async function compressImage(file) {
+  if (!file || !file.type || !file.type.startsWith('image/')) return file;
+  // Animated GIFs would lose their animation if flattened to a canvas;
+  // SVGs are already tiny/vector. Leave both alone.
+  if (file.type === 'image/gif' || file.type === 'image/svg+xml') return file;
+  if (file.size <= SKIP_COMPRESS_UNDER) return file;
+  try {
+    const bitmap = await createImageBitmap(file);
+    const scale = Math.min(1, MAX_DIM / Math.max(bitmap.width, bitmap.height));
+    const w = Math.max(1, Math.round(bitmap.width * scale));
+    const h = Math.max(1, Math.round(bitmap.height * scale));
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(bitmap, 0, 0, w, h);
+    bitmap.close?.();
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', JPEG_QUALITY));
+    if (!blob || blob.size >= file.size) return file; // compression didn't actually help
+    const newName = file.name.replace(/\.\w+$/, '') + '.jpg';
+    return new File([blob], newName, { type: 'image/jpeg', lastModified: file.lastModified || Date.now() });
+  } catch {
+    return file; // any failure (unsupported API, decode error) — fall back to the original
+  }
+}
+
 export default function Composer({
   mode, sending, onSend, onOpenAudio, storyGenre, seed, aboveInput = null,
   isAnalyzeFollowup = false,
@@ -98,20 +135,38 @@ export default function Composer({
   // Reset attachments on mode change
   useEffect(() => { setSingleFile(null); setPdfFile(null); setImages([]); }, [mode]);
 
-  const addImages = (files) => {
+  const addImages = async (files) => {
     if (!files || files.length === 0) return;
-    const next = [...images];
-    let added = 0;
     let rejected = 0;
+    const imageOnly = [];
     for (const f of files) {
       if (!f || !f.type || !f.type.startsWith('image/')) { rejected += 1; continue; }
-      if (next.length >= MAX_IMAGES) { rejected += 1; continue; }
+      imageOnly.push(f);
+    }
+    const room = Math.max(0, MAX_IMAGES - images.length);
+    const toProcess = imageOnly.slice(0, room);
+    rejected += imageOnly.length - toProcess.length;
+    if (toProcess.length === 0) {
+      toast.error(rejected > 0 ? `You can attach up to ${MAX_IMAGES} photos` : 'Could not add those files');
+      return;
+    }
+
+    // For anything more than a couple of files, surface a "working on it"
+    // toast — compressing 10-20 full-res photos takes a beat and users
+    // shouldn't think the attach button silently did nothing.
+    const toastId = toProcess.length > 2
+      ? toast.loading(`Optimizing ${toProcess.length} photo${toProcess.length > 1 ? 's' : ''}\u2026`)
+      : null;
+
+    const next = [...images];
+    let added = 0;
+    for (const original of toProcess) {
+      const f = await compressImage(original);
       if (f.size > 8 * 1024 * 1024) {
-        toast.error(`${f.name} is over 8MB`);
+        toast.error(`${f.name} is still too large even after compression (max 8MB)`);
         rejected += 1;
         continue;
       }
-      // De-dup by name+size+lastModified
       const key = `${f.name}-${f.size}-${f.lastModified || 0}`;
       if (next.some((x) => `${x.name}-${x.size}-${x.lastModified || 0}` === key)) {
         rejected += 1;
@@ -121,6 +176,7 @@ export default function Composer({
       added += 1;
     }
     setImages(next.slice(0, MAX_IMAGES));
+    if (toastId !== null) toast.dismiss(toastId);
     if (added > 0) toast.success(`Added ${added} photo${added > 1 ? 's' : ''}`);
     if (rejected > 0 && added === 0) toast.error('Could not add those files');
   };
@@ -162,7 +218,7 @@ export default function Composer({
       // Analyze accepts either images OR a raw text transcript (.txt / .eml).
       const imageFiles = list.filter((f) => f.type && f.type.startsWith('image/'));
       const textFiles  = list.filter((f) => !f.type || !f.type.startsWith('image/'));
-      if (imageFiles.length > 0) addImages(imageFiles);
+      if (imageFiles.length > 0) await addImages(imageFiles);
       for (const f of textFiles) {
         try {
           const t = await f.text();
@@ -175,7 +231,7 @@ export default function Composer({
     } else if (IMAGE_MODES.includes(mode)) {
       const imageFiles = list.filter((f) => f.type && f.type.startsWith('image/'));
       if (imageFiles.length !== list.length) toast.error('Only image files are accepted here');
-      if (imageFiles.length > 0) addImages(imageFiles);
+      if (imageFiles.length > 0) await addImages(imageFiles);
     }
     e.target.value = '';
   };
