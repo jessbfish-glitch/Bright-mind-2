@@ -1061,12 +1061,22 @@ TAROT_BASE_SYSTEM = (
     "- Read what the card is doing IN THIS POSITION (not its generic meaning).\n"
     "- Quote 1–2 visual symbols from the RWS image and read them.\n"
     "- Land it in language the querent can actually use.\n\n"
+    "IMPORTANT: cover EVERY single card listed under 'Cards drawn' below in this "
+    "section, one subsection each, even if a position is literally named "
+    "'Shadow', 'Hidden Influence', or anything similar — that is just a normal "
+    "position like any other and gets read the SAME way as every other card. "
+    "Do NOT skip it, and do NOT treat it as answering the later 'Honest read — "
+    "and the shadow' section instead — that section is separate and comes after "
+    "ALL cards have already been individually covered here.\n\n"
     "## What this is really about\n"
     "Synthesize. Don't just summarize — name the underlying pattern the spread "
     "is showing.\n\n"
     "## Honest read — and the shadow\n"
-    "What this pull is gently pointing at that the querent might be avoiding. "
-    "Stay warm; don't be cruel. Don't catastrophize.\n\n"
+    "A closing synthesis paragraph — what this pull is gently pointing at that "
+    "the querent might be avoiding, drawing on the reading as a whole. This is "
+    "NOT a substitute for reading any individual card above; every card must "
+    "already have its own subsection by the time you write this. Stay warm; "
+    "don't be cruel. Don't catastrophize.\n\n"
     "## Two actions for this week\n"
     "Two concrete, small moves the querent can take based on the reading.\n\n"
     "Rules:\n"
@@ -1087,7 +1097,7 @@ def _format_cards_for_prompt(reading: Dict, question: str) -> str:
     lines.append(f"Spread: {spread['name']} ({spread['count']} cards). Best for: {spread.get('best_for','')}")
     lines.append(f"Spread history note: {spread.get('history','')}")
     lines.append('')
-    lines.append('Cards drawn (in order):')
+    lines.append(f"Cards drawn (in order) — {len(reading['cards'])} total. Every one of these {len(reading['cards'])} cards MUST get its own '### Position — Card' subsection under 'Card by card':")
     for c in reading['cards']:
         orient = ' (REVERSED)' if c.get('reversed') else ''
         arc = c.get('arcana', '').upper() or 'CARD'

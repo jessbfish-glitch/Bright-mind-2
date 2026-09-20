@@ -1,14 +1,6 @@
 [
   {
-    "content": "PDF/Share feature — DONE",
-    "status": "completed"
-  },
-  {
-    "content": "Help Paige guide page — DONE",
-    "status": "completed"
-  },
-  {
-    "content": "Book Builder fix: added concurrency cap on auto-illustrate + clear failed-state UI — DONE, verified via curl",
+    "content": "Fix Tarot Shadow Pull bug: renamed 'Shadow' position to 'Hidden Influence' + strengthened prompt to force every card (incl. shadow/hidden positions) to get its own card-by-card interpretation instead of being folded into the closing 'shadow' section — DONE, verified via live API test (4/4 cards interpreted)",
     "status": "completed"
   },
   {
@@ -17,10 +9,6 @@
   },
   {
     "content": "QUEUED: Admin Activity Log",
-    "status": "pending"
-  },
-  {
-    "content": "QUEUED: Live Conversation Analysis tab in Analysis Studio (mockup provided)",
     "status": "pending"
   }
 ]

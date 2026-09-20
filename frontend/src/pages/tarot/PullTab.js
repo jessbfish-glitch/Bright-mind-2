@@ -25,7 +25,7 @@ const clampCustomCount = (n) => Math.max(1, Math.min(21, Number(n) || 1));
 const SAVED_SPREADS_KEY = 'bm-tarot-saved-spreads';
 
 const SHADOW_POSITION = {
-  name: 'Shadow',
+  name: 'Hidden Influence',
   meaning: 'What lies beneath — the subconscious material, blind spot, or hidden influence you are not seeing yet.',
   card_id: '',
   reversed: null,

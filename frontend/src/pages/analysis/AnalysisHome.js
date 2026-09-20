@@ -7,7 +7,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
-import { HeartHandshake, Eye, FileText, Users, Loader2 } from 'lucide-react';
+import { HeartHandshake, Eye, FileText, Users, Radio, Loader2 } from 'lucide-react';
 import { motion } from 'framer-motion';
 import ThemedStudioShell from '@/components/ThemedStudioShell';
 import { STUDIO_THEMES } from '@/lib/studio-themes';
@@ -22,6 +22,7 @@ const DOORS = [
   { slug: 'vision',  subModeKey: 'vision',  Icon: Eye },
   { slug: 'pdf',     subModeKey: 'pdf',     Icon: FileText },
   { slug: 'analyze', to: '/studio/analysis/people', Icon: Users, override: { label: 'People', subtitle: 'A private memory of who you talk about, with relationship breakdowns.' } },
+  { slug: 'analyze', to: '/studio/analysis/live', Icon: Radio, override: { label: 'Live Conversation', subtitle: 'Listen in real time — see the pattern, get a calm line to say.' } },
 ];
 
 const HOME_THEME_SLUG = 'analyze';

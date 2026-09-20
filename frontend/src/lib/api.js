@@ -246,6 +246,11 @@ export const SnapshotAPI = {
   getPublic: (token) => axios.get(`${API_BASE}/snapshots/public/${token}`, { timeout: 30000 }),
 };
 
+export const LiveAnalysisAPI = {
+  // Rolling-transcript-in, "what was said / pattern / suggestion" out.
+  turn: (transcript) => api.post('/analysis/live-turn', { transcript }, { timeout: 60000 }),
+};
+
 export const TarotAPI = {
   learn: () => axios.get(`${API_BASE}/tarot/learn`, { timeout: 20000 }),
   draw: (spreadId, allowReversed = true) =>

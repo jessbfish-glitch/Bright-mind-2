@@ -2997,6 +2997,12 @@ app.include_router(_build_book_builder_router(get_current_user, db))
 from snapshots import build_router as _build_snapshots_router  # noqa: E402
 app.include_router(_build_snapshots_router(get_current_user, db))
 
+# Live Conversation Analysis — Analysis Studio's near-real-time pattern
+# detector (rolling transcript chunks in, "what was said / pattern /
+# suggestion" out).
+from live_analysis import build_router as _build_live_analysis_router  # noqa: E402
+app.include_router(_build_live_analysis_router(get_current_user, db))
+
 # CORS — when CORS_ORIGINS is the wildcard '*', browsers (correctly) reject
 # `Access-Control-Allow-Credentials: true` paired with `Access-Control-Allow-Origin: *`.
 # We use httpOnly cookies for auth, so the safe behaviour is:
