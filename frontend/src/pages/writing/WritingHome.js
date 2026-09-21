@@ -9,7 +9,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
-import { Feather, BookOpen, ScrollText, PenLine, Newspaper, Loader2, Library } from 'lucide-react';
+import { Feather, BookOpen, ScrollText, PenLine, Newspaper, Loader2, Library, Users } from 'lucide-react';
 import { motion } from 'framer-motion';
 import ThemedStudioShell from '@/components/ThemedStudioShell';
 import { STUDIO_THEMES } from '@/lib/studio-themes';
@@ -28,6 +28,8 @@ const DOORS = [
     override: { label: 'Poetry', subtitle: 'Write poetry by form and style — sonnets, free verse, haiku, and more.' } },
   { slug: 'journal', to: '/studio/writing/book-builder', Icon: Library,
     override: { label: 'Book Builder', subtitle: 'Combine journal entries, chapters, and articles into one illustrated book.' } },
+  { slug: 'selfimprovement/gtky', to: '/studio/selfimprovement/gtky', Icon: Users,
+    override: { label: 'Getting to Know You', subtitle: 'Compile documents, photos, and past chats about someone into a timeline and memoir.' } },
 ];
 
 // We reuse the journal palette for the landing surface (warm, inviting).
@@ -119,7 +121,7 @@ export default function WritingHome() {
       </div>
       <div className="mt-10 text-xs uppercase tracking-[0.22em]" style={{ color: STUDIO_THEMES[HOME_THEME_SLUG].muted }}>
         <Feather className="inline h-3 w-3 mr-1.5" />
-        Six rooms, one studio.
+        Seven rooms, one studio.
       </div>
     </ThemedStudioShell>
   );

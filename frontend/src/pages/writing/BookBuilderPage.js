@@ -17,7 +17,7 @@ import { toast } from 'sonner';
 import {
   Plus, GripVertical, Loader2, Trash2, Sparkles, Wand2, ArrowUpDown,
   Link2, BookOpen, Feather, ScrollText, Newspaper, PenLine, Image as ImageIcon,
-  Check, ChevronDown, ChevronUp,
+  Check, ChevronDown, ChevronUp, Star,
 } from 'lucide-react';
 import {
   DndContext, closestCenter, PointerSensor, KeyboardSensor, useSensor, useSensors,
@@ -169,7 +169,7 @@ function ProjectListView({ theme }) {
 // -------------------------------------------------------------- Section card --
 
 function SectionCard({
-  section, theme, onEdit, onDelete, onIllustrate, onRewrite,
+  section, theme, onEdit, onDelete, onIllustrate, onRewrite, isCover, onSetCover,
 }) {
   const {
     attributes, listeners, setNodeRef, transform, transition, isDragging,
@@ -256,7 +256,18 @@ function SectionCard({
             </div>
           </div>
 
-          <div className="shrink-0 w-16 h-16 rounded-lg overflow-hidden border flex items-center justify-center bg-muted" style={{ borderColor: section.illustration_status === 'failed' ? 'hsl(var(--destructive))' : theme.border }} data-testid={`book-section-thumb-${section.id}`}>
+          <div className="shrink-0 w-16 h-16 rounded-lg overflow-hidden border relative flex items-center justify-center bg-muted" style={{ borderColor: section.illustration_status === 'failed' ? 'hsl(var(--destructive))' : theme.border }} data-testid={`book-section-thumb-${section.id}`}>
+            {resolveImageSrc(section) && (
+              <button
+                onClick={() => onSetCover(isCover ? null : section.id)}
+                title={isCover ? 'Cover image' : 'Set as cover'}
+                data-testid={`book-section-cover-${section.id}`}
+                className="absolute top-0.5 right-0.5 z-10 h-5 w-5 rounded-full flex items-center justify-center"
+                style={{ background: isCover ? theme.accent : 'rgba(0,0,0,0.45)' }}
+              >
+                <Star className="h-3 w-3" style={{ color: isCover ? '#fff' : 'rgba(255,255,255,0.85)' }} fill={isCover ? '#fff' : 'none'} />
+              </button>
+            )}
             {section.illustration_status === 'generating' ? (
               <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
             ) : resolveImageSrc(section) ? (
@@ -372,6 +383,12 @@ function EditorView({ projectId, theme }) {
   const editSection = (id, patch) => {
     BookBuilderAPI.updateSection(projectId, id, patch).catch(() => toast.error('Could not save your edit'));
     setProject((p) => ({ ...p, sections: p.sections.map((s) => (s.id === id ? { ...s, ...patch } : s)) }));
+  };
+
+  const setCover = (sectionId) => {
+    BookBuilderAPI.update(projectId, { cover_section_id: sectionId }).catch(() => toast.error('Could not set cover'));
+    setProject((p) => ({ ...p, cover_section_id: sectionId }));
+    toast.success(sectionId ? 'Cover set' : 'Cover cleared');
   };
 
   const deleteSection = () => {
@@ -544,6 +561,8 @@ function EditorView({ projectId, theme }) {
                   onDelete={setDeleteId}
                   onIllustrate={illustrateSection}
                   onRewrite={openRewrite}
+                  isCover={project.cover_section_id === s.id}
+                  onSetCover={setCover}
                 />
               ))}
             </div>

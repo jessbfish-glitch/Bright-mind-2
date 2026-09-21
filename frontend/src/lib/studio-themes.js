@@ -696,6 +696,25 @@ export const STUDIO_THEMES = {
     hero: { kind: 'editorial', glyph: '↗', label: 'Self Improvement · Career Paths' },
     grain: 0.04,
   },
+  'selfimprovement/gtky': {
+    label: 'Getting to Know You',
+    subtitle: 'Compile documents, photos, and past chats about someone into one timeline and memoir.',
+    mode: 'dark',
+    accent:    '#b5735a',       // faded-photograph sepia rose
+    accent2:   '#7f9b82',       // sage counter (matches family)
+    surface:   '#160f0d',
+    text:      '#f6ece4',
+    muted:     '#9c8175',
+    border:    '#291c17',
+    studioFamily: 'writing',
+    bg:
+      'radial-gradient(1000px 700px at 20% -10%, #4a2c2450 0%, transparent 65%), ' +
+      'radial-gradient(700px 500px at 95% 105%, #2f3a2f45 0%, transparent 60%), ' +
+      'radial-gradient(420px 320px at 55% 45%, #b5735a20 0%, transparent 70%), ' +
+      '#160f0d',
+    hero: { kind: 'analytical', glyph: '❖', label: 'Self Improvement · Getting to Know You' },
+    grain: 0.06,
+  },
 
   // ─── Reminders & Schedule Studio ────────────────────────────────────────
   // A calm, functional "planner desk" — denim blue (trust/focus) against

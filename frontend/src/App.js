@@ -75,6 +75,7 @@ import BetterMePage from '@/pages/selfimprovement/BetterMePage';
 import ResourcesPage from '@/pages/selfimprovement/ResourcesPage';
 import TimelinePage from '@/pages/selfimprovement/TimelinePage';
 import CareerPathsPage from '@/pages/selfimprovement/CareerPathsPage';
+import GettingToKnowYouPage from '@/pages/selfimprovement/GettingToKnowYouPage';
 
 // Reminders & Schedule Studio — single themed page (quick add + calendar/agenda)
 import SchedulePage from '@/pages/schedule/SchedulePage';
@@ -190,6 +191,8 @@ function App() {
               <Route path="/studio/selfimprovement/resources"    element={<RequirePro><ResourcesPage /></RequirePro>} />
               <Route path="/studio/selfimprovement/timeline"     element={<RequirePro><TimelinePage /></RequirePro>} />
               <Route path="/studio/selfimprovement/career"       element={<RequirePro><CareerPathsPage /></RequirePro>} />
+              <Route path="/studio/selfimprovement/gtky"         element={<RequirePro><GettingToKnowYouPage /></RequirePro>} />
+              <Route path="/studio/selfimprovement/gtky/:profileId" element={<RequirePro><GettingToKnowYouPage /></RequirePro>} />
 
               {/* Reminders & Schedule Studio: single themed page */}
               <Route path="/studio/schedule" element={<RequirePro><SchedulePage /></RequirePro>} />

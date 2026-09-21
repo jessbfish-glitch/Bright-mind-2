@@ -4,7 +4,7 @@
  * Career Paths, Growth Timeline, Resources.
  */
 import { useNavigate } from 'react-router-dom';
-import { Compass, Flag, Sunrise, Wrench, Library, Briefcase, TrendingUp } from 'lucide-react';
+import { Compass, Flag, Sunrise, Wrench, Library, Briefcase, TrendingUp, Users } from 'lucide-react';
 import { motion } from 'framer-motion';
 import ThemedStudioShell from '@/components/ThemedStudioShell';
 import { STUDIO_THEMES } from '@/lib/studio-themes';
@@ -16,6 +16,7 @@ const DOORS = [
   { slug: 'selfimprovement/better',        to: '/studio/selfimprovement/better',        Icon: Wrench },
   { slug: 'selfimprovement/career',        to: '/studio/selfimprovement/career',        Icon: Briefcase },
   { slug: 'selfimprovement/timeline',      to: '/studio/selfimprovement/timeline',      Icon: TrendingUp },
+  { slug: 'selfimprovement/gtky',          to: '/studio/selfimprovement/gtky',          Icon: Users },
   { slug: 'selfimprovement/resources',     to: '/studio/selfimprovement/resources',     Icon: Library },
 ];
 
@@ -64,7 +65,7 @@ export default function SelfImprovementHome() {
       </div>
       <div className="mt-10 text-xs uppercase tracking-[0.22em]" style={{ color: STUDIO_THEMES['selfimprovement'].muted }}>
         <Compass className="inline h-3 w-3 mr-1.5" />
-        Seven rooms, one mirror.
+        Eight rooms, one mirror.
       </div>
     </ThemedStudioShell>
   );

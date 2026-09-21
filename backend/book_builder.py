@@ -257,6 +257,7 @@ def build_router(get_current_user, db):
         doc = {
             'id': _make_id(), 'user_id': user['id'], 'title': (body.title or 'Untitled Book').strip()[:120],
             'style_hint': DEFAULT_STYLE, 'auto_illustrate': True, 'sections': [],
+            'cover_section_id': None,
             'linked_picture_book_id': None, 'created_at': now, 'updated_at': now,
         }
         await projects_col.insert_one(dict(doc))
@@ -274,11 +275,12 @@ def build_router(get_current_user, db):
         title: Optional[str] = None
         style_hint: Optional[str] = None
         auto_illustrate: Optional[bool] = None
+        cover_section_id: Optional[str] = None
 
     @router.patch('/api/book-projects/{project_id}')
     async def update_project(project_id: str, body: UpdateProjectReq, user=Depends(get_current_user)):
         await _get_owned(project_id, user['id'])
-        patch = {k: v for k, v in body.dict(exclude_unset=True).items() if v is not None}
+        patch = {k: v for k, v in body.dict(exclude_unset=True).items()}
         if patch:
             patch['updated_at'] = _now_iso()
             await projects_col.update_one({'id': project_id}, {'$set': patch})
@@ -525,6 +527,12 @@ def build_router(get_current_user, db):
             'status': s.get('illustration_status') or 'none',
             'order': s.get('order', i),
         } for i, s in enumerate(sections)]
+
+        cover_id = proj.get('cover_section_id')
+        if cover_id:
+            cover_idx = next((i for i, p in enumerate(pages) if p['id'] == cover_id), None)
+            if cover_idx is not None and cover_idx != 0:
+                pages.insert(0, pages.pop(cover_idx))
 
         book_id = proj.get('linked_picture_book_id')
         existing_book = await picture_books_col.find_one({'id': book_id, 'user_id': user['id']}) if book_id else None

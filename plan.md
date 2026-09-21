@@ -13,6 +13,7 @@
 - **Phase 32 Reliability objective:** Prevent cross-studio misrouting by ensuring a conversation’s studio context cannot be accidentally changed mid-thread.
 - **Phase 33 Writing product objective:** Add a **Book Builder workspace** inside Writing Studio to combine multiple writing inputs (journal entries, memoir/story pieces, new articles, and freeform pasted sections) into a single manuscript, with AI stitching/refinement and **illustration that can happen during writing** or at finalization.
 - **Phase 34 Finance objective:** Ship a **Financial Studio** with bill breakdown, budgeting helper, and a curated resources directory — themed and easy to use on phone.
+- **Phase 35 Self Improvement/Writing crossover objective:** Add a **“Getting to Know You”** sub-studio to compile documents/photos/past chats about a person and generate a **timeline + memoir**.
 - **Onboarding clarity objective (expanded):** Reduce first-time confusion by:
   - eliminating the “prompt library / click Blank” gate,
   - adding a first-time welcome surface,
@@ -31,7 +32,7 @@
 - **Songwriting Studio** (Poetry + Lyrics + transformations + **Notation Studio (credit-gated)**)
 - **Animal Kingdom** (Pets · Wildlife · Community)
 - **Shopping** (Products · My Skin · Compare)
-- **Self Improvement** (Overall Perspective · Red Flags · Daily Encouragement · Better Me · Resources · Career Paths · Growth Timeline)
+- **Self Improvement** (Overall Perspective · Red Flags · Daily Encouragement · Better Me · Resources · Career Paths · Growth Timeline · **Getting to Know You**)
 - **Reminders & Schedule** (Quick Add · Today · Upcoming · Calendar · Push Alarms)
 - **Financial Studio** (Bill Breakdown · Budget Helper · Resources)
 
@@ -110,7 +111,7 @@ Across studio tools, enable:
 **Status:** ✅ Completed in code + verified via curl + Playwright screenshots.
 
 ### Phase 32 — Critical UX + Writing Expansion Backlog (Current)
-**Status:** ✅ Major items complete; remaining items moved to later phases.
+**Status:** ✅ Major items complete.
 
 Completed in Phase 32 so far
 1) **P0 — Fix image generation vs analysis routing bug** ✅
@@ -147,6 +148,28 @@ Completed in Phase 32 so far
    - New Studio: hub + Bills + Budget + Resources.
    - No new backend endpoints required (reuses existing conversation seeding pattern).
    - Verified via screenshots + esbuild compile sanity check.
+
+9) **P0 — Getting to Know You sub-studio** ✅
+   - Backend: `/app/backend/getting_to_know_you.py`
+     - Collection: `gtky_profiles`
+     - CRUD for profiles (subject_name, relationship, notes)
+     - Entries:
+       - notes/pastes: saved as extracted text (no LLM call)
+       - photos: 1 vision call to extract facts (no raw media stored)
+       - PDFs: 1 PDF call to extract facts (no raw media stored)
+     - Synthesize: **single** LLM call returns both `timeline_markdown` + `memoir_markdown` (JSON)
+     - Registered in `server.py` via build_router include pattern.
+   - Frontend: `/app/frontend/src/pages/selfimprovement/GettingToKnowYouPage.js`
+     - List view + workspace view
+     - Sources tab (add note/photo/pdf) and Timeline & Memoir tab (sub-tabs)
+     - Added door links in Self Improvement and Writing homes.
+     - Added route(s) in `App.js`.
+     - Added `GTKYAPI` in `lib/api.js`.
+     - Added theme `selfimprovement/gtky` in `lib/studio-themes.js`.
+   - Verification:
+     - Backend verified end-to-end via curl including a real synthesize call.
+     - Frontend verified via esbuild compile checks.
+     - Note: screenshot_tool appeared to return stale/cached results this session; UI screenshots not considered reliable.
 
 ---
 
@@ -188,8 +211,8 @@ Completed in Phase 32 so far
 - Book Builder shipped and verified.
 
 ### Phase 33 — Music Studio reliability
-**Status:** ✅ Completed (Notation click-audio regression fixed).
-- Note preview restored (place/select/drag/arrow move).
+**Status:** ✅ Completed.
+- Notation note-click audio restored.
 
 ### Phase 34 — Financial Studio
 **Status:** ✅ Completed in frontend.
@@ -205,23 +228,29 @@ Completed in Phase 32 so far
   - `ConvAPI.create(...)`
   - sessionStorage seeding pattern (`bm-seed-{convId}`)
 
-### Phase 35 — Help/Guide (“Help Paige”)
-**Status:** ⏳ Not started.
-- Add a dedicated Help page (or modal) explaining:
-  - What each studio does
-  - Step-by-step “how to use”
-  - Which AI model to pick and why
-- Entry points:
-  - Studios Home
-  - Persistent “?” icon
+### Phase 35 — Getting to Know You (Self Improvement/Writing sub-studio)
+**Status:** ✅ Completed in code.
+- Backend router added + registered.
+- Frontend page + routes + doors + theme + API client added.
+- Lean verification performed (curl + build checks), no expensive testing_agent runs.
 
-### Phase 36 — Technical debt / maintainability
+### Phase 36 — Help/Guide (“Help Paige”)
+**Status:** ✅ Completed in code/preview.
+- Page: `frontend/src/pages/HelpPage.js` (plain language, accessible guide).
+
+### Phase 37 — Technical debt / maintainability
 **Status:** ⏳ Not started (recurring).
 - Backend: split `server.py` (≈3100 LOC) into routers/modules.
 - Frontend: split `ChatPage.js` (≈1000 LOC) into smaller components.
 - Goal: reduce regression risk and speed iteration.
 
-### Phase 37 — Music Studio expansion
+### Phase 38 — Payments + Admin + Auth expansions (user approval required)
+**Status:** ⏳ Not started.
+- Razorpay integration (alongside Stripe)
+- Admin activity log (audit: which admin logged in and when)
+- Email/password login integration (if not already sufficient)
+
+### Phase 39 — Music Studio expansion
 **Status:** ⏳ Not started.
 - Lyrics + Notation integration (overlay lyrics onto notation; export flows).
 
@@ -230,27 +259,29 @@ Completed in Phase 32 so far
 ## 3) Next Actions (Updated)
 
 ### Immediate (P0)
-1) ✅ Book Builder verification completed
-   - `/app/test_reports/iteration_25.json` — 100% pass.
+1) ✅ Getting to Know You shipped (backend + frontend)
+   - Backend verified by curl end-to-end.
+   - Frontend compile checks pass.
 
-### Near-term (P1)
-2) **Help/Guide page (“Help Paige”)**
-   - Studio-by-studio directions + model selection guide.
+### Near-term (P1) — requires user go-ahead (credit conservation)
+2) Razorpay integration (alongside Stripe)
+3) Admin activity log
+4) Email/password login integration
 
 ### Next (P2)
-3) **Refactor monoliths**
+5) Refactor monoliths
    - `server.py` split
    - `ChatPage.js` split
 
-4) **Lyrics + Notation integration**
+6) Lyrics + Notation integration
 
 ### Deferred / optional
-5) Capacitor Android wrapper / app store prep (user deferred)
-6) PayPal integration (user deferred)
+7) Capacitor Android wrapper / app store prep (user deferred)
+8) PayPal integration (user deferred)
 
 ### Blocked
-7) `fal.ai` integration (needs API key)
-8) Real music generation via Suno/Udio (needs API key)
+9) `fal.ai` integration (needs API key)
+10) Real music generation via Suno/Udio (needs API key)
 
 ---
 
@@ -279,9 +310,17 @@ Completed in Phase 32 so far
   - Curated resources directory (static)
 - No horizontal overflow on mobile.
 
+### Phase 35 success — Getting to Know You
+- Users can create a person profile, add sources (notes/pastes, photos, PDFs), and generate:
+  - a clear, chronological timeline (markdown)
+  - a readable memoir narrative (markdown)
+- Photos and PDFs are processed without storing raw media (only extracted_text retained), per the “skip media storage” instruction.
+- Synthesis runs in a single combined LLM call to conserve credits.
+
 ### Testing targets
 - **Phase 31 Live Dictation:** `/app/test_reports/iteration_21.json`.
 - **Phase 32.1 Mode misrouting fix:** `/app/test_reports/iteration_22.json`.
 - **Phase 32.A Navigation fix:** `/app/test_reports/iteration_23.json`.
 - **Book Builder verification:** `/app/test_reports/iteration_25.json`.
+- **GTKY verification:** curl end-to-end (create profile → add entry → synthesize) + esbuild compile checks (screenshots unreliable this session).
 - Keep automated testing minimal unless a regression is reported or large changes land.

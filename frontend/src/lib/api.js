@@ -380,6 +380,20 @@ export const SelfImprovementAPI = {
   timeline:      () => api.get('/selfimprovement/timeline'),
 };
 
+// ----- Getting to Know You — compile docs/photos/notes about a person -----
+export const GTKYAPI = {
+  list:   () => api.get('/gtky/profiles'),
+  create: (subject_name, relationship) => api.post('/gtky/profiles', { subject_name, relationship }),
+  get:    (id) => api.get(`/gtky/profiles/${id}`),
+  update: (id, body) => api.patch(`/gtky/profiles/${id}`, body),
+  remove: (id) => api.delete(`/gtky/profiles/${id}`),
+  addEntry: (id, formData) => api.post(`/gtky/profiles/${id}/entries`, formData, {
+    headers: { 'Content-Type': 'multipart/form-data' }, timeout: 120000,
+  }),
+  removeEntry: (id, entryId) => api.delete(`/gtky/profiles/${id}/entries/${entryId}`),
+  synthesize:  (id) => api.post(`/gtky/profiles/${id}/synthesize`, {}, { timeout: 120000 }),
+};
+
 // ----- Credits (lightweight currency for one-off premium tools) -----
 export const CreditsAPI = {
   me: () => api.get('/credits/me'),
