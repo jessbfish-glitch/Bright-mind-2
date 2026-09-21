@@ -76,6 +76,7 @@ def _new_section(source_type: str, source_conversation_id: Optional[str], title:
         'illustration_status': 'none',  # none | generating | ready | failed
         'illustration_prompt': None,
         'image_data_uri': None,
+        'image_url': None,
         'created_at': _now_iso(),
         'updated_at': _now_iso(),
     }
@@ -135,6 +136,20 @@ def build_router(get_current_user, db):
     picture_books_col = db.picture_books
     convs_col = db.conversations
     msgs_col = db.messages
+    images_col = db.book_images  # separate collection: keeps project/book docs small (Mongo's 16MB doc cap)
+
+    async def _store_image(img_b64: Optional[str]) -> Optional[str]:
+        """Persist a generated image as its OWN small document and return a
+        short `/api/book-images/{id}` URL. Critical: embedding base64 image
+        data (2-4MB each) directly in the project/book document is what was
+        silently breaking illustrations on any book past ~5 pages — the
+        combined document blew past MongoDB's 16MB per-document limit, so
+        later saves failed outright (showed as "Failed — tap to retry")."""
+        if not img_b64:
+            return None
+        image_id = _make_id()
+        await images_col.insert_one({'id': image_id, 'data': img_b64, 'created_at': _now_iso()})
+        return f'/api/book-images/{image_id}'
 
     async def _get_owned(project_id: str, user_id: str) -> dict:
         doc = await projects_col.find_one({'id': project_id, 'user_id': user_id})
@@ -159,12 +174,14 @@ def build_router(get_current_user, db):
                     return
                 prompt = await _derive_illustration_prompt(section.get('text', ''), style_hint, section.get('title', ''))
                 img_b64 = await _gen_image(prompt, provider)
+            image_url = await _store_image(img_b64)
             await projects_col.update_one(
                 {'id': project_id, 'sections.id': section_id},
                 {'$set': {
                     'sections.$.illustration_prompt': prompt,
-                    'sections.$.image_data_uri': f'data:image/png;base64,{img_b64}' if img_b64 else None,
-                    'sections.$.illustration_status': 'ready' if img_b64 else 'failed',
+                    'sections.$.image_data_uri': None,
+                    'sections.$.image_url': image_url,
+                    'sections.$.illustration_status': 'ready' if image_url else 'failed',
                     'updated_at': _now_iso(),
                 }},
             )
@@ -181,6 +198,21 @@ def build_router(get_current_user, db):
         task.add_done_callback(_BG_TASKS.discard)
 
     # ---------------------------------------------------------------- CRUD --
+
+    @router.get('/api/book-images/{image_id}')
+    async def get_book_image(image_id: str):
+        """Public, unguessable-UUID image serving — this is what keeps
+        project/book documents small (see _store_image above)."""
+        import base64
+        from fastapi import Response
+        doc = await images_col.find_one({'id': image_id}, {'_id': 0, 'data': 1})
+        if not doc or not doc.get('data'):
+            raise HTTPException(404, 'Image not found')
+        try:
+            raw = base64.b64decode(doc['data'])
+        except Exception:
+            raise HTTPException(404, 'Image not found')
+        return Response(content=raw, media_type='image/png', headers={'Cache-Control': 'public, max-age=31536000, immutable'})
 
     class CreateProjectReq(BaseModel):
         title: str = 'Untitled Book'
@@ -455,12 +487,14 @@ def build_router(get_current_user, db):
                 async with sem:
                     prompt = page.get('illustration_prompt') or await _derive_illustration_prompt(page.get('text', ''), style_hint)
                     img_b64 = await _gen_image(prompt, provider)
+                    image_url = await _store_image(img_b64)
                     await picture_books_col.update_one(
                         {'id': book_id, 'pages.id': page['id']},
                         {'$set': {
                             'pages.$.illustration_prompt': prompt,
-                            'pages.$.image_data_uri': f'data:image/png;base64,{img_b64}' if img_b64 else None,
-                            'pages.$.status': 'ready' if img_b64 else 'failed',
+                            'pages.$.image_data_uri': None,
+                            'pages.$.image_url': image_url,
+                            'pages.$.status': 'ready' if image_url else 'failed',
                             'updated_at': _now_iso(),
                         }},
                     )
@@ -486,7 +520,8 @@ def build_router(get_current_user, db):
             'id': s['id'],
             'text': s.get('text', ''),
             'illustration_prompt': s.get('illustration_prompt') or '',
-            'image_data_uri': s.get('image_data_uri'),
+            'image_data_uri': None,
+            'image_url': s.get('image_url') or s.get('image_data_uri'),
             'status': s.get('illustration_status') or 'none',
             'order': s.get('order', i),
         } for i, s in enumerate(sections)]
@@ -510,7 +545,7 @@ def build_router(get_current_user, db):
             await projects_col.update_one({'id': project_id}, {'$set': {'linked_picture_book_id': book_id, 'updated_at': now}})
 
         # Auto-fill any pages still missing an illustration as part of finalizing.
-        missing = [p for p in pages if not p.get('image_data_uri')]
+        missing = [p for p in pages if not p.get('image_url')]
         if missing:
             task = asyncio.create_task(_finish_book_illustrations(book_id, missing, style_hint, body.provider))
             _BG_TASKS.add(task)

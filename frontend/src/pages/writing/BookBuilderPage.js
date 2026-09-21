@@ -45,9 +45,15 @@ import {
 } from '@/components/ui/alert-dialog';
 import { Skeleton } from '@/components/ui/skeleton';
 import { getTheme } from '@/lib/studio-themes';
-import { BookBuilderAPI, StudioAPI } from '@/lib/api';
+import { BookBuilderAPI, StudioAPI, BACKEND_URL } from '@/lib/api';
 
 const THEME_SLUG = 'journal';
+
+const resolveImageSrc = (obj) => {
+  if (!obj) return '';
+  if (obj.image_url) return obj.image_url.startsWith('http') ? obj.image_url : `${BACKEND_URL}${obj.image_url}`;
+  return obj.image_data_uri || '';
+};
 
 const SOURCE_ICON = {
   journal: BookOpen, fiction: Feather, memoir: ScrollText, article: Newspaper,
@@ -242,7 +248,7 @@ function SectionCard({
                   ? <><Loader2 className="h-3.5 w-3.5 animate-spin" /> Illustrating…</>
                   : section.illustration_status === 'failed'
                   ? <><ImageIcon className="h-3.5 w-3.5 text-destructive" /> Failed — tap to retry</>
-                  : <><ImageIcon className="h-3.5 w-3.5" /> {section.image_data_uri ? 'Re-illustrate' : 'Illustrate this section'}</>}
+                  : <><ImageIcon className="h-3.5 w-3.5" /> {resolveImageSrc(section) ? 'Re-illustrate' : 'Illustrate this section'}</>}
               </Button>
               <Button size="sm" variant="ghost" className="h-8 gap-1.5 text-xs text-destructive hover:text-destructive ml-auto" onClick={() => onDelete(section.id)} data-testid={`book-section-delete-${section.id}`}>
                 <Trash2 className="h-3.5 w-3.5" /> Remove
@@ -253,8 +259,8 @@ function SectionCard({
           <div className="shrink-0 w-16 h-16 rounded-lg overflow-hidden border flex items-center justify-center bg-muted" style={{ borderColor: section.illustration_status === 'failed' ? 'hsl(var(--destructive))' : theme.border }} data-testid={`book-section-thumb-${section.id}`}>
             {section.illustration_status === 'generating' ? (
               <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
-            ) : section.image_data_uri ? (
-              <img src={section.image_data_uri} alt="" className="w-full h-full object-cover" />
+            ) : resolveImageSrc(section) ? (
+              <img src={resolveImageSrc(section)} alt="" className="w-full h-full object-cover" />
             ) : section.illustration_status === 'failed' ? (
               <ImageIcon className="h-4 w-4 text-destructive" />
             ) : (

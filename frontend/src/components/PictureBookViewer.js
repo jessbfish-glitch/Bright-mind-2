@@ -12,7 +12,13 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { ChevronLeft, ChevronRight, Printer, Loader2, BookOpen } from 'lucide-react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
-import { PictureBookAPI } from '@/lib/api';
+import { PictureBookAPI, BACKEND_URL } from '@/lib/api';
+
+const resolvePageImg = (p) => {
+  if (!p) return '';
+  if (p.image_url) return p.image_url.startsWith('http') ? p.image_url : `${BACKEND_URL}${p.image_url}`;
+  return p.image_data_uri || '';
+};
 
 export default function PictureBookViewer({ bookId, open, onOpenChange }) {
   const [book, setBook] = useState(null);
@@ -91,9 +97,9 @@ export default function PictureBookViewer({ bookId, open, onOpenChange }) {
                   className="flex flex-col items-center gap-4 w-full"
                 >
                   <div className="relative w-full max-w-md aspect-square rounded-xl overflow-hidden border border-border bg-card flex items-center justify-center shadow-sm">
-                    {page.status === 'ready' && page.image_data_uri ? (
+                    {page.status === 'ready' && resolvePageImg(page) ? (
                       <img
-                        src={page.image_data_uri}
+                        src={resolvePageImg(page)}
                         alt=""
                         className="w-full h-full object-cover"
                         data-testid="picture-book-page-image"
@@ -164,7 +170,7 @@ export default function PictureBookViewer({ bookId, open, onOpenChange }) {
           </div>
           {pages.map((p) => (
             <div key={p.id} className="bm-book-print-page">
-              {p.image_data_uri && <img src={p.image_data_uri} alt="" />}
+              {resolvePageImg(p) && <img src={resolvePageImg(p)} alt="" />}
               <p>{p.text}</p>
             </div>
           ))}
