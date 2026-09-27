@@ -163,7 +163,7 @@ def build_router(get_current_user, db):
             raise HTTPException(404, 'Section not found')
         return section
 
-    async def _illustrate_section_bg(project_id: str, section_id: str, style_hint: str, provider: str):
+    async def _illustrate_section_bg(project_id: str, section_id: str, style_hint: str, provider: str, prompt_override: Optional[str] = None):
         try:
             async with _ILLUSTRATE_SEM:
                 proj = await projects_col.find_one({'id': project_id})
@@ -172,28 +172,55 @@ def build_router(get_current_user, db):
                 section = next((s for s in proj.get('sections', []) if s['id'] == section_id), None)
                 if not section:
                     return
-                prompt = await _derive_illustration_prompt(section.get('text', ''), style_hint, section.get('title', ''))
+                if prompt_override and prompt_override.strip():
+                    prompt = prompt_override.strip()
+                else:
+                    prompt = await _derive_illustration_prompt(section.get('text', ''), style_hint, section.get('title', ''))
                 img_b64 = await _gen_image(prompt, provider)
             image_url = await _store_image(img_b64)
+            status = 'ready' if image_url else 'failed'
             await projects_col.update_one(
                 {'id': project_id, 'sections.id': section_id},
                 {'$set': {
                     'sections.$.illustration_prompt': prompt,
                     'sections.$.image_data_uri': None,
                     'sections.$.image_url': image_url,
-                    'sections.$.illustration_status': 'ready' if image_url else 'failed',
+                    'sections.$.illustration_status': status,
                     'updated_at': _now_iso(),
                 }},
             )
+            # Keep any already-generated picture book in sync — a user regenerating
+            # a page from inside the flip-through viewer hits this SAME code path
+            # (via the book-project section id, which is always reused verbatim as
+            # the picture_books page id), so without this the viewer would keep
+            # showing the old/stale image until the whole book was regenerated.
+            book_id = proj.get('linked_picture_book_id')
+            if book_id:
+                await picture_books_col.update_one(
+                    {'id': book_id, 'pages.id': section_id},
+                    {'$set': {
+                        'pages.$.illustration_prompt': prompt,
+                        'pages.$.image_data_uri': None,
+                        'pages.$.image_url': image_url,
+                        'pages.$.status': status,
+                        'updated_at': _now_iso(),
+                    }},
+                )
         except Exception:
             logger.exception('book section illustration bg task failed for %s/%s', project_id, section_id)
             await projects_col.update_one(
                 {'id': project_id, 'sections.id': section_id},
                 {'$set': {'sections.$.illustration_status': 'failed', 'updated_at': _now_iso()}},
             )
+            book_id_err = (await projects_col.find_one({'id': project_id}, {'_id': 0, 'linked_picture_book_id': 1}) or {}).get('linked_picture_book_id')
+            if book_id_err:
+                await picture_books_col.update_one(
+                    {'id': book_id_err, 'pages.id': section_id},
+                    {'$set': {'pages.$.status': 'failed', 'updated_at': _now_iso()}},
+                )
 
-    def _kick_off_illustration(project_id: str, section_id: str, style_hint: str, provider: str = 'openai'):
-        task = asyncio.create_task(_illustrate_section_bg(project_id, section_id, style_hint, provider))
+    def _kick_off_illustration(project_id: str, section_id: str, style_hint: str, provider: str = 'openai', prompt_override: Optional[str] = None):
+        task = asyncio.create_task(_illustrate_section_bg(project_id, section_id, style_hint, provider, prompt_override))
         _BG_TASKS.add(task)
         task.add_done_callback(_BG_TASKS.discard)
 
@@ -389,6 +416,7 @@ def build_router(get_current_user, db):
 
     class IllustrateReq(BaseModel):
         provider: str = 'openai'
+        prompt: Optional[str] = None  # user-supplied custom prompt — skips AI auto-derivation when set
 
     @router.post('/api/book-projects/{project_id}/sections/{section_id}/illustrate')
     async def illustrate_section(project_id: str, section_id: str, body: IllustrateReq, user=Depends(get_current_user)):
@@ -398,8 +426,25 @@ def build_router(get_current_user, db):
             {'id': project_id, 'sections.id': section_id},
             {'$set': {'sections.$.illustration_status': 'generating', 'updated_at': _now_iso()}},
         )
-        _kick_off_illustration(project_id, section_id, proj.get('style_hint') or DEFAULT_STYLE, body.provider)
+        book_id = proj.get('linked_picture_book_id')
+        if book_id:
+            await picture_books_col.update_one(
+                {'id': book_id, 'pages.id': section_id},
+                {'$set': {'pages.$.status': 'generating', 'updated_at': _now_iso()}},
+            )
+        _kick_off_illustration(project_id, section_id, proj.get('style_hint') or DEFAULT_STYLE, body.provider, body.prompt)
         return {'ok': True, 'status': 'generating'}
+
+    @router.post('/api/book-projects/{project_id}/sections/{section_id}/suggest-prompt')
+    async def suggest_illustration_prompt(project_id: str, section_id: str, user=Depends(get_current_user)):
+        """One lightweight LLM call that returns a fresh AI-suggested illustration
+        prompt for a section WITHOUT generating an image — lets the user preview
+        and edit it before spending a generation call."""
+        proj = await _get_owned(project_id, user['id'])
+        section = _section_or_404(proj, section_id)
+        style_hint = proj.get('style_hint') or DEFAULT_STYLE
+        prompt = await _derive_illustration_prompt(section.get('text', ''), style_hint, section.get('title', ''))
+        return {'prompt': prompt}
 
     # ------------------------------------------------- AI assist: order/bridge --
 

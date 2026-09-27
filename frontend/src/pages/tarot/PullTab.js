@@ -24,13 +24,23 @@ const clampCustomCount = (n) => Math.max(1, Math.min(21, Number(n) || 1));
 // spreads follow the user across devices.
 const SAVED_SPREADS_KEY = 'bm-tarot-saved-spreads';
 
-const SHADOW_POSITION = {
-  name: 'Hidden Influence',
-  meaning: 'What lies beneath — the subconscious material, blind spot, or hidden influence you are not seeing yet.',
-  card_id: '',
-  reversed: null,
-  _shadow: true,
-};
+// Shadow pull now pairs ONE shadow card with EVERY drawn position (not a
+// single shadow card for the whole spread) — e.g. a 3-card spread becomes
+// 6 cards: Past, Past · Shadow, Present, Present · Shadow, Future, Future ·
+// Shadow. Interleaving (rather than appending all shadows at the end) keeps
+// each pair adjacent in spread order, which is also the order the backend
+// reads them in — that adjacency is what makes the AI actually treat them
+// as a pair instead of losing the lone "Shadow" card into the closing
+// synthesis section.
+function shadowPositionFor(p) {
+  return {
+    name: `${p.name} \u00b7 Shadow`,
+    meaning: `The hidden influence beneath "${p.name}" \u2014 what's unconscious, blocked, or not yet seen specifically about that position. Read it paired with the "${p.name}" card right before it.`,
+    card_id: '',
+    reversed: null,
+    _shadow: true,
+  };
+}
 
 function loadLocalSpreads() {
   try {
@@ -111,6 +121,9 @@ export default function PullTab({ learn, loading, voice }) {
       : learn?.spreads?.find((s) => s.id === spreadId)),
     [learn, spreadId, customCount]
   );
+  // Shadow pull doubles the actual number of cards drawn (one shadow per
+  // position) — surfaced in the "Draw N cards" button so it's never a surprise.
+  const effectiveDrawCount = (spread?.count || 0) * (shadowPull ? 2 : 1);
 
   const doDraw = async () => {
     setDrawing(true);
@@ -125,14 +138,15 @@ export default function PullTab({ learn, loading, voice }) {
         }
         // Append a shadow position if enabled.
         const finalPositions = shadowPull
-          ? [...customPositions, { ...SHADOW_POSITION }]
+          ? customPositions.flatMap((p) => [p, shadowPositionFor(p)])
           : customPositions;
         const finalCount = finalPositions.length;
         const { data } = await TarotAPI.drawCustom(finalCount, finalPositions, allowReversed);
         setDrawn(data);
       } else {
         // Preset spread. Shadow pull is applied via the custom endpoint so we can
-        // inject one extra position without changing the backend preset payload.
+        // inject one paired shadow position per drawn card without changing the
+        // backend preset payload.
         if (shadowPull) {
           const preset = learn?.spreads?.find((s) => s.id === spreadId);
           const presetPositions = (preset?.positions || []).map((p) => ({
@@ -143,7 +157,7 @@ export default function PullTab({ learn, loading, voice }) {
             const { data } = await TarotAPI.draw(spreadId, allowReversed);
             setDrawn(data);
           } else {
-            const finalPositions = [...presetPositions, { ...SHADOW_POSITION }];
+            const finalPositions = presetPositions.flatMap((p) => [p, shadowPositionFor(p)]);
             const { data } = await TarotAPI.drawCustom(finalPositions.length, finalPositions, allowReversed);
             // Overwrite spread label so the UI still shows the preset name.
             setDrawn({ ...data, spread: { ...data.spread, name: (preset?.name || spread?.name || 'Reading') + ' + Shadow' } });
@@ -427,7 +441,7 @@ export default function PullTab({ learn, loading, voice }) {
                 <Moon className="h-3.5 w-3.5" /> Shadow pull
               </div>
               <div className="text-[11px] text-muted-foreground leading-snug">
-                Adds one extra card representing the unseen — blind spots, subconscious, what you’re not looking at.
+                Pairs a shadow card with EVERY card you draw — one main + one shadow per position, each read individually.
               </div>
             </div>
             <Switch
@@ -494,7 +508,7 @@ export default function PullTab({ learn, loading, voice }) {
             data-testid="pull-draw-button"
           >
             {drawing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Wand2 className="h-4 w-4" />}
-            {drawing ? 'Shuffling…' : drawn ? 'Draw again' : `Draw ${spread?.count || ''} cards`}
+            {drawing ? 'Shuffling…' : drawn ? 'Draw again' : `Draw ${effectiveDrawCount || ''} cards`}
           </Button>
           {drawn && (
             <Button
