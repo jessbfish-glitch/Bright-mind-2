@@ -11,6 +11,7 @@ import TopBar from '@/components/TopBar';
 import { Sheet, SheetContent } from '@/components/ui/sheet';
 import { Menu, LogOut } from 'lucide-react';
 import WelcomeModal from '@/components/WelcomeModal';
+import SettingsDrawer from '@/components/SettingsDrawer';
 
 function formatRel(iso) {
   if (!iso) return '—';
@@ -29,6 +30,7 @@ export default function StudiosHome() {
   const nav = useNavigate();
   const [convs, setConvs] = useState([]);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
 
   // Mount-only conversation list fetch.  ConvAPI is a stable module import,
   // setConvs is a stable setState ref; nothing belongs in the deps array.
@@ -64,7 +66,7 @@ export default function StudiosHome() {
           onSelect={(c) => nav(`/c/${c.id}`)}
           onRename={() => {}}
           onDelete={() => {}}
-          onOpenSettings={() => {}}
+          onOpenSettings={() => setSettingsOpen(true)}
         />
       </div>
 
@@ -78,11 +80,13 @@ export default function StudiosHome() {
             onSelect={(c) => { setMobileSidebarOpen(false); nav(`/c/${c.id}`); }}
             onRename={() => {}}
             onDelete={() => {}}
-            onOpenSettings={() => {}}
+            onOpenSettings={() => { setMobileSidebarOpen(false); setSettingsOpen(true); }}
             variant="mobile"
           />
         </SheetContent>
       </Sheet>
+
+      <SettingsDrawer open={settingsOpen} onOpenChange={setSettingsOpen} onLogout={logout} />
 
       <main className="flex-1 min-w-0 flex flex-col overflow-hidden">
         {/* Lightweight top bar */}

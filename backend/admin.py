@@ -20,6 +20,13 @@ JWT_SECRET = os.environ.get('JWT_SECRET', 'dev-secret-change-me-please-32chars-m
 JWT_ALG = 'HS256'
 ADMIN_TOKEN_DAYS = 7
 
+# Admin cockpit credentials start out env-var based (ADMIN_USERNAME /
+# ADMIN_PASSWORD_HASH), but can be changed at runtime via the self-service
+# "change password" endpoint below — the new creds are then stored in this
+# single-document collection and take priority over the env vars, with NO
+# backend restart required (unlike editing the .env file directly).
+ADMIN_AUTH_DOC_ID = 'admin_auth_singleton'
+
 # Admin httpOnly cookie config (mirrors the user-session cookie shape in auth.py)
 ADMIN_COOKIE_NAME = 'bm_admin_session'
 ADMIN_COOKIE_MAX_AGE = ADMIN_TOKEN_DAYS * 24 * 60 * 60
@@ -43,6 +50,12 @@ class AdminLoginReq(BaseModel):
 class AdminLoginResp(BaseModel):
     token: str
     expires_in_days: int = ADMIN_TOKEN_DAYS
+
+
+class AdminChangePasswordReq(BaseModel):
+    current_password: str = Field(..., min_length=1)
+    new_password: str = Field(..., min_length=8)
+    new_username: Optional[str] = None  # optional — change the login name too
 
 
 class FeatureFlags(BaseModel):
@@ -79,13 +92,27 @@ def default_settings_doc() -> dict:
 
 # ---------- Token helpers ----------
 
-def _verify_admin_password(password: str) -> bool:
-    if not ADMIN_PASSWORD_HASH:
+def _hash_admin_password(password: str) -> str:
+    return bcrypt.hashpw(password.encode('utf-8'), bcrypt.gensalt()).decode('utf-8')
+
+
+def _verify_admin_password(password: str, password_hash: str) -> bool:
+    if not password_hash:
         return False
     try:
-        return bcrypt.checkpw(password.encode('utf-8'), ADMIN_PASSWORD_HASH.encode('utf-8'))
+        return bcrypt.checkpw(password.encode('utf-8'), password_hash.encode('utf-8'))
     except Exception:
         return False
+
+
+async def _get_admin_creds(db) -> tuple:
+    """Returns (username, password_hash) — a DB-stored override (set via the
+    self-service change-password endpoint) always wins over the .env
+    defaults, so a password change takes effect immediately with no restart."""
+    doc = await db.admin_auth.find_one({'id': ADMIN_AUTH_DOC_ID})
+    if doc and doc.get('password_hash'):
+        return (doc.get('username') or ADMIN_USERNAME, doc['password_hash'])
+    return (ADMIN_USERNAME, ADMIN_PASSWORD_HASH)
 
 
 def create_admin_token(username: str) -> str:
@@ -156,11 +183,34 @@ async def require_admin(
     return {'username': data['sub']}
 
 
-def authenticate_admin(req: AdminLoginReq) -> str:
-    if not ADMIN_USERNAME or not ADMIN_PASSWORD_HASH:
+async def authenticate_admin(req: AdminLoginReq, db) -> str:
+    username, password_hash = await _get_admin_creds(db)
+    if not username or not password_hash:
         raise HTTPException(status_code=503, detail='Admin not configured on this server')
-    if req.username.strip().lower() != ADMIN_USERNAME.strip().lower():
+    if req.username.strip().lower() != username.strip().lower():
         raise HTTPException(status_code=401, detail='Invalid admin credentials')
-    if not _verify_admin_password(req.password):
+    if not _verify_admin_password(req.password, password_hash):
         raise HTTPException(status_code=401, detail='Invalid admin credentials')
-    return create_admin_token(ADMIN_USERNAME)
+    return create_admin_token(username)
+
+
+async def change_admin_password(db, current_admin_username: str, req: AdminChangePasswordReq) -> None:
+    """Self-service admin cockpit password (and optional username) change.
+    Requires the CURRENT password and an already-valid admin session
+    (enforced by the `require_admin` dependency on the endpoint)."""
+    username, password_hash = await _get_admin_creds(db)
+    if not _verify_admin_password(req.current_password, password_hash):
+        raise HTTPException(status_code=401, detail='Current password is incorrect')
+    if req.new_password == req.current_password:
+        raise HTTPException(status_code=400, detail='New password must be different from the current one')
+    new_username = (req.new_username or username or '').strip() or username
+    await db.admin_auth.update_one(
+        {'id': ADMIN_AUTH_DOC_ID},
+        {'$set': {
+            'id': ADMIN_AUTH_DOC_ID,
+            'username': new_username,
+            'password_hash': _hash_admin_password(req.new_password),
+            'updated_at': datetime.now(timezone.utc).isoformat(),
+        }},
+        upsert=True,
+    )

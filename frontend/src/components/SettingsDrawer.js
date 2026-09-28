@@ -1,16 +1,25 @@
-import { Moon, Sun, LogOut, Eye, Type, CreditCard } from 'lucide-react';
+import { Moon, Sun, LogOut, Eye, Type, CreditCard, KeyRound, Loader2 } from 'lucide-react';
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { toast } from 'sonner';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from '@/components/ui/sheet';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
 import { Slider } from '@/components/ui/slider';
 import { Separator } from '@/components/ui/separator';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import {
+  Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter,
+} from '@/components/ui/dialog';
 import { usePrefs } from '@/contexts/PrefsContext';
 import { useAuth } from '@/contexts/AuthContext';
+import { AuthAPI } from '@/lib/api';
 
 export default function SettingsDrawer({ open, onOpenChange, onLogout }) {
   const { theme, setTheme, focusMode, setFocusMode, dyslexia, setDyslexia, fontSize, setFontSize } = usePrefs();
   const { user } = useAuth();
+  const [pwOpen, setPwOpen] = useState(false);
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
@@ -100,6 +109,13 @@ export default function SettingsDrawer({ open, onOpenChange, onLogout }) {
               </Link>
             </Button>
             <Button
+              variant="outline" className="w-full gap-2 rounded-xl mb-2"
+              onClick={() => setPwOpen(true)}
+              data-testid="change-password-open-button"
+            >
+              <KeyRound className="h-4 w-4" /> Change password
+            </Button>
+            <Button
               variant="outline" className="w-full gap-2 rounded-xl"
               onClick={onLogout}
               data-testid="signout-button"
@@ -109,7 +125,88 @@ export default function SettingsDrawer({ open, onOpenChange, onLogout }) {
           </Section>
         </div>
       </SheetContent>
+
+      <ChangePasswordDialog open={pwOpen} onOpenChange={setPwOpen} />
     </Sheet>
+  );
+}
+
+function ChangePasswordDialog({ open, onOpenChange }) {
+  const [current, setCurrent] = useState('');
+  const [next, setNext] = useState('');
+  const [confirm, setConfirm] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  const reset = () => { setCurrent(''); setNext(''); setConfirm(''); };
+
+  const submit = async () => {
+    if (!current || !next) {
+      toast.error('Fill in your current and new password');
+      return;
+    }
+    if (next.length < 6) {
+      toast.error('New password must be at least 6 characters');
+      return;
+    }
+    if (next !== confirm) {
+      toast.error("New password and confirmation don't match");
+      return;
+    }
+    setSaving(true);
+    try {
+      await AuthAPI.changePassword(current, next);
+      toast.success('Password changed — use it next time you sign in');
+      reset();
+      onOpenChange(false);
+    } catch (e) {
+      toast.error(e?.response?.data?.detail || 'Could not change password');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={(v) => { onOpenChange(v); if (!v) reset(); }}>
+      <DialogContent data-testid="change-password-dialog">
+        <DialogHeader>
+          <DialogTitle>Change your password</DialogTitle>
+          <DialogDescription>You'll stay signed in on this device — just use the new password next time.</DialogDescription>
+        </DialogHeader>
+        <div className="space-y-3 py-2">
+          <div>
+            <Label htmlFor="cp-current">Current password</Label>
+            <Input
+              id="cp-current" type="password" autoComplete="current-password"
+              value={current} onChange={(e) => setCurrent(e.target.value)}
+              data-testid="change-password-current-input"
+            />
+          </div>
+          <div>
+            <Label htmlFor="cp-new">New password</Label>
+            <Input
+              id="cp-new" type="password" autoComplete="new-password"
+              value={next} onChange={(e) => setNext(e.target.value)}
+              placeholder="At least 6 characters"
+              data-testid="change-password-new-input"
+            />
+          </div>
+          <div>
+            <Label htmlFor="cp-confirm">Confirm new password</Label>
+            <Input
+              id="cp-confirm" type="password" autoComplete="new-password"
+              value={confirm} onChange={(e) => setConfirm(e.target.value)}
+              data-testid="change-password-confirm-input"
+            />
+          </div>
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={() => onOpenChange(false)} data-testid="change-password-cancel">Cancel</Button>
+          <Button onClick={submit} disabled={saving} data-testid="change-password-submit">
+            {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Save password'}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
 

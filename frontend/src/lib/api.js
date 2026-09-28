@@ -32,6 +32,8 @@ export const AuthAPI = {
   login: (email, password) => api.post('/auth/login', { email, password }),
   logout: () => api.post('/auth/logout'),
   me: () => api.get('/auth/me'),
+  changePassword: (current_password, new_password) =>
+    api.post('/auth/change-password', { current_password, new_password }),
 };
 
 export const PictureBookAPI = {
@@ -360,6 +362,8 @@ export const AdminAPI = {
   me: () => adminApi.get('/admin/me'),
   getSettings: () => adminApi.get('/admin/settings'),
   saveSettings: (payload) => adminApi.put('/admin/settings', payload),
+  changePassword: (current_password, new_password, new_username) =>
+    adminApi.post('/admin/change-password', { current_password, new_password, new_username: new_username || null }),
   // Billing / earnings
   earnings: () => adminApi.get('/admin/billing/earnings'),
   promoCodes: () => adminApi.get('/admin/billing/promo-codes'),

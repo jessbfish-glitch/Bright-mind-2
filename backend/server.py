@@ -50,9 +50,11 @@ from auth import (
 from admin import (
     AdminLoginReq,
     AdminLoginResp,
+    AdminChangePasswordReq,
     AppSettings,
     SETTINGS_DOC_ID,
     authenticate_admin,
+    change_admin_password,
     default_settings_doc,
     require_admin,
     set_admin_cookie,
@@ -316,6 +318,11 @@ class LoginReq(BaseModel):
     password: str
 
 
+class ChangePasswordReq(BaseModel):
+    current_password: str = Field(min_length=1)
+    new_password: str = Field(min_length=6, max_length=128)
+
+
 # Honored Guest — a shared demo login. Anyone can sign in with
 # "honored guest" / "me". Each successful login increments the counter.
 # After 5 logins the user is bounced to the paywall like any other free user.
@@ -526,6 +533,26 @@ async def login(body: LoginReq, response: Response):
 async def logout(response: Response):
     """Clear the auth cookie."""
     clear_auth_cookie(response)
+    return {'ok': True}
+
+
+@api.post('/auth/change-password')
+async def change_password(body: ChangePasswordReq, user=Depends(get_current_user)):
+    """Self-service password change for any signed-in account (including the
+    5 admin accounts) — requires knowing the CURRENT password. This is the
+    in-app replacement for the manual DB reset that used to be the only way
+    to recover a lost/rotated password."""
+    u = await users_col.find_one({'id': user['id']})
+    if not u:
+        raise HTTPException(404, 'User not found')
+    if not verify_password(body.current_password, u.get('password_hash') or ''):
+        raise HTTPException(401, 'Current password is incorrect')
+    if body.new_password == body.current_password:
+        raise HTTPException(400, 'New password must be different from the current one')
+    await users_col.update_one(
+        {'id': user['id']},
+        {'$set': {'password_hash': hash_password(body.new_password), 'password_changed_at': now_iso()}},
+    )
     return {'ok': True}
 
 
@@ -2389,9 +2416,18 @@ async def get_public_settings():
 
 @api.post('/admin/login', response_model=AdminLoginResp)
 async def admin_login(req: AdminLoginReq, response: Response):
-    token = authenticate_admin(req)
+    token = await authenticate_admin(req, db)
     set_admin_cookie(response, token)
     return AdminLoginResp(token=token)
+
+
+@api.post('/admin/change-password')
+async def admin_change_password(body: AdminChangePasswordReq, admin=Depends(require_admin)):
+    """Self-service password (and optional username) change for the hidden
+    Admin Cockpit login — replaces having to hand-edit ADMIN_PASSWORD_HASH
+    in .env and restart the backend."""
+    await change_admin_password(db, admin['username'], body)
+    return {'ok': True}
 
 
 @api.post('/admin/logout')

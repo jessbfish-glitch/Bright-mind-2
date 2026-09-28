@@ -8,10 +8,11 @@
 - Enable **real monetization** via Stripe subscription paywall (trial → subscription lifecycle) in production.
 - Provide an **owner/operator monetization cockpit**: earnings visibility, promo codes, self-serve billing, and growth levers (referrals + revenue chart).
 - Ensure **deployment readiness** under Emergent production constraints (resource limits, dependency install stability, bounded queries, safe env defaults).
-- **Mobile-first UX objective (new, Phase 40):** Optimize core flows for phone users (viewport correctness, safe-areas, composer ergonomics, iOS Safari quirks, performance feel).
+- **Mobile-first UX objective (Phase 40):** Optimize core flows for phone users (viewport correctness, safe-areas, composer ergonomics, iOS Safari quirks, performance feel).
 - **Tarot quality objective (Phase 41):** Ensure Tarot spread logic is correct and interpretations consistently cover every position, including **shadow cards per position**.
 - **Writing/Book tools objective (Phase 42):** Make the Book Builder + Picture Book viewer feel fast, controllable, and editable per page (manual prompts + regenerate per illustration).
 - **Self discovery objective refinement (Phase 35.1):** “Getting to Know You” should support **profiles about yourself by default**, in addition to other people.
+- **Account security objective (new, Phase 43):** Provide self-service password change for (a) regular app logins and (b) admin cockpit credentials.
 
 ### Core capabilities (Studios)
 - **Chat** (multi-turn)
@@ -128,7 +129,7 @@ Completed in Phase 32 so far
 - Frontend: `/app/frontend/src/pages/selfimprovement/GettingToKnowYouPage.js`
 - Verification: backend curl end-to-end + frontend build checks
 
-### Phase 35.1 — GTKY iteration (new)
+### Phase 35.1 — GTKY iteration (planned)
 **Status:** ⏳ Planned.
 - Add default “About Me” profile for the logged-in user.
 - Allow creating profiles for other people as additional profiles.
@@ -152,7 +153,7 @@ Completed in Phase 32 so far
 **Status:** ⏳ Not started.
 - Lyrics + Notation integration (overlay lyrics onto notation; export flows).
 
-### Phase 40 — Mobile optimization pass (new)
+### Phase 40 — Mobile optimization pass
 **Status:** ✅ Completed in code (verification constrained by tooling).
 - `frontend/public/index.html`: `viewport-fit=cover`
 - `frontend/src/App.css`: global mobile improvements
@@ -166,17 +167,42 @@ Completed in Phase 32 so far
   - mobile touch targets bumped to 44×44px (`h-11 w-11` on mobile, `sm:h-10 sm:w-10` on desktop)
 - Testing note: `mcp_screenshot_tool` returned cached/byte-identical images regardless of viewport/script; relied on code audit + esbuild compile checks.
 
-### Phase 41 — Tarot Shadow Pull correctness (new)
+### Phase 41 — Tarot Shadow Pull correctness
 **Status:** ✅ Implemented in code; needs user validation in UI.
 - `frontend/src/pages/tarot/PullTab.js`: Shadow Pull now pairs a shadow position with **each** position (interleaved)
 - `backend/llm_service.py`: interpretation instructions strengthened to require reading **every** “· Shadow” position individually
 
-### Phase 42 — Book Builder / Picture Book controls + speed (new)
+### Phase 42 — Book Builder / Picture Book controls + speed
 **Status:** ✅ Partial: backend support added; viewer UI still pending.
 - Backend `book_builder.py`:
   - `/suggest-prompt` endpoint added (AI suggests prompt without generating)
   - `/illustrate` endpoint now accepts `prompt` override (manual prompt per page)
   - Keeps any linked picture book pages synced when a section image regenerates
+
+### Phase 43 — Self-service password changes (new)
+**Status:** ✅ Shipped end-to-end (backend + frontend) + verified via curl.
+
+**Regular app accounts** (email/password at `/auth`, includes all 5 admin emails):
+- Backend: `POST /api/auth/change-password` (in `backend/server.py`)
+  - requires `current_password` + `new_password`
+  - verifies against `users.password_hash`
+  - updates password hash
+- Frontend: `frontend/src/components/SettingsDrawer.js`
+  - added “Change password” button + dialog
+  - validation + toast feedback
+- API: `AuthAPI.changePassword()` added to `frontend/src/lib/api.js`
+- Reachability fix: `frontend/src/pages/StudiosHome.js`
+  - wired Sidebar `onOpenSettings` (was a no-op) to open `SettingsDrawer`
+
+**Admin cockpit** (hidden `/admin`, separate credential system):
+- Backend: `POST /api/admin/change-password`
+  - migrated credentials from purely env-var based (required restart) to DB override
+  - DB override: `admin_auth` collection singleton doc takes priority over `.env`
+  - supports optional username change as well
+  - takes effect immediately, no restart required
+- Frontend: `frontend/src/pages/AdminPage.js`
+  - added “Cockpit login” security card with fields to change username/password
+- API: `AdminAPI.changePassword()` added to `frontend/src/lib/api.js`
 
 ### Deployment Readiness health check
 **Status:** ✅ PASS (deployment_agent)
@@ -253,6 +279,12 @@ Completed in Phase 32 so far
 - Add prominent “Me” shortcut + “Add another person”.
 - (Optional) A first-run guided flow: add 3 source types → generate.
 
+### Phase 43 — Password security UX polish
+**Status:** ⏳ Follow-up (optional).
+- Add strength meter + show/hide toggle
+- Add “forgot password” email flow (requires email provider)
+- Add session invalidation on password change (optional; currently stays signed in)
+
 ### Phase 37 — Technical debt
 **Status:** ⏳ Not started.
 
@@ -264,12 +296,12 @@ Completed in Phase 32 so far
 ## 3) Next Actions (Updated)
 
 ### Immediate (P0)
-1) **Mobile-first UX fixes** ✅ shipped in code
-   - composer iOS zoom + safe-area + touch targets
-   - 100dvh support for all h-screen pages
+1) **Password change UX** ✅ shipped
+   - regular app accounts: Settings → Change password
+   - admin cockpit: dashboard security card
 
 2) **Tarot Shadow Pull per-card pairing** ✅ shipped in code
-   - still needs user verification in the UI reading flow
+   - needs user verification in UI (interpretation coverage)
 
 3) **Book Builder per-page prompt control** ⏳
    - backend support is in place
@@ -280,26 +312,27 @@ Completed in Phase 32 so far
 ### Near-term (P1)
 5) Book viewer performance polish (prefetching, skeletons, reduce jank)
 6) Add a lightweight UI regression checklist for mobile key flows (Auth → StudiosHome → Chat → Composer)
+7) Add minimal “account security” help text in Settings (what changes, what doesn’t)
 
 ### Near-term (P1) — requires user go-ahead (credit conservation)
-7) Razorpay integration (alongside Stripe)
-8) Admin activity log
-9) Email/password login integration
+8) Razorpay integration (alongside Stripe)
+9) Admin activity log
+10) Email/password login integration
 
 ### Next (P2)
-10) Refactor monoliths
+11) Refactor monoliths
     - `server.py` split
     - `ChatPage.js` split
 
-11) Lyrics + Notation integration
+12) Lyrics + Notation integration
 
 ### Deferred / optional
-12) Capacitor Android wrapper / app store prep
-13) PayPal integration
+13) Capacitor Android wrapper / app store prep
+14) PayPal integration
 
 ### Blocked
-14) `fal.ai` integration (needs API key)
-15) Real music generation via Suno/Udio (needs API key)
+15) `fal.ai` integration (needs API key)
+16) Real music generation via Suno/Udio (needs API key)
 
 ---
 
@@ -344,10 +377,17 @@ Completed in Phase 32 so far
   - regenerated on demand
 - Viewer is fast on mobile and controls are thumb-reachable.
 
+### Phase 43 success — Password change
+- Regular users/admin-email accounts can change their password in-app via Settings.
+- Wrong current password is rejected.
+- New password works immediately on next login.
+- Admin cockpit credentials can be rotated without server restarts.
+
 ### Testing targets
 - **Phase 31 Live Dictation:** `/app/test_reports/iteration_21.json`.
 - **Phase 32.1 Mode misrouting fix:** `/app/test_reports/iteration_22.json`.
 - **Phase 32.A Navigation fix:** `/app/test_reports/iteration_23.json`.
 - **Book Builder verification:** `/app/test_reports/iteration_25.json`.
 - **GTKY verification:** curl end-to-end (create profile → add entry → synthesize) + esbuild compile checks.
+- **Password change verification:** curl end-to-end for `/api/auth/change-password` and `/api/admin/change-password`.
 - **Mobile verification:** manual phone smoke tests recommended (tooling cache prevented reliable screenshots in this session).

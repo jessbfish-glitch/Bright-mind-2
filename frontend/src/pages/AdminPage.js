@@ -12,7 +12,7 @@ import { Textarea } from '@/components/ui/textarea';
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select';
-import { Sparkles, ShieldCheck, LogOut, Loader2, ArrowLeft } from 'lucide-react';
+import { Sparkles, ShieldCheck, LogOut, Loader2, ArrowLeft, KeyRound } from 'lucide-react';
 import { EarningsCard, PromoCodesCard } from '@/components/admin/AdminBilling';
 
 const FEATURE_LIST = [
@@ -309,6 +309,8 @@ function AdminDashboard({ onLogout }) {
                     data-testid="admin-notice-textarea" />
         </Card>
 
+        <AdminSecurityCard />
+
         <div className="sticky bottom-4 z-10">
           <div className="flex justify-end">
             <Button onClick={save} disabled={busy} className="bm-gold-shimmer-bg text-black px-6 shadow-lg"
@@ -325,5 +327,81 @@ function AdminDashboard({ onLogout }) {
         )}
       </main>
     </div>
+  );
+}
+
+function AdminSecurityCard() {
+  const [current, setCurrent] = useState('');
+  const [newUsername, setNewUsername] = useState('');
+  const [next, setNext] = useState('');
+  const [confirm, setConfirm] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  const submit = async () => {
+    if (!current || !next) {
+      toast.error('Fill in your current and new password');
+      return;
+    }
+    if (next.length < 8) {
+      toast.error('New password must be at least 8 characters');
+      return;
+    }
+    if (next !== confirm) {
+      toast.error("New password and confirmation don't match");
+      return;
+    }
+    setSaving(true);
+    try {
+      await AdminAPI.changePassword(current, next, newUsername.trim() || undefined);
+      toast.success('Admin credentials updated \u2014 use them next time you sign in');
+      setCurrent(''); setNext(''); setConfirm(''); setNewUsername('');
+    } catch (e) {
+      toast.error(e?.response?.data?.detail || 'Could not change password');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <Card className="p-6 rounded-2xl border border-border space-y-3">
+      <div className="flex items-center gap-2">
+        <KeyRound className="h-4 w-4 text-muted-foreground" />
+        <h2 className="font-display text-xl font-semibold">Cockpit login</h2>
+      </div>
+      <p className="text-xs text-muted-foreground">
+        Change the username/password used to sign in to this cockpit. Takes effect immediately \u2014 no restart needed.
+      </p>
+      <div className="grid sm:grid-cols-2 gap-4 pt-1">
+        <div>
+          <Label className="text-xs">Current password</Label>
+          <Input type="password" autoComplete="current-password" value={current}
+                 onChange={(e) => setCurrent(e.target.value)}
+                 data-testid="admin-security-current-input" />
+        </div>
+        <div>
+          <Label className="text-xs">New username (optional)</Label>
+          <Input placeholder="Leave blank to keep current username" value={newUsername}
+                 onChange={(e) => setNewUsername(e.target.value)}
+                 data-testid="admin-security-username-input" />
+        </div>
+        <div>
+          <Label className="text-xs">New password</Label>
+          <Input type="password" autoComplete="new-password" placeholder="At least 8 characters" value={next}
+                 onChange={(e) => setNext(e.target.value)}
+                 data-testid="admin-security-new-input" />
+        </div>
+        <div>
+          <Label className="text-xs">Confirm new password</Label>
+          <Input type="password" autoComplete="new-password" value={confirm}
+                 onChange={(e) => setConfirm(e.target.value)}
+                 data-testid="admin-security-confirm-input" />
+        </div>
+      </div>
+      <div className="flex justify-end pt-1">
+        <Button onClick={submit} disabled={saving} variant="outline" className="gap-2" data-testid="admin-security-submit">
+          {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <><KeyRound className="h-4 w-4" /> Update login</>}
+        </Button>
+      </div>
+    </Card>
   );
 }
