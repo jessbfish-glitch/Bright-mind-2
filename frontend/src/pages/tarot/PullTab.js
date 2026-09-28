@@ -231,8 +231,16 @@ export default function PullTab({ learn, loading, voice }) {
     try {
       const title = question.trim().slice(0, 60) || `${spread?.name || 'Tarot'} reading`;
       const { data: conv } = await ConvAPI.create(title, 'tarot');
+      // IMPORTANT: use the spread id the draw actually resolved to, not the
+      // preset `spreadId` state. When Shadow Pull is on for a preset spread,
+      // doDraw fetches the shadow-expanded cards via /tarot/draw_custom,
+      // which always comes back with spread.id === 'custom' (since the card
+      // count no longer matches the preset's fixed count). Sending the stale
+      // preset id here would make the backend validate against the preset's
+      // original count and 400 with "Spread expects N cards, got M".
+      const effectiveSpreadId = drawn?.spread?.id || spreadId;
       const { data: read } = await TarotAPI.read(conv.id, {
-        spread_id: spreadId,
+        spread_id: effectiveSpreadId,
         drawn: drawn.cards,
         question: question.trim(),
         voice,
