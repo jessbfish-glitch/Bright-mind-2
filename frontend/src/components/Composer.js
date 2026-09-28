@@ -438,7 +438,7 @@ export default function Composer({
   })();
 
   return (
-    <div className="sticky bottom-0 z-20 bg-background/95 backdrop-blur border-t border-border">
+    <div className="sticky bottom-0 z-20 bg-background/95 backdrop-blur border-t border-border pb-safe">
       {aboveInput && (
         <div className="max-w-3xl mx-auto pt-2">
           {aboveInput}
@@ -481,7 +481,7 @@ export default function Composer({
               <input ref={fileInputRef} type="file" accept={accept}
                      multiple={IMAGE_MODES.includes(mode)}
                      onChange={onFileChange} className="hidden" data-testid="composer-file-input" />
-              <Button variant="ghost" size="icon" className="h-10 w-10 shrink-0"
+              <Button variant="ghost" size="icon" className="h-11 w-11 sm:h-10 sm:w-10 shrink-0"
                       onClick={() => fileInputRef.current?.click()}
                       aria-label={attachLabel} title={attachLabel}
                       data-testid="composer-attach-button">
@@ -493,7 +493,7 @@ export default function Composer({
             <>
               <input ref={pdfInputRef} type="file" accept="application/pdf"
                      onChange={onPdfChange} className="hidden" data-testid="composer-pdf-input" />
-              <Button variant="ghost" size="icon" className="h-10 w-10 shrink-0"
+              <Button variant="ghost" size="icon" className="h-11 w-11 sm:h-10 sm:w-10 shrink-0"
                       onClick={() => pdfInputRef.current?.click()}
                       aria-label="Attach PDF" title="Attach PDF"
                       data-testid="composer-attach-pdf-button">
@@ -513,11 +513,11 @@ export default function Composer({
                 : PLACEHOLDERS[mode]
             }
             rows={BIG_MODES.includes(mode) ? 3 : 1}
-            className="flex-1 resize-none bg-transparent outline-none px-2 py-2 text-[15px] leading-[1.55] min-h-[40px] max-h-[360px]"
+            className="flex-1 resize-none bg-transparent outline-none px-2 py-2 text-base sm:text-[15px] leading-[1.55] min-h-[40px] max-h-[360px]"
             data-testid="composer-textarea"
           />
           <Button variant="ghost" size="icon"
-                  className={`h-10 w-10 shrink-0 ${listening ? 'bm-mic-listening' : ''}`}
+                  className={`h-11 w-11 sm:h-10 sm:w-10 shrink-0 ${listening ? 'bm-mic-listening' : ''}`}
                   onClick={toggleMic}
                   aria-label={listening ? 'Stop live dictation' : 'Start live dictation'}
                   title={listening ? 'Stop live dictation' : 'Live dictation (Emergent-managed speech-to-text)'}
@@ -527,7 +527,7 @@ export default function Composer({
               : <Mic className="h-4 w-4" />}
           </Button>
           {showAudio && (
-            <Button variant="ghost" size="icon" className="h-10 w-10 shrink-0"
+            <Button variant="ghost" size="icon" className="h-11 w-11 sm:h-10 sm:w-10 shrink-0"
                     onClick={onOpenAudio}
                     aria-label="Add audio clip" title="Record or upload an audio clip"
                     data-testid="composer-audio-clip-button">
@@ -535,7 +535,7 @@ export default function Composer({
             </Button>
           )}
           {showAudio && (
-            <Button variant="ghost" size="icon" className="h-10 w-10 shrink-0"
+            <Button variant="ghost" size="icon" className="h-11 w-11 sm:h-10 sm:w-10 shrink-0"
                     onClick={openMemos}
                     aria-label="Saved voice memos" title="Saved voice memos — never lose a transcript"
                     data-testid="composer-voice-memos-button">
@@ -543,7 +543,7 @@ export default function Composer({
             </Button>
           )}
           <Button onClick={handleSend} disabled={sending}
-                  className="h-10 rounded-xl px-3 sm:px-4 gap-1.5"
+                  className="h-11 sm:h-10 rounded-xl px-3 sm:px-4 gap-1.5"
                   data-testid="composer-send-button">
             <Send className="h-4 w-4" />
             <span className="hidden sm:inline">{sendLabel}</span>

@@ -532,6 +532,59 @@ code, pre, kbd, samp {
     }
 }
 
+/* ============================================================
+   MOBILE OPTIMIZATION — applies app-wide, no per-page changes
+   needed. A large share of traffic is on phones, so these are
+   deliberately global rather than one-off per-component fixes.
+   ============================================================ */
+
+/* 1) The classic mobile Safari "100vh" bug: browser chrome (address bar /
+   bottom toolbar) showing or hiding changes the *visual* viewport without
+   changing `100vh`, so `.h-screen` / `.min-h-screen` containers used across
+   every page (chat, studios home, themed studio shell, paywall, etc.) can
+   end up taller than what's actually visible — cutting off the sticky
+   composer/footer behind the browser UI. `dvh` (dynamic viewport height)
+   tracks the REAL visible area and is supported on all modern mobile
+   browsers; this only upgrades browsers that support it, everything else
+   keeps the existing 100vh behavior unchanged. */
+@supports (height: 100dvh) {
+    .h-screen { height: 100dvh; }
+    .min-h-screen { min-height: 100dvh; }
+}
+
+/* 2) Safe-area padding utilities — for anything pinned to a screen edge
+   (sticky/fixed bars, bottom sheets) so content never sits under the iOS
+   home-indicator / notch / Android gesture bar. Only takes effect where
+   the device actually has an inset; harmless everywhere else. */
+.pb-safe { padding-bottom: max(env(safe-area-inset-bottom), 0px); }
+.pt-safe { padding-top: max(env(safe-area-inset-top), 0px); }
+.pl-safe { padding-left: max(env(safe-area-inset-left), 0px); }
+.pr-safe { padding-right: max(env(safe-area-inset-right), 0px); }
+
+/* 3) Guard against accidental horizontal scroll/jitter on narrow screens —
+   a single wide element anywhere shouldn't be able to pan the whole page
+   sideways. */
+html, body {
+    overflow-x: hidden;
+    -webkit-text-size-adjust: 100%;
+}
+
+/* 4) Native-feeling touch: no lingering gray tap-highlight rectangle on
+   Android/iOS webviews, but keep normal text selection working everywhere
+   text is meant to be selected. */
+body {
+    -webkit-tap-highlight-color: transparent;
+}
+
+/* 5) Smooth momentum scrolling for the app's custom scroll containers on
+   iOS (message threads, drawers, sheets) — without this, iOS Safari can
+   feel "sticky"/janky when flicking through long chat threads. */
+.bm-scroll,
+[data-radix-scroll-area-viewport] {
+    -webkit-overflow-scrolling: touch;
+}
+
+
 /* Picture Book PDF export — the printable pages are portaled to
    document.body as a sibling of #root, so we simply swap visibility
    between the two at print time instead of fighting the Dialog's own

@@ -8,16 +8,10 @@
 - Enable **real monetization** via Stripe subscription paywall (trial → subscription lifecycle) in production.
 - Provide an **owner/operator monetization cockpit**: earnings visibility, promo codes, self-serve billing, and growth levers (referrals + revenue chart).
 - Ensure **deployment readiness** under Emergent production constraints (resource limits, dependency install stability, bounded queries, safe env defaults).
-- **Phase 30 UX objective:** Make navigation studio-first (easy “Back to Studios”), preserve records per studio (Library), and improve onboarding and mobile installability.
-- **Phase 31 Speech objective:** Add **cross-browser live dictation** (talk-to-type) using Emergent-managed Whisper — accurate STT without relying on Chrome-only `SpeechRecognition`.
-- **Phase 32 Reliability objective:** Prevent cross-studio misrouting by ensuring a conversation’s studio context cannot be accidentally changed mid-thread.
-- **Phase 33 Writing product objective:** Add a **Book Builder workspace** inside Writing Studio to combine multiple writing inputs (journal entries, memoir/story pieces, new articles, and freeform pasted sections) into a single manuscript, with AI stitching/refinement and **illustration that can happen during writing** or at finalization.
-- **Phase 34 Finance objective:** Ship a **Financial Studio** with bill breakdown, budgeting helper, and a curated resources directory — themed and easy to use on phone.
-- **Phase 35 Self Improvement/Writing crossover objective:** Add a **“Getting to Know You”** sub-studio to compile documents/photos/past chats about a person and generate a **timeline + memoir**.
-- **Onboarding clarity objective (expanded):** Reduce first-time confusion by:
-  - eliminating the “prompt library / click Blank” gate,
-  - adding a first-time welcome surface,
-  - keeping prompts available as an optional, closable panel inside chats.
+- **Mobile-first UX objective (new, Phase 40):** Optimize core flows for phone users (viewport correctness, safe-areas, composer ergonomics, iOS Safari quirks, performance feel).
+- **Tarot quality objective (Phase 41):** Ensure Tarot spread logic is correct and interpretations consistently cover every position, including **shadow cards per position**.
+- **Writing/Book tools objective (Phase 42):** Make the Book Builder + Picture Book viewer feel fast, controllable, and editable per page (manual prompts + regenerate per illustration).
+- **Self discovery objective refinement (Phase 35.1):** “Getting to Know You” should support **profiles about yourself by default**, in addition to other people.
 
 ### Core capabilities (Studios)
 - **Chat** (multi-turn)
@@ -110,66 +104,83 @@ Across studio tools, enable:
 ### Phase 31 — Live Dictation (Emergent-managed Whisper) (P0)
 **Status:** ✅ Completed in code + verified via curl + Playwright screenshots.
 
-### Phase 32 — Critical UX + Writing Expansion Backlog (Current)
+### Phase 32 — Critical UX + Writing Expansion Backlog
 **Status:** ✅ Major items complete.
 
 Completed in Phase 32 so far
 1) **P0 — Fix image generation vs analysis routing bug** ✅
-   - Root cause: global mode pills shown across studios.
-   - Fix: lock mode pills to conversation’s owning studio.
-   - Verified: image generation works end-to-end.
-   - Testing: `/app/test_reports/iteration_22.json` — 100% pass.
-
 2) **P0 — Cross-browser live dictation in Composer** ✅
-   - MediaRecorder chunking + `/api/transcribe` Whisper.
-   - Added `save_memo=false` to avoid spamming Saved Voice Memos.
-   - Testing: `/app/test_reports/iteration_21.json`.
-
 3) **P0 — Remove forced “prompt library / click Blank” gate** ✅
-   - Studios open directly into chat; prompts/projects remain closable panels.
-   - Testing: `/app/test_reports/iteration_23.json` — 100% pass.
-
 4) **P0 — First-time Welcome/Intro Modal** ✅
-   - Component: `frontend/src/components/WelcomeModal.js`.
-
 5) **P0 — Article writing mode** ✅
-   - Added as a first-class Writing sub-mode and prompt library group.
+6) **P0 — Book Builder workspace** ✅ (verified: `/app/test_reports/iteration_25.json`)
 
-6) **P0 — Book Builder workspace** ✅
-   - Backend: `/app/backend/book_builder.py` + endpoints.
-   - Frontend: `/app/frontend/src/pages/writing/BookBuilderPage.js` + routes.
-   - Verification: `/app/test_reports/iteration_25.json` — 100% pass.
+### Phase 33 — Music Studio reliability
+**Status:** ✅ Completed.
+- Notation note-click audio restored.
 
-7) **P1 — Notation Studio note-click audio regression** ✅
-   - Fix: restore audio preview on note placement/selection/move.
-   - File: `/app/frontend/public/notation-studio.html`.
+### Phase 34 — Financial Studio
+**Status:** ✅ Completed in frontend.
 
-8) **P1 — Financial Studio** ✅
-   - New Studio: hub + Bills + Budget + Resources.
-   - No new backend endpoints required (reuses existing conversation seeding pattern).
-   - Verified via screenshots + esbuild compile sanity check.
+### Phase 35 — Getting to Know You (Self Improvement/Writing sub-studio)
+**Status:** ✅ Shipped (backend + frontend), now entering iteration.
+- Backend: `/app/backend/getting_to_know_you.py` (gtky_profiles)
+- Frontend: `/app/frontend/src/pages/selfimprovement/GettingToKnowYouPage.js`
+- Verification: backend curl end-to-end + frontend build checks
 
-9) **P0 — Getting to Know You sub-studio** ✅
-   - Backend: `/app/backend/getting_to_know_you.py`
-     - Collection: `gtky_profiles`
-     - CRUD for profiles (subject_name, relationship, notes)
-     - Entries:
-       - notes/pastes: saved as extracted text (no LLM call)
-       - photos: 1 vision call to extract facts (no raw media stored)
-       - PDFs: 1 PDF call to extract facts (no raw media stored)
-     - Synthesize: **single** LLM call returns both `timeline_markdown` + `memoir_markdown` (JSON)
-     - Registered in `server.py` via build_router include pattern.
-   - Frontend: `/app/frontend/src/pages/selfimprovement/GettingToKnowYouPage.js`
-     - List view + workspace view
-     - Sources tab (add note/photo/pdf) and Timeline & Memoir tab (sub-tabs)
-     - Added door links in Self Improvement and Writing homes.
-     - Added route(s) in `App.js`.
-     - Added `GTKYAPI` in `lib/api.js`.
-     - Added theme `selfimprovement/gtky` in `lib/studio-themes.js`.
-   - Verification:
-     - Backend verified end-to-end via curl including a real synthesize call.
-     - Frontend verified via esbuild compile checks.
-     - Note: screenshot_tool appeared to return stale/cached results this session; UI screenshots not considered reliable.
+### Phase 35.1 — GTKY iteration (new)
+**Status:** ⏳ Planned.
+- Add default “About Me” profile for the logged-in user.
+- Allow creating profiles for other people as additional profiles.
+- Improve UX so it doesn’t feel like a separate “blank database” studio.
+
+### Phase 36 — Help/Guide (“Help Paige”)
+**Status:** ✅ Completed.
+
+### Phase 37 — Technical debt / maintainability
+**Status:** ⏳ Not started (recurring).
+- Backend: split `server.py` (≈3100 LOC) into routers/modules.
+- Frontend: split `ChatPage.js` (≈1000 LOC) into smaller components.
+
+### Phase 38 — Payments + Admin + Auth expansions (user approval required)
+**Status:** ⏳ Not started.
+- Razorpay integration (alongside Stripe)
+- Admin activity log
+- Email/password login integration
+
+### Phase 39 — Music Studio expansion
+**Status:** ⏳ Not started.
+- Lyrics + Notation integration (overlay lyrics onto notation; export flows).
+
+### Phase 40 — Mobile optimization pass (new)
+**Status:** ✅ Completed in code (verification constrained by tooling).
+- `frontend/public/index.html`: `viewport-fit=cover`
+- `frontend/src/App.css`: global mobile improvements
+  - `@supports(height: 100dvh)` upgrade for `.h-screen` / `.min-h-screen`
+  - safe-area utility classes: `.pb-safe` `.pt-safe` `.pl-safe` `.pr-safe`
+  - `overflow-x:hidden` guard + `-webkit-text-size-adjust:100%`
+  - tap highlight removal + momentum scroll for `.bm-scroll` and radix scroll areas
+- `frontend/src/components/Composer.js`:
+  - iOS auto-zoom fix (mobile textarea now 16px via `text-base`)
+  - sticky composer clears home indicator (`pb-safe`)
+  - mobile touch targets bumped to 44×44px (`h-11 w-11` on mobile, `sm:h-10 sm:w-10` on desktop)
+- Testing note: `mcp_screenshot_tool` returned cached/byte-identical images regardless of viewport/script; relied on code audit + esbuild compile checks.
+
+### Phase 41 — Tarot Shadow Pull correctness (new)
+**Status:** ✅ Implemented in code; needs user validation in UI.
+- `frontend/src/pages/tarot/PullTab.js`: Shadow Pull now pairs a shadow position with **each** position (interleaved)
+- `backend/llm_service.py`: interpretation instructions strengthened to require reading **every** “· Shadow” position individually
+
+### Phase 42 — Book Builder / Picture Book controls + speed (new)
+**Status:** ✅ Partial: backend support added; viewer UI still pending.
+- Backend `book_builder.py`:
+  - `/suggest-prompt` endpoint added (AI suggests prompt without generating)
+  - `/illustrate` endpoint now accepts `prompt` override (manual prompt per page)
+  - Keeps any linked picture book pages synced when a section image regenerates
+
+### Deployment Readiness health check
+**Status:** ✅ PASS (deployment_agent)
+- No deployment blockers found.
 
 ---
 
@@ -207,81 +218,88 @@ Completed in Phase 32 so far
 
 ### Phase 32 — Writing expansion + friction fixes
 **Status:** ✅ Completed and verified.
-- Article mode shipped.
-- Book Builder shipped and verified.
 
 ### Phase 33 — Music Studio reliability
 **Status:** ✅ Completed.
-- Notation note-click audio restored.
 
 ### Phase 34 — Financial Studio
 **Status:** ✅ Completed in frontend.
-- Added to `studios.js` with `customRoute: /studio/financial`.
-- Themes added to `studio-themes.js`: `financial`, `financial/bills`, `financial/budget`, `financial/resources`.
-- New pages:
-  - `FinancialHome.js`
-  - `BillBreakdownPage.js`
-  - `BudgetPage.js`
-  - `FinancialResourcesPage.js`
-- Static resources list: `lib/financial-data.js`.
-- Uses existing APIs:
-  - `ConvAPI.create(...)`
-  - sessionStorage seeding pattern (`bm-seed-{convId}`)
 
-### Phase 35 — Getting to Know You (Self Improvement/Writing sub-studio)
+### Phase 35 — Getting to Know You
+**Status:** ✅ Shipped; UX iteration planned.
+
+### Phase 40 — Mobile optimization
+**Status:** ✅ Completed (global CSS + composer fixes).
+
+### Phase 41 — Tarot Shadow Pull correctness
 **Status:** ✅ Completed in code.
-- Backend router added + registered.
-- Frontend page + routes + doors + theme + API client added.
-- Lean verification performed (curl + build checks), no expensive testing_agent runs.
+- Next: verify with a real 3–10 card spread in UI (ensure interpret tab covers each paired shadow subsection).
 
-### Phase 36 — Help/Guide (“Help Paige”)
-**Status:** ✅ Completed in code/preview.
-- Page: `frontend/src/pages/HelpPage.js` (plain language, accessible guide).
+### Phase 42 — Book Builder viewer controls + performance
+**Status:** ⏳ Next iteration.
+- Add in-viewer buttons:
+  - “Suggest prompt” (calls `/suggest-prompt`)
+  - “Edit prompt” (textarea)
+  - “Regenerate illustration” (calls `/illustrate` with manual prompt)
+  - “Auto mode” toggle (use derived prompt) vs “Manual mode” (persist custom prompt)
+- Reduce clunk:
+  - prefetch next/prev page images
+  - show skeletons for image load
+  - keep viewer controls reachable on mobile (thumb-friendly, safe-area aware)
 
-### Phase 37 — Technical debt / maintainability
-**Status:** ⏳ Not started (recurring).
-- Backend: split `server.py` (≈3100 LOC) into routers/modules.
-- Frontend: split `ChatPage.js` (≈1000 LOC) into smaller components.
-- Goal: reduce regression risk and speed iteration.
+### Phase 35.1 — GTKY iteration
+**Status:** ⏳ Next iteration.
+- Auto-create “About Me” profile on first entry into GTKY.
+- Add prominent “Me” shortcut + “Add another person”.
+- (Optional) A first-run guided flow: add 3 source types → generate.
 
-### Phase 38 — Payments + Admin + Auth expansions (user approval required)
+### Phase 37 — Technical debt
 **Status:** ⏳ Not started.
-- Razorpay integration (alongside Stripe)
-- Admin activity log (audit: which admin logged in and when)
-- Email/password login integration (if not already sufficient)
 
-### Phase 39 — Music Studio expansion
-**Status:** ⏳ Not started.
-- Lyrics + Notation integration (overlay lyrics onto notation; export flows).
+### Phase 38 — Payments/Admin/Auth expansions
+**Status:** ⏳ Not started (user approval required).
 
 ---
 
 ## 3) Next Actions (Updated)
 
 ### Immediate (P0)
-1) ✅ Getting to Know You shipped (backend + frontend)
-   - Backend verified by curl end-to-end.
-   - Frontend compile checks pass.
+1) **Mobile-first UX fixes** ✅ shipped in code
+   - composer iOS zoom + safe-area + touch targets
+   - 100dvh support for all h-screen pages
+
+2) **Tarot Shadow Pull per-card pairing** ✅ shipped in code
+   - still needs user verification in the UI reading flow
+
+3) **Book Builder per-page prompt control** ⏳
+   - backend support is in place
+   - next is front-end buttons in the viewer/editor
+
+4) **GTKY “About Me” default profile** ⏳
+
+### Near-term (P1)
+5) Book viewer performance polish (prefetching, skeletons, reduce jank)
+6) Add a lightweight UI regression checklist for mobile key flows (Auth → StudiosHome → Chat → Composer)
 
 ### Near-term (P1) — requires user go-ahead (credit conservation)
-2) Razorpay integration (alongside Stripe)
-3) Admin activity log
-4) Email/password login integration
+7) Razorpay integration (alongside Stripe)
+8) Admin activity log
+9) Email/password login integration
 
 ### Next (P2)
-5) Refactor monoliths
-   - `server.py` split
-   - `ChatPage.js` split
+10) Refactor monoliths
+    - `server.py` split
+    - `ChatPage.js` split
 
-6) Lyrics + Notation integration
+11) Lyrics + Notation integration
 
 ### Deferred / optional
-7) Capacitor Android wrapper / app store prep (user deferred)
-8) PayPal integration (user deferred)
+12) Capacitor Android wrapper / app store prep
+13) PayPal integration
 
 ### Blocked
-9) `fal.ai` integration (needs API key)
-10) Real music generation via Suno/Udio (needs API key)
+14) `fal.ai` integration (needs API key)
+15) Real music generation via Suno/Udio (needs API key)
 
 ---
 
@@ -298,29 +316,38 @@ Completed in Phase 32 so far
 - Tap again → stops; mic released.
 - Live dictation does **not** spam Saved Voice Memos.
 
-### Phase 32/33 success — Writing + Notation
-- Writing Studio supports **Articles**.
-- Book Builder can combine multiple inputs into one book and illustrate during writing.
-- Notation note-click audio works again (note preview on click/place/move).
-
 ### Phase 34 success — Financial Studio
-- Financial Studio ships with a coherent theme and useful workflows:
-  - Bill breakdown (paste + photo → seeded chat/vision)
-  - Budget plan builder (quiz → seeded chat)
-  - Curated resources directory (static)
+- Financial Studio ships with coherent theme and useful workflows.
 - No horizontal overflow on mobile.
 
 ### Phase 35 success — Getting to Know You
-- Users can create a person profile, add sources (notes/pastes, photos, PDFs), and generate:
+- Users can create a profile, add sources (notes/pastes, photos, PDFs), and generate:
   - a clear, chronological timeline (markdown)
   - a readable memoir narrative (markdown)
-- Photos and PDFs are processed without storing raw media (only extracted_text retained), per the “skip media storage” instruction.
+- Photos and PDFs are processed without storing raw media (only extracted_text retained).
 - Synthesis runs in a single combined LLM call to conserve credits.
+
+### Phase 40 success — Mobile optimization
+- No iOS Safari input auto-zoom on tap.
+- Sticky composer clears iPhone home indicator.
+- No hidden content due to 100vh browser chrome issues on mobile.
+- Touch targets meet ~44×44px minimum.
+
+### Phase 41 success — Tarot Shadow Pull
+- Shadow Pull draws **one shadow card per position**.
+- Interpretation covers every position, including each “· Shadow” position, with no skipping.
+
+### Phase 42 success — Book Builder / Picture Book workflow
+- Each page’s illustration can be:
+  - auto-prompted
+  - manually prompted
+  - regenerated on demand
+- Viewer is fast on mobile and controls are thumb-reachable.
 
 ### Testing targets
 - **Phase 31 Live Dictation:** `/app/test_reports/iteration_21.json`.
 - **Phase 32.1 Mode misrouting fix:** `/app/test_reports/iteration_22.json`.
 - **Phase 32.A Navigation fix:** `/app/test_reports/iteration_23.json`.
 - **Book Builder verification:** `/app/test_reports/iteration_25.json`.
-- **GTKY verification:** curl end-to-end (create profile → add entry → synthesize) + esbuild compile checks (screenshots unreliable this session).
-- Keep automated testing minimal unless a regression is reported or large changes land.
+- **GTKY verification:** curl end-to-end (create profile → add entry → synthesize) + esbuild compile checks.
+- **Mobile verification:** manual phone smoke tests recommended (tooling cache prevented reliable screenshots in this session).
