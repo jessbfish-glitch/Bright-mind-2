@@ -19,6 +19,9 @@ export function SelfImprovementReportCard({
   testId,
   regenerateLabel = 'Regenerate',
   loadingLabel = 'Taking stock of everything you\u2019ve shared\u2026',
+  onReport,           // optional: (report) => void — fires whenever a fresh report loads
+  headerExtra,        // optional: ReactNode rendered above the card content (e.g. a notice banner)
+  footerExtra,        // optional: ReactNode rendered below the rendered markdown (e.g. action plan tools)
 }) {
   const [loading, setLoading] = useState(true);
   const [regenerating, setRegenerating] = useState(false);
@@ -31,6 +34,7 @@ export function SelfImprovementReportCard({
     try {
       const { data } = await fetchFn(force);
       setReport(data);
+      onReport?.(data);
     } catch (e) {
       setError(true);
       toast.error(e?.response?.data?.detail || 'Could not load — try again');
@@ -45,7 +49,9 @@ export function SelfImprovementReportCard({
   useEffect(() => { load(false); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
-    <Card className="mt-4 magical-card" data-testid={testId}>
+    <>
+      {headerExtra}
+      <Card className="mt-4 magical-card" data-testid={testId}>
       <CardHeader>
         <div className="flex items-start justify-between gap-3 flex-wrap">
           <div>
@@ -106,7 +112,9 @@ export function SelfImprovementReportCard({
           </div>
         )}
       </CardContent>
-    </Card>
+      </Card>
+      {!loading && !error && report && !report.insufficient_data && footerExtra}
+    </>
   );
 }
 

@@ -383,6 +383,9 @@ export const SelfImprovementAPI = {
   career:        (force = false) => api.post('/selfimprovement/career', { force }),
   timeline:      () => api.get('/selfimprovement/timeline'),
   noSugarcoat:   (force = false) => api.post('/selfimprovement/no-sugarcoat', { force }),
+  saveActionPlan:   (content, title, source) => api.post('/selfimprovement/action-plans', { content, title, source }),
+  listActionPlans:  () => api.get('/selfimprovement/action-plans'),
+  deleteActionPlan: (id) => api.delete(`/selfimprovement/action-plans/${id}`),
 };
 
 // ----- Getting to Know You — compile docs/photos/notes about a person -----

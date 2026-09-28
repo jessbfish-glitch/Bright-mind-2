@@ -14,6 +14,7 @@
 - **Self discovery objective refinement (Phase 35.1):** “Getting to Know You” should support **profiles about yourself by default**, in addition to other people.
 - **Account security objective (Phase 43):** Provide self-service password change for (a) regular app logins and (b) admin cockpit credentials.
 - **Self Improvement truth objective (Phase 44):** Add a “Don’t Sugarcoat It” room that delivers the most direct, analytical, hard-to-hear truth (grounded in the user’s own words) with strict safety guardrails.
+- **Self Improvement follow-through objective (Phase 44.1):** Let users **save/share actionable plans** from blunt feedback so it becomes an ongoing habit loop, not just a read.
 
 ### Core capabilities (Studios)
 - **Chat** (multi-turn)
@@ -205,7 +206,7 @@ Completed in Phase 32 so far
   - Deliberately gated behind `MIN_MESSAGES_FOR_DEEP_ANALYSIS` to avoid invented harshness on thin data
 - Frontend:
   - Added theme `selfimprovement/no-sugarcoat`
-  - Added page `/app/frontend/src/pages/selfimprovement/DontSugarcoatPage.js` (uses shared `SelfImprovementReportCard`)
+  - Added page `/app/frontend/src/pages/selfimprovement/DontSugarcoatPage.js`
   - Added route in `App.js`
   - Added a door in `SelfImprovementHome.js` (Self Improvement now 9 rooms)
   - Added `SelfImprovementAPI.noSugarcoat()` in `lib/api.js`
@@ -214,9 +215,41 @@ Completed in Phase 32 so far
   - Real generation produced blunt, structured, disclaimer-ended output as requested
   - Test data cleaned up afterward
 
+### Phase 44.1 — Don’t Sugarcoat It follow-through (banner + action plan export)
+**Status:** ✅ Shipped end-to-end (backend + frontend) + verified via curl.
+
+1) **Content Note Banner**
+- Frontend: `DontSugarcoatPage.js` now shows a themed alert (“Blunt by design”) explaining the tone and that it is **not** meant for crisis moments; includes 988 mention.
+- Shared component enhancement: `SelfImprovementReportCard` gained optional `headerExtra` prop to render this banner in a backward-compatible way.
+
+2) **Action Plan Export / Save + Share**
+- Backend (`/app/backend/self_improvement.py`):
+  - Added `self_improvement_action_plans` collection
+  - Endpoints:
+    - `POST /api/selfimprovement/action-plans` (save) — max 50 plans/user
+    - `GET  /api/selfimprovement/action-plans` (list mine)
+    - `DELETE /api/selfimprovement/action-plans/{id}` (delete)
+  - Verified via curl: save/list/delete all return 200.
+- Frontend (`DontSugarcoatPage.js`):
+  - Extracts only the "## What you actually need to do" section from the report markdown.
+  - Adds:
+    - **Save this plan** → persists independently of the cached report
+    - **Share** → uses existing `QuickShareButton` + snapshots to create a public link
+    - Saved plans list with expand/collapse + delete
+  - Shared component enhancement: `SelfImprovementReportCard` gained optional `onReport` callback and `footerExtra` slot; verified all other pages using it still compile clean.
+- API: `SelfImprovementAPI.saveActionPlan/listActionPlans/deleteActionPlan` added to `frontend/src/lib/api.js`.
+
 ### Deployment Readiness health check
 **Status:** ✅ PASS (deployment_agent)
 - No deployment blockers found.
+- WARN: add `.gitignore` / `.dockerignore` (avoid committing `memory/test_credentials.md` if present).
+
+### Known Open Thread — “Invalid admin credentials” report
+**Status:** ⚠️ Unconfirmed root cause.
+- Preview URL logins verified via curl as working for:
+  - 5 email-based admin accounts via `/api/auth/login`
+  - admin cockpit via `/api/admin/login`
+- User likely testing a different (stale) deployed URL or a different database. Needs confirmation of URL + deployment state.
 
 ---
 
@@ -296,18 +329,19 @@ Completed in Phase 32 so far
 - Add session invalidation on password change (optional; currently stays signed in)
 
 ### Phase 44 — “Don’t Sugarcoat It” refinements
-**Status:** ⏳ Follow-up (optional).
-- Add a short, visible content warning on the page (“Blunt, direct feedback; not for crisis situations”).
-- Add “Dial down intensity” toggle that routes to the Overview/Red Flags rooms instead.
-- Add optional “Action plan” export (PDF/Share via snapshots) so the user can keep the plan.
+**Status:** ✅ Banner + action plan loop shipped (Phase 44.1).
+- Future follow-ups (optional):
+  - Add “Dial down intensity” toggle that routes to Overview/Red Flags
+  - Add PDF export of Action Plan (in addition to share link)
 
 ---
 
 ## 3) Next Actions (Updated)
 
 ### Immediate (P0)
-1) **Don’t Sugarcoat It room** ✅ shipped
-   - Needs user validation in UI for tone satisfaction and safety expectations
+1) **Admin login complaint triage** ⚠️
+   - Ask user which URL they are using (Preview vs deployed) and verify it matches current code + DB
+   - If deployed is stale, redeploy required
 
 2) **Tarot Shadow Pull per-card pairing** ✅ shipped in code
    - Needs user verification in UI (interpretation coverage)
@@ -398,6 +432,13 @@ Completed in Phase 32 so far
 - Safety override triggers for crisis indicators (tone switches to direct care + support resources).
 - Output is actionable: specific behaviors to stop/start + a clear happiness trajectory.
 
+### Phase 44.1 success — Action Plan loop
+- A blunt report includes a visible content note banner.
+- The "What you actually need to do" section can be:
+  - saved (persisting independently of regeneration)
+  - revisited from a list
+  - shared via a public link
+
 ### Testing targets
 - **Phase 31 Live Dictation:** `/app/test_reports/iteration_21.json`.
 - **Phase 32.1 Mode misrouting fix:** `/app/test_reports/iteration_22.json`.
@@ -405,5 +446,5 @@ Completed in Phase 32 so far
 - **Book Builder verification:** `/app/test_reports/iteration_25.json`.
 - **GTKY verification:** curl end-to-end (create profile → add entry → synthesize) + esbuild compile checks.
 - **Password change verification:** curl end-to-end for `/api/auth/change-password` and `/api/admin/change-password`.
-- **Don’t Sugarcoat It verification:** curl end-to-end for `/api/selfimprovement/no-sugarcoat` (insufficient-data + generation).
+- **Don’t Sugarcoat It verification:** curl end-to-end for `/api/selfimprovement/no-sugarcoat` + action plan endpoints.
 - **Mobile verification:** manual phone smoke tests recommended (tooling cache prevented reliable screenshots in this session).

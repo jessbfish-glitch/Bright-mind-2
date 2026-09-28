@@ -302,6 +302,8 @@ def build_router(get_current_user, db):
     router = APIRouter()
     col = db.self_improvement
     snapshots_col = db.self_improvement_snapshots
+    action_plans_col = db.self_improvement_action_plans
+    MAX_SAVED_ACTION_PLANS = 50
 
     @router.get('/api/selfimprovement/status')
     async def status(user=Depends(get_current_user)):
@@ -316,6 +318,11 @@ def build_router(get_current_user, db):
 
     class GenerateReq(BaseModel):
         force: bool = False
+
+    class SaveActionPlanReq(BaseModel):
+        content: str = Field(min_length=1, max_length=8000)
+        title: Optional[str] = None
+        source: Optional[str] = 'no_sugarcoat'
 
     @router.post('/api/selfimprovement/overview')
     async def overview(body: GenerateReq, user=Depends(get_current_user)):
@@ -529,5 +536,41 @@ def build_router(get_current_user, db):
         )
         doc.pop('_id', None)
         return doc
+
+    # ─── Action Plans — save/revisit the concrete "what to do" list ─────────
+    # separate from the (overwritten-on-regenerate) cached report itself, so
+    # the user can keep a checkpoint of what they committed to even after
+    # asking for a fresh read later.
+
+    @router.post('/api/selfimprovement/action-plans')
+    async def save_action_plan(body: SaveActionPlanReq, user=Depends(get_current_user)):
+        content = body.content.strip()
+        if not content:
+            raise HTTPException(400, 'Nothing to save')
+        existing_count = await action_plans_col.count_documents({'user_id': user['id']})
+        if existing_count >= MAX_SAVED_ACTION_PLANS:
+            raise HTTPException(400, f'Max {MAX_SAVED_ACTION_PLANS} saved plans — delete an old one first')
+        doc = {
+            'id': str(uuid.uuid4()), 'user_id': user['id'],
+            'title': (body.title or 'Action plan').strip()[:120],
+            'content': content, 'source': body.source,
+            'created_at': _now_iso(),
+        }
+        await action_plans_col.insert_one(dict(doc))
+        doc.pop('_id', None)
+        return doc
+
+    @router.get('/api/selfimprovement/action-plans')
+    async def list_action_plans(user=Depends(get_current_user)):
+        cur = action_plans_col.find({'user_id': user['id']}, {'_id': 0}).sort('created_at', -1)
+        items = await cur.to_list(length=MAX_SAVED_ACTION_PLANS)
+        return {'items': items}
+
+    @router.delete('/api/selfimprovement/action-plans/{plan_id}')
+    async def delete_action_plan(plan_id: str, user=Depends(get_current_user)):
+        res = await action_plans_col.delete_one({'id': plan_id, 'user_id': user['id']})
+        if res.deleted_count == 0:
+            raise HTTPException(404, 'Not found')
+        return {'ok': True}
 
     return router
