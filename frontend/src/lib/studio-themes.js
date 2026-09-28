@@ -604,6 +604,25 @@ export const STUDIO_THEMES = {
     hero: { kind: 'spotlight', glyph: '⚑', label: 'Self Improvement · Red Flags' },
     grain: 0.07,
   },
+  'selfimprovement/no-sugarcoat': {
+    label: "Don't Sugarcoat It",
+    subtitle: 'The plain, unflattering truth about what\u2019s not working \u2014 and exactly what to do about it.',
+    mode: 'dark',
+    accent:    '#c94f3a',       // hard, hot rust-red — sharper than Red Flags' ember
+    accent2:   '#4f4d47',       // flat graphite — "just the facts", no warmth added
+    surface:   '#0c0b0a',
+    text:      '#f1ece5',
+    muted:     '#82796f',
+    border:    '#1e1b17',
+    studioFamily: 'writing',
+    bg:
+      'radial-gradient(800px 600px at 50% -12%, #3a140f 0%, transparent 60%), ' +
+      'radial-gradient(600px 480px at 90% 105%, #2a292650 0%, transparent 60%), ' +
+      'radial-gradient(360px 260px at 15% 30%, #c94f3a20 0%, transparent 70%), ' +
+      '#0c0b0a',
+    hero: { kind: 'spotlight', glyph: '\u25b2', label: "Self Improvement · Don't Sugarcoat It" },
+    grain: 0.08,
+  },
   'selfimprovement/encouragement': {
     label: 'Daily Encouragement',
     subtitle: 'A short, honest message and one thing to sit with today.',

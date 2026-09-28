@@ -12,7 +12,8 @@
 - **Tarot quality objective (Phase 41):** Ensure Tarot spread logic is correct and interpretations consistently cover every position, including **shadow cards per position**.
 - **Writing/Book tools objective (Phase 42):** Make the Book Builder + Picture Book viewer feel fast, controllable, and editable per page (manual prompts + regenerate per illustration).
 - **Self discovery objective refinement (Phase 35.1):** “Getting to Know You” should support **profiles about yourself by default**, in addition to other people.
-- **Account security objective (new, Phase 43):** Provide self-service password change for (a) regular app logins and (b) admin cockpit credentials.
+- **Account security objective (Phase 43):** Provide self-service password change for (a) regular app logins and (b) admin cockpit credentials.
+- **Self Improvement truth objective (Phase 44):** Add a “Don’t Sugarcoat It” room that delivers the most direct, analytical, hard-to-hear truth (grounded in the user’s own words) with strict safety guardrails.
 
 ### Core capabilities (Studios)
 - **Chat** (multi-turn)
@@ -27,7 +28,7 @@
 - **Songwriting Studio** (Poetry + Lyrics + transformations + **Notation Studio (credit-gated)**)
 - **Animal Kingdom** (Pets · Wildlife · Community)
 - **Shopping** (Products · My Skin · Compare)
-- **Self Improvement** (Overall Perspective · Red Flags · Daily Encouragement · Better Me · Resources · Career Paths · Growth Timeline · **Getting to Know You**)
+- **Self Improvement** (Overall Perspective · Red Flags · **Don’t Sugarcoat It** · Daily Encouragement · Better Me · Resources · Career Paths · Growth Timeline · **Getting to Know You**)
 - **Reminders & Schedule** (Quick Add · Today · Upcoming · Calendar · Push Alarms)
 - **Financial Studio** (Bill Breakdown · Budget Helper · Resources)
 
@@ -179,30 +180,39 @@ Completed in Phase 32 so far
   - `/illustrate` endpoint now accepts `prompt` override (manual prompt per page)
   - Keeps any linked picture book pages synced when a section image regenerates
 
-### Phase 43 — Self-service password changes (new)
+### Phase 43 — Self-service password changes
 **Status:** ✅ Shipped end-to-end (backend + frontend) + verified via curl.
 
 **Regular app accounts** (email/password at `/auth`, includes all 5 admin emails):
 - Backend: `POST /api/auth/change-password` (in `backend/server.py`)
-  - requires `current_password` + `new_password`
-  - verifies against `users.password_hash`
-  - updates password hash
-- Frontend: `frontend/src/components/SettingsDrawer.js`
-  - added “Change password” button + dialog
-  - validation + toast feedback
+- Frontend: `frontend/src/components/SettingsDrawer.js` (dialog + validation)
 - API: `AuthAPI.changePassword()` added to `frontend/src/lib/api.js`
-- Reachability fix: `frontend/src/pages/StudiosHome.js`
-  - wired Sidebar `onOpenSettings` (was a no-op) to open `SettingsDrawer`
+- Reachability fix: `frontend/src/pages/StudiosHome.js` wired Sidebar → SettingsDrawer (was a no-op)
 
 **Admin cockpit** (hidden `/admin`, separate credential system):
 - Backend: `POST /api/admin/change-password`
-  - migrated credentials from purely env-var based (required restart) to DB override
-  - DB override: `admin_auth` collection singleton doc takes priority over `.env`
-  - supports optional username change as well
+  - migrated credentials from env-only to DB override (`admin_auth` singleton doc)
+  - supports optional username change
   - takes effect immediately, no restart required
-- Frontend: `frontend/src/pages/AdminPage.js`
-  - added “Cockpit login” security card with fields to change username/password
+- Frontend: `frontend/src/pages/AdminPage.js` security card
 - API: `AdminAPI.changePassword()` added to `frontend/src/lib/api.js`
+
+### Phase 44 — Self Improvement “Don’t Sugarcoat It” room
+**Status:** ✅ Shipped (backend + frontend) + verified via curl.
+- Backend (`/app/backend/self_improvement.py`):
+  - Added `DONT_SUGARCOAT_SYSTEM` prompt (strict blunt style rules + grounded claims + safety override)
+  - Added `POST /api/selfimprovement/no-sugarcoat` with caching (`kind='no_sugarcoat'`), regen via `{force:true}`
+  - Deliberately gated behind `MIN_MESSAGES_FOR_DEEP_ANALYSIS` to avoid invented harshness on thin data
+- Frontend:
+  - Added theme `selfimprovement/no-sugarcoat`
+  - Added page `/app/frontend/src/pages/selfimprovement/DontSugarcoatPage.js` (uses shared `SelfImprovementReportCard`)
+  - Added route in `App.js`
+  - Added a door in `SelfImprovementHome.js` (Self Improvement now 9 rooms)
+  - Added `SelfImprovementAPI.noSugarcoat()` in `lib/api.js`
+- Verification:
+  - Insufficient-data path returns correctly below 6 messages
+  - Real generation produced blunt, structured, disclaimer-ended output as requested
+  - Test data cleaned up afterward
 
 ### Deployment Readiness health check
 **Status:** ✅ PASS (deployment_agent)
@@ -285,27 +295,26 @@ Completed in Phase 32 so far
 - Add “forgot password” email flow (requires email provider)
 - Add session invalidation on password change (optional; currently stays signed in)
 
-### Phase 37 — Technical debt
-**Status:** ⏳ Not started.
-
-### Phase 38 — Payments/Admin/Auth expansions
-**Status:** ⏳ Not started (user approval required).
+### Phase 44 — “Don’t Sugarcoat It” refinements
+**Status:** ⏳ Follow-up (optional).
+- Add a short, visible content warning on the page (“Blunt, direct feedback; not for crisis situations”).
+- Add “Dial down intensity” toggle that routes to the Overview/Red Flags rooms instead.
+- Add optional “Action plan” export (PDF/Share via snapshots) so the user can keep the plan.
 
 ---
 
 ## 3) Next Actions (Updated)
 
 ### Immediate (P0)
-1) **Password change UX** ✅ shipped
-   - regular app accounts: Settings → Change password
-   - admin cockpit: dashboard security card
+1) **Don’t Sugarcoat It room** ✅ shipped
+   - Needs user validation in UI for tone satisfaction and safety expectations
 
 2) **Tarot Shadow Pull per-card pairing** ✅ shipped in code
-   - needs user verification in UI (interpretation coverage)
+   - Needs user verification in UI (interpretation coverage)
 
 3) **Book Builder per-page prompt control** ⏳
-   - backend support is in place
-   - next is front-end buttons in the viewer/editor
+   - Backend support is in place
+   - Next is front-end controls in editor + picture book viewer
 
 4) **GTKY “About Me” default profile** ⏳
 
@@ -383,6 +392,12 @@ Completed in Phase 32 so far
 - New password works immediately on next login.
 - Admin cockpit credentials can be rotated without server restarts.
 
+### Phase 44 success — Don’t Sugarcoat It
+- The page consistently produces blunt, plain-language, analytical feedback grounded in the user’s writing.
+- It never invents harshness when data is thin (insufficient-data gating works).
+- Safety override triggers for crisis indicators (tone switches to direct care + support resources).
+- Output is actionable: specific behaviors to stop/start + a clear happiness trajectory.
+
 ### Testing targets
 - **Phase 31 Live Dictation:** `/app/test_reports/iteration_21.json`.
 - **Phase 32.1 Mode misrouting fix:** `/app/test_reports/iteration_22.json`.
@@ -390,4 +405,5 @@ Completed in Phase 32 so far
 - **Book Builder verification:** `/app/test_reports/iteration_25.json`.
 - **GTKY verification:** curl end-to-end (create profile → add entry → synthesize) + esbuild compile checks.
 - **Password change verification:** curl end-to-end for `/api/auth/change-password` and `/api/admin/change-password`.
+- **Don’t Sugarcoat It verification:** curl end-to-end for `/api/selfimprovement/no-sugarcoat` (insufficient-data + generation).
 - **Mobile verification:** manual phone smoke tests recommended (tooling cache prevented reliable screenshots in this session).

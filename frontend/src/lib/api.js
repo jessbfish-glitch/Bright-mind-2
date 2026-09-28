@@ -382,6 +382,7 @@ export const SelfImprovementAPI = {
   betterHistory: () => api.get('/selfimprovement/better/history'),
   career:        (force = false) => api.post('/selfimprovement/career', { force }),
   timeline:      () => api.get('/selfimprovement/timeline'),
+  noSugarcoat:   (force = false) => api.post('/selfimprovement/no-sugarcoat', { force }),
 };
 
 // ----- Getting to Know You — compile docs/photos/notes about a person -----

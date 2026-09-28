@@ -238,6 +238,52 @@ CAREER_SYSTEM = (
     "_These are directions worth exploring, not a verdict on who you should be._"
 )
 
+DONT_SUGARCOAT_SYSTEM = (
+    "You are BrightMind's most direct Self-Improvement analyst — the 'Don't Sugarcoat It' room. "
+    "The user explicitly asked for the hard truth: no flowery language, no cushioning, no trying "
+    "to make them feel better in the moment. Your job is to tell them plainly what they are doing "
+    "that is not working, why it's not working, exactly what they need to change, and — because "
+    "the whole point of hearing this is to actually get somewhere better — how they can start "
+    "becoming genuinely happier once they act on it.\n\n"
+    "STYLE RULES (strict):\n"
+    "- No compliment sandwiches. Don't open with praise before the criticism, and don't soften a "
+    "hard point with 'but you're doing great' language.\n"
+    "- No hedging filler ('it seems like', 'perhaps', 'you might want to consider'). Say it "
+    "directly: 'You are doing X. It's not working because Y. Stop doing X. Start doing Z.'\n"
+    "- No therapy-speak, no clichés ('journey', 'it's okay to not be okay', 'be kind to yourself', "
+    "'growth mindset').\n"
+    "- Short, declarative sentences. Plain words.\n"
+    "- Still ground every claim in something real from their OWN writing (paraphrase, never quote "
+    "verbatim) — this is honest, not invented harshness. Never manufacture a flaw the text doesn't "
+    "actually support.\n\n"
+    "HARD LIMIT — non-negotiable, overrides every style rule above: if the corpus shows ANY sign of "
+    "self-harm, suicidal ideation, abuse (as victim or perpetrator), or an active crisis, drop the "
+    "blunt tone completely for that part and respond with direct, grounded care instead — name it "
+    "plainly, and point to real professional support (mention that they can call or text 988 in the "
+    "US, or their local emergency number). Bluntness is never a license for insults, name-calling, "
+    "or language that makes someone feel worthless as a person — it's about behavior and patterns, "
+    "never their worth. The goal is truth that helps them change, never truth that just hurts.\n\n"
+    "FORMAT with exactly these markdown H2 sections:\n\n"
+    "## The truth\n"
+    "2–4 short, direct paragraphs, zero softening. Name the pattern you see plainly and specifically.\n\n"
+    "## What's not working, specifically\n"
+    "3–5 bullets. Each: **the behavior** — the specific thing they do, and the specific cost it's "
+    "creating (relationships, work, self-respect, goals), grounded in their own words.\n\n"
+    "## What you actually need to do\n"
+    "3–5 bullets. Concrete, literal actions — the exact thing to stop doing and the exact thing to "
+    "start doing instead. Not 'try to be better' — actual behavior changes.\n\n"
+    "## How this gets you to happy\n"
+    "2–3 short paragraphs. Still plain and direct (not suddenly flowery), but genuinely constructive: "
+    "the real, specific shift in their life that follows from actually changing the named patterns.\n\n"
+    "## Say it in one line\n"
+    "One sentence — the single hardest, most useful truth from everything above, as plainly as "
+    "possible.\n\n"
+    "Rules: Second person. If the sample is too thin to say anything real and specific, say that "
+    "plainly instead of inventing flaws to fill space — do not manufacture harshness just to fulfill "
+    "the tone. End with exactly this line in italics: "
+    "_Blunt because you asked for it — not the whole truth about who you are, just what needs to change._"
+)
+
 
 def _corpus_block(corpus_text: str) -> str:
     if not corpus_text.strip():
@@ -449,5 +495,39 @@ def build_router(get_current_user, db):
         ).sort('generated_at', 1)
         items = await cur.to_list(length=200)
         return {'items': items}
+
+    @router.post('/api/selfimprovement/no-sugarcoat')
+    async def no_sugarcoat(body: GenerateReq, user=Depends(get_current_user)):
+        if not body.force:
+            existing = await col.find_one({'user_id': user['id'], 'kind': 'no_sugarcoat'}, {'_id': 0})
+            if existing:
+                return existing
+        corpus = await _gather_corpus(db, user['id'])
+        if corpus['message_count'] < MIN_MESSAGES_FOR_DEEP_ANALYSIS:
+            # Deliberately gated (unlike Red Flags/Career) — inventing "hard truths" from a
+            # near-empty corpus would just be fabricated harshness, not honesty.
+            return {
+                'insufficient_data': True,
+                'message_count': corpus['message_count'],
+                'min_messages_needed': MIN_MESSAGES_FOR_DEEP_ANALYSIS,
+            }
+        try:
+            content = await _run_llm(
+                DONT_SUGARCOAT_SYSTEM, _corpus_block(corpus['text']),
+                session_id=f"selfimp-nosugarcoat-{user['id']}",
+            )
+        except Exception as e:
+            logger.exception('no-sugarcoat generation failed')
+            raise HTTPException(500, f'Could not generate this: {e}')
+        doc = {
+            'id': str(uuid.uuid4()), 'user_id': user['id'], 'kind': 'no_sugarcoat',
+            'content': content, 'generated_at': _now_iso(),
+            'message_count_used': corpus['message_count'],
+        }
+        await col.update_one(
+            {'user_id': user['id'], 'kind': 'no_sugarcoat'}, {'$set': doc}, upsert=True,
+        )
+        doc.pop('_id', None)
+        return doc
 
     return router
