@@ -88,6 +88,9 @@ import BillBreakdownPage from '@/pages/financial/BillBreakdownPage';
 import BudgetPage from '@/pages/financial/BudgetPage';
 import FinancialResourcesPage from '@/pages/financial/FinancialResourcesPage';
 
+// Face Analysis Studio — single themed page (consent → scan → AI read)
+import FaceAnalysisHome from '@/pages/faceanalysis/FaceAnalysisHome';
+
 import SparkleCaret from '@/components/SparkleCaret';
 import InstallPromptBanner from '@/components/InstallPromptBanner';
 import '@/App.css';
@@ -204,6 +207,9 @@ function App() {
               <Route path="/studio/financial/bills"     element={<RequirePro><BillBreakdownPage /></RequirePro>} />
               <Route path="/studio/financial/budget"    element={<RequirePro><BudgetPage /></RequirePro>} />
               <Route path="/studio/financial/resources" element={<RequirePro><FinancialResourcesPage /></RequirePro>} />
+
+              {/* Face Analysis Studio: single themed page */}
+              <Route path="/studio/faceanalysis" element={<RequirePro><FaceAnalysisHome /></RequirePro>} />
 
               <Route path="/studio/:key" element={<RequirePro><StudioPage /></RequirePro>} />
               <Route path="/c/:convId" element={<RequirePro><ChatPage /></RequirePro>} />

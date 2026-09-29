@@ -836,6 +836,30 @@ export const STUDIO_THEMES = {
     hero: { kind: 'editor', glyph: '§', label: 'Financial · Resources' },
     grain: 0.04,
   },
+
+  // ─── Face Analysis Studio ─────────────────────────────────────
+  // A calm "portrait studio" world — warm clay + deep teal on cream
+  // parchment. Evokes measurement/precision (a scanning ring glyph)
+  // without ever feeling clinical or cold.
+  'faceanalysis': {
+    label: 'The Studio Light',
+    subtitle: 'A private, on-device face scan — symmetry, proportions, and a fun AI read. Your photo never leaves your device.',
+    mode: 'light',
+    accent:    '#c2664e',       // warm terracotta
+    accent2:   '#2f6f6a',       // deep measuring-tape teal
+    surface:   '#f3ece4',       // warm parchment
+    text:      '#241c18',       // warm near-black ink
+    muted:     '#8a7b71',
+    border:    '#e6dccf',
+    studioFamily: 'default',
+    bg:
+      'radial-gradient(1000px 650px at 85% -10%, #f0c4a840 0%, transparent 60%), ' +
+      'radial-gradient(800px 550px at -10% 105%, #2f6f6a22 0%, transparent 60%), ' +
+      'radial-gradient(420px 320px at 55% 45%, #c2664e14 0%, transparent 70%), ' +
+      '#f6f0e9',
+    hero: { kind: 'editorial', glyph: '◎', label: 'Face Analysis · Insights' },
+    grain: 0.04,
+  },
 };
 
 export function getTheme(slug) {
@@ -859,6 +883,7 @@ export function studioKeyForSlug(slug) {
   if (slug.startsWith('selfimprovement')) return 'selfimprovement';
   if (slug === 'schedule') return 'schedule';
   if (slug.startsWith('financial')) return 'financial';
+  if (slug.startsWith('faceanalysis')) return 'faceanalysis';
   if (slug === 'chat') return 'chat';
   if (slug === 'imagine') return 'imagine';
   if (slug === 'ad') return 'ad';

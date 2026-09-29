@@ -15,6 +15,7 @@
 - **Account security objective (Phase 43):** Provide self-service password change for (a) regular app logins and (b) admin cockpit credentials.
 - **Self Improvement truth objective (Phase 44):** Add a “Don’t Sugarcoat It” room that delivers the most direct, analytical, hard-to-hear truth (grounded in the user’s own words) with strict safety guardrails.
 - **Self Improvement follow-through objective (Phase 44.1):** Let users **save/share actionable plans** from blunt feedback so it becomes an ongoing habit loop, not just a read.
+- **Privacy-first face analysis objective (Phase 45):** Add an in-app **Face Analysis Studio** where a scan runs **entirely on-device** (no photo upload) and only anonymized geometric ratios are sent to the backend for an **entertainment-only** AI reading, with 18+ consent + strict guardrails.
 
 ### Core capabilities (Studios)
 - **Chat** (multi-turn)
@@ -32,6 +33,7 @@
 - **Self Improvement** (Overall Perspective · Red Flags · **Don’t Sugarcoat It** · Daily Encouragement · Better Me · Resources · Career Paths · Growth Timeline · **Getting to Know You**)
 - **Reminders & Schedule** (Quick Add · Today · Upcoming · Calendar · Push Alarms)
 - **Financial Studio** (Bill Breakdown · Budget Helper · Resources)
+- **Face Analysis Studio** (Consent gate → Upload/Camera → On-device scan → AI reading; photo never leaves device)
 
 ### Phase 16 goal (complete)
 - Rebrand app to **“BrightMind · Uniquely You”**.
@@ -170,9 +172,12 @@ Completed in Phase 32 so far
 - Testing note: `mcp_screenshot_tool` returned cached/byte-identical images regardless of viewport/script; relied on code audit + esbuild compile checks.
 
 ### Phase 41 — Tarot Shadow Pull correctness
-**Status:** ✅ Implemented in code; needs user validation in UI.
-- `frontend/src/pages/tarot/PullTab.js`: Shadow Pull now pairs a shadow position with **each** position (interleaved)
-- `backend/llm_service.py`: interpretation instructions strengthened to require reading **every** “· Shadow” position individually
+**Status:** ✅ Shipped in code + verified via curl.
+- Shadow Pull draws **one shadow card per position** (interleaved) when enabled.
+- **Preset-spread interpret crash fixed**: when Shadow Pull doubles card count via `/tarot/draw_custom`, `PullTab.js` now sends `spread_id: drawn.spread.id` (=> `custom`) to `/conversations/{id}/tarot` to avoid backend count validation errors.
+- Verification:
+  - Reproduced old bug: `Spread three_card expects 3 cards, got 6` (HTTP 400)
+  - Confirmed fix: interpret returns HTTP 200 with full 6-card, shadow-paired reading.
 
 ### Phase 42 — Book Builder / Picture Book controls + speed
 **Status:** ✅ Partial: backend support added; viewer UI still pending.
@@ -210,17 +215,13 @@ Completed in Phase 32 so far
   - Added route in `App.js`
   - Added a door in `SelfImprovementHome.js` (Self Improvement now 9 rooms)
   - Added `SelfImprovementAPI.noSugarcoat()` in `lib/api.js`
-- Verification:
-  - Insufficient-data path returns correctly below 6 messages
-  - Real generation produced blunt, structured, disclaimer-ended output as requested
-  - Test data cleaned up afterward
 
 ### Phase 44.1 — Don’t Sugarcoat It follow-through (banner + action plan export)
 **Status:** ✅ Shipped end-to-end (backend + frontend) + verified via curl.
 
 1) **Content Note Banner**
-- Frontend: `DontSugarcoatPage.js` now shows a themed alert (“Blunt by design”) explaining the tone and that it is **not** meant for crisis moments; includes 988 mention.
-- Shared component enhancement: `SelfImprovementReportCard` gained optional `headerExtra` prop to render this banner in a backward-compatible way.
+- Frontend: `DontSugarcoatPage.js` shows themed alert (“Blunt by design”) explaining tone + 988 mention.
+- Shared component enhancement: `SelfImprovementReportCard` gained optional `headerExtra` prop.
 
 2) **Action Plan Export / Save + Share**
 - Backend (`/app/backend/self_improvement.py`):
@@ -231,25 +232,48 @@ Completed in Phase 32 so far
     - `DELETE /api/selfimprovement/action-plans/{id}` (delete)
   - Verified via curl: save/list/delete all return 200.
 - Frontend (`DontSugarcoatPage.js`):
-  - Extracts only the "## What you actually need to do" section from the report markdown.
-  - Adds:
-    - **Save this plan** → persists independently of the cached report
-    - **Share** → uses existing `QuickShareButton` + snapshots to create a public link
-    - Saved plans list with expand/collapse + delete
-  - Shared component enhancement: `SelfImprovementReportCard` gained optional `onReport` callback and `footerExtra` slot; verified all other pages using it still compile clean.
+  - Extracts only the "## What you actually need to do" section
+  - Adds Save + Share + saved plans list
+  - Shared component enhancement: `SelfImprovementReportCard` gained optional `onReport` callback and `footerExtra` slot
 - API: `SelfImprovementAPI.saveActionPlan/listActionPlans/deleteActionPlan` added to `frontend/src/lib/api.js`.
 
-### Deployment Readiness health check
-**Status:** ✅ PASS (deployment_agent)
-- No deployment blockers found.
-- WARN: add `.gitignore` / `.dockerignore` (avoid committing `memory/test_credentials.md` if present).
+### Phase 45 — Face Analysis Studio (NEW)
+**Status:** ✅ Shipped in code + backend verified via curl; needs user UI click-through validation.
 
-### Known Open Thread — “Invalid admin credentials” report
-**Status:** ⚠️ Unconfirmed root cause.
-- Preview URL logins verified via curl as working for:
-  - 5 email-based admin accounts via `/api/auth/login`
-  - admin cockpit via `/api/admin/login`
-- User likely testing a different (stale) deployed URL or a different database. Needs confirmation of URL + deployment state.
+Goal: repurpose the uploaded “Website Embed Kit” concept as a native in-app studio.
+
+**Backend**
+- New module: `/app/backend/face_analysis.py`
+- Router mounted in `server.py`.
+- Endpoints:
+  - `POST /api/face-analysis/interpret` — accepts **metrics only** (anonymized geometric ratios); returns + saves reading
+  - `GET /api/face-analysis/profile` — returns last saved metrics + reading
+  - `DELETE /api/face-analysis/profile` — privacy delete
+- Model: Gemini via `emergentintegrations` + **EMERGENT_LLM_KEY**.
+- Guardrails enforced in system prompt:
+  - entertainment-only; not medical/diagnostic
+  - no age/race/ethnicity/gender guessing
+  - no attractiveness scoring
+  - mandatory closing disclaimer
+- Verification: curl interpret/get/delete all return 200; output contains disclaimer and respects guardrails.
+
+**Frontend**
+- On-device scan helper: `/app/frontend/src/lib/faceScan.js`
+  - Uses `face-api.js@0.22.2` (installed via yarn)
+  - Loads model weights from public CDN
+  - Performs 68-point landmark detection in-browser
+  - Computes privacy-safe metrics: symmetry, golden-ratio match, thirds balance, eye spacing ratio, height:width ratio, jaw ratio + playful face-shape guess
+- New page: `/app/frontend/src/pages/faceanalysis/FaceAnalysisHome.js`
+  - Consent gate (18+ + entertainment-only acknowledgement)
+  - Upload photo or camera capture
+  - On-device scan overlay preview (landmarks + midline)
+  - Sends metrics only to backend for AI reading
+  - Save/share/delete reading (no photo persists)
+- API: `FaceAnalysisAPI` added to `/app/frontend/src/lib/api.js`
+- IA: new Studio entry in `/app/frontend/src/lib/studios.js`
+- Theme: new theme slug `faceanalysis` in `/app/frontend/src/lib/studio-themes.js` (“The Studio Light” — terracotta/teal)
+- Route: `/studio/faceanalysis` wired in `App.js`
+- Verification constraints: screenshot tool authentication/cookie persistence unreliable; relied on backend curl + clean esbuild builds + runtime compilation logs.
 
 ---
 
@@ -301,8 +325,8 @@ Completed in Phase 32 so far
 **Status:** ✅ Completed (global CSS + composer fixes).
 
 ### Phase 41 — Tarot Shadow Pull correctness
-**Status:** ✅ Completed in code.
-- Next: verify with a real 3–10 card spread in UI (ensure interpret tab covers each paired shadow subsection).
+**Status:** ✅ Completed + verified via curl.
+- Follow-up: user UI validation recommended (pull 3-card preset with Shadow Pull ON; ensure interpret completes and includes each “· Shadow”).
 
 ### Phase 42 — Book Builder viewer controls + performance
 **Status:** ⏳ Next iteration.
@@ -310,7 +334,7 @@ Completed in Phase 32 so far
   - “Suggest prompt” (calls `/suggest-prompt`)
   - “Edit prompt” (textarea)
   - “Regenerate illustration” (calls `/illustrate` with manual prompt)
-  - “Auto mode” toggle (use derived prompt) vs “Manual mode” (persist custom prompt)
+  - “Auto mode” toggle (derived prompt) vs “Manual mode” (persist custom prompt)
 - Reduce clunk:
   - prefetch next/prev page images
   - show skeletons for image load
@@ -322,17 +346,16 @@ Completed in Phase 32 so far
 - Add prominent “Me” shortcut + “Add another person”.
 - (Optional) A first-run guided flow: add 3 source types → generate.
 
+### Phase 45 — Face Analysis Studio
+**Status:** ✅ Shipped in code.
+- Follow-up: user manual UI validation (consent gate, upload/camera, scan success rate, readability on mobile, perf).
+- (Optional hardening): add a tiny in-UI “privacy detail” drawer + add scan tips for common failures.
+
 ### Phase 43 — Password security UX polish
 **Status:** ⏳ Follow-up (optional).
 - Add strength meter + show/hide toggle
 - Add “forgot password” email flow (requires email provider)
 - Add session invalidation on password change (optional; currently stays signed in)
-
-### Phase 44 — “Don’t Sugarcoat It” refinements
-**Status:** ✅ Banner + action plan loop shipped (Phase 44.1).
-- Future follow-ups (optional):
-  - Add “Dial down intensity” toggle that routes to Overview/Red Flags
-  - Add PDF export of Action Plan (in addition to share link)
 
 ---
 
@@ -340,33 +363,34 @@ Completed in Phase 32 so far
 
 ### Immediate (P0)
 1) **Admin login complaint triage** ⚠️
-   - Ask user which URL they are using (Preview vs deployed) and verify it matches current code + DB
-   - If deployed is stale, redeploy required
+   - Confirm which published URL your friend is testing.
+   - If they’re on a separate deployed URL, redeploy/DB sync is required (preview DB changes won’t exist there).
+   - If needed: add a one-time production seeding/repair script or ensure the self-service password reset is available on that deployed environment.
 
-2) **Tarot Shadow Pull per-card pairing** ✅ shipped in code
-   - Needs user verification in UI (interpretation coverage)
+2) **TTS upgrade (Emergent-managed TTS)** ⏳
+   - Replace browser speechSynthesis (`useSpeech.js`/`SpeechControls.js`) with Emergent/OpenAI-compatible `/v1/audio/speech` flow (Option 1 selected).
+   - Verify via curl + in-app playback.
 
-3) **Book Builder per-page prompt control** ⏳
-   - Backend support is in place
-   - Next is front-end controls in editor + picture book viewer
+3) **Face Analysis Studio — user validation** ✅ code shipped; needs click-through
+   - User to verify in UI: consent → upload/camera → scan → reading saved → share → delete.
 
-4) **GTKY “About Me” default profile** ⏳
+4) **Tarot Shadow Pull + preset spread interpret fix — user validation** ✅ code shipped
+   - User to verify UI flow works on a preset 3-card spread with Shadow Pull ON.
 
 ### Near-term (P1)
-5) Book viewer performance polish (prefetching, skeletons, reduce jank)
-6) Add a lightweight UI regression checklist for mobile key flows (Auth → StudiosHome → Chat → Composer)
-7) Add minimal “account security” help text in Settings (what changes, what doesn’t)
+5) Book viewer performance + per-page illustration controls
+6) GTKY “About Me” default profile
+7) Add a lightweight UI regression checklist for mobile key flows (Auth → StudiosHome → Chat → Composer)
 
 ### Near-term (P1) — requires user go-ahead (credit conservation)
-8) Razorpay integration (alongside Stripe)
-9) Admin activity log
-10) Email/password login integration
+8) Google Sign-in integration (Emergent-managed)
+9) Razorpay integration (alongside Stripe)
+10) Admin activity log
 
 ### Next (P2)
 11) Refactor monoliths
     - `server.py` split
     - `ChatPage.js` split
-
 12) Lyrics + Notation integration
 
 ### Deferred / optional
@@ -412,6 +436,7 @@ Completed in Phase 32 so far
 ### Phase 41 success — Tarot Shadow Pull
 - Shadow Pull draws **one shadow card per position**.
 - Interpretation covers every position, including each “· Shadow” position, with no skipping.
+- **Preset spread + shadow does not crash**: interpret succeeds even when card count doubles.
 
 ### Phase 42 success — Book Builder / Picture Book workflow
 - Each page’s illustration can be:
@@ -439,6 +464,18 @@ Completed in Phase 32 so far
   - revisited from a list
   - shared via a public link
 
+### Phase 45 success — Face Analysis Studio
+- Users must confirm 18+ + entertainment-only consent before scanning.
+- Upload OR camera capture works on mobile + desktop.
+- Landmark scan runs fully client-side.
+- Backend receives **metrics only** (no photo/pixels) and returns a fun reading.
+- Reading respects guardrails:
+  - no medical/health claims
+  - no protected-trait guesses (age/race/ethnicity/gender)
+  - no attractiveness scoring
+  - ends with a clear italic disclaimer
+- Saved reading can be shared (public snapshot) and deleted (privacy).
+
 ### Testing targets
 - **Phase 31 Live Dictation:** `/app/test_reports/iteration_21.json`.
 - **Phase 32.1 Mode misrouting fix:** `/app/test_reports/iteration_22.json`.
@@ -447,4 +484,6 @@ Completed in Phase 32 so far
 - **GTKY verification:** curl end-to-end (create profile → add entry → synthesize) + esbuild compile checks.
 - **Password change verification:** curl end-to-end for `/api/auth/change-password` and `/api/admin/change-password`.
 - **Don’t Sugarcoat It verification:** curl end-to-end for `/api/selfimprovement/no-sugarcoat` + action plan endpoints.
+- **Tarot Shadow Pull interpret fix verification:** curl reproduction + HTTP 200 success (completed this session).
+- **Face Analysis backend verification:** curl interpret/get/delete (completed this session).
 - **Mobile verification:** manual phone smoke tests recommended (tooling cache prevented reliable screenshots in this session).

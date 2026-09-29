@@ -9,7 +9,7 @@
 import {
   MessageSquare, Feather, Megaphone, HeartHandshake, Sparkles,
   BookOpen, Eye, FileText, Image as ImageIcon, ScrollText, Moon, Music,
-  PawPrint, ShoppingBag, Compass, CalendarClock, Newspaper, Wallet,
+  PawPrint, ShoppingBag, Compass, CalendarClock, Newspaper, Wallet, ScanFace,
 } from 'lucide-react';
 
 const CHAT_PROMPTS = [
@@ -428,8 +428,26 @@ export const STUDIOS = [
     ],
     customRoute: '/studio/financial',
   },
+  {
+    key: 'faceanalysis',
+    label: 'Face Analysis',
+    tagline: 'Symmetry · Proportions · Fun AI Read',
+    description: 'A private, on-device face scan that maps your proportions and symmetry, then gets a fun, lighthearted AI read — your photo never leaves your device.',
+    bullets: [
+      'On-device face scan — your photo never leaves your device',
+      'See symmetry, golden-ratio, and proportion insights',
+      'Get a fun AI read — entertainment only, never medical or a beauty score',
+    ],
+    icon: ScanFace,
+    accentVar: 'pop-teal',
+    shimmer: false,
+    convModes: [],
+    subModes: [
+      { key: 'faceanalysis', label: 'Face Analysis', mode: 'chat', genre: null, icon: ScanFace, prompts: [] },
+    ],
+    customRoute: '/studio/faceanalysis',
+  },
 ];
-
 export const STUDIO_BY_KEY = Object.fromEntries(STUDIOS.map((s) => [s.key, s]));
 
 export function studioForMode(mode) {

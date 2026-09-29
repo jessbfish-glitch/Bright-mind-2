@@ -3045,6 +3045,12 @@ app.include_router(_build_live_analysis_router(get_current_user, db))
 from getting_to_know_you import build_router as _build_gtky_router  # noqa: E402
 app.include_router(_build_gtky_router(get_current_user, db))
 
+# Face Analysis Studio — on-device face-landmark scan (browser-only, no
+# photo ever leaves the device) + a fun, entertainment-only AI "Face
+# Insights" reading generated from the resulting geometric ratios.
+from face_analysis import build_router as _build_face_analysis_router  # noqa: E402
+app.include_router(_build_face_analysis_router(get_current_user, db))
+
 # CORS — when CORS_ORIGINS is the wildcard '*', browsers (correctly) reject
 # `Access-Control-Allow-Credentials: true` paired with `Access-Control-Allow-Origin: *`.
 # We use httpOnly cookies for auth, so the safe behaviour is:

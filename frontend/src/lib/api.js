@@ -266,6 +266,13 @@ export const TarotAPI = {
   read: (convId, body) => api.post(`/conversations/${convId}/tarot`, body, { timeout: 180000 }),
 };
 
+export const FaceAnalysisAPI = {
+  // Only ever sends anonymized geometric ratios — never a photo.
+  interpret: (metrics) => api.post('/face-analysis/interpret', { metrics }, { timeout: 60000 }),
+  get: () => api.get('/face-analysis/profile'),
+  remove: () => api.delete('/face-analysis/profile'),
+};
+
 export const SongwritingAPI = {
   options: () => axios.get(`${API_BASE}/songwriting/options`, { timeout: 20000 }),
   write: (convId, body) => api.post(`/conversations/${convId}/songwriting`, body, { timeout: 180000 }),
