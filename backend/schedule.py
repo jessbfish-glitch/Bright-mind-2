@@ -29,7 +29,7 @@ import json
 import logging
 import uuid
 from datetime import date, datetime, timedelta, timezone as dt_timezone
-from typing import List, Optional
+from typing import Optional
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, HTTPException

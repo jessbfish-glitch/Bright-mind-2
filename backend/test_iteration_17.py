@@ -30,9 +30,10 @@ BASE_URL = os.getenv(
     "https://universal-suite-2.preview.emergentagent.com/api",
 )
 
-# Admin credentials from test_credentials.md
-ADMIN_EMAIL = "jchristlieb333@gmail.com"
-ADMIN_PASSWORD = "admin1234"
+# Admin credentials — read from env, never hardcode real credentials here.
+# Set TEST_ADMIN_EMAIL / TEST_ADMIN_PASSWORD before running this script.
+ADMIN_EMAIL = os.getenv("TEST_ADMIN_EMAIL", "admin@example-test.invalid")
+ADMIN_PASSWORD = os.getenv("TEST_ADMIN_PASSWORD", "ChangeMeBeforeRunning123!")
 
 
 class Iteration17Tester:

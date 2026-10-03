@@ -19,11 +19,12 @@ from datetime import datetime
 BACKEND_URL = os.environ.get('REACT_APP_BACKEND_URL', 'https://universal-suite-2.preview.emergentagent.com')
 API_BASE = f'{BACKEND_URL}/api'
 
-# Test credentials
-GUEST_EMAIL = 'honored guest'
-GUEST_PASSWORD = 'me'
-ADMIN_EMAIL = 'jchristlieb333@gmail.com'
-ADMIN_PASSWORD = 'admin1234'
+# Test credentials — read from env, never hardcode real credentials here.
+# Set TEST_ADMIN_EMAIL / TEST_ADMIN_PASSWORD before running this script.
+GUEST_EMAIL = os.getenv("TEST_GUEST_EMAIL", "honored guest")
+GUEST_PASSWORD = os.getenv("TEST_GUEST_PASSWORD", "me")
+ADMIN_EMAIL = os.getenv("TEST_ADMIN_EMAIL", "admin@example-test.invalid")
+ADMIN_PASSWORD = os.getenv("TEST_ADMIN_PASSWORD", "ChangeMeBeforeRunning123!")
 
 class CreditsTester:
     def __init__(self):

@@ -28,6 +28,7 @@ import {
   Sheet, SheetContent, SheetHeader, SheetTitle, SheetFooter,
 } from '@/components/ui/sheet';
 import { TarotAPI, ConvAPI, SpreadsAPI } from '@/lib/api';
+import { logSwallowed } from '@/lib/devlog';
 
 const SAVED_SPREADS_KEY = 'bm-tarot-saved-spreads'; // shared with PullTab
 
@@ -38,10 +39,11 @@ function clamp(n, lo, hi) { return Math.max(lo, Math.min(hi, n)); }
 
 function loadLocalSpreads() {
   try { const raw = localStorage.getItem(SAVED_SPREADS_KEY); return raw ? JSON.parse(raw) : []; }
-  catch { return []; }
+  catch (err) { logSwallowed('CustomBoardTab: parse local spreads', err); return []; }
 }
 function persistLocalSpreads(list) {
-  try { localStorage.setItem(SAVED_SPREADS_KEY, JSON.stringify(list)); } catch { /* ignore */ }
+  try { localStorage.setItem(SAVED_SPREADS_KEY, JSON.stringify(list)); }
+  catch (err) { logSwallowed('CustomBoardTab: persist local spreads', err); }
 }
 
 // A gentle default constellation for new positions — 3 spread across the
@@ -108,7 +110,7 @@ export default function CustomBoardTab({ learn, voice = 'mystical' }) {
         if (!alive) return;
         const cloud = data.spreads || [];
         if (cloud.length > 0) { setSavedSpreads(cloud); persistLocalSpreads(cloud); }
-      } catch { /* offline — keep local cache */ }
+      } catch (err) { logSwallowed('CustomBoardTab: cloud spreads fetch (offline)', err); }
     })();
     return () => { alive = false; };
   }, []);
@@ -258,7 +260,7 @@ export default function CustomBoardTab({ learn, voice = 'mystical' }) {
     const next = savedSpreads.filter((s) => s.id !== id);
     setSavedSpreads(next);
     persistLocalSpreads(next);
-    try { await SpreadsAPI.remove(id); } catch { /* offline — local removal only */ }
+    try { await SpreadsAPI.remove(id); } catch (err) { logSwallowed('CustomBoardTab: remove cloud spread (offline)', err); }
   };
 
   // ── Start the actual reading ─────────────────────────────────────────

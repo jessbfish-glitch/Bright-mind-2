@@ -1,6 +1,5 @@
 """Run Analyze mode on 3 sample conversations to evaluate tone calibration."""
 import asyncio
-import os
 import sys
 from pathlib import Path
 from dotenv import load_dotenv

@@ -2,6 +2,7 @@
 Test Article genre feature + Prompt Library cross-studio guard fix
 Testing iteration 24
 """
+import os
 import requests
 import sys
 from datetime import datetime
@@ -72,7 +73,8 @@ class ArticleGenreTest:
             "POST",
             "auth/login",
             200,
-            json_data={"email": "admin@brightmind.dev", "password": "admin1234"}
+            json_data={"email": os.getenv("TEST_ADMIN_EMAIL", "admin@brightmind.dev"),
+                       "password": os.getenv("TEST_ADMIN_PASSWORD", "ChangeMeBeforeRunning123!")}
         )
         if success:
             self.log(f"Login response keys: {list(response.keys())}", "INFO")

@@ -7,6 +7,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { addDays, format, isBefore, parseISO } from 'date-fns';
 import { toast } from 'sonner';
 import ThemedStudioShell from '@/components/ThemedStudioShell';
+import { logSwallowed } from '@/lib/devlog';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -57,7 +58,7 @@ export default function SchedulePage() {
     try {
       const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
       if (tz) ScheduleAPI.setTimezone(tz).catch(() => {});
-    } catch (e) { /* Intl unsupported — server falls back to UTC */ }
+    } catch (e) { logSwallowed('SchedulePage: Intl timezone unsupported (server falls back to UTC)', e); }
 
     (async () => {
       if (!pushSupported()) {

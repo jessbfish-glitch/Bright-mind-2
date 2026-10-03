@@ -16,6 +16,7 @@ import { Loader2, Wand2, ChevronRight, Sparkles, Plus, Minus, RefreshCw, Moon, S
 import { toast } from 'sonner';
 import TarotCard from '@/components/TarotCard';
 import { TarotAPI, ConvAPI, SpreadsAPI } from '@/lib/api';
+import { logSwallowed } from '@/lib/devlog';
 import { VOICE_LABELS } from './voices';
 
 const CUSTOM_ID = 'custom';
@@ -46,10 +47,11 @@ function loadLocalSpreads() {
   try {
     const raw = localStorage.getItem(SAVED_SPREADS_KEY);
     return raw ? JSON.parse(raw) : [];
-  } catch { return []; }
+  } catch (err) { logSwallowed('PullTab: parse local spreads', err); return []; }
 }
 function persistLocalSpreads(list) {
-  try { localStorage.setItem(SAVED_SPREADS_KEY, JSON.stringify(list)); } catch { /* ignore */ }
+  try { localStorage.setItem(SAVED_SPREADS_KEY, JSON.stringify(list)); }
+  catch (err) { logSwallowed('PullTab: persist local spreads', err); }
 }
 
 export default function PullTab({ learn, loading, voice }) {
@@ -88,7 +90,7 @@ export default function PullTab({ learn, loading, voice }) {
           setSavedSpreads(cloud);
           persistLocalSpreads(cloud);
         }
-      } catch { /* offline / logged out — keep local list */ }
+      } catch (err) { logSwallowed('PullTab: cloud spreads fetch (offline/logged out)', err); }
     })();
     return () => { alive = false; };
   }, []);
@@ -222,7 +224,7 @@ export default function PullTab({ learn, loading, voice }) {
     const next = savedSpreads.filter((s) => s.id !== id);
     setSavedSpreads(next);
     persistLocalSpreads(next);
-    try { await SpreadsAPI.remove(id); } catch { /* offline — local removal only */ }
+    try { await SpreadsAPI.remove(id); } catch (err) { logSwallowed('PullTab: remove cloud spread (offline)', err); }
   };
 
   const doRead = async () => {

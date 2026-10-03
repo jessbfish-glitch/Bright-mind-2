@@ -61,7 +61,8 @@ class AuthPaywallTester:
         """Admin user should get is_admin=true and bypass paywall."""
         r = requests.post(
             f"{BASE_URL}/auth/login",
-            json={'email': 'admin@brightmind.dev', 'password': 'admin1234'},
+            json={'email': os.getenv('TEST_ADMIN_EMAIL', 'admin@brightmind.dev'),
+                  'password': os.getenv('TEST_ADMIN_PASSWORD', 'ChangeMeBeforeRunning123!')},
             timeout=10
         )
         assert r.status_code == 200, f"Admin login failed: {r.status_code} {r.text}"

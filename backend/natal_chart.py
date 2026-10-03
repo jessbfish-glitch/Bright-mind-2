@@ -11,11 +11,10 @@ All times handled in UTC internally; user supplies local time + place.
 from __future__ import annotations
 import swisseph as swe
 from datetime import datetime
-from typing import Dict, List, Optional, Tuple
+from typing import Dict, Optional, Tuple
 from timezonefinder import TimezoneFinder
 from geopy.geocoders import Nominatim, ArcGIS, Photon
 import pytz
-import math
 import logging
 
 logger = logging.getLogger(__name__)

@@ -143,7 +143,7 @@ export const EarningsCard = () => {
                 </TableHeader>
                 <TableBody>
                   {data.recent_payments.map((p, i) => (
-                    <TableRow key={i}>
+                    <TableRow key={p.number || `${p.email}-${p.created}-${i}`}>
                       <TableCell className="text-sm">{p.email}</TableCell>
                       <TableCell className="text-sm font-medium">{money(p.amount, p.currency)}</TableCell>
                       <TableCell className="text-xs text-muted-foreground hidden sm:table-cell">{p.number || '—'}</TableCell>

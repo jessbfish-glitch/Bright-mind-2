@@ -13,6 +13,7 @@ import { Sparkles, Loader2, Camera, Save } from 'lucide-react';
 import { toast } from 'sonner';
 import ThemedStudioShell from '@/components/ThemedStudioShell';
 import { ConvAPI, SkinAPI } from '@/lib/api';
+import { logSwallowed } from '@/lib/devlog';
 
 const SKIN_TYPES  = ['Oily', 'Dry', 'Combination', 'Normal', 'Sensitive'];
 const CONCERNS    = ['Acne', 'Blackheads', 'Redness / Rosacea', 'Dark spots', 'Fine lines', 'Dullness', 'Dehydration', 'Large pores', 'Melasma', 'Eczema', 'Sun damage'];
@@ -60,7 +61,7 @@ export default function SkinPage() {
         if (p.budget) setBudget(p.budget);
         if (p.age) setAge(p.age);
         if (p.routine) setRoutine(p.routine);
-      } catch { /* silently keep empty defaults */ }
+      } catch (err) { logSwallowed('SkinPage: load saved profile', err); /* keep empty defaults */ }
     })();
   }, []);
 

@@ -3,12 +3,11 @@
 All functions accept the full prior message history (list of dicts) so that
 the app remains stateless per request while preserving multi-turn memory.
 """
-import asyncio
 import base64
 import os
 import random
 import tempfile
-from typing import List, Dict, Optional, Tuple
+from typing import List, Dict, Optional
 
 from emergentintegrations.llm.chat import (
     LlmChat,

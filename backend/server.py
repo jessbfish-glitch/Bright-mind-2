@@ -83,8 +83,6 @@ from tarot_data import (
     SPREADS as TAROT_SPREADS,
     SUITS as TAROT_SUITS,
     HOW_TO_READ as TAROT_HOW_TO_READ,
-    MAJORS as TAROT_MAJORS,
-    MINORS as TAROT_MINORS,
     draw_spread as tarot_draw_spread,
     draw_custom_spread as tarot_draw_custom,
     resolve_manual_cards as tarot_resolve_manual,
@@ -97,9 +95,6 @@ from natal_chart import compute_chart as natal_compute_chart, geocode as natal_g
 from spiritual_data import (
     QUIZ_QUESTIONS as SPIRIT_QUIZ_QUESTIONS,
     score_quiz as spirit_score_quiz,
-    ARCHETYPES as SPIRIT_ARCHETYPES,
-    ANIMAL_GUIDES as SPIRIT_ANIMALS,
-    MBTI_TYPES as SPIRIT_MBTI,
 )
 
 # -------- DB --------

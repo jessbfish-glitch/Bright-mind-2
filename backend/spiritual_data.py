@@ -10,7 +10,7 @@ Contains:
   - score_quiz() and pick_animal_guide() helpers.
 """
 from __future__ import annotations
-from typing import Dict, List, Tuple
+from typing import Dict, List
 import random
 
 # ──────────────────────────────────────────────────────────────────────
