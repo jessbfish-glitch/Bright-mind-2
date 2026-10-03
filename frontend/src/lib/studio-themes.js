@@ -132,6 +132,30 @@ export const STUDIO_THEMES = {
     grain: 0.06,
   },
 
+  // ROOM 6 — "The Velvet Board": a freeform drag-and-drop spread builder.
+  // Deep ink-blue velvet with emerald/amethyst undertones and gold
+  // celestial embroidery — see /app/frontend/src/App.css `.bm-velvet-board`
+  // for the CSS-only texture/sheen/embroidery implementation.
+  'tarot/custom': {
+    label: 'The Velvet Board',
+    subtitle: 'Lay out your own spread by hand — drag positions anywhere, pin exact cards, and keep the layouts you love.',
+    mode: 'dark',
+    accent:    'hsl(152 52% 46%)',          // emerald thread
+    accent2:   'hsl(268 62% 58%)',          // amethyst velvet
+    surface:   'hsl(232 38% 12%)',          // deep ink-blue velvet
+    text:      'hsl(45 85% 92%)',           // warm candlelight cream
+    muted:     'hsl(230 18% 72%)',          // moonlit lavender-grey
+    border:    'hsl(45 55% 35% / 0.35)',    // gold hairline
+    studioFamily: 'tarot',
+    bg:
+      'radial-gradient(900px circle at 18% 12%, rgba(120, 255, 210, 0.10), transparent 55%), ' +
+      'radial-gradient(900px circle at 82% 18%, rgba(170, 120, 255, 0.10), transparent 58%), ' +
+      'radial-gradient(1100px circle at 50% 110%, rgba(255, 214, 120, 0.06), transparent 55%), ' +
+      'linear-gradient(180deg, #070A18 0%, #070A18 35%, #050612 100%)',
+    hero: { kind: 'constellation', glyph: '✦', label: 'Tarot · Custom Board' },
+    grain: 0.06,
+  },
+
   // ─── Songwriting Studio (Music family) ───────────────────────
   // Sapphire + teal jewel tones, with electric violet / magenta accents.
   // Per the magical-jewel theme spec.

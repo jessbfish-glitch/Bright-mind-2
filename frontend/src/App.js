@@ -25,6 +25,7 @@ import {
   TarotInterpretPage,
   StarChartPage,
   SpiritQuizPage,
+  CustomBoardPage,
 } from '@/pages/tarot/TarotSubPages';
 
 // Songwriting Studio ("Music Studio") — themed landing + themed sub-pages + Music mock
@@ -148,6 +149,7 @@ function App() {
               <Route path="/studio/tarot/interpret" element={<RequirePro><TarotInterpretPage /></RequirePro>} />
               <Route path="/studio/tarot/chart"     element={<RequirePro><StarChartPage /></RequirePro>} />
               <Route path="/studio/tarot/quiz"      element={<RequirePro><SpiritQuizPage /></RequirePro>} />
+              <Route path="/studio/tarot/custom"    element={<RequirePro><CustomBoardPage /></RequirePro>} />
 
               {/* Songwriting Studio ("Music Studio"): landing + themed sub-pages */}
               <Route path="/studio/songwriting"         element={<RequirePro><SongwritingHome /></RequirePro>} />

@@ -40,6 +40,11 @@ class SpreadPosition(BaseModel):
     meaning: Optional[str] = ''
     card_id: Optional[str] = ''
     reversed: Optional[bool] = None
+    # Freeform board coordinates (0-100, percentage of board width/height).
+    # Optional — only set by the Custom Spread Board; plain text-form
+    # templates from the Pull tab simply omit these.
+    x: Optional[float] = None
+    y: Optional[float] = None
 
 
 class SavedSpread(BaseModel):

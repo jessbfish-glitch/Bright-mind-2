@@ -11,6 +11,7 @@ import PullTab from '@/pages/tarot/PullTab';
 import InterpretTab from '@/pages/tarot/InterpretTab';
 import StarChartTab from '@/pages/tarot/StarChartTab';
 import SpiritQuizTab from '@/pages/tarot/SpiritQuizTab';
+import CustomBoardTab from '@/pages/tarot/CustomBoardTab';
 import { useAuth } from '@/contexts/AuthContext';
 
 // Shared curriculum fetcher (Learn/Pull/Interpret all need the deck data).
@@ -70,6 +71,16 @@ export function SpiritQuizPage() {
   return (
     <ThemedStudioShell slug="tarot/quiz" backTo="/studio/tarot" backLabel="Tarot Studio">
       <SpiritQuizTab />
+    </ThemedStudioShell>
+  );
+}
+
+export function CustomBoardPage() {
+  const { learn, loading } = useLearnData();
+  const { user } = useAuth();
+  return (
+    <ThemedStudioShell slug="tarot/custom" backTo="/studio/tarot" backLabel="Tarot Studio" testId="tarot-custom-board-page">
+      <CustomBoardTab learn={learn} loading={loading} voice="mystical" userId={user?.id} />
     </ThemedStudioShell>
   );
 }

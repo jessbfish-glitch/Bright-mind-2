@@ -214,6 +214,66 @@ code, pre, kbd, samp {
 }
 
 /* ============================================================
+   VELVET SPREAD BOARD — Tarot "Custom" sub-studio
+   Deep ink-blue velvet + slow sheen + gold celestial embroidery.
+   CSS-only (no WebGL/canvas) — see design_guidelines.md for spec.
+   ============================================================ */
+.bm-velvet-board {
+    position: relative;
+    background-image:
+        radial-gradient(1200px circle at 20% 15%, rgba(40, 210, 160, 0.10), transparent 55%),
+        radial-gradient(900px circle at 78% 22%, rgba(160, 90, 255, 0.10), transparent 58%),
+        radial-gradient(900px circle at 50% 120%, rgba(255, 214, 120, 0.05), transparent 55%),
+        linear-gradient(180deg, #070A18 0%, #050612 100%);
+}
+.bm-velvet-board::before {
+    content: '';
+    position: absolute;
+    inset: -20%;
+    background-image:
+        radial-gradient(closest-side at 30% 30%, rgba(255,255,255,0.10), transparent 60%),
+        conic-gradient(from 210deg at 50% 50%, rgba(255,214,120,0.10), rgba(120,255,210,0.06), rgba(170,120,255,0.08), rgba(255,214,120,0.10));
+    background-size: 120% 120%;
+    background-position: 40% 30%;
+    mix-blend-mode: soft-light;
+    opacity: 0.55;
+    filter: blur(0.2px);
+    pointer-events: none;
+    animation: bm-velvet-sheen 14s ease-in-out infinite;
+    border-radius: inherit;
+}
+@keyframes bm-velvet-sheen {
+    0%, 100% { background-position: 40% 30%; }
+    50%      { background-position: 60% 55%; }
+}
+.bm-velvet-board::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='520' height='520' viewBox='0 0 520 520'><g fill='none' stroke='rgba(255,214,120,0.55)' stroke-width='1.2' stroke-linecap='round' stroke-linejoin='round'><path d='M70 120 L140 90 L210 130 L280 110 L350 150' /><path d='M120 320 L190 280 L260 310 L330 270 L400 300' /><path d='M90 210 L160 190 L230 220 L300 200 L370 230' /></g><g fill='rgba(255,214,120,0.75)'><circle cx='70' cy='120' r='2.2'/><circle cx='140' cy='90' r='1.8'/><circle cx='210' cy='130' r='2.0'/><circle cx='280' cy='110' r='1.6'/><circle cx='350' cy='150' r='2.1'/><circle cx='120' cy='320' r='2.0'/><circle cx='190' cy='280' r='1.6'/><circle cx='260' cy='310' r='2.2'/><circle cx='330' cy='270' r='1.7'/><circle cx='400' cy='300' r='2.0'/></g></svg>");
+    background-size: 520px 520px;
+    background-repeat: repeat;
+    opacity: 0.55;
+    mix-blend-mode: screen;
+    filter: drop-shadow(0 0 10px rgba(255,214,120,0.12));
+    pointer-events: none;
+    border-radius: inherit;
+}
+@media (prefers-reduced-motion: reduce) {
+    .bm-velvet-board::before { animation: none; }
+}
+
+/* Draggable position marker on the velvet board */
+.bm-velvet-marker {
+    transition: box-shadow 180ms ease, border-color 180ms ease;
+    touch-action: none; /* we own all pointer gestures for dragging */
+}
+.bm-velvet-marker[data-dragging="true"] {
+    transition: none;
+    cursor: grabbing;
+}
+
+/* ============================================================
    MAGICAL INPUTS — glittery, pearl-white "spellbook" surfaces
    Applies to every text input & textarea across the app.
    Reads theme color from --studio-accent when inside a

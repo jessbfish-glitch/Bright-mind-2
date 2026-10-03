@@ -107,18 +107,34 @@ export default function FaceAnalysisHome() {
         video: { facingMode: 'user', width: { ideal: 720 } }, audio: false,
       });
       streamRef.current = stream;
+      // Flip the flag that mounts the <video> element — the effect below
+      // attaches the stream once that element actually exists in the DOM.
       setCameraOn(true);
-      // Attach once the <video> is mounted.
-      setTimeout(() => {
-        if (videoRef.current) {
-          videoRef.current.srcObject = stream;
-          videoRef.current.play().catch(() => {});
-        }
-      }, 0);
     } catch {
       toast.error('Camera access was blocked or unavailable — try uploading a photo instead.');
     }
   };
+
+  // Attach the live stream to the <video> element once it's mounted.
+  // IMPORTANT: a `setTimeout(..., 0)` right after `setCameraOn(true)` is NOT
+  // reliable here — React may not have committed/mounted the <video> yet by
+  // the time that timeout macrotask fires (it's a race, not a guarantee),
+  // which is exactly why the camera preview sometimes never appeared even
+  // though the permission prompt succeeded. An effect keyed on `cameraOn`
+  // only runs AFTER React has committed the render that mounts <video>.
+  useEffect(() => {
+    if (!cameraOn || !streamRef.current || !videoRef.current) return;
+    const video = videoRef.current;
+    video.srcObject = streamRef.current;
+    const playPromise = video.play();
+    if (playPromise && typeof playPromise.catch === 'function') {
+      playPromise.catch(() => {
+        // Autoplay can be blocked on some mobile browsers until a user
+        // gesture; the Capture button click itself counts as one, so this
+        // is just a safety net — surface nothing scary to the user here.
+      });
+    }
+  }, [cameraOn]);
 
   const captureFromCamera = () => {
     const video = videoRef.current;
@@ -336,7 +352,7 @@ export default function FaceAnalysisHome() {
                   ) : (
                     <div className="space-y-3">
                       <div className="rounded-2xl overflow-hidden border border-border bg-black">
-                        <video ref={videoRef} className="w-full aspect-video object-cover" muted playsInline data-testid="face-camera-video" />
+                        <video ref={videoRef} className="w-full aspect-video object-cover" muted autoPlay playsInline data-testid="face-camera-video" />
                       </div>
                       <div className="flex gap-2">
                         <Button onClick={captureFromCamera} className="flex-1 h-11 gap-2" style={{ background: 'var(--studio-accent)', color: '#fff' }} data-testid="face-camera-capture-button">

@@ -4,7 +4,7 @@
  * own themed sub-page at /studio/tarot/{slug}.
  */
 import { useNavigate } from 'react-router-dom';
-import { Moon, BookOpen, Wand2, Hand, Star, PawPrint } from 'lucide-react';
+import { Moon, BookOpen, Wand2, Hand, Star, PawPrint, Sparkles } from 'lucide-react';
 import { motion } from 'framer-motion';
 import ThemedStudioShell from '@/components/ThemedStudioShell';
 import { STUDIO_THEMES } from '@/lib/studio-themes';
@@ -15,6 +15,7 @@ const DOORS = [
   { slug: 'tarot/interpret', to: '/studio/tarot/interpret', Icon: Hand },
   { slug: 'tarot/chart',     to: '/studio/tarot/chart',     Icon: Star },
   { slug: 'tarot/quiz',      to: '/studio/tarot/quiz',      Icon: PawPrint },
+  { slug: 'tarot/custom',    to: '/studio/tarot/custom',    Icon: Sparkles },
 ];
 
 // We re-use a custom "landing" theme for the Tarot home itself — the

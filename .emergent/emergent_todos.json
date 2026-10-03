@@ -1,14 +1,30 @@
 [
   {
-    "content": "Fix Book Builder illustrations failing on real books (root cause: MongoDB 16MB document limit) — DONE, verified with 8-section stress test on mobile Safari viewport",
+    "content": "Custom Spread Board: theme + routing + backend x/y support",
     "status": "completed"
   },
   {
-    "content": "QUEUED: Razorpay alongside Stripe",
+    "content": "Custom Spread Board: build velvet drag-drop board UI",
+    "status": "completed"
+  },
+  {
+    "content": "Custom Spread Board: verify backend (save/load templates, pinned cards, shadow pull)",
+    "status": "completed"
+  },
+  {
+    "content": "Custom Spread Board: run testing_agent for drag/drop + full flow",
+    "status": "in_progress"
+  },
+  {
+    "content": "Face Insights History: multi-scan backend + side-by-side UI",
     "status": "pending"
   },
   {
-    "content": "QUEUED: Admin Activity Log",
+    "content": "Emergent TTS: backend proxy + useSpeech.js rewrite",
+    "status": "pending"
+  },
+  {
+    "content": "Google Sign-in: implement per Emergent Auth playbook",
     "status": "pending"
   }
 ]
