@@ -26,7 +26,6 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Accordion, AccordionItem, AccordionTrigger, AccordionContent } from '@/components/ui/accordion';
 import { FaceAnalysisAPI } from '@/lib/api';
 
@@ -102,7 +101,8 @@ export default function FaceAnalysisHome() {
   const [catalogueMeta, setCatalogueMeta] = useState(null);
 
   const [captures, setCaptures] = useState({});
-  const [cameraSlot, setCameraSlot] = useState(null); // slot key whose camera dialog is open
+  const [cameraSlot, setCameraSlot] = useState(null); // slot key whose camera overlay is open
+  const [cameraLoading, setCameraLoading] = useState(false); // true while awaiting getUserMedia
   const [report, setReport] = useState(null);
   const [analyzing, setAnalyzing] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -130,39 +130,68 @@ export default function FaceAnalysisHome() {
     })();
   }, []);
 
+  // IMPORTANT (mobile camera black-screen fix, take 2):
+  // The previous attempt used a <Dialog> (Radix Portal + Presence) to host
+  // the <video> element, attaching the stream from a useEffect keyed on
+  // `cameraSlot`. That re-introduced the exact same race it was meant to
+  // fix: Radix only mounts DialogContent's children into the DOM *after*
+  // its own open/animation logic runs, so `videoRef.current` could still be
+  // null (or a stale/about-to-be-replaced node) by the time our effect ran
+  // on some browsers — permission granted, stream acquired, but nothing
+  // ever got painted.
+  //
+  // The robust fix: the <video> element is now ALWAYS mounted in the tree
+  // (never conditionally rendered away) and only visually toggled with a
+  // CSS class. That means `videoRef.current` is guaranteed non-null before
+  // we ever call `getUserMedia`, so we attach the stream synchronously,
+  // right where we get it — no effect, no portal, no mount-order race.
+  const attachStream = (stream) => {
+    const video = videoRef.current;
+    if (!video) return;
+    video.srcObject = stream;
+    const playPromise = video.play();
+    if (playPromise && typeof playPromise.catch === 'function') {
+      playPromise.catch(() => { /* autoplay can need a user gesture on some mobile browsers */ });
+    }
+  };
+
   const stopCamera = useCallback(() => {
     streamRef.current?.getTracks().forEach((t) => t.stop());
     streamRef.current = null;
+    if (videoRef.current) videoRef.current.srcObject = null;
     setCameraSlot(null);
   }, []);
 
   useEffect(() => () => stopCamera(), [stopCamera]);
 
   const openCamera = async (slotKey) => {
+    if (!window.isSecureContext) {
+      toast.error('Camera needs a secure (https) connection — try uploading a photo instead.');
+      return;
+    }
+    if (!navigator.mediaDevices?.getUserMedia) {
+      toast.error("This browser doesn't support in-page camera capture — try uploading a photo instead.");
+      return;
+    }
+    setCameraSlot(slotKey); // show the overlay immediately (lets the user see it's responding)
+    setCameraLoading(true);
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
         video: { facingMode: 'user', width: { ideal: 720 } }, audio: false,
       });
       streamRef.current = stream;
-      // Flip the flag first — the effect below attaches the stream once the
-      // <video> element inside the dialog actually exists in the DOM. A
-      // setTimeout right after setting state is NOT reliable here since
-      // React may not have committed/mounted the dialog's <video> yet.
-      setCameraSlot(slotKey);
-    } catch {
-      toast.error('Camera access was blocked or unavailable — try uploading a photo instead.');
+      attachStream(stream);
+    } catch (e) {
+      setCameraSlot(null);
+      toast.error(
+        e?.name === 'NotAllowedError'
+          ? 'Camera permission was denied — check your browser/site settings, or upload a photo instead.'
+          : 'Camera access was blocked or unavailable — try uploading a photo instead.'
+      );
+    } finally {
+      setCameraLoading(false);
     }
   };
-
-  useEffect(() => {
-    if (!cameraSlot || !streamRef.current || !videoRef.current) return;
-    const video = videoRef.current;
-    video.srcObject = streamRef.current;
-    const playPromise = video.play();
-    if (playPromise && typeof playPromise.catch === 'function') {
-      playPromise.catch(() => { /* autoplay can need a user gesture on some mobile browsers */ });
-    }
-  }, [cameraSlot]);
 
   const captureFromCamera = () => {
     const video = videoRef.current;
@@ -358,24 +387,42 @@ export default function FaceAnalysisHome() {
               </Button>
             </div>
 
-            <Dialog open={!!cameraSlot} onOpenChange={(open) => { if (!open) stopCamera(); }}>
-              <DialogContent className="max-w-md" data-testid="face-camera-dialog">
-                <DialogHeader>
-                  <DialogTitle>{SLOTS.find((s) => s.key === cameraSlot)?.label || 'Camera'}</DialogTitle>
-                </DialogHeader>
-                <div className="rounded-2xl overflow-hidden border border-border bg-black">
-                  <video ref={videoRef} className="w-full aspect-video object-cover" muted autoPlay playsInline data-testid="face-camera-video" />
-                </div>
-                <div className="flex gap-2">
-                  <Button onClick={captureFromCamera} className="flex-1 h-11 gap-2" style={{ background: 'var(--studio-accent)', color: '#fff' }} data-testid="face-camera-capture-button">
-                    <ScanFace className="h-4 w-4" /> Capture
+            {/* Camera overlay — ALWAYS mounted (never conditionally rendered) so the
+                <video> element exists in the DOM before we ever request a stream.
+                Visibility is purely CSS-driven, which is what actually fixes the
+                mobile black-screen bug (see note above openCamera/attachStream). */}
+            <div
+              className={cameraSlot ? 'fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4' : 'hidden'}
+              data-testid="face-camera-overlay"
+              role="dialog"
+              aria-modal="true"
+            >
+              <div className="w-full max-w-md rounded-2xl border bg-background p-4 space-y-3" style={{ borderColor: 'var(--studio-border, hsl(var(--border)))' }}>
+                <div className="flex items-center justify-between">
+                  <p className="text-sm font-semibold">{SLOTS.find((s) => s.key === cameraSlot)?.label || 'Camera'}</p>
+                  <Button onClick={stopCamera} variant="outline" size="icon" className="h-8 w-8" data-testid="face-camera-stop-button" aria-label="Close camera">
+                    <X className="h-3.5 w-3.5" />
                   </Button>
-                  <Button onClick={stopCamera} variant="outline" size="icon" className="h-11 w-11" data-testid="face-camera-stop-button" aria-label="Close camera">
-                    <X className="h-4 w-4" />
-                  </Button>
                 </div>
-              </DialogContent>
-            </Dialog>
+                <div className="relative rounded-2xl overflow-hidden border border-border bg-black aspect-video">
+                  <video ref={videoRef} className="w-full h-full object-cover" muted autoPlay playsInline data-testid="face-camera-video" />
+                  {cameraLoading && (
+                    <div className="absolute inset-0 flex items-center justify-center bg-black/50" data-testid="face-camera-loading">
+                      <Loader2 className="h-6 w-6 animate-spin text-white" />
+                    </div>
+                  )}
+                </div>
+                <Button
+                  onClick={captureFromCamera}
+                  disabled={cameraLoading}
+                  className="w-full h-11 gap-2"
+                  style={{ background: 'var(--studio-accent)', color: '#fff' }}
+                  data-testid="face-camera-capture-button"
+                >
+                  <ScanFace className="h-4 w-4" /> Capture
+                </Button>
+              </div>
+            </div>
           </>
         )}
 

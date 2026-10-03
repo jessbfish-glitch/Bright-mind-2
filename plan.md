@@ -268,7 +268,7 @@ Goal: repurpose the uploaded “Website Embed Kit” concept as a native in-app 
 - `/app/frontend/src/pages/faceanalysis/FaceAnalysisHome.js` — fully rewritten:
   - Consent gate copy updated to disclose the new "sent once, never stored" model.
   - Capture step: checklist of 5 angle "slots" (front required; smile/left/right/down optional), each with Upload or Camera actions and a thumbnail/clear control.
-  - Camera capture uses a single shared `Dialog` (one video element, opened per-slot) with the same mount-order-safe attach pattern that fixed the earlier mobile black-screen bug (`useEffect` keyed on the open slot attaches `stream` to `videoRef` only after React has committed the mounted `<video>`, not a `setTimeout`).
+  - Camera capture uses a single shared `Dialog` (one video element, opened per-slot) with the same mount-order-safe attach pattern that fixed the earlier mobile black-screen bug (`useEffect` keyed on the open slot attaches `stream` to `videoRef` only after React has committed the mounted `<video>`, not a `setTimeout`). **[SUPERSEDED — see Phase 45.2]**
   - Sticky "Generate my Deep Report" CTA (enabled once `front` is captured) → `analyzing` step → `results`.
   - Results: summary card (badges for test/zone counts + angles provided), Strengths/Growth-areas highlight cards, then a zone-by-zone `Accordion` listing every test's finding + a `Progress` score bar for `measured` tests. Share (condensed markdown via `QuickShareButton`), "New deep scan", and "Delete my saved report" actions.
 - `/app/frontend/src/lib/api.js` — `FaceAnalysisAPI` updated: `catalogue()`, `deepInterpret(images)`, `get()`, `remove()` (old `interpret(metrics)` removed; no other callers referenced it).
@@ -351,7 +351,15 @@ Goal: repurpose the uploaded “Website Embed Kit” concept as a native in-app 
 - Follow-up: user manual UI validation (consent gate, upload/camera, scan success rate, readability on mobile, perf).
 - (Optional hardening): add a tiny in-UI “privacy detail” drawer + add scan tips for common failures.
 
-### Phase 43 — Password security UX polish
+### Phase 45.2 — Camera black-screen bug: real fix (Dialog removed)
+**Status:** ✅ Shipped in code. Backend unaffected. Needs user re-test (camera hardware can't be simulated by this session's tooling).
+
+**Root cause finally identified:** Phase 45.1's camera used a Shadcn/Radix `Dialog` as the camera modal. Radix `Dialog.Content` is wrapped in `Presence` and is only mounted into the DOM *after* Radix's own open/animation logic runs — so even with a `useEffect` keyed on the active slot, `videoRef.current` could still be null or about to be replaced by the time the stream was ready on some mobile browsers. This was the exact same class of bug as the original "permission granted, screen stays black" issue, just reintroduced via the Dialog.
+
+**Fix:** removed the `Dialog` entirely for the camera. The `<video>` element (and its overlay) is now **always mounted** in the DOM for the whole `capture` step — never conditionally rendered — and only toggled visually via a CSS class (`hidden` vs a fixed full-screen overlay). This guarantees `videoRef.current` is non-null *before* `getUserMedia` is ever called, so the stream is attached synchronously in `openCamera()` itself (no effect, no portal, no mount-order race possible). Also added: a loading spinner over the video while the permission prompt is pending, an `isSecureContext`/`mediaDevices` capability check with a clear error message, and a specific "permission denied" vs "unavailable" toast based on the error name.
+- File: `/app/frontend/src/pages/faceanalysis/FaceAnalysisHome.js` (`attachStream`, `openCamera`, `stopCamera`, camera overlay JSX).
+- Verification: esbuild clean (page + full bundle). Could not simulate real camera hardware/permissions in this session's tooling — **user must re-test on their phone** to confirm the live preview now shows video instead of black.
+
 **Status:** ⏳ Follow-up (optional).
 - Add strength meter + show/hide toggle
 - Add “forgot password” email flow (requires email provider)
