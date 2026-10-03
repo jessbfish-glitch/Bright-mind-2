@@ -1,127 +1,223 @@
-"""Face Analysis Studio router.
+"""Face Analysis Studio router — Deep Face Report (Phase 1).
 
-On-device face-landmark scan → the server only ever receives anonymized
-geometric ratios (symmetry %, proportion ratios, a playful face-shape
-estimate) computed in the visitor's own browser — never a photo or any
-pixel data. The server turns those ratios into a fun, lighthearted,
-ENTERTAINMENT-ONLY "Face Insights" reading via Gemini (Emergent LLM key).
+Unlike the original on-device-only version, this studio now runs a real
+multi-photo AI vision read, per explicit user request: the visitor
+knowingly shares up to 5 photos (front, smiling, left profile, right
+profile, chin-down) and gets back a structured "Deep Report" covering the
+full test catalogue in `face_catalogue_data.py` (18 zones, 226 tests).
 
-Guardrails (see FACE_ANALYSIS_SYSTEM below) — enforced in the system prompt:
-  - Never a medical / dermatological / psychological diagnosis.
-  - Never guesses or comments on age, race, ethnicity, or gender.
-  - Never scores or ranks attractiveness / beauty.
-  - Always closes with a "just for fun" disclaimer.
+Guardrails (see DEEP_REPORT_SYSTEM below) — enforced in the system prompt:
+  - Entertainment / self-improvement framing — never a medical,
+    dermatological, or psychological diagnosis.
+  - Never guesses or states age, race, or ethnicity.
+  - Never produces a ranked "attractiveness score" or leaderboard-style verdict.
+  - Warm, constructive phrasing — positives first, "growth areas" framed gently.
+  - Photos are NEVER persisted — only the generated report is saved.
 
 Endpoints:
-  POST   /api/face-analysis/interpret  — generate + save a reading from metrics
-  GET    /api/face-analysis/profile    — fetch the user's last saved reading
-  DELETE /api/face-analysis/profile    — delete the saved reading (privacy)
+  GET    /api/face-analysis/catalogue   — the 18-zone / 226-test catalogue (for UI)
+  POST   /api/face-analysis/deep-interpret — generate + save a Deep Report from photos
+  GET    /api/face-analysis/profile     — fetch the user's last saved Deep Report
+  DELETE /api/face-analysis/profile     — delete the saved report (privacy)
 """
+import json
 import logging
+import re
 from datetime import datetime, timezone
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
-from emergentintegrations.llm.chat import LlmChat, UserMessage
+from emergentintegrations.llm.chat import LlmChat, UserMessage, ImageContent
 
 from llm_common import API_KEY, resolve_model
+from face_catalogue_data import ZONES, catalogue_summary, total_test_count, full_catalogue_payload
 
 logger = logging.getLogger('brightmind.face_analysis')
 
-FACE_ANALYSIS_SYSTEM = (
-    "You write a fun, warm, ENTERTAINMENT-ONLY 'Face Insights' reading for "
-    "BrightMind's Face Analysis studio. You are only ever given abstract "
-    "geometric ratios (symmetry %, proportion ratios, spacing ratios) that "
-    "were computed on the visitor's own device from face-landmark points. "
-    "You never see, and are never given, any photo, image, or pixel data.\n\n"
-    "STRICT RULES — never violate these:\n"
-    "1. This is NOT a medical, dermatological, psychological, or diagnostic "
-    "assessment of any kind. Never mention medical/skin conditions, aging, "
-    "health risks, or disorders.\n"
-    "2. Never guess, infer, or mention age, race, ethnicity, gender, or any "
-    "other protected characteristic.\n"
-    "3. Never rank, judge, or score attractiveness or beauty. Frame "
-    "proportions and symmetry as neutral, interesting facts — like a trivia "
-    "fact about the golden ratio — never as a verdict on looks.\n"
-    "4. Tone: uplifting, curious, playful — like a fun personality quiz, "
-    "not a lab report. 300-500 words.\n"
-    "5. Structure: a short headline observation; 3-4 short insight bullets "
-    "tied to the SPECIFIC ratios given; one light 'fun fact' tie-in (golden "
-    "ratio / classical-art proportion trivia); a warm closing line.\n"
-    "6. ALWAYS end with one short italic line reminding the reader this is "
-    "playful self-reflection, not scientific or medical advice."
-)
+# ── Photo slots the capture wizard collects ─────────────────────────────────
+SLOTS = [
+    {"key": "front", "label": "Straight-on", "required": True,
+     "hint": "Face the camera directly, relaxed expression, good even light."},
+    {"key": "smile", "label": "Smiling", "required": False,
+     "hint": "A natural, full smile facing the camera."},
+    {"key": "left", "label": "Left profile", "required": False,
+     "hint": "Turn so the camera sees the left side of your face."},
+    {"key": "right", "label": "Right profile", "required": False,
+     "hint": "Turn so the camera sees the right side of your face."},
+    {"key": "down", "label": "Chin down", "required": False,
+     "hint": "Tilt your chin down slightly, eyes still toward the camera."},
+]
+SLOT_LABELS = {s["key"]: s["label"] for s in SLOTS}
 
-METRIC_LABELS = {
-    'symmetry_score': 'Facial symmetry score (0-100, higher = more mirror-symmetric)',
-    'golden_ratio_match': 'Closeness of face length:width to the classical golden ratio (0-100)',
-    'thirds_balance': 'Balance between the middle and lower facial thirds (0-100)',
-    'eye_spacing_ratio': 'Inter-eye distance as a ratio of face width',
-    'height_width_ratio': 'Visible face height : width ratio',
-    'jaw_width_ratio': 'Jaw width as a ratio of full face width',
-    'face_shape_estimate': "A rough, playful face-shape guess (e.g. 'oval', 'round')",
-}
+DEEP_REPORT_SYSTEM = (
+    "You are BrightMind's Face Analysis engine, producing a deep, structured 'Face Report' "
+    "from photos the user has knowingly and directly shared with you for this exact feature. "
+    "This is different from BrightMind's other playful studios — here the user explicitly asked "
+    "for a full, specific facial-feature breakdown across a large test catalogue, and has already "
+    "consented (18+, entertainment/self-improvement purpose only).\n\n"
+    "STRICT RULES — never violate these:\n"
+    "1. This is an entertainment / self-improvement style aesthetic report — NEVER a medical, "
+    "dermatological, or psychological diagnosis. Do not claim any health condition or risk; you may "
+    "describe visible skin texture/tone observations, but always as cosmetic/aesthetic observations, "
+    "not clinical ones.\n"
+    "2. Never guess or state age, race, or ethnicity.\n"
+    "3. NEVER produce a ranked 'attractiveness score', beauty ranking, or comparison to other people. "
+    "Scores (0-100) you provide for 'measured' tests represent how a trait compares to a neutral, "
+    "balanced baseline for THAT TRAIT ONLY (e.g. symmetry, proportion) — never an overall looks score.\n"
+    "4. Tone: warm, specific, and constructive. Lead with what's working. Frame anything that could "
+    "read as a flaw as a gentle, matter-of-fact, actionable observation — never mocking, never harsh.\n"
+    "5. Ground every finding in what is actually visible in the provided photos. If a relevant angle "
+    "wasn't provided, give your best available read from what you do have and keep that finding brief "
+    "and generic rather than fabricating detail you can't see.\n"
+    "6. Keep each individual test 'finding' SHORT — a single crisp phrase or short clause, about "
+    "6-16 words. Do not write paragraphs per test; this is a scannable report, not an essay.\n"
+    "7. Respond with STRICT JSON ONLY — no markdown fences, no commentary before or after the JSON."
+)
 
 
 def _now_iso() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
-class InterpretBody(BaseModel):
-    metrics: dict = Field(default_factory=dict)
+def _strip_data_url(s: str) -> str:
+    if not s:
+        return s
+    m = re.match(r'^data:[^;]+;base64,(.+)$', s, re.DOTALL)
+    return m.group(1) if m else s
 
 
-def _format_metrics(metrics: dict) -> str:
+class DeepInterpretBody(BaseModel):
+    images: dict = Field(default_factory=dict)  # {slot_key: base64_or_dataurl}
+
+
+def _build_catalogue_prompt_block() -> str:
     lines = []
-    for k, v in metrics.items():
-        if v is None:
-            continue
-        label = METRIC_LABELS.get(k, k.replace('_', ' '))
-        lines.append(f"- {label}: {v}")
-    return '\n'.join(lines) if lines else '- (no measurements provided)'
+    for zone in ZONES:
+        lines.append(f"\n### Zone: {zone['label']} (key: {zone['key']})")
+        for name, desc, tag in zone['tests']:
+            lines.append(f"- [{tag}] {name} — {desc}")
+    return '\n'.join(lines)
 
 
-async def interpret_face_scan(session_id: str, metrics: dict, model_key: Optional[str] = None) -> str:
+def _response_schema_hint() -> str:
+    return (
+        "Return STRICT JSON matching exactly this shape (fill in real content, keep every zone "
+        "key and every test name EXACTLY as given below, do not skip any, do not invent new ones):\n\n"
+        "{\n"
+        '  "summary": "3-4 warm, specific sentences giving the overall headline read of this face",\n'
+        '  "highlights": {\n'
+        '    "strengths": ["short phrase", "short phrase", "short phrase"],\n'
+        '    "growth_areas": ["short gentle phrase", "short gentle phrase", "short gentle phrase"]\n'
+        "  },\n"
+        '  "zones": [\n'
+        "    {\n"
+        '      "key": "<zone key exactly as given>",\n'
+        '      "tests": [\n'
+        '        {"name": "<test name exactly as given>", "finding": "short finding phrase", '
+        '"score": <0-100 integer if the test tag is measured, else null>}\n'
+        "      ]\n"
+        "    }\n"
+        "  ]\n"
+        "}"
+    )
+
+
+def _clean_json(raw: str) -> str:
+    cleaned = (raw or '').strip()
+    if cleaned.startswith('```'):
+        cleaned = cleaned.strip('`')
+        if cleaned.lower().startswith('json'):
+            cleaned = cleaned[4:]
+    # If the model wrapped the JSON with stray prose, grab the outermost braces.
+    start = cleaned.find('{')
+    end = cleaned.rfind('}')
+    if start != -1 and end != -1 and end > start:
+        cleaned = cleaned[start:end + 1]
+    return cleaned.strip()
+
+
+async def run_deep_analysis(session_id: str, images: dict, model_key: Optional[str] = None) -> dict:
+    """images: {slot_key: base64 (no data: prefix)} with at least 'front' present."""
     provider, model = resolve_model(model_key, 'gemini-2.5-flash')
     chat = LlmChat(api_key=API_KEY, session_id=session_id,
-                   system_message=FACE_ANALYSIS_SYSTEM).with_model(provider, model)
-    text = (
-        "Here are my on-device face-scan measurements (geometric ratios only "
-        "— no photo was shared with you). Give me my Face Insights reading:\n\n"
-        + _format_metrics(metrics)
+                    system_message=DEEP_REPORT_SYSTEM).with_model(provider, model)
+
+    provided_labels = [SLOT_LABELS.get(k, k) for k in images.keys()]
+    file_contents = [ImageContent(b64) for b64 in images.values() if b64]
+
+    prompt = (
+        f"Photos provided (in this order): {', '.join(provided_labels)}.\n\n"
+        "Analyze these photos against the FULL test catalogue below (18 zones, "
+        f"{total_test_count()} tests total). Cover every single test listed — do not skip any.\n"
+        + _build_catalogue_prompt_block()
+        + "\n\n" + _response_schema_hint()
     )
-    return await chat.send_message(UserMessage(text=text))
+
+    msg = UserMessage(text=prompt, file_contents=file_contents)
+    raw = await chat.send_message(msg)
+
+    cleaned = _clean_json(raw)
+    try:
+        parsed = json.loads(cleaned)
+    except Exception:
+        logger.warning('face deep-interpret: JSON parse failed, falling back to raw text (%d chars)', len(raw or ''))
+        parsed = {
+            'summary': (raw or '').strip()[:4000],
+            'highlights': {'strengths': [], 'growth_areas': []},
+            'zones': [],
+            'parse_error': True,
+        }
+    return parsed
 
 
 def build_router(get_current_user, db):
     router = APIRouter()
     col = db.face_analysis
 
-    @router.post('/api/face-analysis/interpret')
-    async def interpret(body: InterpretBody, user=Depends(get_current_user)):
-        if not body.metrics:
-            raise HTTPException(400, 'No measurements provided — scan a face first')
+    @router.get('/api/face-analysis/catalogue')
+    async def get_catalogue():
+        return {
+            'slots': SLOTS,
+            'zones_summary': catalogue_summary(),
+            'total_tests': total_test_count(),
+            'catalogue': full_catalogue_payload(),
+        }
+
+    @router.post('/api/face-analysis/deep-interpret')
+    async def deep_interpret(body: DeepInterpretBody, user=Depends(get_current_user)):
+        images = {k: _strip_data_url(v) for k, v in (body.images or {}).items() if v}
+        if not images.get('front'):
+            raise HTTPException(400, 'A straight-on front photo is required to run a Deep Report')
+        if len(images) > 5:
+            images = dict(list(images.items())[:5])
+
         try:
-            text = await interpret_face_scan(f"{user['id']}:face_analysis", body.metrics)
+            parsed = await run_deep_analysis(f"{user['id']}:face_analysis_deep", images)
         except Exception as e:
-            logger.exception('face analysis interpret failed')
-            raise HTTPException(500, f'Reading failed: {e}')
+            logger.exception('face deep analysis failed')
+            raise HTTPException(500, f'Deep Report failed: {e}')
+
         doc = {
             'user_id': user['id'],
-            'metrics': body.metrics,
-            'interpretation': text,
+            'angles_provided': list(images.keys()),
+            'summary': parsed.get('summary') or '',
+            'highlights': parsed.get('highlights') or {'strengths': [], 'growth_areas': []},
+            'zones': parsed.get('zones') or [],
+            'parse_error': bool(parsed.get('parse_error')),
+            'total_tests': total_test_count(),
             'updated_at': _now_iso(),
         }
         await col.update_one({'user_id': user['id']}, {'$set': doc}, upsert=True)
-        return {'interpretation': text, 'metrics': body.metrics, 'updated_at': doc['updated_at']}
+        doc.pop('user_id', None)
+        return doc
 
     @router.get('/api/face-analysis/profile')
     async def get_profile(user=Depends(get_current_user)):
-        doc = await col.find_one({'user_id': user['id']}, {'_id': 0})
+        doc = await col.find_one({'user_id': user['id']}, {'_id': 0, 'user_id': 0})
         if not doc:
-            return {'metrics': None, 'interpretation': None, 'updated_at': None}
+            return {'summary': None, 'zones': [], 'highlights': None, 'updated_at': None}
         return doc
 
     @router.delete('/api/face-analysis/profile')

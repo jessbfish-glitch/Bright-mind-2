@@ -267,8 +267,9 @@ export const TarotAPI = {
 };
 
 export const FaceAnalysisAPI = {
-  // Only ever sends anonymized geometric ratios — never a photo.
-  interpret: (metrics) => api.post('/face-analysis/interpret', { metrics }, { timeout: 60000 }),
+  catalogue: () => axios.get(`${API_BASE}/face-analysis/catalogue`, { timeout: 20000 }),
+  // images: {front, smile?, left?, right?, down?} — base64 data URLs, sent only once, never stored.
+  deepInterpret: (images) => api.post('/face-analysis/deep-interpret', { images }, { timeout: 180000 }),
   get: () => api.get('/face-analysis/profile'),
   remove: () => api.delete('/face-analysis/profile'),
 };

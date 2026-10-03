@@ -1,30 +1,30 @@
 [
   {
-    "content": "Custom Spread Board: theme + routing + backend x/y support",
+    "content": "Finish face_catalogue_data.py (18 zones, 200+ tests)",
     "status": "completed"
   },
   {
-    "content": "Custom Spread Board: build velvet drag-drop board UI",
+    "content": "Update face_analysis.py to accept 5 images and use catalogue for deep report",
     "status": "completed"
   },
   {
-    "content": "Custom Spread Board: verify backend (save/load templates, pinned cards, shadow pull)",
+    "content": "Build frontend 5-photo capture flow + deep report view",
     "status": "completed"
   },
   {
-    "content": "Custom Spread Board: run testing_agent for drag/drop + full flow",
-    "status": "in_progress"
+    "content": "Verify mobile camera dialog fix carries over to new multi-slot flow",
+    "status": "completed"
   },
   {
-    "content": "Face Insights History: multi-scan backend + side-by-side UI",
-    "status": "pending"
+    "content": "Verify backend end-to-end via curl (catalogue, deep-interpret, profile, delete)",
+    "status": "completed"
   },
   {
-    "content": "Emergent TTS: backend proxy + useSpeech.js rewrite",
-    "status": "pending"
+    "content": "Verify frontend compiles clean via esbuild",
+    "status": "completed"
   },
   {
-    "content": "Google Sign-in: implement per Emergent Auth playbook",
-    "status": "pending"
+    "content": "Update plan.md with Phase 45.1 details",
+    "status": "completed"
   }
 ]

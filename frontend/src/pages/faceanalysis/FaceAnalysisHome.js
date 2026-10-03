@@ -1,90 +1,127 @@
 /**
- * FaceAnalysisHome — the Face Analysis studio. A single cohesive flow:
- *   1) Consent gate (18+, entertainment-only, not medical)
- *   2) Capture a photo (upload or live camera) — stays in the browser
- *   3) On-device face-landmark scan (face-api.js) computes geometric
- *      ratios only (symmetry, proportions, spacing) — the photo itself
- *      is NEVER sent anywhere.
- *   4) Those ratios are POSTed to the backend for a fun, lighthearted
- *      AI "Face Insights" reading (entertainment only, never medical or
- *      a beauty/attractiveness score).
+ * FaceAnalysisHome — the Face Analysis studio: a Deep Face Report.
  *
- * Returning users' last saved reading auto-loads (metrics + text only —
- * we never persist the photo), with a one-tap "New scan" to start fresh.
+ * Flow:
+ *   1) Consent gate (18+, entertainment-only, photos analyzed once then discarded)
+ *   2) Capture up to 5 angles (front required; smile/left/right/down optional)
+ *      via upload or in-browser camera — generalized across "slots".
+ *   3) Photos are sent ONCE to the backend, which runs a full AI vision pass
+ *      against the 18-zone / 227-test catalogue and returns a structured
+ *      Deep Report (summary, strengths/growth-areas, per-zone findings).
+ *      The photos themselves are never persisted — only the report is saved.
+ *   4) Results render as a scannable report: headline summary, highlights,
+ *      then an accordion of all 18 zones with every test's finding (+ a
+ *      visual score bar for "measured" tests).
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import {
   ScanFace, Camera, Upload, ShieldCheck, Sparkles, Loader2, RefreshCw,
-  AlertTriangle, X, Trash2, Info,
+  AlertTriangle, X, Trash2, Info, CheckCircle2, TrendingUp, Images, Check,
 } from 'lucide-react';
 import ThemedStudioShell from '@/components/ThemedStudioShell';
 import { QuickShareButton } from '@/components/QuickShareButton';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
-import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
+import { Badge } from '@/components/ui/badge';
+import { Progress } from '@/components/ui/progress';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Accordion, AccordionItem, AccordionTrigger, AccordionContent } from '@/components/ui/accordion';
 import { FaceAnalysisAPI } from '@/lib/api';
-import {
-  detectFace, computeFaceMetrics, drawLandmarkOverlay, loadImageEl, ensureModelsLoaded,
-} from '@/lib/faceScan';
 
-const STAT_DEFS = [
-  { key: 'symmetry_score',     label: 'Symmetry',        kind: 'pct' },
-  { key: 'golden_ratio_match', label: 'Golden Ratio Match', kind: 'pct' },
-  { key: 'thirds_balance',     label: 'Thirds Balance',  kind: 'pct' },
+const SLOTS = [
+  { key: 'front', label: 'Straight-on', required: true, hint: 'Face the camera directly, relaxed expression, even light.' },
+  { key: 'smile', label: 'Smiling', required: false, hint: 'A natural, full smile facing the camera.' },
+  { key: 'left', label: 'Left profile', required: false, hint: 'Turn so the camera sees the left side of your face.' },
+  { key: 'right', label: 'Right profile', required: false, hint: 'Turn so the camera sees the right side of your face.' },
+  { key: 'down', label: 'Chin down', required: false, hint: 'Tilt your chin down slightly, eyes toward the camera.' },
 ];
 
-function StatBar({ label, value, testId }) {
+function SlotThumb({ slot, image, onPickUpload, onOpenCamera, onClear }) {
   return (
-    <div className="rounded-xl border p-3" style={{ borderColor: 'var(--studio-border, hsl(var(--border)))' }} data-testid={testId}>
-      <div className="flex items-center justify-between mb-1.5">
-        <div className="text-[11px] font-medium uppercase tracking-wider" style={{ color: 'var(--studio-muted)' }}>{label}</div>
-        <div className="text-sm font-semibold" style={{ color: 'var(--studio-accent)' }}>{value}%</div>
+    <div
+      className="flex items-center gap-3 rounded-xl border p-3"
+      style={{ borderColor: 'var(--studio-border, hsl(var(--border)))' }}
+      data-testid={`face-slot-row-${slot.key}`}
+    >
+      <div
+        className="h-16 w-16 shrink-0 rounded-lg overflow-hidden border bg-secondary/40 flex items-center justify-center"
+        style={{ borderColor: 'var(--studio-border, hsl(var(--border)))' }}
+      >
+        {image ? (
+          <img src={image} alt={slot.label} className="h-full w-full object-cover" data-testid={`face-slot-thumb-${slot.key}`} />
+        ) : (
+          <Images className="h-5 w-5 text-muted-foreground" />
+        )}
       </div>
-      <div className="h-2 w-full rounded-full overflow-hidden bg-black/10 dark:bg-white/10">
-        <div
-          className="h-full rounded-full transition-[width] duration-500"
-          style={{ width: `${Math.max(2, value)}%`, background: 'var(--studio-accent)' }}
-        />
+      <div className="flex-1 min-w-0">
+        <div className="flex items-center gap-2">
+          <p className="text-sm font-medium truncate">{slot.label}</p>
+          {slot.required ? (
+            <Badge variant="outline" className="text-[10px] px-1.5 py-0" style={{ borderColor: 'var(--studio-accent)', color: 'var(--studio-accent)' }}>required</Badge>
+          ) : (
+            <Badge variant="outline" className="text-[10px] px-1.5 py-0 text-muted-foreground">optional</Badge>
+          )}
+          {image && <CheckCircle2 className="h-3.5 w-3.5" style={{ color: 'var(--studio-accent2, var(--studio-accent))' }} />}
+        </div>
+        <p className="text-[11px] text-muted-foreground mt-0.5 truncate">{slot.hint}</p>
+      </div>
+      <div className="flex items-center gap-1.5 shrink-0">
+        <Button size="icon" variant="outline" className="h-9 w-9" onClick={() => onPickUpload(slot.key)} data-testid={`face-slot-upload-${slot.key}`} aria-label={`Upload ${slot.label} photo`}>
+          <Upload className="h-3.5 w-3.5" />
+        </Button>
+        <Button size="icon" variant="outline" className="h-9 w-9" onClick={() => onOpenCamera(slot.key)} data-testid={`face-slot-camera-${slot.key}`} aria-label={`Use camera for ${slot.label} photo`}>
+          <Camera className="h-3.5 w-3.5" />
+        </Button>
+        {image && (
+          <Button size="icon" variant="outline" className="h-9 w-9 text-destructive hover:bg-destructive/10" onClick={() => onClear(slot.key)} data-testid={`face-slot-clear-${slot.key}`} aria-label={`Remove ${slot.label} photo`}>
+            <X className="h-3.5 w-3.5" />
+          </Button>
+        )}
       </div>
     </div>
   );
 }
 
+function ScoreBar({ value }) {
+  if (value === null || value === undefined) return null;
+  return (
+    <div className="flex items-center gap-2 mt-1" data-testid="face-test-score-bar">
+      <Progress value={value} className="h-1.5 flex-1" />
+      <span className="text-[11px] tabular-nums text-muted-foreground w-8 text-right">{value}</span>
+    </div>
+  );
+}
+
 export default function FaceAnalysisHome() {
-  // step: 'loading' | 'consent' | 'capture' | 'scanning' | 'results'
+  // step: 'loading' | 'consent' | 'capture' | 'analyzing' | 'results'
   const [step, setStep] = useState('loading');
   const [consentAge, setConsentAge] = useState(false);
   const [consentPurpose, setConsentPurpose] = useState(false);
+  const [catalogueMeta, setCatalogueMeta] = useState(null);
 
-  const [captureTab, setCaptureTab] = useState('upload');
-  const [cameraOn, setCameraOn] = useState(false);
-  const [imageSrc, setImageSrc] = useState(null);
-  const [scanError, setScanError] = useState('');
-  const [interpreting, setInterpreting] = useState(false);
-  const [metrics, setMetrics] = useState(null);
-  const [interpretation, setInterpretation] = useState('');
-  const [savedAt, setSavedAt] = useState(null);
+  const [captures, setCaptures] = useState({});
+  const [cameraSlot, setCameraSlot] = useState(null); // slot key whose camera dialog is open
+  const [report, setReport] = useState(null);
+  const [analyzing, setAnalyzing] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
   const fileInputRef = useRef(null);
+  const pendingUploadSlot = useRef(null);
   const videoRef = useRef(null);
   const streamRef = useRef(null);
-  const canvasRef = useRef(null);
 
-  // Warm the model cache early so the actual scan feels instant.
-  useEffect(() => { ensureModelsLoaded().catch(() => {}); }, []);
+  useEffect(() => {
+    FaceAnalysisAPI.catalogue().then(({ data }) => setCatalogueMeta(data)).catch(() => {});
+  }, []);
 
-  // Autoload the user's last saved reading (metrics + text only — never a photo).
   useEffect(() => {
     (async () => {
       try {
         const { data } = await FaceAnalysisAPI.get();
-        if (data?.interpretation) {
-          setMetrics(data.metrics);
-          setInterpretation(data.interpretation);
-          setSavedAt(data.updated_at);
+        if (data?.summary) {
+          setReport(data);
           setStep('results');
           return;
         }
@@ -96,45 +133,36 @@ export default function FaceAnalysisHome() {
   const stopCamera = useCallback(() => {
     streamRef.current?.getTracks().forEach((t) => t.stop());
     streamRef.current = null;
-    setCameraOn(false);
+    setCameraSlot(null);
   }, []);
 
   useEffect(() => () => stopCamera(), [stopCamera]);
 
-  const startCamera = async () => {
+  const openCamera = async (slotKey) => {
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
         video: { facingMode: 'user', width: { ideal: 720 } }, audio: false,
       });
       streamRef.current = stream;
-      // Flip the flag that mounts the <video> element — the effect below
-      // attaches the stream once that element actually exists in the DOM.
-      setCameraOn(true);
+      // Flip the flag first — the effect below attaches the stream once the
+      // <video> element inside the dialog actually exists in the DOM. A
+      // setTimeout right after setting state is NOT reliable here since
+      // React may not have committed/mounted the dialog's <video> yet.
+      setCameraSlot(slotKey);
     } catch {
       toast.error('Camera access was blocked or unavailable — try uploading a photo instead.');
     }
   };
 
-  // Attach the live stream to the <video> element once it's mounted.
-  // IMPORTANT: a `setTimeout(..., 0)` right after `setCameraOn(true)` is NOT
-  // reliable here — React may not have committed/mounted the <video> yet by
-  // the time that timeout macrotask fires (it's a race, not a guarantee),
-  // which is exactly why the camera preview sometimes never appeared even
-  // though the permission prompt succeeded. An effect keyed on `cameraOn`
-  // only runs AFTER React has committed the render that mounts <video>.
   useEffect(() => {
-    if (!cameraOn || !streamRef.current || !videoRef.current) return;
+    if (!cameraSlot || !streamRef.current || !videoRef.current) return;
     const video = videoRef.current;
     video.srcObject = streamRef.current;
     const playPromise = video.play();
     if (playPromise && typeof playPromise.catch === 'function') {
-      playPromise.catch(() => {
-        // Autoplay can be blocked on some mobile browsers until a user
-        // gesture; the Capture button click itself counts as one, so this
-        // is just a safety net — surface nothing scary to the user here.
-      });
+      playPromise.catch(() => { /* autoplay can need a user gesture on some mobile browsers */ });
     }
-  }, [cameraOn]);
+  }, [cameraSlot]);
 
   const captureFromCamera = () => {
     const video = videoRef.current;
@@ -143,88 +171,63 @@ export default function FaceAnalysisHome() {
     canvas.width = video.videoWidth;
     canvas.height = video.videoHeight;
     canvas.getContext('2d').drawImage(video, 0, 0);
-    const dataUrl = canvas.toDataURL('image/jpeg', 0.92);
+    const dataUrl = canvas.toDataURL('image/jpeg', 0.9);
+    const slotKey = cameraSlot;
     stopCamera();
-    setImageSrc(dataUrl);
-    setStep('scanning');
+    setCaptures((c) => ({ ...c, [slotKey]: dataUrl }));
+  };
+
+  const triggerUpload = (slotKey) => {
+    pendingUploadSlot.current = slotKey;
+    fileInputRef.current?.click();
   };
 
   const onFileChange = (e) => {
     const file = e.target.files?.[0];
-    if (!file) return;
+    const slotKey = pendingUploadSlot.current;
+    e.target.value = '';
+    if (!file || !slotKey) return;
     if (!file.type.startsWith('image/')) { toast.error('Please choose an image file'); return; }
     const reader = new FileReader();
-    reader.onload = () => {
-      setImageSrc(reader.result);
-      setStep('scanning');
-    };
+    reader.onload = () => setCaptures((c) => ({ ...c, [slotKey]: reader.result }));
     reader.readAsDataURL(file);
   };
 
-  const resetToCapture = () => {
-    setScanError('');
-    setImageSrc(null);
-    setMetrics(null);
-    setInterpretation('');
-    setStep('capture');
+  const clearSlot = (slotKey) => setCaptures((c) => {
+    const next = { ...c };
+    delete next[slotKey];
+    return next;
+  });
+
+  const runDeepReport = async () => {
+    if (!captures.front) { toast.error('A straight-on photo is required to generate your report'); return; }
+    setStep('analyzing');
+    setAnalyzing(true);
+    try {
+      const { data } = await FaceAnalysisAPI.deepInterpret(captures);
+      setReport(data);
+      setStep('results');
+    } catch (e) {
+      toast.error(e?.response?.data?.detail || 'Something went wrong generating your report. Try again.');
+      setStep('capture');
+    } finally {
+      setAnalyzing(false);
+    }
   };
 
-  // ── The actual scan pipeline: runs whenever we land on 'scanning' with an image.
-  useEffect(() => {
-    if (step !== 'scanning' || !imageSrc) return;
-    let cancelled = false;
-    (async () => {
-      try {
-        const img = await loadImageEl(imageSrc);
-        const detection = await detectFace(img);
-        if (cancelled) return;
-        if (!detection) {
-          setScanError('No face detected — try a clear, front-facing, well-lit photo.');
-          setStep('capture');
-          return;
-        }
-        const computed = computeFaceMetrics(detection.landmarks);
-        setMetrics(computed);
-
-        // Draw the on-device overlay for the user to see (never uploaded).
-        requestAnimationFrame(() => {
-          const canvas = canvasRef.current;
-          if (!canvas) return;
-          canvas.width = img.naturalWidth;
-          canvas.height = img.naturalHeight;
-          const ctx = canvas.getContext('2d');
-          ctx.drawImage(img, 0, 0);
-          drawLandmarkOverlay(canvas, detection.landmarks, '#c2664e');
-        });
-
-        setInterpreting(true);
-        const { data } = await FaceAnalysisAPI.interpret(computed);
-        if (cancelled) return;
-        setInterpretation(data.interpretation || '');
-        setSavedAt(data.updated_at || null);
-        setStep('results');
-      } catch (e) {
-        if (!cancelled) {
-          setScanError(e?.response?.data?.detail || 'Something went wrong scanning that photo. Try again.');
-          setStep('capture');
-        }
-      } finally {
-        if (!cancelled) setInterpreting(false);
-      }
-    })();
-    return () => { cancelled = true; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [step, imageSrc]);
+  const resetToCapture = () => {
+    setCaptures({});
+    setReport(null);
+    setStep('capture');
+  };
 
   const deleteSaved = async () => {
     setDeleting(true);
     try {
       await FaceAnalysisAPI.remove();
-      setMetrics(null);
-      setInterpretation('');
-      setSavedAt(null);
-      setImageSrc(null);
-      toast.success('Your saved reading was deleted');
+      setReport(null);
+      setCaptures({});
+      toast.success('Your saved report was deleted');
       setStep('consent');
     } catch {
       toast.error('Could not delete — try again');
@@ -233,16 +236,23 @@ export default function FaceAnalysisHome() {
     }
   };
 
-  const shareMarkdown = interpretation
+  const filledCount = Object.keys(captures).filter((k) => captures[k]).length;
+
+  const shareMarkdown = report?.summary
     ? [
-        '## Face Insights',
+        '## My Deep Face Report',
         '',
-        ...STAT_DEFS.map((s) => `- **${s.label}:** ${metrics?.[s.key]}%`),
-        metrics?.face_shape_estimate ? `- **Playful shape guess:** ${metrics.face_shape_estimate}` : '',
+        report.summary,
         '',
-        interpretation,
-      ].filter(Boolean).join('\n')
+        report.highlights?.strengths?.length ? '**Strengths**' : '',
+        ...(report.highlights?.strengths || []).map((s) => `- ${s}`),
+        '',
+        report.highlights?.growth_areas?.length ? '**Worth a look**' : '',
+        ...(report.highlights?.growth_areas || []).map((s) => `- ${s}`),
+      ].filter((l) => l !== '').join('\n')
     : '';
+
+  const zoneLabel = (key) => catalogueMeta?.zones_summary?.find((z) => z.key === key)?.label || key;
 
   return (
     <ThemedStudioShell slug="faceanalysis" backTo="/" backLabel="Studios" testId="face-analysis-page">
@@ -263,17 +273,16 @@ export default function FaceAnalysisHome() {
                 Before you scan
               </CardTitle>
               <CardDescription>
-                A couple of quick confirmations, then we'll get to the fun part.
+                A deep report across {catalogueMeta?.total_tests || 227} tests and {catalogueMeta?.zones_summary?.length || 18} zones — then two quick confirmations.
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="rounded-lg border border-border bg-secondary/40 p-3 text-xs leading-relaxed flex items-start gap-2">
                 <Info className="h-3.5 w-3.5 mt-0.5 shrink-0" style={{ color: 'var(--studio-accent)' }} />
                 <span>
-                  Your photo is analyzed entirely <b>in your browser</b> — it is never uploaded or stored.
-                  Only a handful of anonymous proportion numbers (symmetry, spacing ratios) are sent to
-                  generate your reading, which is playful and for entertainment/self-reflection only —
-                  it is <b>not</b> a medical, health, or attractiveness assessment.
+                  Your photo(s) are sent once to generate your report, then <b>never stored</b> — only the
+                  written report itself is saved to your account. This is playful, self-improvement-style
+                  feedback for entertainment purposes — it is <b>not</b> a medical, health, or attractiveness assessment.
                 </span>
               </div>
               <label className="flex items-start gap-2.5 cursor-pointer" data-testid="face-consent-age-row">
@@ -284,7 +293,7 @@ export default function FaceAnalysisHome() {
                 <Checkbox checked={consentPurpose} onCheckedChange={setConsentPurpose} data-testid="face-consent-purpose-checkbox" className="mt-0.5" />
                 <span className="text-sm">
                   I understand this is for fun / self-reflection only — not a medical diagnosis, health
-                  claim, or attractiveness score.
+                  claim, or attractiveness score — and I consent to my photo(s) being analyzed once.
                 </span>
               </label>
               <Button
@@ -300,136 +309,193 @@ export default function FaceAnalysisHome() {
           </Card>
         )}
 
-        {/* ── Capture: upload or camera ────────────────────────────── */}
+        {/* ── Capture: a checklist of up to 5 angles ───────────────── */}
         {step === 'capture' && (
-          <Card data-testid="face-capture-card">
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <ScanFace className="h-5 w-5" style={{ color: 'var(--studio-accent)' }} />
-                Scan a face
-              </CardTitle>
-              <CardDescription>Front-facing, well-lit, no heavy filters — one face in frame.</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              {scanError && (
-                <div className="rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm flex items-start gap-2 text-destructive" data-testid="face-scan-error">
-                  <AlertTriangle className="h-4 w-4 mt-0.5 shrink-0" />
-                  <span>{scanError}</span>
-                </div>
-              )}
-              <Tabs value={captureTab} onValueChange={(v) => { stopCamera(); setCaptureTab(v); }}>
-                <TabsList className="grid grid-cols-2" data-testid="face-capture-tabs">
-                  <TabsTrigger value="upload" data-testid="face-upload-tab"><Upload className="h-3.5 w-3.5 mr-1.5" /> Upload photo</TabsTrigger>
-                  <TabsTrigger value="camera" data-testid="face-camera-tab"><Camera className="h-3.5 w-3.5 mr-1.5" /> Use camera</TabsTrigger>
-                </TabsList>
-
-                <TabsContent value="upload" className="mt-4">
-                  <button
-                    type="button"
-                    onClick={() => fileInputRef.current?.click()}
-                    className="w-full rounded-2xl border-2 border-dashed border-border bg-secondary/40 hover:bg-secondary/60 p-8 text-center transition-colors"
-                    data-testid="face-upload-dropzone"
-                  >
-                    <Upload className="h-6 w-6 mx-auto mb-2 text-muted-foreground" />
-                    <p className="text-sm font-medium">Click to choose a photo</p>
-                    <p className="text-xs text-muted-foreground mt-1">JPG or PNG — stays on this device</p>
-                  </button>
-                  <input
-                    ref={fileInputRef}
-                    type="file"
-                    accept="image/*"
-                    onChange={onFileChange}
-                    className="hidden"
-                    data-testid="face-upload-input"
+          <>
+            <Card data-testid="face-capture-card">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <ScanFace className="h-5 w-5" style={{ color: 'var(--studio-accent)' }} />
+                  Add your photos
+                </CardTitle>
+                <CardDescription>
+                  One straight-on photo gets you a full report. Add more angles for sharper findings on
+                  jaw, profile, and side-only zones.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-2.5">
+                {SLOTS.map((slot) => (
+                  <SlotThumb
+                    key={slot.key}
+                    slot={slot}
+                    image={captures[slot.key]}
+                    onPickUpload={triggerUpload}
+                    onOpenCamera={openCamera}
+                    onClear={clearSlot}
                   />
-                </TabsContent>
+                ))}
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/*"
+                  onChange={onFileChange}
+                  className="hidden"
+                  data-testid="face-upload-input"
+                />
+              </CardContent>
+            </Card>
 
-                <TabsContent value="camera" className="mt-4 space-y-3">
-                  {!cameraOn ? (
-                    <Button onClick={startCamera} variant="outline" className="w-full h-11 gap-2" data-testid="face-camera-start-button">
-                      <Camera className="h-4 w-4" /> Enable camera
-                    </Button>
-                  ) : (
-                    <div className="space-y-3">
-                      <div className="rounded-2xl overflow-hidden border border-border bg-black">
-                        <video ref={videoRef} className="w-full aspect-video object-cover" muted autoPlay playsInline data-testid="face-camera-video" />
-                      </div>
-                      <div className="flex gap-2">
-                        <Button onClick={captureFromCamera} className="flex-1 h-11 gap-2" style={{ background: 'var(--studio-accent)', color: '#fff' }} data-testid="face-camera-capture-button">
-                          <ScanFace className="h-4 w-4" /> Capture
-                        </Button>
-                        <Button onClick={stopCamera} variant="outline" size="icon" className="h-11 w-11" data-testid="face-camera-stop-button" aria-label="Stop camera">
-                          <X className="h-4 w-4" />
-                        </Button>
-                      </div>
-                    </div>
-                  )}
-                </TabsContent>
-              </Tabs>
-            </CardContent>
-          </Card>
+            <div className="sticky bottom-3 z-10">
+              <Button
+                onClick={runDeepReport}
+                disabled={!captures.front}
+                className="w-full h-12 gap-2 shadow-lg"
+                style={{ background: 'var(--studio-accent)', color: '#fff' }}
+                data-testid="face-generate-report-button"
+              >
+                <Sparkles className="h-4 w-4" />
+                Generate my Deep Report {filledCount > 0 ? `(${filledCount} photo${filledCount > 1 ? 's' : ''})` : ''}
+              </Button>
+            </div>
+
+            <Dialog open={!!cameraSlot} onOpenChange={(open) => { if (!open) stopCamera(); }}>
+              <DialogContent className="max-w-md" data-testid="face-camera-dialog">
+                <DialogHeader>
+                  <DialogTitle>{SLOTS.find((s) => s.key === cameraSlot)?.label || 'Camera'}</DialogTitle>
+                </DialogHeader>
+                <div className="rounded-2xl overflow-hidden border border-border bg-black">
+                  <video ref={videoRef} className="w-full aspect-video object-cover" muted autoPlay playsInline data-testid="face-camera-video" />
+                </div>
+                <div className="flex gap-2">
+                  <Button onClick={captureFromCamera} className="flex-1 h-11 gap-2" style={{ background: 'var(--studio-accent)', color: '#fff' }} data-testid="face-camera-capture-button">
+                    <ScanFace className="h-4 w-4" /> Capture
+                  </Button>
+                  <Button onClick={stopCamera} variant="outline" size="icon" className="h-11 w-11" data-testid="face-camera-stop-button" aria-label="Close camera">
+                    <X className="h-4 w-4" />
+                  </Button>
+                </div>
+              </DialogContent>
+            </Dialog>
+          </>
         )}
 
-        {/* ── Scanning ──────────────────────────────────────────────── */}
-        {step === 'scanning' && (
-          <Card data-testid="face-scanning-card">
+        {/* ── Analyzing ─────────────────────────────────────────────── */}
+        {step === 'analyzing' && (
+          <Card data-testid="face-analyzing-card">
             <CardContent className="py-16 text-center">
               <Loader2 className="h-7 w-7 mx-auto mb-3 animate-spin" style={{ color: 'var(--studio-accent)' }} />
-              <p className="text-sm font-medium" data-testid="face-scanning-status">
-                {interpreting ? 'Reading your proportions…' : 'Scanning your face on this device…'}
+              <p className="text-sm font-medium" data-testid="face-analyzing-status">
+                Reading {catalogueMeta?.total_tests || 227} tests across {catalogueMeta?.zones_summary?.length || 18} zones…
               </p>
-              <p className="text-xs text-muted-foreground mt-1">This never leaves your browser.</p>
+              <p className="text-xs text-muted-foreground mt-1">This can take about a minute. Your photos are discarded right after.</p>
             </CardContent>
           </Card>
         )}
 
-        {/* ── Results ───────────────────────────────────────────────── */}
-        {step === 'results' && (
+        {/* ── Results: Deep Report ─────────────────────────────────── */}
+        {step === 'results' && report && (
           <div className="space-y-4" data-testid="face-results">
-            {imageSrc && (
-              <Card data-testid="face-preview-card">
-                <CardContent className="p-3">
-                  <canvas ref={canvasRef} className="w-full rounded-xl" data-testid="face-result-canvas" />
-                  <p className="text-[11px] text-muted-foreground mt-2 text-center">
-                    Scanned on this device — never uploaded.
-                  </p>
-                </CardContent>
-              </Card>
-            )}
-
-            {metrics && (
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3" data-testid="face-stats-grid">
-                {STAT_DEFS.map((s) => (
-                  <StatBar key={s.key} label={s.label} value={metrics[s.key] ?? 0} testId={`face-stat-${s.key.replace(/_/g, '-')}`} />
-                ))}
-              </div>
-            )}
-            {metrics?.face_shape_estimate && (
-              <div className="text-center text-xs text-muted-foreground" data-testid="face-shape-estimate">
-                Playful shape guess: <span className="font-semibold" style={{ color: 'var(--studio-accent)' }}>{metrics.face_shape_estimate}</span> (just for fun, not scientific)
-              </div>
-            )}
-
-            <Card data-testid="face-interpretation-card">
+            <Card data-testid="face-summary-card">
               <CardHeader className="flex flex-row items-center justify-between space-y-0">
                 <CardTitle className="flex items-center gap-2 text-lg">
-                  <Sparkles className="h-4 w-4" style={{ color: 'var(--studio-accent)' }} /> Your Face Insights
+                  <Sparkles className="h-4 w-4" style={{ color: 'var(--studio-accent)' }} /> Your Deep Report
                 </CardTitle>
-                <QuickShareButton title="My Face Insights" content={shareMarkdown} source="face_analysis" testId="face-share" />
+                <QuickShareButton title="My Deep Face Report" content={shareMarkdown} source="face_analysis" testId="face-share" />
               </CardHeader>
-              <CardContent>
-                <div className="text-sm leading-relaxed whitespace-pre-wrap" data-testid="face-interpretation-text">
-                  {interpretation}
+              <CardContent className="space-y-3">
+                <div className="flex flex-wrap gap-1.5">
+                  <Badge variant="outline" data-testid="face-report-test-count">{report.total_tests || 227} tests · {(report.zones || []).length} zones</Badge>
+                  {(report.angles_provided || []).map((a) => (
+                    <Badge key={a} variant="outline" className="capitalize" style={{ borderColor: 'var(--studio-accent2, var(--studio-accent))' }}>{a}</Badge>
+                  ))}
                 </div>
-                {savedAt && (
-                  <p className="text-[11px] text-muted-foreground mt-3">Saved {new Date(savedAt).toLocaleString()}</p>
+                <p className="text-sm leading-relaxed whitespace-pre-wrap" data-testid="face-report-summary">{report.summary}</p>
+                {report.updated_at && (
+                  <p className="text-[11px] text-muted-foreground">Saved {new Date(report.updated_at).toLocaleString()}</p>
                 )}
               </CardContent>
             </Card>
 
+            {(report.highlights?.strengths?.length > 0 || report.highlights?.growth_areas?.length > 0) && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {report.highlights?.strengths?.length > 0 && (
+                  <Card data-testid="face-strengths-card">
+                    <CardHeader className="pb-2">
+                      <CardTitle className="text-sm flex items-center gap-2">
+                        <Check className="h-4 w-4" style={{ color: 'var(--studio-accent2, var(--studio-accent))' }} /> Strengths
+                      </CardTitle>
+                    </CardHeader>
+                    <CardContent className="space-y-1.5 pt-0">
+                      {report.highlights.strengths.map((s, i) => (
+                        <div key={i} className="text-sm flex items-start gap-1.5" data-testid={`face-strength-${i}`}>
+                          <CheckCircle2 className="h-3.5 w-3.5 mt-0.5 shrink-0" style={{ color: 'var(--studio-accent2, var(--studio-accent))' }} />
+                          <span>{s}</span>
+                        </div>
+                      ))}
+                    </CardContent>
+                  </Card>
+                )}
+                {report.highlights?.growth_areas?.length > 0 && (
+                  <Card data-testid="face-growth-card">
+                    <CardHeader className="pb-2">
+                      <CardTitle className="text-sm flex items-center gap-2">
+                        <TrendingUp className="h-4 w-4" style={{ color: 'var(--studio-accent)' }} /> Worth a look
+                      </CardTitle>
+                    </CardHeader>
+                    <CardContent className="space-y-1.5 pt-0">
+                      {report.highlights.growth_areas.map((s, i) => (
+                        <div key={i} className="text-sm flex items-start gap-1.5" data-testid={`face-growth-${i}`}>
+                          <Sparkles className="h-3.5 w-3.5 mt-0.5 shrink-0" style={{ color: 'var(--studio-accent)' }} />
+                          <span>{s}</span>
+                        </div>
+                      ))}
+                    </CardContent>
+                  </Card>
+                )}
+              </div>
+            )}
+
+            {report.parse_error && (
+              <div className="rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm flex items-start gap-2 text-destructive" data-testid="face-parse-error">
+                <AlertTriangle className="h-4 w-4 mt-0.5 shrink-0" />
+                <span>The full zone-by-zone breakdown didn't format cleanly this time — the summary above is still accurate. Try "New deep scan" for the full breakdown.</span>
+              </div>
+            )}
+
+            {(report.zones || []).length > 0 && (
+              <Card data-testid="face-zones-card">
+                <CardHeader>
+                  <CardTitle className="text-base">Full breakdown, zone by zone</CardTitle>
+                  <CardDescription>Tap a zone to see every test's finding.</CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <Accordion type="single" collapsible className="w-full" data-testid="face-zones-accordion">
+                    {report.zones.map((zone) => (
+                      <AccordionItem key={zone.key} value={zone.key} data-testid={`face-zone-${zone.key}`}>
+                        <AccordionTrigger className="text-sm font-medium">
+                          {zoneLabel(zone.key)} <span className="text-muted-foreground ml-2 text-xs">({(zone.tests || []).length})</span>
+                        </AccordionTrigger>
+                        <AccordionContent>
+                          <div className="space-y-3">
+                            {(zone.tests || []).map((t, i) => (
+                              <div key={i} className="border-b last:border-0 pb-2 last:pb-0" style={{ borderColor: 'var(--studio-border, hsl(var(--border)))' }} data-testid={`face-test-${zone.key}-${i}`}>
+                                <p className="text-sm font-medium">{t.name}</p>
+                                <p className="text-xs text-muted-foreground mt-0.5">{t.finding}</p>
+                                <ScoreBar value={t.score} />
+                              </div>
+                            ))}
+                          </div>
+                        </AccordionContent>
+                      </AccordionItem>
+                    ))}
+                  </Accordion>
+                </CardContent>
+              </Card>
+            )}
+
             <div className="flex flex-wrap gap-2">
               <Button onClick={resetToCapture} variant="outline" className="gap-2" data-testid="face-scan-again-button">
-                <RefreshCw className="h-4 w-4" /> Scan again
+                <RefreshCw className="h-4 w-4" /> New deep scan
               </Button>
               <Button
                 onClick={deleteSaved}
@@ -439,7 +505,7 @@ export default function FaceAnalysisHome() {
                 data-testid="face-delete-saved-button"
               >
                 {deleting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
-                Delete my saved reading
+                Delete my saved report
               </Button>
             </div>
           </div>

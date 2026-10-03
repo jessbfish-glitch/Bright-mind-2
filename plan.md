@@ -242,38 +242,38 @@ Completed in Phase 32 so far
 
 Goal: repurpose the uploaded “Website Embed Kit” concept as a native in-app studio.
 
-**Backend**
+**Backend (Phase 45 original — metrics-only, superseded by 45.1 below)**
 - New module: `/app/backend/face_analysis.py`
 - Router mounted in `server.py`.
-- Endpoints:
-  - `POST /api/face-analysis/interpret` — accepts **metrics only** (anonymized geometric ratios); returns + saves reading
-  - `GET /api/face-analysis/profile` — returns last saved metrics + reading
-  - `DELETE /api/face-analysis/profile` — privacy delete
 - Model: Gemini via `emergentintegrations` + **EMERGENT_LLM_KEY**.
-- Guardrails enforced in system prompt:
-  - entertainment-only; not medical/diagnostic
-  - no age/race/ethnicity/gender guessing
-  - no attractiveness scoring
-  - mandatory closing disclaimer
-- Verification: curl interpret/get/delete all return 200; output contains disclaimer and respects guardrails.
+
+**Frontend (Phase 45 original)**
+- On-device scan helper: `/app/frontend/src/lib/faceScan.js` (now unused by the page, kept in repo, harmless).
+
+### Phase 45.1 — Face Analysis Deep Report expansion (227 tests, 18 zones, 5-photo capture)
+**Status:** ✅ Shipped in code + backend verified end-to-end via curl with a real test photo; frontend compiles clean (esbuild); UI click-through blocked by screenshot-tool caching (same known limitation as Phase 40 — tool returns byte-identical screenshots regardless of script/viewport). Needs user manual validation.
+
+**Why the pivot:** the original design kept photos 100% on-device (face-api.js landmarks → anonymized ratios only) specifically to avoid ever sending a photo to the server. The user's new ask (226+ specific named tests across 18 zones, including skin/color/style/treatment judgments) is impossible without an actual AI vision read of real photos, so this phase knowingly changes the privacy model: photos ARE sent once to generate the report, then are never persisted — only the generated report JSON is saved. Consent copy + theme subtitle updated to reflect this honestly.
+
+**Backend**
+- `/app/backend/face_catalogue_data.py` — data-only catalogue: 18 zones (General, Eyebrows, Eyes, Nose, Lips, Cheeks, Jaw, Chin, Smile, Neck, Ear, Skin, Color Palette, Hair, Expression & Motion, Youth & Aging, Style & Grooming, Treatments), 227 tests total, each tagged `measured` or `ai`. Helper fns: `catalogue_summary()`, `total_test_count()`, `zone_by_key()`, `full_catalogue_payload()`.
+- `/app/backend/face_analysis.py` — rewritten:
+  - `GET /api/face-analysis/catalogue` — returns slot defs + zone summary + full catalogue (for UI).
+  - `POST /api/face-analysis/deep-interpret` — body `{images: {front, smile?, left?, right?, down?}}` (base64 or data-URL, front required). Single Gemini-vision call (`gemini-2.5-flash` via `ImageContent`) sends all provided photos + the full 227-test catalogue text, instructed to return STRICT JSON covering every test (short finding phrase + 0-100 score for `measured` tests). Response parsed with a code-fence-stripping + brace-extraction fallback; on parse failure, raw text is kept as `summary` with `parse_error: true` so the UI never shows a dead end.
+  - `GET /api/face-analysis/profile` / `DELETE /api/face-analysis/profile` — unchanged shape, updated to the new report schema.
+  - Verified via curl end-to-end (login → deep-interpret with a real downscaled test photo → got HTTP 200 with all 18 zones / all 227 tests present, valid JSON, no parse error → GET profile returned the saved report → DELETE returned ok). Took ~52s for a single front-only photo call.
+- Guardrails updated in `DEEP_REPORT_SYSTEM`: entertainment/self-improvement framing (not medical), no age/race/ethnicity guessing, no ranked "attractiveness score" (per-test scores are trait-relative only), warm/constructive tone, strict JSON only.
 
 **Frontend**
-- On-device scan helper: `/app/frontend/src/lib/faceScan.js`
-  - Uses `face-api.js@0.22.2` (installed via yarn)
-  - Loads model weights from public CDN
-  - Performs 68-point landmark detection in-browser
-  - Computes privacy-safe metrics: symmetry, golden-ratio match, thirds balance, eye spacing ratio, height:width ratio, jaw ratio + playful face-shape guess
-- New page: `/app/frontend/src/pages/faceanalysis/FaceAnalysisHome.js`
-  - Consent gate (18+ + entertainment-only acknowledgement)
-  - Upload photo or camera capture
-  - On-device scan overlay preview (landmarks + midline)
-  - Sends metrics only to backend for AI reading
-  - Save/share/delete reading (no photo persists)
-- API: `FaceAnalysisAPI` added to `/app/frontend/src/lib/api.js`
-- IA: new Studio entry in `/app/frontend/src/lib/studios.js`
-- Theme: new theme slug `faceanalysis` in `/app/frontend/src/lib/studio-themes.js` (“The Studio Light” — terracotta/teal)
-- Route: `/studio/faceanalysis` wired in `App.js`
-- Verification constraints: screenshot tool authentication/cookie persistence unreliable; relied on backend curl + clean esbuild builds + runtime compilation logs.
+- `/app/frontend/src/pages/faceanalysis/FaceAnalysisHome.js` — fully rewritten:
+  - Consent gate copy updated to disclose the new "sent once, never stored" model.
+  - Capture step: checklist of 5 angle "slots" (front required; smile/left/right/down optional), each with Upload or Camera actions and a thumbnail/clear control.
+  - Camera capture uses a single shared `Dialog` (one video element, opened per-slot) with the same mount-order-safe attach pattern that fixed the earlier mobile black-screen bug (`useEffect` keyed on the open slot attaches `stream` to `videoRef` only after React has committed the mounted `<video>`, not a `setTimeout`).
+  - Sticky "Generate my Deep Report" CTA (enabled once `front` is captured) → `analyzing` step → `results`.
+  - Results: summary card (badges for test/zone counts + angles provided), Strengths/Growth-areas highlight cards, then a zone-by-zone `Accordion` listing every test's finding + a `Progress` score bar for `measured` tests. Share (condensed markdown via `QuickShareButton`), "New deep scan", and "Delete my saved report" actions.
+- `/app/frontend/src/lib/api.js` — `FaceAnalysisAPI` updated: `catalogue()`, `deepInterpret(images)`, `get()`, `remove()` (old `interpret(metrics)` removed; no other callers referenced it).
+- `/app/frontend/src/lib/studio-themes.js` — `faceanalysis` theme subtitle updated to match the new "analyzed once, never stored" privacy model (was "on-device... never leaves your device", now inaccurate).
+- Verification: `esbuild` clean on both the page and the full `App.js` bundle; backend fully verified via curl (see above). Interactive UI click-through (consent → capture → camera dialog → results accordion) could not be captured via the screenshot tool in this session (tool returned identical screenshots regardless of script across 6 attempts — same documented limitation as Phase 40) — **user should manually click through the flow once** to confirm the camera dialog and accordion render as expected on their device.
 
 ---
 
@@ -371,8 +371,9 @@ Goal: repurpose the uploaded “Website Embed Kit” concept as a native in-app 
    - Replace browser speechSynthesis (`useSpeech.js`/`SpeechControls.js`) with Emergent/OpenAI-compatible `/v1/audio/speech` flow (Option 1 selected).
    - Verify via curl + in-app playback.
 
-3) **Face Analysis Studio — user validation** ✅ code shipped; needs click-through
-   - User to verify in UI: consent → upload/camera → scan → reading saved → share → delete.
+3) **Face Analysis Deep Report — user validation** ✅ code shipped + backend verified via curl; needs click-through
+   - User to verify in UI: consent → add 1-5 photos (upload or camera) → Generate Deep Report → zone-by-zone accordion renders → share/new-scan/delete all work.
+   - Specifically re-verify the mobile camera dialog (Issue 2 from last session) actually shows a live preview, not a black screen.
 
 4) **Tarot Shadow Pull + preset spread interpret fix — user validation** ✅ code shipped
    - User to verify UI flow works on a preset 3-card spread with Shadow Pull ON.
@@ -464,17 +465,15 @@ Goal: repurpose the uploaded “Website Embed Kit” concept as a native in-app 
   - revisited from a list
   - shared via a public link
 
-### Phase 45 success — Face Analysis Studio
-- Users must confirm 18+ + entertainment-only consent before scanning.
-- Upload OR camera capture works on mobile + desktop.
-- Landmark scan runs fully client-side.
-- Backend receives **metrics only** (no photo/pixels) and returns a fun reading.
-- Reading respects guardrails:
-  - no medical/health claims
-  - no protected-trait guesses (age/race/ethnicity/gender)
-  - no attractiveness scoring
-  - ends with a clear italic disclaimer
-- Saved reading can be shared (public snapshot) and deleted (privacy).
+### Phase 45.1 success — Face Analysis Deep Report
+- Users must confirm 18+ + entertainment-only consent before capturing photos.
+- Capture checklist: front photo required, 4 optional angles (smile/left/right/down), upload OR camera per slot.
+- Camera dialog shows a live preview on both desktop and mobile (no black screen).
+- Backend runs one AI vision pass over all provided photos against the full 227-test / 18-zone catalogue and returns a structured report (verified: all 227 tests present, valid JSON, in ~52s for a single photo).
+- Photos are never persisted — only the generated report JSON is saved.
+- Report respects guardrails: no medical claims, no age/race/ethnicity guesses, no ranked attractiveness score, warm/constructive tone.
+- Results render as a summary + strengths/growth-areas + a zone-by-zone accordion with every test's finding (+ score bar for measured tests).
+- Saved report can be shared (condensed markdown), re-generated ("New deep scan"), and deleted (privacy).
 
 ### Testing targets
 - **Phase 31 Live Dictation:** `/app/test_reports/iteration_21.json`.
@@ -486,4 +485,5 @@ Goal: repurpose the uploaded “Website Embed Kit” concept as a native in-app 
 - **Don’t Sugarcoat It verification:** curl end-to-end for `/api/selfimprovement/no-sugarcoat` + action plan endpoints.
 - **Tarot Shadow Pull interpret fix verification:** curl reproduction + HTTP 200 success (completed this session).
 - **Face Analysis backend verification:** curl interpret/get/delete (completed this session).
+- **Face Analysis Deep Report verification (Phase 45.1):** curl end-to-end — login → `/api/face-analysis/catalogue` (227 tests/18 zones) → `/api/face-analysis/deep-interpret` with a real downscaled test photo (HTTP 200, all 227 tests returned across all 18 zones, valid JSON) → `/api/face-analysis/profile` (returns saved report) → `DELETE` (ok). Frontend: esbuild clean on page + full bundle.
 - **Mobile verification:** manual phone smoke tests recommended (tooling cache prevented reliable screenshots in this session).

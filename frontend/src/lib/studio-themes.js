@@ -867,7 +867,7 @@ export const STUDIO_THEMES = {
   // without ever feeling clinical or cold.
   'faceanalysis': {
     label: 'The Studio Light',
-    subtitle: 'A private, on-device face scan — symmetry, proportions, and a fun AI read. Your photo never leaves your device.',
+    subtitle: 'A deep, 18-zone AI face report — 227 tests, one sitting. Your photos are analyzed once to build your report, then never stored.',
     mode: 'light',
     accent:    '#c2664e',       // warm terracotta
     accent2:   '#2f6f6a',       // deep measuring-tape teal
