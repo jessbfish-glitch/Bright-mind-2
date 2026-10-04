@@ -3046,6 +3046,11 @@ app.include_router(_build_gtky_router(get_current_user, db))
 from face_analysis import build_router as _build_face_analysis_router  # noqa: E402
 app.include_router(_build_face_analysis_router(get_current_user, db))
 
+# Password reset — "Forgot password" email flow (SendGrid when configured,
+# else an on-screen dev-link fallback) + admin lookup/reset-password tools.
+from password_reset import build_router as _build_password_reset_router  # noqa: E402
+app.include_router(_build_password_reset_router(db, require_admin))
+
 # CORS — when CORS_ORIGINS is the wildcard '*', browsers (correctly) reject
 # `Access-Control-Allow-Credentials: true` paired with `Access-Control-Allow-Origin: *`.
 # We use httpOnly cookies for auth, so the safe behaviour is:
