@@ -483,6 +483,44 @@ Goal: repurpose the uploaded “Website Embed Kit” concept as a native in-app 
 - Results render as a summary + strengths/growth-areas + a zone-by-zone accordion with every test's finding (+ score bar for measured tests).
 - Saved report can be shared (condensed markdown), re-generated ("New deep scan"), and deleted (privacy).
 
+### Phase 46 — Forgot Password (email flow) + Admin password reset
+**Status:** ✅ Shipped in code, fully verified end-to-end via curl (backend) + esbuild (frontend). Screenshot-tool click-through blocked again by the same tool-level caching issue seen in Phase 45.1 (identical screenshots regardless of script) — static render confirmed the page looks correct and matches theme.
+
+**User decisions this session:**
+- Email provider: **SendGrid** (user has not yet created an account / provided API key — explicitly chose to proceed with a dev-mode fallback now, wire up real SendGrid later by just adding env vars).
+- Admin reset UX: **both** — admin can type a specific new password directly, AND trigger the same reset email flow a user would get themselves.
+- Neither the "forgot password" flow nor the admin reset requires knowing the old/current password (this is distinct from the existing self-service `/api/auth/change-password`, which still correctly requires the current password for a logged-in user changing their own password voluntarily).
+
+**Backend**
+- New module `/app/backend/password_reset.py`:
+  - `send_reset_email(to_email, token)` — sends via SendGrid when `SENDGRID_API_KEY` + `SENDER_EMAIL` are set in `backend/.env`; otherwise logs AND returns the raw reset link as a dev-mode fallback so the flow is fully testable with zero email setup. Flipping to real email later needs zero code changes — just fill in the two env vars.
+  - `POST /api/auth/forgot-password` `{email}` — public. Always returns the same generic message regardless of whether the email exists (no account-existence leak in real-email mode). Issues a 30-minute single-use token stored in a new `password_reset_tokens` collection.
+  - `POST /api/auth/reset-password` `{token, new_password}` — public, no old password required. Validates token exists/unused/unexpired, updates `password_hash`, marks token used.
+  - `GET /api/admin/users/lookup?email=` — admin-only, returns the user doc (minus password_hash).
+  - `POST /api/admin/users/{user_id}/reset-password` `{new_password}` — admin-only, sets the password directly, no old password needed.
+  - `POST /api/admin/users/{user_id}/send-reset-email` — admin-only, issues a token and runs the same email/dev-link flow targeted at that specific user.
+  - Mounted in `server.py` via `build_router(db, require_admin)`, reusing `hash_password` from `auth.py` and `require_admin` from `admin.py` — no duplicated auth logic.
+- `backend/.env` additions (new vars only, did not touch protected ones): `FRONTEND_URL` (used to build the reset link), `SENDGRID_API_KEY` + `SENDER_EMAIL` (blank for now — dev-link fallback active).
+- `pip install sendgrid` + `requirements.txt` refreshed via `pip freeze`.
+- Verified via curl: forgot-password for an existing vs nonexistent email (identical generic response, dev link only attached for the real one); reset-password with a bad token (400), with the real token (200), and reusing the same token again (400, correctly rejected); logged in successfully with the new password afterward then reset it back. Admin: lookup existing user (200), lookup missing user (404), lookup without admin auth (401), created a disposable test user and confirmed admin-direct-password-set actually works (logged in with the admin-set password), and admin "send reset email" correctly returns a dev link.
+
+**Frontend**
+- `/app/frontend/src/pages/ForgotPasswordPage.js` (new) — email in, generic "check your email" confirmation out; shows the dev-mode reset link with a copy button + "Open reset link" shortcut when SendGrid isn't configured yet.
+- `/app/frontend/src/pages/ResetPasswordPage.js` (new) — reads `?token=` from the URL, new password + confirm, no old password field at all.
+- `/app/frontend/src/pages/AuthPage.js` — added a "Forgot password?" link next to the password label (login mode only).
+- `App.js` — routes `/forgot-password` and `/reset-password` added (both public, no `RequireAuth` wrapper — a logged-out user must be able to reach them).
+- `/app/frontend/src/pages/AdminPage.js` — new `AdminUserLookupCard`: search any user by email, then either set a specific new password directly or send them the same reset email, with the same dev-link fallback UI as the user-facing page.
+- `/app/frontend/src/lib/api.js` — `AuthAPI.forgotPassword/resetPassword`, `AdminAPI.lookupUser/resetUserPassword/sendUserResetEmail`.
+- Verification: esbuild clean on every touched/new file (`AuthPage`, `ForgotPasswordPage`, `ResetPasswordPage`, `AdminPage`, `App.js`). Static screenshot of `/forgot-password` confirms correct theming/layout; full interactive click-through blocked by the screenshot tool's caching issue (same as Phase 45.1), not a code issue — backend is proven correct via curl end-to-end instead.
+
+**Known follow-up (explicitly deferred by user):** real SendGrid credentials (API key + verified sender email) have not been provided yet — the dev-link fallback is active on both the user-facing and admin flows until those two env vars are filled in. No code changes will be needed when that happens.
+
+### Phase 46 success — Forgot Password + Admin reset
+- A logged-out user can click "Forgot password?" → enter their email → get a working reset link (shown on-screen today, emailed once SendGrid is configured) → set a new password with no old password required → log in with it.
+- An admin can look up any user by email in the Admin Cockpit and either set a specific new password for them directly, or send them the same reset email — neither requires knowing the user's old password.
+- Reset tokens are single-use and expire after 30 minutes.
+- Forgot-password responses never leak whether an email is registered (identical generic message either way, in real-email mode).
+
 ### Testing targets
 - **Phase 31 Live Dictation:** `/app/test_reports/iteration_21.json`.
 - **Phase 32.1 Mode misrouting fix:** `/app/test_reports/iteration_22.json`.
@@ -493,5 +531,6 @@ Goal: repurpose the uploaded “Website Embed Kit” concept as a native in-app 
 - **Don’t Sugarcoat It verification:** curl end-to-end for `/api/selfimprovement/no-sugarcoat` + action plan endpoints.
 - **Tarot Shadow Pull interpret fix verification:** curl reproduction + HTTP 200 success (completed this session).
 - **Face Analysis backend verification:** curl interpret/get/delete (completed this session).
+- **Forgot Password + Admin reset verification (Phase 46):** curl end-to-end for `/api/auth/forgot-password`, `/api/auth/reset-password` (bad token, valid token, reuse-rejected), `/api/admin/users/lookup` (found/missing/unauthenticated), `/api/admin/users/{id}/reset-password` (direct set, confirmed via login), `/api/admin/users/{id}/send-reset-email` (dev link returned). Frontend: esbuild clean on all touched files.
 - **Face Analysis Deep Report verification (Phase 45.1):** curl end-to-end — login → `/api/face-analysis/catalogue` (227 tests/18 zones) → `/api/face-analysis/deep-interpret` with a real downscaled test photo (HTTP 200, all 227 tests returned across all 18 zones, valid JSON) → `/api/face-analysis/profile` (returns saved report) → `DELETE` (ok). Frontend: esbuild clean on page + full bundle.
 - **Mobile verification:** manual phone smoke tests recommended (tooling cache prevented reliable screenshots in this session).

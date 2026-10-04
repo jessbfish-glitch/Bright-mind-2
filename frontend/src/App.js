@@ -5,6 +5,8 @@ import { PrefsProvider } from '@/contexts/PrefsContext';
 import { AppSettingsProvider } from '@/contexts/AppSettingsContext';
 import { SubscriptionProvider, useSubscription } from '@/contexts/SubscriptionContext';
 import AuthPage from '@/pages/AuthPage';
+import ForgotPasswordPage from '@/pages/ForgotPasswordPage';
+import ResetPasswordPage from '@/pages/ResetPasswordPage';
 import ChatPage from '@/pages/ChatPage';
 import SharedView from '@/pages/SharedView';
 import SharedSnapshotView from '@/pages/SharedSnapshotView';
@@ -133,6 +135,8 @@ function App() {
               <Route path="/help" element={<HelpPage />} />
               <Route path="/admin" element={<AdminPage />} />
               <Route path="/auth" element={<RedirectIfAuthed><AuthPage /></RedirectIfAuthed>} />
+              <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+              <Route path="/reset-password" element={<ResetPasswordPage />} />
 
               {/* Paywall + Stripe return pages — auth-required but sub-free. */}
               <Route path="/paywall" element={<RequireAuth><PaywallPage /></RequireAuth>} />

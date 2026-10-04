@@ -118,7 +118,19 @@ export default function AuthPage() {
               </div>
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="password" className="text-sm">Password</Label>
+              <div className="flex items-center justify-between">
+                <Label htmlFor="password" className="text-sm">Password</Label>
+                {mode === 'login' && (
+                  <button
+                    type="button"
+                    onClick={() => nav('/forgot-password')}
+                    className="text-xs font-medium text-primary hover:underline"
+                    data-testid="auth-forgot-password-link"
+                  >
+                    Forgot password?
+                  </button>
+                )}
+              </div>
               <div className="relative">
                 <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <Input

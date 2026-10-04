@@ -34,6 +34,8 @@ export const AuthAPI = {
   me: () => api.get('/auth/me'),
   changePassword: (current_password, new_password) =>
     api.post('/auth/change-password', { current_password, new_password }),
+  forgotPassword: (email) => api.post('/auth/forgot-password', { email }),
+  resetPassword: (token, new_password) => api.post('/auth/reset-password', { token, new_password }),
 };
 
 export const PictureBookAPI = {
@@ -387,6 +389,10 @@ export const AdminAPI = {
   promoCodes: () => adminApi.get('/admin/billing/promo-codes'),
   createPromoCode: (body) => adminApi.post('/admin/billing/promo-codes', body),
   togglePromoCode: (id, active) => adminApi.post(`/admin/billing/promo-codes/${id}/toggle`, { active }),
+  // User lookup + password reset (no old password required — admin sets it directly, or triggers the email flow)
+  lookupUser: (email) => adminApi.get('/admin/users/lookup', { params: { email } }),
+  resetUserPassword: (userId, new_password) => adminApi.post(`/admin/users/${userId}/reset-password`, { new_password }),
+  sendUserResetEmail: (userId) => adminApi.post(`/admin/users/${userId}/send-reset-email`),
 };
 
 // ----- Self Improvement Studio -----

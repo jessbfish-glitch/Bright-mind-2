@@ -12,7 +12,7 @@ import { Textarea } from '@/components/ui/textarea';
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select';
-import { Sparkles, ShieldCheck, LogOut, Loader2, ArrowLeft, KeyRound } from 'lucide-react';
+import { Sparkles, ShieldCheck, LogOut, Loader2, ArrowLeft, KeyRound, Search, Mail, Copy, CheckCircle2, UserX } from 'lucide-react';
 import { EarningsCard, PromoCodesCard } from '@/components/admin/AdminBilling';
 
 const FEATURE_LIST = [
@@ -310,6 +310,7 @@ function AdminDashboard({ onLogout }) {
         </Card>
 
         <AdminSecurityCard />
+        <AdminUserLookupCard />
 
         <div className="sticky bottom-4 z-10">
           <div className="flex justify-end">
@@ -402,6 +403,175 @@ function AdminSecurityCard() {
           {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <><KeyRound className="h-4 w-4" /> Update login</>}
         </Button>
       </div>
+    </Card>
+  );
+}
+
+function AdminUserLookupCard() {
+  const [email, setEmail] = useState('');
+  const [searching, setSearching] = useState(false);
+  const [user, setUser] = useState(null);
+  const [notFound, setNotFound] = useState(false);
+
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [settingPassword, setSettingPassword] = useState(false);
+
+  const [sendingEmail, setSendingEmail] = useState(false);
+  const [devResetLink, setDevResetLink] = useState(null);
+  const [copied, setCopied] = useState(false);
+
+  const search = async (e) => {
+    e?.preventDefault?.();
+    if (!email.trim()) { toast.error('Enter an email to look up'); return; }
+    setSearching(true);
+    setNotFound(false);
+    setDevResetLink(null);
+    try {
+      const { data } = await AdminAPI.lookupUser(email.trim());
+      setUser(data);
+    } catch (e) {
+      setUser(null);
+      setNotFound(true);
+    } finally {
+      setSearching(false);
+    }
+  };
+
+  const setPasswordDirectly = async () => {
+    if (newPassword.length < 6) { toast.error('New password must be at least 6 characters'); return; }
+    if (newPassword !== confirmPassword) { toast.error("Passwords don't match"); return; }
+    setSettingPassword(true);
+    try {
+      await AdminAPI.resetUserPassword(user.id, newPassword);
+      toast.success(`Password updated for ${user.email} — no old password was needed`);
+      setNewPassword(''); setConfirmPassword('');
+    } catch (e) {
+      toast.error(e?.response?.data?.detail || 'Could not set password');
+    } finally {
+      setSettingPassword(false);
+    }
+  };
+
+  const sendResetEmail = async () => {
+    setSendingEmail(true);
+    setDevResetLink(null);
+    try {
+      const { data } = await AdminAPI.sendUserResetEmail(user.id);
+      if (data?.dev_reset_link) {
+        setDevResetLink(data.dev_reset_link);
+        toast.success('Reset link generated (email delivery not connected yet — link shown below)');
+      } else {
+        toast.success(`Reset email sent to ${user.email}`);
+      }
+    } catch (e) {
+      toast.error(e?.response?.data?.detail || 'Could not send reset email');
+    } finally {
+      setSendingEmail(false);
+    }
+  };
+
+  const copyLink = async () => {
+    if (!devResetLink) return;
+    try {
+      await navigator.clipboard.writeText(devResetLink);
+      setCopied(true);
+      toast.success('Link copied');
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      toast.error('Could not copy — select and copy manually');
+    }
+  };
+
+  return (
+    <Card className="p-6 rounded-2xl border border-border space-y-3" data-testid="admin-user-lookup-card">
+      <div className="flex items-center gap-2">
+        <Search className="h-4 w-4 text-muted-foreground" />
+        <h2 className="font-display text-xl font-semibold">Reset a user's password</h2>
+      </div>
+      <p className="text-xs text-muted-foreground">
+        Look up any app user by email, then either set a specific new password for them directly, or
+        send them the same reset-password email users get themselves. Neither needs their old password.
+      </p>
+
+      <form onSubmit={search} className="flex gap-2 pt-1">
+        <Input
+          placeholder="user@example.com"
+          value={email}
+          onChange={(e) => { setEmail(e.target.value); setUser(null); setNotFound(false); }}
+          data-testid="admin-user-lookup-email-input"
+        />
+        <Button type="submit" disabled={searching} variant="outline" className="gap-2 shrink-0" data-testid="admin-user-lookup-search-button">
+          {searching ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
+          Look up
+        </Button>
+      </form>
+
+      {notFound && (
+        <div className="flex items-center gap-2 text-sm text-muted-foreground py-2" data-testid="admin-user-lookup-not-found">
+          <UserX className="h-4 w-4" /> No user found with that email.
+        </div>
+      )}
+
+      {user && (
+        <div className="rounded-xl border border-border p-4 space-y-4 mt-2" data-testid="admin-user-lookup-result">
+          <div>
+            <div className="text-sm font-medium" data-testid="admin-user-lookup-result-name">{user.name || user.email}</div>
+            <div className="text-xs text-muted-foreground" data-testid="admin-user-lookup-result-email">{user.email}</div>
+            {user.is_admin && <span className="inline-block mt-1 text-[10px] uppercase tracking-wider px-1.5 py-0.5 rounded bg-primary/10 text-primary">Admin</span>}
+          </div>
+
+          <div className="grid sm:grid-cols-2 gap-3">
+            <div>
+              <Label className="text-xs">New password</Label>
+              <Input
+                type="password" placeholder="At least 6 characters" value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                data-testid="admin-user-lookup-new-password-input"
+              />
+            </div>
+            <div>
+              <Label className="text-xs">Confirm new password</Label>
+              <Input
+                type="password" placeholder="Type it again" value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                data-testid="admin-user-lookup-confirm-password-input"
+              />
+            </div>
+          </div>
+
+          <div className="flex flex-wrap gap-2">
+            <Button
+              onClick={setPasswordDirectly} disabled={settingPassword || !newPassword}
+              className="gap-2" data-testid="admin-user-lookup-set-password-button"
+            >
+              {settingPassword ? <Loader2 className="h-4 w-4 animate-spin" /> : <KeyRound className="h-4 w-4" />}
+              Set this password
+            </Button>
+            <Button
+              onClick={sendResetEmail} disabled={sendingEmail}
+              variant="outline" className="gap-2" data-testid="admin-user-lookup-send-email-button"
+            >
+              {sendingEmail ? <Loader2 className="h-4 w-4 animate-spin" /> : <Mail className="h-4 w-4" />}
+              Send reset email instead
+            </Button>
+          </div>
+
+          {devResetLink && (
+            <div className="rounded-lg border border-dashed border-border bg-secondary/40 p-3 space-y-2" data-testid="admin-user-lookup-dev-link-box">
+              <p className="text-xs text-muted-foreground">
+                Email delivery isn't connected yet — here's the reset link to share with the user manually:
+              </p>
+              <div className="flex items-center gap-2">
+                <Input readOnly value={devResetLink} className="text-xs h-9" data-testid="admin-user-lookup-dev-link-input" />
+                <Button type="button" size="icon" variant="outline" className="h-9 w-9 shrink-0" onClick={copyLink} data-testid="admin-user-lookup-copy-link-button">
+                  {copied ? <CheckCircle2 className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+                </Button>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
     </Card>
   );
 }
