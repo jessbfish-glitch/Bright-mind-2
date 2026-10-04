@@ -35,6 +35,17 @@ class SkinProfile(BaseModel):
     routine: Optional[str] = None
 
 
+class SkinProduct(BaseModel):
+    name: str = Field(..., min_length=1, max_length=120)
+    category: Optional[str] = None  # cleanser / toner / serum / moisturizer / spf / treatment / mask / other
+    notes: Optional[str] = ''
+
+
+class SkinRoutine(BaseModel):
+    am: List[str] = Field(default_factory=list)
+    pm: List[str] = Field(default_factory=list)
+
+
 class SpreadPosition(BaseModel):
     name: str = Field(..., min_length=1)
     meaning: Optional[str] = ''
@@ -106,6 +117,46 @@ def build_router(get_current_user, db):
     async def del_skin(user=Depends(get_current_user)):
         await db.users.update_one({'id': user['id']}, {'$unset': {'skin_profile': ''}})
         return {'ok': True}
+
+    # ---------- My Products (Skin Studio) ----------
+    @router.get('/api/skin/products')
+    async def list_skin_products(user=Depends(get_current_user)):
+        u = await db.users.find_one({'id': user['id']}, {'_id': 0, 'skin_products': 1}) or {}
+        items = u.get('skin_products') or []
+        items.sort(key=lambda p: p.get('created_at') or '', reverse=True)
+        return {'products': items}
+
+    @router.post('/api/skin/products')
+    async def add_skin_product(body: SkinProduct, user=Depends(get_current_user)):
+        item = body.model_dump()
+        item['id'] = f'sp-{uuid.uuid4().hex[:12]}'
+        item['created_at'] = _now()
+        u = await db.users.find_one({'id': user['id']}, {'_id': 0, 'skin_products': 1}) or {}
+        existing = u.get('skin_products') or []
+        next_list = ([item] + existing)[:60]  # cap to keep the user doc small
+        await db.users.update_one({'id': user['id']}, {'$set': {'skin_products': next_list}})
+        return item
+
+    @router.delete('/api/skin/products/{product_id}')
+    async def delete_skin_product(product_id: str, user=Depends(get_current_user)):
+        await db.users.update_one(
+            {'id': user['id']},
+            {'$pull': {'skin_products': {'id': product_id}}},
+        )
+        return {'ok': True}
+
+    # ---------- My Routine (AM/PM step list, Skin Studio) ----------
+    @router.get('/api/skin/routine')
+    async def get_skin_routine(user=Depends(get_current_user)):
+        u = await db.users.find_one({'id': user['id']}, {'_id': 0, 'skin_routine': 1}) or {}
+        routine = u.get('skin_routine') or {'am': [], 'pm': []}
+        return {'routine': routine}
+
+    @router.put('/api/skin/routine')
+    async def put_skin_routine(body: SkinRoutine, user=Depends(get_current_user)):
+        routine = {'am': body.am[:20], 'pm': body.pm[:20], 'updated_at': _now()}
+        await db.users.update_one({'id': user['id']}, {'$set': {'skin_routine': routine}})
+        return {'routine': routine}
 
     # ---------- Saved custom tarot spreads ----------
     @router.get('/api/tarot/spreads')

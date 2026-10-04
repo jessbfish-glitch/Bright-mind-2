@@ -10,6 +10,7 @@ import {
   MessageSquare, Feather, Megaphone, HeartHandshake, Sparkles,
   BookOpen, Eye, FileText, Image as ImageIcon, ScrollText, Moon, Music,
   PawPrint, ShoppingBag, Compass, CalendarClock, Newspaper, Wallet, ScanFace,
+  Library, Droplet,
 } from 'lucide-react';
 
 const CHAT_PROMPTS = [
@@ -199,6 +200,25 @@ const IMAGINE_PROMPTS = [
 */
 export const STUDIOS = [
   {
+    key: 'library',
+    label: 'Personal Library',
+    tagline: 'Everything you\u2019ve ever saved, in one place',
+    description: 'Every conversation, reading, report, and project you\u2019ve saved across BrightMind \u2014 searchable, chronological, yours.',
+    bullets: [
+      'Every saved item from every studio, newest first',
+      'Search and filter by studio in one place',
+      'Jump straight back in, or clean up what you don\u2019t need',
+    ],
+    icon: Library,
+    accentVar: 'gold',
+    shimmer: true,
+    convModes: [],
+    subModes: [
+      { key: 'library', label: 'Personal Library', mode: 'chat', genre: null, icon: Library, prompts: [] },
+    ],
+    customRoute: '/studio/library',
+  },
+  {
     key: 'chat',
     label: 'Chat',
     tagline: 'Ask anything',
@@ -355,12 +375,12 @@ export const STUDIOS = [
   {
     key: 'shopping',
     label: 'Shopping',
-    tagline: 'Products · My Skin · Compare',
-    description: 'Decode ingredients & recalls, get a real skin routine from a quiz + photo, and settle any this-vs-that question fast.',
+    tagline: 'Products · Compare',
+    description: 'Decode ingredients & recalls, and settle any this-vs-that question fast.',
     bullets: [
       'Decode ingredients, recalls, and hidden health concerns',
-      'Get a personalized skincare routine from a quiz + photo',
       'Settle any this-vs-that shopping decision fast',
+      'Your full skincare world now lives in its own Skin Studio',
     ],
     icon: ShoppingBag,
     accentVar: 'pop-red',
@@ -431,12 +451,12 @@ export const STUDIOS = [
   {
     key: 'faceanalysis',
     label: 'Face Analysis',
-    tagline: 'Symmetry · Proportions · Fun AI Read',
-    description: 'A private, on-device face scan that maps your proportions and symmetry, then gets a fun, lighthearted AI read — your photo never leaves your device.',
+    tagline: '227 tests · 18 zones · one deep report',
+    description: 'Share up to 5 photos for a deep, zone-by-zone AI face report — entertainment and self-improvement only, never medical or a beauty score.',
     bullets: [
-      'On-device face scan — your photo never leaves your device',
-      'See symmetry, golden-ratio, and proportion insights',
-      'Get a fun AI read — entertainment only, never medical or a beauty score',
+      'A full 227-test, 18-zone breakdown from your own photos',
+      'Photos are analyzed once, then never stored — only your report is saved',
+      'Feeds straight into your Skin Studio and Makeup & Color Workspace',
     ],
     icon: ScanFace,
     accentVar: 'pop-teal',
@@ -446,6 +466,25 @@ export const STUDIOS = [
       { key: 'faceanalysis', label: 'Face Analysis', mode: 'chat', genre: null, icon: ScanFace, prompts: [] },
     ],
     customRoute: '/studio/faceanalysis',
+  },
+  {
+    key: 'skinstudio',
+    label: 'Skin Studio',
+    tagline: 'My Skin · My Products · My Routine',
+    description: 'Your whole skincare world: a personalized plan, the products you actually use, your AM/PM routine, and your Face Analysis results in one place.',
+    bullets: [
+      'Get a real skin plan from a quick quiz + optional photo',
+      'Track the products you use and build your AM/PM routine',
+      'See your Face Analysis skin + color findings linked right here',
+    ],
+    icon: Droplet,
+    accentVar: 'pop-red',
+    shimmer: false,
+    convModes: ['chat'],
+    subModes: [
+      { key: 'skinstudio', label: 'Skin Studio', mode: 'chat', genre: null, icon: Droplet, prompts: [] },
+    ],
+    customRoute: '/studio/skinstudio',
   },
 ];
 export const STUDIO_BY_KEY = Object.fromEntries(STUDIOS.map((s) => [s.key, s]));

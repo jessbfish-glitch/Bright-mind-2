@@ -498,7 +498,7 @@ export const STUDIO_THEMES = {
   // ── Shopping ──────────────────────────────────────────────────────────
   'shopping': {
     label: 'Shopping',
-    subtitle: 'Products · My Skin · Compare — smarter carts, safer choices.',
+    subtitle: 'Products · Compare — smarter carts, safer choices.',
     mode: 'dark',
     accent:    '#f43f5e',       // rose jewel
     accent2:   '#8b5cf6',       // amethyst counter
@@ -529,23 +529,6 @@ export const STUDIO_THEMES = {
       'radial-gradient(700px 500px at 100% 105%, #d1fae555 0%, transparent 60%), ' +
       '#fdf3f5',
     hero: { kind: 'boutique', glyph: '⌾', label: 'Shopping · Products' },
-    grain: 0.04,
-  },
-  'shopping/skin': {
-    label: 'My Skin',
-    subtitle: 'Take the quiz, upload a lit photo, get a real routine + dupes.',
-    mode: 'light',
-    accent:    '#e11d48',       // rich coral
-    accent2:   '#f59e0b',       // amber warmth
-    surface:   '#fff6f2',
-    text:      '#2a1109',
-    muted:     '#8b5c4c',
-    border:    '#f4dccf',
-    bg:
-      'radial-gradient(900px 600px at 12% -10%, #fecdd355 0%, transparent 60%), ' +
-      'radial-gradient(700px 500px at 100% 100%, #fed7aa55 0%, transparent 60%), ' +
-      '#fff6f2',
-    hero: { kind: 'boutique', glyph: '✿', label: 'Shopping · My Skin' },
     grain: 0.04,
   },
   'shopping/compare': {
@@ -884,6 +867,142 @@ export const STUDIO_THEMES = {
     hero: { kind: 'editorial', glyph: '◎', label: 'Face Analysis · Insights' },
     grain: 0.04,
   },
+  'faceanalysis/makeup': {
+    label: 'Makeup & Color',
+    subtitle: 'A guided color-matching workspace, built from your own Deep Report.',
+    mode: 'light',
+    accent:    '#b5527a',       // dusty orchid
+    accent2:   '#c2664e',       // terracotta (ties back to Face Analysis)
+    surface:   '#f6ecf0',
+    text:      '#2a1620',
+    muted:     '#8a7078',
+    border:    '#ecd9e2',
+    studioFamily: 'default',
+    bg:
+      'radial-gradient(1000px 650px at 85% -10%, #f0a8c640 0%, transparent 60%), ' +
+      'radial-gradient(800px 550px at -10% 105%, #c2664e22 0%, transparent 60%), ' +
+      '#f8eef2',
+    hero: { kind: 'editorial', glyph: '✦', label: 'Face Analysis · Makeup & Color' },
+    grain: 0.04,
+  },
+
+  // ─── Skin Studio (moved out of Shopping, now top-level) ───────────────
+  // Warm, clinical-but-soft coral/clay — same family as the old
+  // "shopping/skin" sub-theme so returning users feel continuity, now with
+  // its own home + sub-pages (Plan, Products, Routine, Face Insights).
+  'skinstudio': {
+    label: 'Skin Studio',
+    subtitle: 'My Skin · My Products · My Routine · Face Insights — your whole skincare world.',
+    mode: 'light',
+    accent:    '#e11d48',       // rich coral
+    accent2:   '#f59e0b',       // amber warmth
+    surface:   '#fff6f2',
+    text:      '#2a1109',
+    muted:     '#8b5c4c',
+    border:    '#f4dccf',
+    studioFamily: 'default',
+    bg:
+      'radial-gradient(1000px 650px at 85% -10%, #fecdd355 0%, transparent 60%), ' +
+      'radial-gradient(800px 550px at -10% 105%, #fed7aa55 0%, transparent 60%), ' +
+      '#fff6f2',
+    hero: { kind: 'boutique', glyph: '✿', label: 'Skin Studio' },
+    grain: 0.04,
+  },
+  'skinstudio/plan': {
+    label: 'My Skin',
+    subtitle: 'Take the quiz, upload a lit photo, get a real routine + dupes.',
+    mode: 'light',
+    accent:    '#e11d48',
+    accent2:   '#f59e0b',
+    surface:   '#fff6f2',
+    text:      '#2a1109',
+    muted:     '#8b5c4c',
+    border:    '#f4dccf',
+    studioFamily: 'default',
+    bg:
+      'radial-gradient(900px 600px at 12% -10%, #fecdd355 0%, transparent 60%), ' +
+      'radial-gradient(700px 500px at 100% 100%, #fed7aa55 0%, transparent 60%), ' +
+      '#fff6f2',
+    hero: { kind: 'boutique', glyph: '✿', label: 'Skin Studio · My Skin' },
+    grain: 0.04,
+  },
+  'skinstudio/products': {
+    label: 'My Products',
+    subtitle: 'Everything you actually use, in one shelf.',
+    mode: 'light',
+    accent:    '#be123c',
+    accent2:   '#059669',
+    surface:   '#fdf3f5',
+    text:      '#280811',
+    muted:     '#8a5867',
+    border:    '#eecdd5',
+    studioFamily: 'default',
+    bg:
+      'radial-gradient(900px 600px at 15% -10%, #ffd1dc55 0%, transparent 60%), ' +
+      'radial-gradient(700px 500px at 100% 105%, #d1fae555 0%, transparent 60%), ' +
+      '#fdf3f5',
+    hero: { kind: 'boutique', glyph: '⌾', label: 'Skin Studio · My Products' },
+    grain: 0.04,
+  },
+  'skinstudio/routine': {
+    label: 'My Routine',
+    subtitle: 'Your AM and PM steps, in order, every day.',
+    mode: 'light',
+    accent:    '#d97706',
+    accent2:   '#e11d48',
+    surface:   '#fff8ef',
+    text:      '#2b1a08',
+    muted:     '#8c7154',
+    border:    '#f3e2c7',
+    studioFamily: 'default',
+    bg:
+      'radial-gradient(900px 600px at 12% -10%, #fde6c655 0%, transparent 60%), ' +
+      'radial-gradient(700px 500px at 100% 105%, #fecdd355 0%, transparent 60%), ' +
+      '#fff8ef',
+    hero: { kind: 'boutique', glyph: '◐', label: 'Skin Studio · My Routine' },
+    grain: 0.04,
+  },
+  'skinstudio/results': {
+    label: 'Face Insights',
+    subtitle: 'Your Face Analysis skin + color findings, linked right here.',
+    mode: 'light',
+    accent:    '#c2664e',
+    accent2:   '#2f6f6a',
+    surface:   '#f3ece4',
+    text:      '#241c18',
+    muted:     '#8a7b71',
+    border:    '#e6dccf',
+    studioFamily: 'default',
+    bg:
+      'radial-gradient(900px 600px at 85% -10%, #f0c4a840 0%, transparent 60%), ' +
+      'radial-gradient(700px 500px at -10% 105%, #2f6f6a22 0%, transparent 60%), ' +
+      '#f6f0e9',
+    hero: { kind: 'editorial', glyph: '◎', label: 'Skin Studio · Face Insights' },
+    grain: 0.04,
+  },
+
+  // ─── Personal Library (top-level, home base above Chat) ───────────────
+  // Deliberately brand-neutral: warm ink/ledger tones + the app's primary
+  // gold, since this studio surfaces content from every other studio and
+  // shouldn't visually compete with any one of them.
+  'library': {
+    label: 'Personal Library',
+    subtitle: 'Everything you\u2019ve ever saved, chronologically, in one place.',
+    mode: 'dark',
+    accent:    '#d4a954',       // brand gold
+    accent2:   '#8a93a6',       // quiet graphite-blue
+    surface:   '#15130f',
+    text:      '#f7f2e9',
+    muted:     '#9b9384',
+    border:    '#2b271e',
+    studioFamily: 'default',
+    bg:
+      'radial-gradient(1000px 650px at 50% -10%, #3a2f1a 0%, transparent 65%), ' +
+      'radial-gradient(700px 500px at 95% 105%, #2a2d3a30 0%, transparent 60%), ' +
+      '#120f0c',
+    hero: { kind: 'editorial', glyph: '☰', label: 'Personal Library' },
+    grain: 0.05,
+  },
 };
 
 export function getTheme(slug) {
@@ -904,6 +1023,8 @@ export function studioKeyForSlug(slug) {
   if (['analyze', 'vision', 'pdf'].includes(slug)) return 'analysis';
   if (slug.startsWith('animalkingdom')) return 'animalkingdom';
   if (slug.startsWith('shopping')) return 'shopping';
+  if (slug.startsWith('skinstudio')) return 'skinstudio';
+  if (slug === 'library') return 'library';
   if (slug.startsWith('selfimprovement')) return 'selfimprovement';
   if (slug === 'schedule') return 'schedule';
   if (slug.startsWith('financial')) return 'financial';
@@ -946,9 +1067,15 @@ export function getStudioThemeSlug(studioKey, subModeKey) {
   }
   if (studioKey === 'shopping') {
     if (subModeKey === 'products') return 'shopping/products';
-    if (subModeKey === 'skin')     return 'shopping/skin';
     if (subModeKey === 'compare')  return 'shopping/compare';
     return 'shopping';
+  }
+  if (studioKey === 'skinstudio') {
+    if (subModeKey === 'plan')     return 'skinstudio/plan';
+    if (subModeKey === 'products') return 'skinstudio/products';
+    if (subModeKey === 'routine')  return 'skinstudio/routine';
+    if (subModeKey === 'results')  return 'skinstudio/results';
+    return 'skinstudio';
   }
   if (studioKey === 'selfimprovement') {
     if (subModeKey === 'overview')      return 'selfimprovement/overview';

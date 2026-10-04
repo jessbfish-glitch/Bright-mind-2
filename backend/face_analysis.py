@@ -172,6 +172,62 @@ async def run_deep_analysis(session_id: str, images: dict, model_key: Optional[s
     return parsed
 
 
+MAKEUP_GUIDE_SYSTEM = (
+    "You are BrightMind's Makeup & Color Workspace — a warm, practical color-matching consultant. "
+    "You are given a Deep Face Report's 'Color Palette' and 'Style & Grooming' zone findings (already "
+    "generated from the user's own photos) and turn them into a concrete, actionable makeup/color guide.\n\n"
+    "RULES:\n"
+    "1. Entertainment/self-improvement framing — never medical advice.\n"
+    "2. Be concrete and specific: real color family names (e.g. 'warm terracotta', 'cool berry'), not vague "
+    "adjectives alone.\n"
+    "3. Warm, constructive tone — this is a styling guide, not a critique.\n"
+    "4. STRICT JSON ONLY, no markdown fences, no commentary, matching exactly this shape:\n"
+    "{\n"
+    '  "foundation_undertone": "one short sentence naming the undertone + what to look for on a label",\n'
+    '  "best_colors": {\n'
+    '    "eyeshadow": ["short color name", "short color name", "short color name"],\n'
+    '    "lipstick": ["short color name", "short color name", "short color name"],\n'
+    '    "blush": ["short color name", "short color name"]\n'
+    "  },\n"
+    '  "metals": {"best": "gold | silver | rose gold (pick the strongest)", "note": "one short reason"},\n'
+    '  "colors_to_avoid": ["short color name", "short color name"],\n'
+    '  "signature_look": "2-3 sentences describing one go-to everyday look tailored to this person",\n'
+    '  "notes": "1-2 extra practical tips"\n'
+    "}"
+)
+
+
+def _zone_tests_text(zones: list, key: str) -> str:
+    for z in zones or []:
+        if z.get('key') == key:
+            lines = [f"- {t.get('name')}: {t.get('finding')}" for t in (z.get('tests') or [])]
+            return '\n'.join(lines)
+    return '(not available)'
+
+
+async def run_makeup_guide(session_id: str, report_doc: dict, model_key: Optional[str] = None) -> dict:
+    provider, model = resolve_model(model_key, 'gpt-5.1')
+    chat = LlmChat(api_key=API_KEY, session_id=session_id,
+                    system_message=MAKEUP_GUIDE_SYSTEM).with_model(provider, model)
+
+    zones = report_doc.get('zones') or []
+    highlights = report_doc.get('highlights') or {}
+    prompt = (
+        "Color Palette zone findings:\n" + _zone_tests_text(zones, 'color_palette') + "\n\n"
+        "Style & Grooming zone findings:\n" + _zone_tests_text(zones, 'style_grooming') + "\n\n"
+        "Overall report summary: " + (report_doc.get('summary') or '(none)') + "\n"
+        "Strengths noted: " + ', '.join(highlights.get('strengths') or []) + "\n\n"
+        "Produce the Makeup & Color guide now."
+    )
+    raw = await chat.send_message(UserMessage(text=prompt))
+    cleaned = _clean_json(raw)
+    try:
+        return json.loads(cleaned)
+    except Exception:
+        logger.warning('makeup-guide: JSON parse failed (%d chars)', len(raw or ''))
+        return {'parse_error': True, 'notes': (raw or '').strip()[:2000]}
+
+
 def build_router(get_current_user, db):
     router = APIRouter()
     col = db.face_analysis
@@ -219,6 +275,22 @@ def build_router(get_current_user, db):
         if not doc:
             return {'summary': None, 'zones': [], 'highlights': None, 'updated_at': None}
         return doc
+
+    @router.post('/api/face-analysis/makeup-guide')
+    async def makeup_guide(user=Depends(get_current_user)):
+        doc = await col.find_one({'user_id': user['id']}, {'_id': 0})
+        if not doc or not doc.get('zones'):
+            raise HTTPException(400, 'Run your Deep Report first — the Makeup & Color Workspace is built from it.')
+        try:
+            guide = await run_makeup_guide(f"{user['id']}:face_analysis_makeup", doc)
+        except Exception as e:
+            logger.exception('makeup guide generation failed')
+            raise HTTPException(500, f'Makeup & Color guide failed: {e}')
+        await col.update_one(
+            {'user_id': user['id']},
+            {'$set': {'makeup_guide': guide, 'makeup_guide_updated_at': _now_iso()}},
+        )
+        return {'makeup_guide': guide, 'makeup_guide_updated_at': _now_iso()}
 
     @router.delete('/api/face-analysis/profile')
     async def delete_profile(user=Depends(get_current_user)):

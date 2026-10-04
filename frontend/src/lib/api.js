@@ -272,6 +272,7 @@ export const FaceAnalysisAPI = {
   deepInterpret: (images) => api.post('/face-analysis/deep-interpret', { images }, { timeout: 180000 }),
   get: () => api.get('/face-analysis/profile'),
   remove: () => api.delete('/face-analysis/profile'),
+  makeupGuide: () => api.post('/face-analysis/makeup-guide', {}, { timeout: 60000 }),
 };
 
 export const SongwritingAPI = {
@@ -347,11 +348,20 @@ export const PetsAPI = {
   reminders: (days = 30) => api.get('/pets/reminders', { params: { days } }),
 };
 
-// ----- Skin profile (Shopping: My Skin persistence) -----
+// ----- Skin profile (Skin Studio persistence) -----
 export const SkinAPI = {
   get:    () => api.get('/skin/profile'),
   put:    (body) => api.put('/skin/profile', body),
   remove: () => api.delete('/skin/profile'),
+  products: {
+    list:   () => api.get('/skin/products'),
+    add:    (body) => api.post('/skin/products', body),
+    remove: (id) => api.delete(`/skin/products/${id}`),
+  },
+  routine: {
+    get: () => api.get('/skin/routine'),
+    put: (body) => api.put('/skin/routine', body),
+  },
 };
 
 // ----- Saved custom tarot spreads (cloud-synced) -----
