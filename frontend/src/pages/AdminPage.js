@@ -12,8 +12,9 @@ import { Textarea } from '@/components/ui/textarea';
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select';
-import { Sparkles, ShieldCheck, LogOut, Loader2, ArrowLeft, KeyRound, Search, Mail, Copy, CheckCircle2, UserX } from 'lucide-react';
+import { Sparkles, ShieldCheck, LogOut, Loader2, ArrowLeft, KeyRound, Search, Mail, Copy, CheckCircle2, UserX, Construction } from 'lucide-react';
 import { EarningsCard, PromoCodesCard } from '@/components/admin/AdminBilling';
+import { STUDIOS } from '@/lib/studios';
 
 const FEATURE_LIST = [
   ['image_gen', 'Image generation'],
@@ -173,6 +174,20 @@ function AdminDashboard({ onLogout }) {
     });
   };
 
+  const setStudioFreeze = (studioKey, patch) => {
+    setSettings((prev) => {
+      const next = JSON.parse(JSON.stringify(prev));
+      next.frozen_studios = next.frozen_studios || {};
+      next.frozen_studios[studioKey] = {
+        frozen: false,
+        message: '',
+        ...(next.frozen_studios[studioKey] || {}),
+        ...patch,
+      };
+      return next;
+    });
+  };
+
   const save = async () => {
     if (!settings) return;
     setBusy(true);
@@ -184,6 +199,7 @@ function AdminDashboard({ onLogout }) {
         features: settings.features,
         accent_overrides: settings.accent_overrides || {},
         admin_notice: settings.admin_notice || '',
+        frozen_studios: settings.frozen_studios || {},
       };
       const { data } = await AdminAPI.saveSettings(payload);
       setSettings(data);
@@ -270,6 +286,40 @@ function AdminDashboard({ onLogout }) {
                         data-testid={`admin-feature-${k}`} />
               </div>
             ))}
+          </div>
+        </Card>
+
+        <Card className="p-6 rounded-2xl border border-border space-y-3">
+          <h2 className="font-display text-xl font-semibold flex items-center gap-2">
+            <Construction className="h-5 w-5" /> Studio Freeze
+          </h2>
+          <p className="text-xs text-muted-foreground">Mark a studio Under Construction — regular users see a banner instead of the studio; you can still open it yourself.</p>
+          <div className="divide-y divide-border/40">
+            {STUDIOS.map((s) => {
+              const fs = settings.frozen_studios?.[s.key] || { frozen: false, message: '' };
+              return (
+                <div key={s.key} className="py-3 space-y-2">
+                  <div className="flex items-center justify-between gap-3">
+                    <Label htmlFor={`freeze-${s.key}`} className="text-sm font-medium">{s.label}</Label>
+                    <Switch
+                      id={`freeze-${s.key}`}
+                      checked={!!fs.frozen}
+                      onCheckedChange={(v) => setStudioFreeze(s.key, { frozen: v })}
+                      data-testid={`admin-freeze-${s.key}`}
+                    />
+                  </div>
+                  {fs.frozen && (
+                    <Input
+                      placeholder="Message shown to users (optional) — e.g. “Back soon with a big upgrade!”"
+                      value={fs.message || ''}
+                      onChange={(e) => setStudioFreeze(s.key, { message: e.target.value })}
+                      className="text-sm"
+                      data-testid={`admin-freeze-message-${s.key}`}
+                    />
+                  )}
+                </div>
+              );
+            })}
           </div>
         </Card>
 

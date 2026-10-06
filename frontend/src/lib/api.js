@@ -365,6 +365,10 @@ export const SkinAPI = {
     get: () => api.get('/skin/routine'),
     put: (body) => api.put('/skin/routine', body),
   },
+  dayPlan: {
+    get: () => api.get('/skin/day-plan'),
+    build: (force = false) => api.post('/skin/day-plan', { force }, { timeout: 60000 }),
+  },
 };
 
 // ----- Saved custom tarot spreads (cloud-synced) -----

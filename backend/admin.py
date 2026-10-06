@@ -82,6 +82,10 @@ class AppSettings(BaseModel):
     accent_overrides: dict = Field(default_factory=dict)
     # Free-form admin message shown in the dashboard (e.g. release notes).
     admin_notice: str = ''
+    # Per-studio "under construction" toggle: { studioKey: { frozen: bool, message: str } }.
+    # Regular users are shown an Under Construction banner instead of the studio;
+    # admins always bypass so they can keep testing/managing a frozen studio.
+    frozen_studios: dict = Field(default_factory=dict)
     updated_at: Optional[str] = None
     updated_by: Optional[str] = None
 

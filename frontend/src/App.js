@@ -1,9 +1,10 @@
-import { BrowserRouter, Route, Routes, Navigate } from 'react-router-dom';
+import { BrowserRouter, Route, Routes, Navigate, useLocation } from 'react-router-dom';
 import { Toaster } from '@/components/ui/sonner';
 import { AuthProvider, useAuth } from '@/contexts/AuthContext';
 import { PrefsProvider } from '@/contexts/PrefsContext';
-import { AppSettingsProvider } from '@/contexts/AppSettingsContext';
+import { AppSettingsProvider, useAppSettings } from '@/contexts/AppSettingsContext';
 import { SubscriptionProvider, useSubscription } from '@/contexts/SubscriptionContext';
+import { UnderConstructionBanner } from '@/components/UnderConstructionBanner';
 import AuthPage from '@/pages/AuthPage';
 import ForgotPasswordPage from '@/pages/ForgotPasswordPage';
 import ResetPasswordPage from '@/pages/ResetPasswordPage';
@@ -111,13 +112,22 @@ const RequireAuth = ({ children }) => {
 };
 
 // Auth + active subscription (or trial). Non-subscribed users get sent to /paywall.
+// Admins always bypass both the subscription gate and Studio Freeze below —
+// they need to keep managing/testing a studio even while it's frozen for everyone else.
 const RequirePro = ({ children }) => {
   const { user } = useAuth();
   const { sub, loading } = useSubscription();
+  const { settings } = useAppSettings();
+  const location = useLocation();
   if (!user) return <Navigate to="/auth" replace />;
   if (loading) return null;
   if (user.is_admin) return children;
   if (!sub?.is_active) return <Navigate to="/paywall" replace />;
+  if (location.pathname.startsWith('/studio/')) {
+    const studioKey = location.pathname.split('/')[2];
+    const freeze = settings?.frozen_studios?.[studioKey];
+    if (freeze?.frozen) return <UnderConstructionBanner message={freeze.message} />;
+  }
   return children;
 };
 

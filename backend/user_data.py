@@ -5,12 +5,19 @@ All three are embedded on the user document to keep infra costs at zero:
     users.skin_profile              → single object (form snapshot)
     users.saved_spreads             → array of custom tarot spread templates
 """
+import json
+import logging
 import uuid
 from datetime import datetime, timezone, date
 from typing import List, Optional, Any, Dict
 
 from fastapi import APIRouter, HTTPException, Depends
 from pydantic import BaseModel, Field
+
+from emergentintegrations.llm.chat import LlmChat, UserMessage
+from llm_common import API_KEY, resolve_model
+
+logger = logging.getLogger(__name__)
 
 
 def _now():
@@ -44,6 +51,50 @@ class SkinProduct(BaseModel):
 class SkinRoutine(BaseModel):
     am: List[str] = Field(default_factory=list)
     pm: List[str] = Field(default_factory=list)
+
+
+class SkinDayPlanReq(BaseModel):
+    force: bool = False
+
+
+DAY_PLAN_SYSTEM = (
+    "You are BrightMind's Skin Studio routine coach — warm, practical, and realistic. "
+    "You are given the user's skin profile (type, concerns, sensitivities, budget, age, current routine "
+    "level) and, if available, relevant findings from their Face Analysis Deep Report (skin + color "
+    "palette zones). Turn this into a gentle, realistic 7-DAY STARTER PLAN that builds habits gradually — "
+    "never overwhelm someone with 8 new products on Day 1. Entertainment/self-improvement framing, never "
+    "medical advice; never diagnose a skin condition.\n\n"
+    "RULES:\n"
+    "1. Days build progressively: start simple (cleanse + moisturize + SPF), add roughly one new step "
+    "every 1-2 days, so Day 7 reflects a sustainable full routine matched to their concerns.\n"
+    "2. Keep each step short and concrete, naming a PRODUCT TYPE not a brand (e.g. 'gentle cream cleanser', "
+    "never a specific brand name).\n"
+    "3. Respect stated sensitivities/budget — don't suggest expensive or irritating steps if they flagged "
+    "sensitivity or a tight budget.\n"
+    "4. STRICT JSON ONLY, no markdown fences, no commentary, matching exactly this shape:\n"
+    "{\n"
+    '  "title": "short plan title",\n'
+    '  "overview": "2-3 sentences on the overall approach",\n'
+    '  "days": [\n'
+    '    {"day": 1, "focus": "short focus label", "am": ["step1", "step2"], "pm": ["step1"], '
+    '"note": "one short encouraging tip"}\n'
+    "    ... exactly 7 entries total, day 1 through day 7 ...\n"
+    "  ]\n"
+    "}"
+)
+
+
+def _clean_plan_json(raw: str) -> str:
+    cleaned = (raw or '').strip()
+    if cleaned.startswith('```'):
+        cleaned = cleaned.strip('`')
+        if cleaned.lower().startswith('json'):
+            cleaned = cleaned[4:]
+    start = cleaned.find('{')
+    end = cleaned.rfind('}')
+    if start != -1 and end != -1 and end > start:
+        cleaned = cleaned[start:end + 1]
+    return cleaned.strip()
 
 
 class SpreadPosition(BaseModel):
@@ -157,6 +208,81 @@ def build_router(get_current_user, db):
         routine = {'am': body.am[:20], 'pm': body.pm[:20], 'updated_at': _now()}
         await db.users.update_one({'id': user['id']}, {'$set': {'skin_routine': routine}})
         return {'routine': routine}
+
+    # ---------- 7-Day Starter Plan (Step-by-Step Routine, Skin Studio) ----------
+    @router.get('/api/skin/day-plan')
+    async def get_skin_day_plan(user=Depends(get_current_user)):
+        u = await db.users.find_one({'id': user['id']}, {'_id': 0, 'skin_day_plan': 1}) or {}
+        return {'plan': u.get('skin_day_plan') or None}
+
+    @router.post('/api/skin/day-plan')
+    async def build_skin_day_plan(body: SkinDayPlanReq, user=Depends(get_current_user)):
+        u = await db.users.find_one({'id': user['id']}, {'_id': 0, 'skin_profile': 1, 'skin_day_plan': 1}) or {}
+        if not body.force and u.get('skin_day_plan'):
+            return {'plan': u['skin_day_plan']}
+
+        profile = u.get('skin_profile') or {}
+        if not profile:
+            raise HTTPException(400, 'Complete your Skin Plan quiz first so there is something to build from.')
+
+        # Optional grounding: pull skin/color-palette findings from the user's
+        # Face Analysis Deep Report, if they've run one.
+        face_notes = ''
+        try:
+            face_doc = await db.face_analysis.find_one(
+                {'user_id': user['id']}, {'_id': 0, 'zones': 1, 'highlights': 1},
+            )
+        except Exception:
+            face_doc = None
+        if face_doc:
+            lines = []
+            for zone in (face_doc.get('zones') or []):
+                if zone.get('key') not in ('skin', 'color_palette'):
+                    continue
+                for t in (zone.get('tests') or [])[:6]:
+                    if t.get('finding'):
+                        lines.append(f"- {t.get('name')}: {t['finding']}")
+            growth = (face_doc.get('highlights') or {}).get('growth_areas') or []
+            if lines:
+                face_notes += 'Relevant Face Analysis findings:\n' + '\n'.join(lines) + '\n\n'
+            if growth:
+                face_notes += 'Growth areas noted: ' + '; '.join(growth) + '\n\n'
+
+        prompt = f'Skin profile: {json.dumps(profile)}\n\n'
+        if face_notes:
+            prompt += face_notes
+
+        provider, model = resolve_model(None, 'gpt-5.1')
+        chat = LlmChat(
+            api_key=API_KEY,
+            session_id=f"{user['id']}:skin_day_plan",
+            system_message=DAY_PLAN_SYSTEM,
+        ).with_model(provider, model)
+        try:
+            raw = await chat.send_message(UserMessage(text=prompt))
+        except Exception as e:
+            logger.exception('skin day-plan: LLM call failed')
+            raise HTTPException(500, f'Could not build your plan this time: {e}')
+
+        cleaned = _clean_plan_json(raw)
+        try:
+            parsed = json.loads(cleaned)
+        except Exception:
+            logger.warning('skin day-plan: JSON parse failed (%d chars)', len(raw or ''))
+            raise HTTPException(500, 'Your plan did not come back formatted correctly — try again.')
+
+        days = parsed.get('days')
+        if not isinstance(days, list) or len(days) == 0:
+            raise HTTPException(500, 'Your plan came back incomplete — try again.')
+
+        plan = {
+            'title': parsed.get('title') or '7-Day Starter Plan',
+            'overview': parsed.get('overview') or '',
+            'days': days[:7],
+            'updated_at': _now(),
+        }
+        await db.users.update_one({'id': user['id']}, {'$set': {'skin_day_plan': plan}})
+        return {'plan': plan}
 
     # ---------- Saved custom tarot spreads ----------
     @router.get('/api/tarot/spreads')

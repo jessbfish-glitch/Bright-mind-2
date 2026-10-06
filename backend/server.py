@@ -2415,6 +2415,7 @@ async def get_public_settings():
         'features': s.get('features'),
         'accent_overrides': s.get('accent_overrides') or {},
         'admin_notice': s.get('admin_notice') or '',
+        'frozen_studios': s.get('frozen_studios') or {},
     }
 
 

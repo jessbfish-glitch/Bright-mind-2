@@ -17,6 +17,7 @@ const DEFAULTS = {
   },
   accent_overrides: {},
   admin_notice: '',
+  frozen_studios: {},
 };
 
 const Ctx = createContext({ settings: DEFAULTS, refresh: async () => {}, loading: false });
@@ -28,7 +29,12 @@ export function AppSettingsProvider({ children }) {
   const refresh = useCallback(async () => {
     try {
       const { data } = await SettingsAPI.get();
-      setSettings({ ...DEFAULTS, ...data, features: { ...DEFAULTS.features, ...(data?.features || {}) } });
+      setSettings({
+        ...DEFAULTS,
+        ...data,
+        features: { ...DEFAULTS.features, ...(data?.features || {}) },
+        frozen_studios: { ...DEFAULTS.frozen_studios, ...(data?.frozen_studios || {}) },
+      });
     } catch (err) {
       // Keep defaults on failure — the app still works.  Log in dev so we
       // don't silently mask a broken /settings endpoint.

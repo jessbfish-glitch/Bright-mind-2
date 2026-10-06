@@ -19,7 +19,7 @@ import { toast } from 'sonner';
 import {
   ScanFace, Camera, Upload, ShieldCheck, Sparkles, Loader2, RefreshCw,
   AlertTriangle, X, Trash2, Info, CheckCircle2, TrendingUp, Images, Check,
-  Palette, Droplet, Compass, ArrowRight, BookOpenCheck, Gauge,
+  Palette, Droplet, Compass, ArrowRight, BookOpenCheck, Gauge, HelpCircle,
 } from 'lucide-react';
 import ThemedStudioShell from '@/components/ThemedStudioShell';
 import { QuickShareButton } from '@/components/QuickShareButton';
@@ -30,6 +30,7 @@ import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
 import { Accordion, AccordionItem, AccordionTrigger, AccordionContent } from '@/components/ui/accordion';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
+import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover';
 import { FaceAnalysisAPI } from '@/lib/api';
 import { logSwallowed } from '@/lib/devlog';
 
@@ -87,13 +88,58 @@ function SlotThumb({ slot, image, onPickUpload, onOpenCamera, onClear }) {
   );
 }
 
+function scoreLabel(value) {
+  if (value === null || value === undefined) return null;
+  if (value >= 90) return 'Exceptional';
+  if (value >= 75) return 'Strong';
+  if (value >= 55) return 'Balanced';
+  if (value >= 35) return 'Below average';
+  return 'Notable gap';
+}
+
 function ScoreBar({ value }) {
   if (value === null || value === undefined) return null;
+  const label = scoreLabel(value);
   return (
     <div className="flex items-center gap-2 mt-1" data-testid="face-test-score-bar">
       <Progress value={value} className="h-1.5 flex-1" />
       <span className="text-[11px] tabular-nums text-muted-foreground w-8 text-right">{value}</span>
+      {label && (
+        <span
+          className="text-[10px] font-medium px-1.5 py-0.5 rounded-full shrink-0"
+          style={{ background: 'var(--studio-accent2, var(--studio-accent))22', color: 'var(--studio-accent2, var(--studio-accent))' }}
+          data-testid="face-test-score-label"
+        >
+          {label}
+        </span>
+      )}
     </div>
+  );
+}
+
+function testDescription(catalogueMeta, zoneKey, testName) {
+  const zone = (catalogueMeta?.catalogue || []).find((z) => z.key === zoneKey);
+  const test = (zone?.tests || []).find((t) => t.name === testName);
+  return test?.description || null;
+}
+
+function TestHelpPopover({ description }) {
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <button
+          type="button"
+          className="inline-flex items-center justify-center h-4 w-4 rounded-full text-muted-foreground hover:text-foreground shrink-0"
+          aria-label="What does this test measure?"
+          data-testid="face-test-help-trigger"
+        >
+          <HelpCircle className="h-3.5 w-3.5" />
+        </button>
+      </PopoverTrigger>
+      <PopoverContent className="max-w-[260px] text-xs" data-testid="face-test-help-content">
+        {description || 'Description unavailable for this test.'}
+      </PopoverContent>
+    </Popover>
   );
 }
 
@@ -546,7 +592,10 @@ export default function FaceAnalysisHome() {
                               <div className="space-y-3">
                                 {(zone.tests || []).map((t, i) => (
                                   <div key={t.name || i} className="border-b last:border-0 pb-2 last:pb-0" style={{ borderColor: 'var(--studio-border, hsl(var(--border)))' }} data-testid={`face-test-${zone.key}-${i}`}>
-                                    <p className="text-sm font-medium">{t.name}</p>
+                                    <div className="flex items-center gap-1.5">
+                                      <p className="text-sm font-medium">{t.name}</p>
+                                      <TestHelpPopover description={testDescription(catalogueMeta, zone.key, t.name)} />
+                                    </div>
                                     <p className="text-xs text-muted-foreground mt-0.5">{t.finding}</p>
                                     <ScoreBar value={t.score} />
                                   </div>
