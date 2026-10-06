@@ -364,9 +364,9 @@ export default function CustomBoardTab({ learn, voice = 'mystical' }) {
         style={{ borderColor: 'var(--studio-border)', boxShadow: '0 24px 80px rgba(0,0,0,0.55)' }}
         data-testid="custom-board-surface"
       >
-        {TWINKLES.map((t, i) => (
+        {TWINKLES.map((t) => (
           <span
-            key={i}
+            key={`${t.x}-${t.y}`}
             aria-hidden
             className="bm-sparkle absolute h-1 w-1 rounded-full pointer-events-none"
             style={{

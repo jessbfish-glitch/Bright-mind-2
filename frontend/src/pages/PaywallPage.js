@@ -11,6 +11,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Button } from '@/components/ui/button';
 import { Loader2, Sparkles, Wand2, ShieldCheck, Star, Clock, LogOut } from 'lucide-react';
 import { SubscriptionAPI, AuthAPI } from '@/lib/api';
+import { logSwallowed } from '@/lib/devlog';
 import { toast } from 'sonner';
 import { useSubscription } from '@/contexts/SubscriptionContext';
 
@@ -38,7 +39,7 @@ export default function PaywallPage() {
   };
 
   const signOut = async () => {
-    try { await AuthAPI.logout(); } catch { /* ignore */ }
+    try { await AuthAPI.logout(); } catch (err) { logSwallowed('PaywallPage: sign out', err); }
     await refresh();
     nav('/auth', { replace: true });
   };

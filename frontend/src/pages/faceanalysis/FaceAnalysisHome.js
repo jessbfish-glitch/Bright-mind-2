@@ -14,10 +14,12 @@
  *      visual score bar for "measured" tests).
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
 import {
   ScanFace, Camera, Upload, ShieldCheck, Sparkles, Loader2, RefreshCw,
   AlertTriangle, X, Trash2, Info, CheckCircle2, TrendingUp, Images, Check,
+  Palette, Droplet, Compass, ArrowRight, BookOpenCheck, Gauge,
 } from 'lucide-react';
 import ThemedStudioShell from '@/components/ThemedStudioShell';
 import { QuickShareButton } from '@/components/QuickShareButton';
@@ -27,7 +29,9 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
 import { Accordion, AccordionItem, AccordionTrigger, AccordionContent } from '@/components/ui/accordion';
+import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { FaceAnalysisAPI } from '@/lib/api';
+import { logSwallowed } from '@/lib/devlog';
 
 const SLOTS = [
   { key: 'front', label: 'Straight-on', required: true, hint: 'Face the camera directly, relaxed expression, even light.' },
@@ -125,7 +129,7 @@ export default function FaceAnalysisHome() {
           setStep('results');
           return;
         }
-      } catch { /* not logged in yet / no profile — fine */ }
+      } catch (err) { logSwallowed('FaceAnalysisHome: load saved profile', err); /* not logged in yet / no profile — fine */ }
       setStep('consent');
     })();
   }, []);
@@ -439,106 +443,222 @@ export default function FaceAnalysisHome() {
           </Card>
         )}
 
-        {/* ── Results: Deep Report ─────────────────────────────────── */}
+        {/* ── Results: Deep Report, as a structured tab dashboard ──── */}
         {step === 'results' && report && (
           <div className="space-y-4" data-testid="face-results">
-            <Card data-testid="face-summary-card">
-              <CardHeader className="flex flex-row items-center justify-between space-y-0">
-                <CardTitle className="flex items-center gap-2 text-lg">
-                  <Sparkles className="h-4 w-4" style={{ color: 'var(--studio-accent)' }} /> Your Deep Report
-                </CardTitle>
-                <QuickShareButton title="My Deep Face Report" content={shareMarkdown} source="face_analysis" testId="face-share" />
-              </CardHeader>
-              <CardContent className="space-y-3">
-                <div className="flex flex-wrap gap-1.5">
-                  <Badge variant="outline" data-testid="face-report-test-count">{report.total_tests || 227} tests · {(report.zones || []).length} zones</Badge>
-                  {(report.angles_provided || []).map((a) => (
-                    <Badge key={a} variant="outline" className="capitalize" style={{ borderColor: 'var(--studio-accent2, var(--studio-accent))' }}>{a}</Badge>
-                  ))}
-                </div>
-                <p className="text-sm leading-relaxed whitespace-pre-wrap" data-testid="face-report-summary">{report.summary}</p>
-                {report.updated_at && (
-                  <p className="text-[11px] text-muted-foreground">Saved {new Date(report.updated_at).toLocaleString()}</p>
-                )}
-              </CardContent>
-            </Card>
-
-            {(report.highlights?.strengths?.length > 0 || report.highlights?.growth_areas?.length > 0) && (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {report.highlights?.strengths?.length > 0 && (
-                  <Card data-testid="face-strengths-card">
-                    <CardHeader className="pb-2">
-                      <CardTitle className="text-sm flex items-center gap-2">
-                        <Check className="h-4 w-4" style={{ color: 'var(--studio-accent2, var(--studio-accent))' }} /> Strengths
-                      </CardTitle>
-                    </CardHeader>
-                    <CardContent className="space-y-1.5 pt-0">
-                      {report.highlights.strengths.map((s, i) => (
-                        <div key={i} className="text-sm flex items-start gap-1.5" data-testid={`face-strength-${i}`}>
-                          <CheckCircle2 className="h-3.5 w-3.5 mt-0.5 shrink-0" style={{ color: 'var(--studio-accent2, var(--studio-accent))' }} />
-                          <span>{s}</span>
-                        </div>
-                      ))}
-                    </CardContent>
-                  </Card>
-                )}
-                {report.highlights?.growth_areas?.length > 0 && (
-                  <Card data-testid="face-growth-card">
-                    <CardHeader className="pb-2">
-                      <CardTitle className="text-sm flex items-center gap-2">
-                        <TrendingUp className="h-4 w-4" style={{ color: 'var(--studio-accent)' }} /> Worth a look
-                      </CardTitle>
-                    </CardHeader>
-                    <CardContent className="space-y-1.5 pt-0">
-                      {report.highlights.growth_areas.map((s, i) => (
-                        <div key={i} className="text-sm flex items-start gap-1.5" data-testid={`face-growth-${i}`}>
-                          <Sparkles className="h-3.5 w-3.5 mt-0.5 shrink-0" style={{ color: 'var(--studio-accent)' }} />
-                          <span>{s}</span>
-                        </div>
-                      ))}
-                    </CardContent>
-                  </Card>
-                )}
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <div className="flex flex-wrap gap-1.5">
+                <Badge variant="outline" data-testid="face-report-test-count">{report.total_tests || 227} tests · {(report.zones || []).length} zones</Badge>
+                {(report.angles_provided || []).map((a) => (
+                  <Badge key={a} variant="outline" className="capitalize" style={{ borderColor: 'var(--studio-accent2, var(--studio-accent))' }}>{a}</Badge>
+                ))}
               </div>
-            )}
+              <QuickShareButton title="My Deep Face Report" content={shareMarkdown} source="face_analysis" testId="face-share" />
+            </div>
 
-            {report.parse_error && (
-              <div className="rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm flex items-start gap-2 text-destructive" data-testid="face-parse-error">
-                <AlertTriangle className="h-4 w-4 mt-0.5 shrink-0" />
-                <span>The full zone-by-zone breakdown didn't format cleanly this time — the summary above is still accurate. Try "New deep scan" for the full breakdown.</span>
-              </div>
-            )}
+            <Tabs defaultValue="overview" className="w-full" data-testid="face-results-tabs">
+              <TabsList className="grid w-full grid-cols-2 sm:grid-cols-4 h-auto">
+                <TabsTrigger value="overview" data-testid="face-tab-overview">Overview</TabsTrigger>
+                <TabsTrigger value="details" data-testid="face-tab-details">Details</TabsTrigger>
+                <TabsTrigger value="howto" data-testid="face-tab-howto">How to Use This</TabsTrigger>
+                <TabsTrigger value="examples" data-testid="face-tab-examples">Examples</TabsTrigger>
+              </TabsList>
 
-            {(report.zones || []).length > 0 && (
-              <Card data-testid="face-zones-card">
-                <CardHeader>
-                  <CardTitle className="text-base">Full breakdown, zone by zone</CardTitle>
-                  <CardDescription>Tap a zone to see every test's finding.</CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <Accordion type="single" collapsible className="w-full" data-testid="face-zones-accordion">
-                    {report.zones.map((zone) => (
-                      <AccordionItem key={zone.key} value={zone.key} data-testid={`face-zone-${zone.key}`}>
-                        <AccordionTrigger className="text-sm font-medium">
-                          {zoneLabel(zone.key)} <span className="text-muted-foreground ml-2 text-xs">({(zone.tests || []).length})</span>
-                        </AccordionTrigger>
-                        <AccordionContent>
-                          <div className="space-y-3">
-                            {(zone.tests || []).map((t, i) => (
-                              <div key={i} className="border-b last:border-0 pb-2 last:pb-0" style={{ borderColor: 'var(--studio-border, hsl(var(--border)))' }} data-testid={`face-test-${zone.key}-${i}`}>
-                                <p className="text-sm font-medium">{t.name}</p>
-                                <p className="text-xs text-muted-foreground mt-0.5">{t.finding}</p>
-                                <ScoreBar value={t.score} />
+              {/* ── Overview ────────────────────────────────────────── */}
+              <TabsContent value="overview" className="space-y-4 mt-4" data-testid="face-tab-content-overview">
+                <Card data-testid="face-summary-card">
+                  <CardHeader>
+                    <CardTitle className="flex items-center gap-2 text-lg">
+                      <Sparkles className="h-4 w-4" style={{ color: 'var(--studio-accent)' }} /> Your Deep Report
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent className="space-y-3">
+                    <p className="text-sm leading-relaxed whitespace-pre-wrap" data-testid="face-report-summary">{report.summary}</p>
+                    {report.updated_at && (
+                      <p className="text-[11px] text-muted-foreground">Saved {new Date(report.updated_at).toLocaleString()}</p>
+                    )}
+                  </CardContent>
+                </Card>
+
+                {(report.highlights?.strengths?.length > 0 || report.highlights?.growth_areas?.length > 0) && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    {report.highlights?.strengths?.length > 0 && (
+                      <Card data-testid="face-strengths-card">
+                        <CardHeader className="pb-2">
+                          <CardTitle className="text-sm flex items-center gap-2">
+                            <Check className="h-4 w-4" style={{ color: 'var(--studio-accent2, var(--studio-accent))' }} /> Strengths
+                          </CardTitle>
+                        </CardHeader>
+                        <CardContent className="space-y-1.5 pt-0">
+                          {report.highlights.strengths.map((s, i) => (
+                            <div key={`strength-${i}-${s.slice(0, 24)}`} className="text-sm flex items-start gap-1.5" data-testid={`face-strength-${i}`}>
+                              <CheckCircle2 className="h-3.5 w-3.5 mt-0.5 shrink-0" style={{ color: 'var(--studio-accent2, var(--studio-accent))' }} />
+                              <span>{s}</span>
+                            </div>
+                          ))}
+                        </CardContent>
+                      </Card>
+                    )}
+                    {report.highlights?.growth_areas?.length > 0 && (
+                      <Card data-testid="face-growth-card">
+                        <CardHeader className="pb-2">
+                          <CardTitle className="text-sm flex items-center gap-2">
+                            <TrendingUp className="h-4 w-4" style={{ color: 'var(--studio-accent)' }} /> Worth a look
+                          </CardTitle>
+                        </CardHeader>
+                        <CardContent className="space-y-1.5 pt-0">
+                          {report.highlights.growth_areas.map((s, i) => (
+                            <div key={`growth-${i}-${s.slice(0, 24)}`} className="text-sm flex items-start gap-1.5" data-testid={`face-growth-${i}`}>
+                              <Sparkles className="h-3.5 w-3.5 mt-0.5 shrink-0" style={{ color: 'var(--studio-accent)' }} />
+                              <span>{s}</span>
+                            </div>
+                          ))}
+                        </CardContent>
+                      </Card>
+                    )}
+                  </div>
+                )}
+
+                {report.parse_error && (
+                  <div className="rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm flex items-start gap-2 text-destructive" data-testid="face-parse-error">
+                    <AlertTriangle className="h-4 w-4 mt-0.5 shrink-0" />
+                    <span>The full zone-by-zone breakdown didn't format cleanly this time — the summary above is still accurate. Try "New deep scan" for the full breakdown.</span>
+                  </div>
+                )}
+              </TabsContent>
+
+              {/* ── Details: full zone-by-zone breakdown ─────────────── */}
+              <TabsContent value="details" className="mt-4" data-testid="face-tab-content-details">
+                {(report.zones || []).length > 0 ? (
+                  <Card data-testid="face-zones-card">
+                    <CardHeader>
+                      <CardTitle className="text-base">Full breakdown, zone by zone</CardTitle>
+                      <CardDescription>Tap a zone to see every test's finding.</CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                      <Accordion type="single" collapsible className="w-full" data-testid="face-zones-accordion">
+                        {report.zones.map((zone) => (
+                          <AccordionItem key={zone.key} value={zone.key} data-testid={`face-zone-${zone.key}`}>
+                            <AccordionTrigger className="text-sm font-medium">
+                              {zoneLabel(zone.key)} <span className="text-muted-foreground ml-2 text-xs">({(zone.tests || []).length})</span>
+                            </AccordionTrigger>
+                            <AccordionContent>
+                              <div className="space-y-3">
+                                {(zone.tests || []).map((t, i) => (
+                                  <div key={t.name || i} className="border-b last:border-0 pb-2 last:pb-0" style={{ borderColor: 'var(--studio-border, hsl(var(--border)))' }} data-testid={`face-test-${zone.key}-${i}`}>
+                                    <p className="text-sm font-medium">{t.name}</p>
+                                    <p className="text-xs text-muted-foreground mt-0.5">{t.finding}</p>
+                                    <ScoreBar value={t.score} />
+                                  </div>
+                                ))}
                               </div>
-                            ))}
+                            </AccordionContent>
+                          </AccordionItem>
+                        ))}
+                      </Accordion>
+                    </CardContent>
+                  </Card>
+                ) : (
+                  <p className="text-sm text-muted-foreground text-center py-10" data-testid="face-zones-empty">No zone breakdown available for this report.</p>
+                )}
+              </TabsContent>
+
+              {/* ── How to Use This: score explainer + next-step CTAs ── */}
+              <TabsContent value="howto" className="space-y-4 mt-4" data-testid="face-tab-content-howto">
+                <Card data-testid="face-howto-scores-card">
+                  <CardHeader className="pb-2">
+                    <CardTitle className="text-sm flex items-center gap-2">
+                      <Gauge className="h-4 w-4" style={{ color: 'var(--studio-accent)' }} /> What the scores mean
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent className="text-sm text-muted-foreground space-y-2">
+                    <p>Scores (0–100) only compare a single trait — like symmetry or proportion — against a neutral, balanced baseline for THAT trait. They are never an overall "looks" score, and this report never ranks you against anyone else.</p>
+                    <p>Tests without a score bar are read-outs rather than measurements (e.g. color or style observations) — read their finding text directly.</p>
+                  </CardContent>
+                </Card>
+
+                <Card data-testid="face-howto-next-steps-card">
+                  <CardHeader className="pb-2">
+                    <CardTitle className="text-sm">Do something with it</CardTitle>
+                    <CardDescription>Your report feeds these workspaces automatically.</CardDescription>
+                  </CardHeader>
+                  <CardContent className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                    <Button asChild variant="outline" className="h-auto flex-col items-start gap-1 p-3 text-left" data-testid="face-howto-cta-makeup">
+                      <Link to="/studio/faceanalysis/makeup">
+                        <Palette className="h-4 w-4 mb-1" style={{ color: 'var(--studio-accent)' }} />
+                        <span className="text-sm font-medium">Makeup & Color Workspace</span>
+                        <span className="text-xs text-muted-foreground">Real swatches from your colors</span>
+                        <ArrowRight className="h-3.5 w-3.5 mt-1" />
+                      </Link>
+                    </Button>
+                    <Button asChild variant="outline" className="h-auto flex-col items-start gap-1 p-3 text-left" data-testid="face-howto-cta-skinstudio">
+                      <Link to="/studio/skinstudio/results">
+                        <Droplet className="h-4 w-4 mb-1" style={{ color: 'var(--studio-accent)' }} />
+                        <span className="text-sm font-medium">Skin Studio Insights</span>
+                        <span className="text-xs text-muted-foreground">Skin + color findings, linked</span>
+                        <ArrowRight className="h-3.5 w-3.5 mt-1" />
+                      </Link>
+                    </Button>
+                    <Button asChild variant="outline" className="h-auto flex-col items-start gap-1 p-3 text-left" data-testid="face-howto-cta-selfimprovement">
+                      <Link to="/studio/selfimprovement">
+                        <Compass className="h-4 w-4 mb-1" style={{ color: 'var(--studio-accent)' }} />
+                        <span className="text-sm font-medium">Self-Improvement Plan</span>
+                        <span className="text-xs text-muted-foreground">Turn growth areas into steps</span>
+                        <ArrowRight className="h-3.5 w-3.5 mt-1" />
+                      </Link>
+                    </Button>
+                  </CardContent>
+                </Card>
+
+                <Card data-testid="face-howto-tips-card">
+                  <CardHeader className="pb-2">
+                    <CardTitle className="text-sm">Want a sharper report next time?</CardTitle>
+                  </CardHeader>
+                  <CardContent className="text-sm text-muted-foreground space-y-1">
+                    <p>• Add all 5 angles — profile and chin-down shots unlock zones a single front photo can't cover.</p>
+                    <p>• Use even, natural light and skip filters or heavy makeup for the most accurate color read.</p>
+                  </CardContent>
+                </Card>
+              </TabsContent>
+
+              {/* ── Examples: zone glossary, what each zone covers ──── */}
+              <TabsContent value="examples" className="mt-4" data-testid="face-tab-content-examples">
+                <Card data-testid="face-examples-card">
+                  <CardHeader className="pb-2">
+                    <CardTitle className="text-sm flex items-center gap-2">
+                      <BookOpenCheck className="h-4 w-4" style={{ color: 'var(--studio-accent)' }} /> What each zone actually tests
+                    </CardTitle>
+                    <CardDescription>A quick reference so the findings above make sense at a glance.</CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    {(catalogueMeta?.catalogue || []).length > 0 ? (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        {catalogueMeta.catalogue.map((zone) => (
+                          <div
+                            key={zone.key}
+                            className="rounded-xl border p-3"
+                            style={{ borderColor: 'var(--studio-border, hsl(var(--border)))' }}
+                            data-testid={`face-example-zone-${zone.key}`}
+                          >
+                            <div className="flex items-center justify-between mb-1.5">
+                              <p className="text-sm font-semibold">{zone.label}</p>
+                              <Badge variant="outline" className="text-[10px]">{zone.test_count} tests</Badge>
+                            </div>
+                            <div className="space-y-1">
+                              {(zone.tests || []).slice(0, 2).map((t, i) => (
+                                <p key={i} className="text-xs text-muted-foreground"><span className="font-medium text-foreground">{t.name}:</span> {t.description}</p>
+                              ))}
+                            </div>
                           </div>
-                        </AccordionContent>
-                      </AccordionItem>
-                    ))}
-                  </Accordion>
-                </CardContent>
-              </Card>
-            )}
+                        ))}
+                      </div>
+                    ) : (
+                      <p className="text-sm text-muted-foreground text-center py-10">Glossary unavailable right now.</p>
+                    )}
+                  </CardContent>
+                </Card>
+              </TabsContent>
+            </Tabs>
 
             <div className="flex flex-wrap gap-2">
               <Button onClick={resetToCapture} variant="outline" className="gap-2" data-testid="face-scan-again-button">

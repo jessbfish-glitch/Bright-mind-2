@@ -180,21 +180,60 @@ MAKEUP_GUIDE_SYSTEM = (
     "1. Entertainment/self-improvement framing — never medical advice.\n"
     "2. Be concrete and specific: real color family names (e.g. 'warm terracotta', 'cool berry'), not vague "
     "adjectives alone.\n"
-    "3. Warm, constructive tone — this is a styling guide, not a critique.\n"
-    "4. STRICT JSON ONLY, no markdown fences, no commentary, matching exactly this shape:\n"
+    "3. For EVERY color you name, also give a realistic, representative 6-digit hex code for that exact "
+    "color family (e.g. 'warm terracotta' -> '#C2664E') so the UI can render an actual swatch. Hex must be "
+    "a real CSS hex string starting with '#', 6 hex digits, matching the named color as closely as possible.\n"
+    "4. Warm, constructive tone — this is a styling guide, not a critique.\n"
+    "5. STRICT JSON ONLY, no markdown fences, no commentary, matching exactly this shape:\n"
     "{\n"
     '  "foundation_undertone": "one short sentence naming the undertone + what to look for on a label",\n'
     '  "best_colors": {\n'
-    '    "eyeshadow": ["short color name", "short color name", "short color name"],\n'
-    '    "lipstick": ["short color name", "short color name", "short color name"],\n'
-    '    "blush": ["short color name", "short color name"]\n'
+    '    "eyeshadow": [{"name": "short color name", "hex": "#RRGGBB"}, {"name": "...", "hex": "#RRGGBB"}, '
+    '{"name": "...", "hex": "#RRGGBB"}],\n'
+    '    "lipstick": [{"name": "short color name", "hex": "#RRGGBB"}, {"name": "...", "hex": "#RRGGBB"}, '
+    '{"name": "...", "hex": "#RRGGBB"}],\n'
+    '    "blush": [{"name": "short color name", "hex": "#RRGGBB"}, {"name": "...", "hex": "#RRGGBB"}]\n'
     "  },\n"
     '  "metals": {"best": "gold | silver | rose gold (pick the strongest)", "note": "one short reason"},\n'
-    '  "colors_to_avoid": ["short color name", "short color name"],\n'
+    '  "colors_to_avoid": [{"name": "short color name", "hex": "#RRGGBB"}, {"name": "...", "hex": "#RRGGBB"}],\n'
     '  "signature_look": "2-3 sentences describing one go-to everyday look tailored to this person",\n'
     '  "notes": "1-2 extra practical tips"\n'
     "}"
 )
+
+_HEX_RE = re.compile(r'^#(?:[0-9a-fA-F]{6})$')
+
+
+def _normalize_swatch_list(items) -> list:
+    """Coerce a 'colors' entry into a clean [{name, hex}] list. Tolerates the
+    model returning plain strings (older cached guides, or an occasional
+    malformed response) by keeping the name and setting hex to None rather
+    than dropping the entry — the UI falls back to a plain chip when hex is
+    missing."""
+    out = []
+    for it in (items or []):
+        if isinstance(it, dict):
+            name = (it.get('name') or '').strip()
+            hex_val = (it.get('hex') or '').strip()
+            if not name:
+                continue
+            out.append({'name': name, 'hex': hex_val if _HEX_RE.match(hex_val) else None})
+        elif isinstance(it, str) and it.strip():
+            out.append({'name': it.strip(), 'hex': None})
+    return out
+
+
+def _normalize_makeup_guide(guide: dict) -> dict:
+    if not isinstance(guide, dict):
+        return guide
+    best = guide.get('best_colors') or {}
+    guide['best_colors'] = {
+        'eyeshadow': _normalize_swatch_list(best.get('eyeshadow')),
+        'lipstick': _normalize_swatch_list(best.get('lipstick')),
+        'blush': _normalize_swatch_list(best.get('blush')),
+    }
+    guide['colors_to_avoid'] = _normalize_swatch_list(guide.get('colors_to_avoid'))
+    return guide
 
 
 def _zone_tests_text(zones: list, key: str) -> str:
@@ -222,10 +261,11 @@ async def run_makeup_guide(session_id: str, report_doc: dict, model_key: Optiona
     raw = await chat.send_message(UserMessage(text=prompt))
     cleaned = _clean_json(raw)
     try:
-        return json.loads(cleaned)
+        parsed = json.loads(cleaned)
     except Exception:
         logger.warning('makeup-guide: JSON parse failed (%d chars)', len(raw or ''))
         return {'parse_error': True, 'notes': (raw or '').strip()[:2000]}
+    return _normalize_makeup_guide(parsed)
 
 
 def build_router(get_current_user, db):

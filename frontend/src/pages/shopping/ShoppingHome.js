@@ -1,15 +1,15 @@
 /**
- * ShoppingHome — themed landing with 3 doors: Products / My Skin / Compare.
+ * ShoppingHome — themed landing with 2 doors: Products / Compare.
+ * ("My Skin" moved out into its own top-level Skin Studio.)
  */
 import { useNavigate } from 'react-router-dom';
-import { ShoppingBag, Sparkles, Scale } from 'lucide-react';
+import { ShoppingBag, Scale } from 'lucide-react';
 import { motion } from 'framer-motion';
 import ThemedStudioShell from '@/components/ThemedStudioShell';
 import { STUDIO_THEMES } from '@/lib/studio-themes';
 
 const DOORS = [
   { slug: 'shopping/products', to: '/studio/shopping/products', Icon: ShoppingBag },
-  { slug: 'shopping/skin',     to: '/studio/shopping/skin',     Icon: Sparkles },
   { slug: 'shopping/compare',  to: '/studio/shopping/compare',  Icon: Scale },
 ];
 

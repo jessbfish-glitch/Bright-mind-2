@@ -65,6 +65,7 @@ export function ThemedStudioShell({
   backLabel = 'Studios',
   subnav,
   testId,
+  hideLibraryButton = false,
 }) {
   const t = getTheme(slug);
   const nav = useNavigate();
@@ -249,7 +250,7 @@ export function ThemedStudioShell({
               <Printer className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">PDF</span>
             </button>
-            {studioMeta && (
+            {studioMeta && !hideLibraryButton && (
               <button
                 onClick={openLibrary}
                 className="inline-flex items-center gap-1.5 rounded-full px-3 h-7 text-[11px] uppercase tracking-[0.18em] border transition-opacity hover:opacity-100 opacity-80"

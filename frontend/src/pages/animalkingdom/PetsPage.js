@@ -15,6 +15,7 @@ import {
 import { toast } from 'sonner';
 import ThemedStudioShell from '@/components/ThemedStudioShell';
 import { ConvAPI, PetsAPI } from '@/lib/api';
+import { logSwallowed } from '@/lib/devlog';
 import { PET_QUICK_ACTIONS, PET_EMERGENCY_LINKS, DOG_RESOURCES, DOG_TRAINING_TIPS } from '@/lib/animalkingdom-data';
 
 function startConv(nav, { mode, prompt, title }, setBusy) {
@@ -219,7 +220,7 @@ export default function PetsPage() {
       ]);
       setPets(pl.pets || []);
       setReminders(rl.reminders || []);
-    } catch { /* ignore */ }
+    } catch (err) { logSwallowed('PetsPage: refresh pets/reminders', err); }
   };
   useEffect(() => { refresh(); }, []);
 

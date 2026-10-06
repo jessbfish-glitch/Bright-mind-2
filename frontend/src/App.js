@@ -66,7 +66,6 @@ import CommunityPage from '@/pages/animalkingdom/CommunityPage';
 // Shopping Studio — themed landing + 3 sub-pages
 import ShoppingHome from '@/pages/shopping/ShoppingHome';
 import ProductsPage from '@/pages/shopping/ProductsPage';
-import SkinPage from '@/pages/shopping/SkinPage';
 import ComparePage from '@/pages/shopping/ComparePage';
 
 // Self Improvement Studio — themed landing + 5 sub-pages
@@ -93,6 +92,13 @@ import FinancialResourcesPage from '@/pages/financial/FinancialResourcesPage';
 
 // Face Analysis Studio — single themed page (consent → scan → AI read)
 import FaceAnalysisHome from '@/pages/faceanalysis/FaceAnalysisHome';
+import MakeupGuidePage from '@/pages/faceanalysis/MakeupGuidePage';
+import SkinStudioHome from '@/pages/skinstudio/SkinStudioHome';
+import SkinPlanPage from '@/pages/skinstudio/SkinPlanPage';
+import SkinProductsPage from '@/pages/skinstudio/ProductsPage';
+import SkinRoutinePage from '@/pages/skinstudio/RoutinePage';
+import FaceInsightsPage from '@/pages/skinstudio/FaceInsightsPage';
+import PersonalLibraryHome from '@/pages/library/PersonalLibraryHome';
 
 import SparkleCaret from '@/components/SparkleCaret';
 import InstallPromptBanner from '@/components/InstallPromptBanner';
@@ -190,7 +196,6 @@ function App() {
               {/* Shopping Studio: landing + themed sub-pages */}
               <Route path="/studio/shopping"          element={<RequirePro><ShoppingHome /></RequirePro>} />
               <Route path="/studio/shopping/products" element={<RequirePro><ProductsPage /></RequirePro>} />
-              <Route path="/studio/shopping/skin"     element={<RequirePro><SkinPage /></RequirePro>} />
               <Route path="/studio/shopping/compare"  element={<RequirePro><ComparePage /></RequirePro>} />
 
               <Route path="/studio/selfimprovement"              element={<RequirePro><SelfImprovementHome /></RequirePro>} />
@@ -216,6 +221,17 @@ function App() {
 
               {/* Face Analysis Studio: single themed page */}
               <Route path="/studio/faceanalysis" element={<RequirePro><FaceAnalysisHome /></RequirePro>} />
+              <Route path="/studio/faceanalysis/makeup" element={<RequirePro><MakeupGuidePage /></RequirePro>} />
+
+              {/* Skin Studio: landing + themed sub-pages (moved out of Shopping) */}
+              <Route path="/studio/skinstudio"          element={<RequirePro><SkinStudioHome /></RequirePro>} />
+              <Route path="/studio/skinstudio/plan"     element={<RequirePro><SkinPlanPage /></RequirePro>} />
+              <Route path="/studio/skinstudio/products" element={<RequirePro><SkinProductsPage /></RequirePro>} />
+              <Route path="/studio/skinstudio/routine"  element={<RequirePro><SkinRoutinePage /></RequirePro>} />
+              <Route path="/studio/skinstudio/results"  element={<RequirePro><FaceInsightsPage /></RequirePro>} />
+
+              {/* Personal Library: visual gallery of everything saved, not a chat */}
+              <Route path="/studio/library" element={<RequirePro><PersonalLibraryHome /></RequirePro>} />
 
               <Route path="/studio/:key" element={<RequirePro><StudioPage /></RequirePro>} />
               <Route path="/c/:convId" element={<RequirePro><ChatPage /></RequirePro>} />

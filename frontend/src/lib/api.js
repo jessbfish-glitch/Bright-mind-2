@@ -83,6 +83,7 @@ export const ConvAPI = {
   rename: (id, title) => api.patch(`/conversations/${id}`, { title }),
   setTags: (id, tags) => api.patch(`/conversations/${id}`, { tags }),
   update: (id, body) => api.patch(`/conversations/${id}`, body),
+  togglePin: (id, pinned) => api.patch(`/conversations/${id}`, { pinned }),
   remove: (id) => api.delete(`/conversations/${id}`),
   messages: (id) => api.get(`/conversations/${id}/messages`),
   chat: (id, text, model, files) => {

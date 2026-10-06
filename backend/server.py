@@ -352,14 +352,17 @@ class ConversationCreate(BaseModel):
     title: Optional[str] = 'New chat'
     mode: Optional[str] = None
     pet_id: Optional[str] = None  # optional link to a saved pet — auto-loads its profile into every turn
+    genre: Optional[str] = None  # Writing Studio sub-type: 'fiction' | 'memoir' | 'article' (mode='story')
 
 
 class ConversationUpdate(BaseModel):
     title: Optional[str] = None
     tags: Optional[List[str]] = None
     mode: Optional[str] = None
+    genre: Optional[str] = None
     contact_id: Optional[str] = None
     unlink_contact: Optional[bool] = False
+    pinned: Optional[bool] = None
 
 
 class ContactCreate(BaseModel):
@@ -660,6 +663,8 @@ async def create_conversation(body: ConversationCreate, user=Depends(get_current
         'created_at': now_iso(),
         'updated_at': now_iso(),
     }
+    if body.genre:
+        conv['genre'] = body.genre
     if body.pet_id:
         # Validate that the pet belongs to this user before storing the link.
         u = await users_col.find_one({'id': user['id']}, {'_id': 0, 'pets': 1}) or {}
@@ -675,6 +680,8 @@ async def update_conversation(conv_id: str, body: ConversationUpdate, user=Depen
     updates = {'updated_at': now_iso()}
     if body.title is not None:
         updates['title'] = body.title[:120]
+    if body.genre is not None:
+        updates['genre'] = body.genre
     if body.tags is not None:
         # Normalize & dedupe tags
         tags = [t.strip().lower()[:32] for t in body.tags if t and t.strip()]
@@ -692,6 +699,8 @@ async def update_conversation(conv_id: str, body: ConversationUpdate, user=Depen
         if not contact:
             raise HTTPException(404, 'Contact not found')
         updates['contact_id'] = body.contact_id
+    if body.pinned is not None:
+        updates['pinned'] = body.pinned
     await convs_col.update_one({'id': conv_id, 'user_id': user['id']}, {'$set': updates})
     conv = await convs_col.find_one({'id': conv_id}, {'_id': 0})
     return conv

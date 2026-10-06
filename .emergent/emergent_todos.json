@@ -1,30 +1,30 @@
 [
   {
-    "content": "Finish face_catalogue_data.py (18 zones, 200+ tests)",
+    "content": "Backend: add genre field to ConversationCreate/ConversationUpdate + persist in server.py",
     "status": "completed"
   },
   {
-    "content": "Update face_analysis.py to accept 5 images and use catalogue for deep report",
+    "content": "Frontend: startProject.js passes genre as persisted extra field",
     "status": "completed"
   },
   {
-    "content": "Build frontend 5-photo capture flow + deep report view",
+    "content": "Backend: upgrade makeup guide schema to {name,hex} swatch format + normalization",
     "status": "completed"
   },
   {
-    "content": "Verify mobile camera dialog fix carries over to new multi-slot flow",
+    "content": "Frontend: WritingHome.js — add Continue Writing list (conversations + book projects, search, sort)",
     "status": "completed"
   },
   {
-    "content": "Verify backend end-to-end via curl (catalogue, deep-interpret, profile, delete)",
+    "content": "Frontend: FaceAnalysisHome.js — redesign results into Tabs (Overview/Details/How to Use This/Examples)",
     "status": "completed"
   },
   {
-    "content": "Verify frontend compiles clean via esbuild",
+    "content": "Frontend: create MakeupGuidePage.js + register route in App.js",
     "status": "completed"
   },
   {
-    "content": "Update plan.md with Phase 45.1 details",
+    "content": "Manual verification: esbuild + curl (backend fully verified with live LLM calls); UI screenshot login blocked by pre-existing Partitioned-cookie issue in automation sandbox (flagged, not fixed - out of scope)",
     "status": "completed"
   }
 ]

@@ -17,6 +17,7 @@ import { toast } from 'sonner';
 import ThemedStudioShell from '@/components/ThemedStudioShell';
 import { QuickShareButton } from '@/components/QuickShareButton';
 import { AudioAPI, LiveAnalysisAPI } from '@/lib/api';
+import { logSwallowed } from '@/lib/devlog';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Mic, MicOff, Copy, Check, MessageSquareText, AlertTriangle, Loader2, ShieldAlert } from 'lucide-react';
@@ -47,8 +48,9 @@ export default function LiveConversationPage() {
       setSaid(data.said || '');
       setPattern(data.pattern || null);
       setSuggestion(data.suggestion || '');
-    } catch {
+    } catch (err) {
       // Stay quiet on transient analysis failures — next chunk will retry.
+      logSwallowed('LiveConversationPage: turn analysis', err);
     }
   }, []);
 

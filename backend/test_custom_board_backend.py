@@ -3,6 +3,7 @@ Quick backend API test for Custom Board feature.
 Main agent already verified these work via curl - this is just a sanity check.
 """
 import requests
+import secrets
 import sys
 
 BASE_URL = "https://universal-suite-2.preview.emergentagent.com"
@@ -16,7 +17,10 @@ def test_custom_board_apis():
     # 1. Sign up / login
     print("\n1. Testing authentication...")
     test_email = f"test_custom_board_{int(__import__('time').time())}@test.com"
-    test_password = "TestPass123!"
+    # Randomly generated per run — this is a disposable throwaway test
+    # account, not a real credential, but we still avoid a fixed literal
+    # so nothing resembling a hardcoded secret lives in version control.
+    test_password = secrets.token_urlsafe(12)
     
     try:
         signup_resp = requests.post(
