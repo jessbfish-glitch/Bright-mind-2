@@ -14,7 +14,7 @@ import { Button } from '@/components/ui/button';
 import { AlarmClock, Check } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { ScheduleAPI } from '@/lib/api';
-import { computeTriggerTime, friendlyWhen } from '@/lib/schedule-utils';
+import { computeTriggerTime, friendlyWhen, occurrenceForDate } from '@/lib/schedule-utils';
 
 const FETCH_INTERVAL_MS = 60000;
 const CHECK_INTERVAL_MS = 15000;
@@ -102,11 +102,23 @@ export function ScheduleAlarmWatcher() {
       const now = Date.now();
       for (const item of itemsRef.current) {
         if (!item.remind || item.completed) continue;
-        if (alertedIds.has(item.id)) continue;
-        if (queue.some((q) => q.item.id === item.id)) continue;
-        const trigger = computeTriggerTime(item, item.date);
+        // Repeating items (daily/weekly/monthly) only have a real alarm
+        // moment on the days their rule actually matches — using the
+        // item's original anchor `item.date` here (as earlier code did)
+        // meant a daily/weekly/monthly reminder's trigger time was always
+        // computed against its very first day, which is almost always
+        // long past the 5-minute grace window, so it could never fire
+        // again after day one. occurrenceForDate finds TODAY's real
+        // occurrence (or null if the rule doesn't match today).
+        const occDate = occurrenceForDate(item, new Date());
+        if (!occDate) continue;
+        if ((item.skipped_dates || []).includes(occDate)) continue;
+        const dedupKey = `${item.id}:${occDate}`;
+        if (alertedIds.has(dedupKey)) continue;
+        if (queue.some((q) => q.dedupKey === dedupKey)) continue;
+        const trigger = computeTriggerTime(item, occDate);
         if (!trigger) continue;
-        const snoozeUntil = snoozeMap[item.id];
+        const snoozeUntil = snoozeMap[dedupKey];
         let due = false;
         if (snoozeUntil) {
           if (now >= snoozeUntil) due = true;
@@ -116,10 +128,10 @@ export function ScheduleAlarmWatcher() {
         }
         if (due) {
           if (snoozeUntil) {
-            delete snoozeMap[item.id];
+            delete snoozeMap[dedupKey];
             writeJSON(SNOOZE_KEY, snoozeMap);
           }
-          setQueue((q) => [...q, { item, trigger }]);
+          setQueue((q) => [...q, { item, trigger, dedupKey, occDate }]);
           playChime();
           break; // show one alarm at a time
         }
@@ -138,14 +150,14 @@ export function ScheduleAlarmWatcher() {
 
   const dismiss = () => {
     const alerted = new Set(readJSON(ALERTED_KEY, []));
-    alerted.add(current.item.id);
+    alerted.add(current.dedupKey);
     writeJSON(ALERTED_KEY, Array.from(alerted));
     popQueue();
   };
 
   const snooze = (minutes) => {
     const snoozeMap = readJSON(SNOOZE_KEY, {});
-    snoozeMap[current.item.id] = Date.now() + minutes * 60000;
+    snoozeMap[current.dedupKey] = Date.now() + minutes * 60000;
     writeJSON(SNOOZE_KEY, snoozeMap);
     popQueue();
   };
@@ -171,7 +183,7 @@ export function ScheduleAlarmWatcher() {
             <AlertDialogTitle data-testid="schedule-alarm-title">{current.item.title}</AlertDialogTitle>
           </div>
           <AlertDialogDescription data-testid="schedule-alarm-description">
-            {friendlyWhen(current.item)}
+            {friendlyWhen({ ...current.item, date: current.occDate || current.item.date })}
             {current.item.notes ? ` — ${current.item.notes}` : ''}
           </AlertDialogDescription>
         </AlertDialogHeader>

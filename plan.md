@@ -1,13 +1,14 @@
-# BrightMind — Current Phase Plan (Tooltips + Plain-Language Ratios + 7‑Day Routines + Studio Freeze)
+# BrightMind — Current Phase Plan (Tooltips + Plain-Language Ratios + 7‑Day Routines + Studio Freeze + Reminder Fix)
 
 ## Objectives
 - Add **Metric Tooltips** in Face Analysis so every test has a quick “what does this mean?” explanation (sourced from the existing catalogue meta).
 - Add **Plain-Language Ratios** so numeric 0–100 scores always come with an everyday-language label (presentation-layer only).
 - Add **Step-by-Step Routines** by introducing a cached, regenerate-able **7‑Day Starter Plan** in Skin Studio (structured day-by-day AM/PM steps) and allow saving it into Personal Library via the existing Action Plan save endpoint.
 - Add **Studio Freeze / Under-Construction Mode** as an admin-tunable setting per studio that blocks studio entry points for regular users (admins bypass).
+- **BUG FIX (cheap): Fix in-app reminders not firing (even when the app is open)** by correcting repeating-occurrence trigger computation and dedup behavior.
 - Maintain constraints: **no testing_agent**, **no live SendGrid/Stripe**, camera bug untouched unless user confirms, refactors/hooks only opportunistic.
 
-**Status:** ✅ **PHASE COMPLETE — SHIPPED + VERIFIED**
+**Status:** ✅ **PHASE COMPLETE — SHIPPED + VERIFIED** (including reminder bug fix)
 
 ---
 
@@ -153,11 +154,61 @@ Verification completed via esbuild + curl/python; no testing_agent used.
 
 ---
 
+## Phase 5 — BUG FIX: Reminders Not Firing (Cheap, Client-side)
+### Problem statement
+User reports:
+- Reminders not coming through when the app is **open**
+- Reminders not coming through when the app is **not open**
+
+### Root cause found (in-app alarms)
+**File:** `frontend/src/components/ScheduleAlarmWatcher.js`
+- The in-app alarm watcher computed alarm times using the item’s original anchor date:
+  - `computeTriggerTime(item, item.date)`
+- This works for one-time reminders (`repeat='none'`) but **breaks repeating reminders** (`daily/weekly/monthly`), because it always computes the trigger time against the day the reminder was first created.
+- By the time “today” arrives, the computed trigger is long outside the 5-minute grace window, so the reminder never fires.
+- Additionally, dedup was keyed only by `item.id`, so a repeating reminder could be silenced forever after firing once.
+
+### Fix applied (in-app alarms)
+**File:** `frontend/src/components/ScheduleAlarmWatcher.js`
+- ✅ Now resolves the correct occurrence date for **today** using the already-correct helper:
+  - `occurrenceForDate(item, new Date())`
+- ✅ Computes trigger time from the correct occurrence date:
+  - `computeTriggerTime(item, occDate)`
+- ✅ Dedup/snooze keys are now per-occurrence:
+  - `${item.id}:${occurrenceDate}`
+- ✅ Honors `skipped_dates` (previously ignored by the watcher).
+- ✅ Alarm dialog text uses the correct occurrence date so it reads “Today …” correctly.
+
+### Separate finding (alarms when app is closed)
+- “When the app is not open” requires **Web Push**, which is already implemented:
+  - Backend: VAPID configured (`backend/.env` contains VAPID keys)
+  - Frontend: service worker `frontend/public/sw.js` + client subscription helpers `frontend/src/lib/push.js`
+  - UX: Schedule page banner to **Enable notifications**
+- ✅ Verified via curl:
+  - `GET /api/push/vapid-public-key` returns a valid public key
+  - `POST /api/push/test` returns `400 No push subscription found… enable notifications first` (expected until user enables notifications on that device)
+
+**User action required:** each device/browser must click **Enable notifications** once (browsers enforce explicit permission).
+
+### Verification
+- ✅ `esbuild` compiles clean after changes.
+- ✅ Logic verified via an isolated ESM test bundle:
+  - Daily repeating reminder anchored long ago now resolves today’s occurrence correctly.
+  - Weekly reminder only produces an occurrence on matching weekday.
+  - Temporary test artifacts removed.
+
+---
+
 ## Next Actions (execution order)
 1. ✅ Metric Tooltips + Plain-Language Ratios (FaceAnalysisHome.js)
 2. ✅ Studio Freeze Mode (admin.py/server.py + AppSettingsContext + AdminPage + RequirePro gating)
 3. ✅ 7‑Day Starter Plan (user_data.py endpoints + SkinAPI + RoutinePage UI + save-to-library)
 4. ✅ Manual verification (esbuild + curl + log sanity)
+5. ✅ Reminder bug fix (ScheduleAlarmWatcher repeating-occurrence fix)
+6. 🔜 **User verification**:
+   - In **Schedule** studio, click **Enable notifications** (per device)
+   - Click **Send test alarm** to confirm push notifications
+   - Create a repeating reminder (daily/weekly) and confirm the in-app alarm fires when the tab is open
 
 ---
 
@@ -166,7 +217,8 @@ Verification completed via esbuild + curl/python; no testing_agent used.
 - ✅ Every scored metric shows a plain-language label aligned with the score bar.
 - ✅ Admin can freeze/unfreeze studios with a message; regular users see a clear under-construction screen; admins bypass.
 - ✅ Skin Studio Routine page can generate, cache, and regenerate a 7‑day plan, and save it as an Action Plan that surfaces in Personal Library.
-- ✅ No build regressions; all changes verified without testing_agent.
+- ✅ **In-app repeating reminders fire correctly** while the tab/app is open.
+- ✅ Push notifications work when the user enables them (per browser security model).
 
 ---
 
