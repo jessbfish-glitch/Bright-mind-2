@@ -199,6 +199,52 @@ export default function MakeupGuidePage() {
               </CardContent>
             </Card>
 
+            {guide.color_profile && (guide.color_profile.skin || guide.color_profile.eyes || guide.color_profile.hair || guide.color_profile.eyebrows) && (
+              <Card data-testid="makeup-guide-profile-card">
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-sm">Your color profile</CardTitle>
+                </CardHeader>
+                <CardContent className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {['skin', 'eyes', 'hair', 'eyebrows'].map((k) => {
+                    const c = guide.color_profile[k];
+                    if (!c) return null;
+                    return (
+                      <div key={k} className="space-y-1" data-testid={`makeup-guide-profile-${k}`}>
+                        <p className="text-[11px] uppercase tracking-wider text-muted-foreground capitalize">{k}</p>
+                        <Swatch hex={c.hex} name={c.name} testId={`makeup-guide-profile-swatch-${k}`} />
+                        {c.comparison && <p className="text-xs text-muted-foreground">{c.comparison}</p>}
+                      </div>
+                    );
+                  })}
+                </CardContent>
+              </Card>
+            )}
+
+            {(guide.foundation_shade_tip || guide.concealer_tip || guide.blush_bronzer_tip) && (
+              <Card data-testid="makeup-guide-shade-tips-card">
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-sm">Foundation, concealer & blush</CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-2 text-sm text-muted-foreground">
+                  {guide.foundation_shade_tip && <p data-testid="makeup-guide-foundation-tip">{guide.foundation_shade_tip}</p>}
+                  {guide.concealer_tip && <p data-testid="makeup-guide-concealer-tip">{guide.concealer_tip}</p>}
+                  {guide.blush_bronzer_tip && <p data-testid="makeup-guide-blush-bronzer-tip">{guide.blush_bronzer_tip}</p>}
+                </CardContent>
+              </Card>
+            )}
+
+            {guide.hair_color_guidance && (guide.hair_color_guidance.highlights_lowlights || guide.hair_color_guidance.easy_fashion_colors) && (
+              <Card data-testid="makeup-guide-hair-card">
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-sm">Hair color guidance</CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-2 text-sm text-muted-foreground">
+                  {guide.hair_color_guidance.highlights_lowlights && <p data-testid="makeup-guide-hair-highlights">{guide.hair_color_guidance.highlights_lowlights}</p>}
+                  {guide.hair_color_guidance.easy_fashion_colors && <p data-testid="makeup-guide-hair-fashion">{guide.hair_color_guidance.easy_fashion_colors}</p>}
+                </CardContent>
+              </Card>
+            )}
+
             {guide.best_colors && (
               <Card data-testid="makeup-guide-colors-card">
                 <CardHeader className="pb-2">

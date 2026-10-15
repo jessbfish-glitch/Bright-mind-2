@@ -363,6 +363,7 @@ class ConversationUpdate(BaseModel):
     contact_id: Optional[str] = None
     unlink_contact: Optional[bool] = False
     pinned: Optional[bool] = None
+    doc_text: Optional[str] = None  # user-edited "document" version, used for the PDF export in Personal Library
 
 
 class ContactCreate(BaseModel):
@@ -701,6 +702,8 @@ async def update_conversation(conv_id: str, body: ConversationUpdate, user=Depen
         updates['contact_id'] = body.contact_id
     if body.pinned is not None:
         updates['pinned'] = body.pinned
+    if body.doc_text is not None:
+        updates['doc_text'] = body.doc_text[:200000]
     await convs_col.update_one({'id': conv_id, 'user_id': user['id']}, {'$set': updates})
     conv = await convs_col.find_one({'id': conv_id}, {'_id': 0})
     return conv
@@ -1286,6 +1289,8 @@ async def post_analyze(
     relationship: str = Form(''),
     user_role: str = Form(''),
     extra_context: str = Form(''),
+    feelings: str = Form(''),    # the user's own account of how this made them feel
+    heard: str = Form(''),       # the user's own account of what they heard/took away
     images: List[UploadFile] = File(default_factory=list),
     user=Depends(get_current_user),
 ):
@@ -1362,6 +1367,10 @@ async def post_analyze(
         display_lines.append(f"You are: {user_role}")
     if extra_context:
         display_lines.append(f"Context: {extra_context}")
+    if feelings:
+        display_lines.append(f"How it felt: {feelings}")
+    if heard:
+        display_lines.append(f"What you heard: {heard}")
     if image_attachments and not text.strip():
         display_lines.append(f"Attached {len(image_attachments)} screenshot(s) of the conversation")
     header = ('\n'.join(display_lines) + '\n\n---\n\n') if display_lines else ''
@@ -1381,6 +1390,8 @@ async def post_analyze(
             relationship=relationship or None,
             user_role=user_role or None,
             extra_context=extra_context or None,
+            feelings=feelings or None,
+            heard=heard or None,
             images_b64=images_b64,
             user_profile=user_profile,
         )

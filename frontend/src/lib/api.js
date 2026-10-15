@@ -122,7 +122,7 @@ export const ConvAPI = {
     return api.post(`/conversations/${id}/pdf`, fd, { headers: { 'Content-Type': 'multipart/form-data' } });
   },
   imageGen: (id, prompt, provider) => api.post(`/conversations/${id}/image`, { prompt, provider }),
-  analyze: (id, { text, model, participants, relationship, userRole, extraContext, images }) => {
+  analyze: (id, { text, model, participants, relationship, userRole, extraContext, feelings, heard, images }) => {
     const fd = new FormData();
     fd.append('text', text || '');
     fd.append('model', model || 'gpt-5.1');
@@ -132,6 +132,8 @@ export const ConvAPI = {
     if (relationship) fd.append('relationship', relationship);
     if (userRole) fd.append('user_role', userRole);
     if (extraContext) fd.append('extra_context', extraContext);
+    if (feelings) fd.append('feelings', feelings);
+    if (heard) fd.append('heard', heard);
     if (Array.isArray(images)) {
       for (const f of images) {
         if (f) fd.append('images', f);

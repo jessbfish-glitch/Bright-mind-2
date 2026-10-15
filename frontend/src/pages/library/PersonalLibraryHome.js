@@ -14,9 +14,10 @@ import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import {
   Search, Star, Trash2, Pencil, LayoutGrid, List as ListIcon,
-  Inbox, Compass,
+  Inbox, Compass, FileText,
 } from 'lucide-react';
 import ThemedStudioShell from '@/components/ThemedStudioShell';
+import { ConversationDocDialog } from '@/components/ConversationDocDialog';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -64,6 +65,7 @@ export default function PersonalLibraryHome() {
   const [pinnedOnly, setPinnedOnly] = useState(false);
   const [sortBy, setSortBy] = useState('pinned'); // pinned | recent | alpha
   const [view, setView] = useState('grid'); // grid | list
+  const [docItem, setDocItem] = useState(null);
 
   const load = async () => {
     setLoading(true);
@@ -93,6 +95,8 @@ export default function PersonalLibraryHome() {
           canPin: true,
           canRename: true,
           canDelete: true,
+          canDoc: true,
+          doc_text: c.doc_text || null,
         });
       }
     } else {
@@ -267,6 +271,16 @@ export default function PersonalLibraryHome() {
             <Star className={`h-3.5 w-3.5 ${it.pinned ? 'fill-current' : ''}`} />
           </Button>
         )}
+        {it.canDoc && (
+          <Button
+            size="icon" variant="ghost" className="h-7 w-7"
+            onClick={(e) => { e.stopPropagation(); setDocItem(it); }}
+            aria-label="Document / PDF"
+            data-testid={`library-doc-${it.id}`}
+          >
+            <FileText className="h-3.5 w-3.5" />
+          </Button>
+        )}
         {it.canRename && (
           <Button
             size="icon" variant="ghost" className="h-7 w-7"
@@ -393,6 +407,21 @@ export default function PersonalLibraryHome() {
           </div>
         )}
       </div>
+
+      {docItem && (
+        <ConversationDocDialog
+          conversationId={docItem.id}
+          initialTitle={docItem.title}
+          initialDocText={docItem.doc_text}
+          open={!!docItem}
+          onOpenChange={(v) => { if (!v) setDocItem(null); }}
+          onSaved={({ title, doc_text }) => {
+            setItems((prev) => prev.map((x) => (
+              x.id === docItem.id && x.kind === 'conversation' ? { ...x, title, doc_text } : x
+            )));
+          }}
+        />
+      )}
     </ThemedStudioShell>
   );
 }

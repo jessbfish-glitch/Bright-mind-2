@@ -94,12 +94,20 @@ export default function Composer({
   const dictTimerRef = useRef(null);
   const dictStopRef = useRef(false);
 
-  // Auto-resize
+  // Auto-resize — starts compact (never forces multiple blank lines before
+  // you've typed anything) and grows up to a cap as you type. The cap is
+  // viewport-aware: on a short phone screen, a 360px-tall textarea can eat
+  // more than half the visible area, crowding out the actual response
+  // above it — so mobile gets a much lower ceiling than desktop.
   useEffect(() => {
     const ta = taRef.current;
     if (!ta) return;
     ta.style.height = 'auto';
-    const maxHeight = BIG_MODES.includes(mode) ? 360 : 200;
+    const vh = typeof window !== 'undefined' ? window.innerHeight : 800;
+    const isMobile = typeof window !== 'undefined' && window.innerWidth < 640;
+    const desktopCap = BIG_MODES.includes(mode) ? 360 : 200;
+    const mobileCap = Math.min(BIG_MODES.includes(mode) ? 140 : 100, Math.round(vh * 0.28));
+    const maxHeight = isMobile ? mobileCap : desktopCap;
     ta.style.height = Math.min(ta.scrollHeight, maxHeight) + 'px';
   }, [text, mode]);
 
@@ -512,7 +520,7 @@ export default function Composer({
                 ? ANALYZE_FOLLOWUP_PLACEHOLDER
                 : PLACEHOLDERS[mode]
             }
-            rows={BIG_MODES.includes(mode) ? 3 : 1}
+            rows={1}
             className="flex-1 resize-none bg-transparent outline-none px-2 py-2 text-base sm:text-[15px] leading-[1.55] min-h-[40px] max-h-[360px]"
             data-testid="composer-textarea"
           />

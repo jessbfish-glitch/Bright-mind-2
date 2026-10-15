@@ -690,3 +690,40 @@ body {
     }
 }
 
+
+/* Conversation "Document / PDF" export (Personal Library) — same portaled-
+   print pattern as the Picture Book above, but a normal flowing document
+   layout (left-aligned, multi-paragraph) instead of one section per page. */
+.bm-doc-print-root { display: none; }
+@media print {
+    body.bm-print-doc #root { display: none !important; }
+    body.bm-print-doc .bm-doc-print-root {
+        display: block !important;
+        background: #fff !important;
+    }
+    .bm-doc-print-page {
+        padding: 48px;
+        box-sizing: border-box;
+        max-width: 720px;
+        margin: 0 auto;
+    }
+    .bm-doc-print-title {
+        font-family: 'Playfair Display', serif;
+        font-size: 28px;
+        font-weight: 600;
+        color: #1a1a1a;
+        margin-bottom: 24px;
+        border-bottom: 1px solid #ddd;
+        padding-bottom: 12px;
+    }
+    .bm-doc-print-body {
+        font-family: 'Crimson Text', serif;
+        font-size: 15px;
+        line-height: 1.7;
+        color: #1a1a1a;
+    }
+    .bm-doc-print-body p {
+        margin: 0 0 14px 0;
+    }
+}
+

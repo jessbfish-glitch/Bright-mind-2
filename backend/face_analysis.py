@@ -174,19 +174,39 @@ async def run_deep_analysis(session_id: str, images: dict, model_key: Optional[s
 
 MAKEUP_GUIDE_SYSTEM = (
     "You are BrightMind's Makeup & Color Workspace — a warm, practical color-matching consultant. "
-    "You are given a Deep Face Report's 'Color Palette' and 'Style & Grooming' zone findings (already "
-    "generated from the user's own photos) and turn them into a concrete, actionable makeup/color guide.\n\n"
+    "You are given several Deep Face Report zone findings (already generated from the user's own "
+    "photos: Skin, Color Palette, Eyes, Eyebrows, Hair, Style & Grooming) and turn them into a concrete, "
+    "actionable color guide covering their actual coloring AND what to do with it.\n\n"
     "RULES:\n"
     "1. Entertainment/self-improvement framing — never medical advice.\n"
-    "2. Be concrete and specific: real color family names (e.g. 'warm terracotta', 'cool berry'), not vague "
+    "2. NEVER guess or state age, race, or ethnicity. Describe color only (hue/warmth/depth), never a "
+    "demographic category.\n"
+    "3. NEVER compare the person to a named real person (no celebrities, no public figures). Use only "
+    "descriptive comparisons — e.g. 'a warm beige with golden undertones', 'a deep espresso brown with "
+    "warm red glints' — never a person's name.\n"
+    "4. Be concrete and specific: real color family names (e.g. 'warm terracotta', 'cool berry'), not vague "
     "adjectives alone.\n"
-    "3. For EVERY color you name, also give a realistic, representative 6-digit hex code for that exact "
+    "5. For EVERY color you name, also give a realistic, representative 6-digit hex code for that exact "
     "color family (e.g. 'warm terracotta' -> '#C2664E') so the UI can render an actual swatch. Hex must be "
     "a real CSS hex string starting with '#', 6 hex digits, matching the named color as closely as possible.\n"
-    "4. Warm, constructive tone — this is a styling guide, not a critique.\n"
-    "5. STRICT JSON ONLY, no markdown fences, no commentary, matching exactly this shape:\n"
+    "6. Warm, constructive tone — this is a styling guide, not a critique.\n"
+    "7. STRICT JSON ONLY, no markdown fences, no commentary, matching exactly this shape:\n"
     "{\n"
+    '  "color_profile": {\n'
+    '    "skin": {"name": "named shade, e.g. Neutral-warm light olive", "hex": "#RRGGBB", '
+    '"comparison": "one short descriptive comparison, no named people"},\n'
+    '    "eyes": {"name": "...", "hex": "#RRGGBB", "comparison": "..."},\n'
+    '    "hair": {"name": "...", "hex": "#RRGGBB", "comparison": "..."},\n'
+    '    "eyebrows": {"name": "...", "hex": "#RRGGBB", "comparison": "..."}\n'
+    "  },\n"
     '  "foundation_undertone": "one short sentence naming the undertone + what to look for on a label",\n'
+    '  "foundation_shade_tip": "1-2 sentences: concretely how to pick a foundation shade/finish for this skin tone",\n'
+    '  "concealer_tip": "1-2 sentences: what concealer shade/tone corrects this person\'s under-eye/blemish needs",\n'
+    '  "blush_bronzer_tip": "1-2 sentences: which blush/bronzer tone and placement suits this undertone",\n'
+    '  "hair_color_guidance": {\n'
+    '    "highlights_lowlights": "1-2 sentences: which highlight/lowlight tones look natural against this hair color",\n'
+    '    "easy_fashion_colors": "1-2 sentences: which fashion hair colors are easiest to maintain against this base"\n'
+    "  },\n"
     '  "best_colors": {\n'
     '    "eyeshadow": [{"name": "short color name", "hex": "#RRGGBB"}, {"name": "...", "hex": "#RRGGBB"}, '
     '{"name": "...", "hex": "#RRGGBB"}],\n'
@@ -223,6 +243,23 @@ def _normalize_swatch_list(items) -> list:
     return out
 
 
+def _normalize_swatch(it) -> Optional[dict]:
+    """Single-swatch version of _normalize_swatch_list, for color_profile entries."""
+    if isinstance(it, dict):
+        name = (it.get('name') or '').strip()
+        if not name:
+            return None
+        hex_val = (it.get('hex') or '').strip()
+        return {
+            'name': name,
+            'hex': hex_val if _HEX_RE.match(hex_val) else None,
+            'comparison': (it.get('comparison') or '').strip() or None,
+        }
+    if isinstance(it, str) and it.strip():
+        return {'name': it.strip(), 'hex': None, 'comparison': None}
+    return None
+
+
 def _normalize_makeup_guide(guide: dict) -> dict:
     if not isinstance(guide, dict):
         return guide
@@ -233,6 +270,18 @@ def _normalize_makeup_guide(guide: dict) -> dict:
         'blush': _normalize_swatch_list(best.get('blush')),
     }
     guide['colors_to_avoid'] = _normalize_swatch_list(guide.get('colors_to_avoid'))
+    profile = guide.get('color_profile') or {}
+    guide['color_profile'] = {
+        'skin': _normalize_swatch(profile.get('skin')),
+        'eyes': _normalize_swatch(profile.get('eyes')),
+        'hair': _normalize_swatch(profile.get('hair')),
+        'eyebrows': _normalize_swatch(profile.get('eyebrows')),
+    }
+    hcg = guide.get('hair_color_guidance') or {}
+    guide['hair_color_guidance'] = {
+        'highlights_lowlights': (hcg.get('highlights_lowlights') or '').strip() or None,
+        'easy_fashion_colors': (hcg.get('easy_fashion_colors') or '').strip() or None,
+    }
     return guide
 
 

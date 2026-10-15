@@ -43,6 +43,8 @@ export default function AnalyzeContextDialog({ open, onOpenChange, initial, onCo
   const [relationshipDetail, setRelationshipDetail] = useState(initial?.relationshipDetail || '');
   const [userRole, setUserRole] = useState(initial?.userRole || 'Person A');
   const [extraContext, setExtraContext] = useState(initial?.extraContext || '');
+  const [feelings, setFeelings] = useState(initial?.feelings || '');
+  const [heard, setHeard] = useState(initial?.heard || '');
   const [templates, setTemplates] = useState([]);
   const [saving, setSaving] = useState(false);
   const [showSaveRow, setShowSaveRow] = useState(false);
@@ -125,6 +127,8 @@ export default function AnalyzeContextDialog({ open, onOpenChange, initial, onCo
       relationship: relationshipText,
       userRole: labelToUserRole,
       extraContext: extraContext.trim(),
+      feelings: feelings.trim(),
+      heard: heard.trim(),
     });
     onOpenChange(false);
   };
@@ -313,6 +317,33 @@ export default function AnalyzeContextDialog({ open, onOpenChange, initial, onCo
               className="mt-2 rounded-xl text-sm"
               data-testid="analyze-extra-context"
             />
+          </div>
+
+          {/* How it felt / what you heard — your own account, analyzed alongside the transcript */}
+          <div>
+            <Label htmlFor="feelings" className="text-sm font-medium">How did this make you feel? (optional)</Label>
+            <Textarea
+              id="feelings"
+              value={feelings}
+              onChange={(e) => setFeelings(e.target.value)}
+              placeholder="e.g. Dismissed and a little hurt — like my side didn't matter."
+              rows={2}
+              className="mt-2 rounded-xl text-sm"
+              data-testid="analyze-feelings"
+            />
+          </div>
+          <div>
+            <Label htmlFor="heard" className="text-sm font-medium">What did you hear / take away from it? (optional)</Label>
+            <Textarea
+              id="heard"
+              value={heard}
+              onChange={(e) => setHeard(e.target.value)}
+              placeholder="e.g. That they think I'm overreacting and don't want to talk about it again."
+              rows={2}
+              className="mt-2 rounded-xl text-sm"
+              data-testid="analyze-heard"
+            />
+            <p className="text-xs text-muted-foreground mt-1">We'll validate your feelings first, then gently compare this with what the text actually shows.</p>
           </div>
         </div>
 

@@ -426,6 +426,8 @@ export default function ChatPage() {
         if (ctx.relationship) payload.relationship = ctx.relationship;
         if (ctx.userRole) payload.userRole = ctx.userRole;
         if (ctx.extraContext) payload.extraContext = ctx.extraContext;
+        if (ctx.feelings) payload.feelings = ctx.feelings;
+        if (ctx.heard) payload.heard = ctx.heard;
       }
       const res = await ConvAPI.analyze(id, payload);
       const { user: userMsg, assistant } = res.data;
@@ -972,5 +974,7 @@ function _buildContextHeader(ctx) {
   if (ctx.relationship) lines.push(`Relationship: ${ctx.relationship}`);
   if (ctx.userRole) lines.push(`You are: ${ctx.userRole}`);
   if (ctx.extraContext) lines.push(`Context: ${ctx.extraContext}`);
+  if (ctx.feelings) lines.push(`How it felt: ${ctx.feelings}`);
+  if (ctx.heard) lines.push(`What you heard: ${ctx.heard}`);
   return lines.length ? lines.join('\n') + '\n\n---\n\n' : '';
 }
