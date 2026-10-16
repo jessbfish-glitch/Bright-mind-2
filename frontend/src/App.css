@@ -195,6 +195,11 @@ code, pre, kbd, samp {
     background: hsl(var(--gold) / 0.5);
 }
 
+/* Hide scrollbar (used by the Personal Library's horizontally-scrollable
+   segmented filter row + pinned carousel) while keeping scroll behavior. */
+.bm-no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+.bm-no-scrollbar::-webkit-scrollbar { display: none; }
+
 /* Tag color utilities — vibrant rotation (gold/pink/red/lime/cyan/violet/black) */
 .bm-tag-1 { background: hsl(var(--t1) / 0.18); color: hsl(var(--t1-fg)); border-color: hsl(var(--t1) / 0.45); }
 .bm-tag-2 { background: hsl(var(--t2) / 0.16); color: hsl(var(--t2-fg)); border-color: hsl(var(--t2) / 0.45); }

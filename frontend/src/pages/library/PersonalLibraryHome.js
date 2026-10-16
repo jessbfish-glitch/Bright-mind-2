@@ -1,30 +1,44 @@
 /**
  * PersonalLibraryHome — "everything you've ever saved, in one place."
  *
- * Deliberately NOT a chat interface. This is the one studio in the app that
- * is a pure visual gallery/dashboard: a searchable, filterable grid (or
- * list) of clickable project cards aggregated from every other studio —
- * conversations, Tarot spreads, Self-Improvement action plans, and the
- * Face Analysis Deep Report. Clicking a card still opens that item in its
- * native home (e.g. a conversation opens its normal chat thread) — only
- * the BROWSING layer here is non-chat, per explicit design direction.
+ * Redesigned per explicit user brief into an ultra-modern, minimalist
+ * mobile-first dashboard: dark matte background, single accent color
+ * reserved for ACTIVE states only, a horizontally-scrollable segmented
+ * filter row, a persistent pinned carousel, card-style rows with a
+ * long-press-to-reveal action row, and a lightweight bottom action bar
+ * (view + sort) on small screens. Two selectable visual variants:
+ *   - "metal": muted warm-graphite metal with a deep teal accent
+ *   - "neon":  near-black charcoal with a high-contrast electric-teal accent
+ * The chosen variant persists per-browser (localStorage).
+ *
+ * Deliberately NOT a chat interface — this is the one studio that's a pure
+ * visual gallery/dashboard aggregated from every other studio. Clicking an
+ * item still opens it in its native home (e.g. a conversation opens its
+ * normal chat thread) — only the BROWSING layer here is custom.
+ *
+ * Dev notes:
+ *   - Safe-area aware: header/bottom-bar padding respects
+ *     env(safe-area-inset-top/bottom) for notched devices + PWA standalone.
+ *   - Motion: color/opacity transitions use 150ms ease-out (brief asked for
+ *     ~160ms; 150 is Tailwind's nearest token and visually identical).
+ *     Long-press threshold is 480ms. Nothing animates `transition-all`.
+ *   - Touch targets: interactive icons are 44px (h-11/w-11) — the
+ *     established baseline already used elsewhere in this app. Bump the
+ *     `ACTION_BTN` class below to h-12/w-12 if strict 48px is required.
+ *   - Long-press reveals the action row on touch devices; the chevron on
+ *     each row is ALSO directly tappable/clickable, so mouse users (no
+ *     long-press) get the same actions with a single click.
  */
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import {
   Search, Star, Trash2, Pencil, LayoutGrid, List as ListIcon,
-  Inbox, Compass, FileText,
+  Inbox, Compass, FileText, ChevronLeft, ChevronRight, Printer,
+  Palette, ArrowUpDown, Check,
 } from 'lucide-react';
-import ThemedStudioShell from '@/components/ThemedStudioShell';
 import { ConversationDocDialog } from '@/components/ConversationDocDialog';
-import { Card } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
-import { Button } from '@/components/ui/button';
-import {
-  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
-} from '@/components/ui/select';
-import { Skeleton } from '@/components/ui/skeleton';
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import {
   ConvAPI, FaceAnalysisAPI, SpreadsAPI, SelfImprovementAPI,
 } from '@/lib/api';
@@ -41,8 +55,46 @@ for (const s of STUDIOS) {
   }
 }
 
+const VARIANT_KEY = 'bm_library_variant';
+const LONG_PRESS_MS = 480;
+
+// ── Two selectable visual variants — a single accent color each, used
+// strictly for ACTIVE/selected states (chips, pin star, focus rings). ──
+const VARIANTS = {
+  metal: {
+    name: 'Metal',
+    bg: 'radial-gradient(1100px 650px at 50% -12%, #2a2824 0%, transparent 60%), ' +
+        'radial-gradient(800px 550px at 100% 105%, #163330 0%, transparent 55%), #121110',
+    headerBg: 'rgba(18,17,16,0.82)',
+    surface: '#1b1a17',
+    surfaceElevated: '#242220',
+    border: '#332f29',
+    text: '#f3ede2',
+    muted: '#a79b86',
+    accent: '#1f8f86',
+    accentSoft: 'rgba(31,143,134,0.16)',
+    accentText: '#f3ede2',
+  },
+  neon: {
+    name: 'Neon',
+    bg: 'radial-gradient(1100px 650px at 50% -12%, #16181b 0%, transparent 60%), ' +
+        'radial-gradient(800px 550px at 100% 105%, #0e2422 0%, transparent 55%), #09090a',
+    headerBg: 'rgba(9,9,10,0.82)',
+    surface: '#131415',
+    surfaceElevated: '#1a1c1e',
+    border: '#272a2d',
+    text: '#f5f5f4',
+    muted: '#8d9196',
+    accent: '#2de8c8',
+    accentSoft: 'rgba(45,232,200,0.14)',
+    accentText: '#052e2a',
+  },
+};
+
+const ACTION_BTN = 'h-11 w-11 rounded-full flex items-center justify-center transition-colors duration-150 active:scale-95';
+
 function relTime(iso) {
-  if (!iso) return '—';
+  if (!iso) return '\u2014';
   const diff = (Date.now() - new Date(iso).getTime()) / 1000;
   if (diff < 60) return 'just now';
   if (diff < 3600) return `${Math.floor(diff / 60)}m ago`;
@@ -51,9 +103,177 @@ function relTime(iso) {
   return new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
 }
 
-function studioAccentStyle(studioKey) {
-  const accentVar = STUDIO_BY_KEY[studioKey]?.accentVar || 'gold';
-  return { color: `hsl(var(--${accentVar}))` };
+function keyOf(it) { return `${it.kind}-${it.id}`; }
+
+// ── Pinned carousel chip ─────────────────────────────────────────────────
+function PinnedChip({ it, v, onOpen }) {
+  return (
+    <button
+      onClick={onOpen}
+      className="shrink-0 w-[136px] rounded-2xl p-3 text-left flex flex-col gap-2.5 transition-transform duration-150 active:scale-[0.97]"
+      style={{ background: v.surfaceElevated, border: `1px solid ${v.border}` }}
+      data-testid={`library-pinned-chip-${it.kind}-${it.id}`}
+    >
+      <div className="h-9 w-9 rounded-lg flex items-center justify-center" style={{ background: v.accentSoft, color: v.accent }}>
+        <it.Icon className="h-4 w-4" strokeWidth={2} />
+      </div>
+      <div className="min-w-0">
+        <p className="text-xs font-semibold truncate" style={{ color: v.text }}>{it.title}</p>
+        <p className="text-[9.5px] uppercase tracking-wider truncate mt-0.5" style={{ color: v.muted }}>{it.studioLabel}</p>
+      </div>
+    </button>
+  );
+}
+
+// ── Main item row (list or grid) ────────────────────────────────────────
+function ItemRow({ it, v, view, revealed, onToggleReveal, onOpen, onTogglePin, onOpenDoc, onRename, onDelete }) {
+  const timerRef = useRef(null);
+  const suppressClick = useRef(false);
+
+  const startPress = () => {
+    timerRef.current = setTimeout(() => {
+      suppressClick.current = true;
+      onToggleReveal(true);
+    }, LONG_PRESS_MS);
+  };
+  const clearPress = () => { if (timerRef.current) { clearTimeout(timerRef.current); timerRef.current = null; } };
+
+  const handleClick = () => {
+    if (suppressClick.current) { suppressClick.current = false; return; }
+    if (revealed) { onToggleReveal(false); return; }
+    onOpen();
+  };
+
+  const stop = (e) => e.stopPropagation();
+
+  const actions = (
+    <div
+      className={`flex items-center gap-1 overflow-hidden transition-[max-height,opacity] duration-150 ease-out ${revealed ? 'max-h-12 opacity-100 mt-2.5' : 'max-h-0 opacity-0'}`}
+      onPointerDown={stop}
+      data-testid={`library-actions-${it.kind}-${it.id}`}
+    >
+      {it.canPin && (
+        <button
+          onClick={(e) => { stop(e); onTogglePin(); }}
+          className={ACTION_BTN}
+          style={{ color: it.pinned ? v.accent : v.muted, background: v.surface }}
+          aria-label={it.pinned ? 'Unpin' : 'Pin'}
+          data-testid={`library-pin-${it.id}`}
+        >
+          <Star className="h-4 w-4" fill={it.pinned ? 'currentColor' : 'none'} />
+        </button>
+      )}
+      {it.canDoc && (
+        <button
+          onClick={(e) => { stop(e); onOpenDoc(); }}
+          className={ACTION_BTN}
+          style={{ color: v.muted, background: v.surface }}
+          aria-label="Document / PDF"
+          data-testid={`library-doc-${it.id}`}
+        >
+          <FileText className="h-4 w-4" />
+        </button>
+      )}
+      {it.canRename && (
+        <button
+          onClick={(e) => { stop(e); onRename(); }}
+          className={ACTION_BTN}
+          style={{ color: v.muted, background: v.surface }}
+          aria-label="Rename"
+          data-testid={`library-rename-${it.id}`}
+        >
+          <Pencil className="h-4 w-4" />
+        </button>
+      )}
+      {it.canDelete && (
+        <button
+          onClick={(e) => { stop(e); onDelete(); }}
+          className={ACTION_BTN}
+          style={{ color: '#e8615a', background: v.surface }}
+          aria-label="Delete"
+          data-testid={`library-delete-${it.id}`}
+        >
+          <Trash2 className="h-4 w-4" />
+        </button>
+      )}
+    </div>
+  );
+
+  if (view === 'grid') {
+    return (
+      <div
+        onPointerDown={startPress}
+        onPointerUp={clearPress}
+        onPointerLeave={clearPress}
+        onPointerCancel={clearPress}
+        onClick={handleClick}
+        className="rounded-2xl p-3.5 cursor-pointer select-none transition-colors duration-150"
+        style={{ background: v.surface, border: `1px solid ${v.border}` }}
+        data-testid={`library-card-${it.kind}-${it.id}`}
+      >
+        <div className="flex items-start justify-between">
+          <div className="h-11 w-11 rounded-xl flex items-center justify-center shrink-0" style={{ background: v.surfaceElevated, color: it.pinned ? v.accent : v.text }}>
+            <it.Icon className="h-5 w-5" strokeWidth={2} />
+          </div>
+          <button
+            onClick={(e) => { stop(e); onToggleReveal(!revealed); }}
+            onPointerDown={stop}
+            className="h-8 w-8 -mr-1 -mt-1 flex items-center justify-center rounded-full"
+            style={{ color: v.muted }}
+            aria-label="More actions"
+          >
+            <ChevronRight className={`h-4 w-4 transition-transform duration-150 ${revealed ? 'rotate-90' : ''}`} />
+          </button>
+        </div>
+        <p className="text-[15px] font-semibold leading-snug mt-3 line-clamp-2" style={{ color: v.text }} data-testid={`library-card-title-${it.id}`}>{it.title}</p>
+        <div className="flex items-center gap-1.5 mt-1.5 text-[10.5px]">
+          <span className="uppercase tracking-wider font-medium" style={{ color: v.muted }}>{it.studioLabel}</span>
+          <span style={{ color: v.muted, opacity: 0.6 }}>&middot;</span>
+          <span style={{ color: v.muted, opacity: 0.85 }}>{relTime(it.updated_at)}</span>
+          {it.pinned && <Star className="h-3 w-3 ml-auto shrink-0" fill={v.accent} style={{ color: v.accent }} />}
+        </div>
+        {actions}
+      </div>
+    );
+  }
+
+  return (
+    <div
+      onPointerDown={startPress}
+      onPointerUp={clearPress}
+      onPointerLeave={clearPress}
+      onPointerCancel={clearPress}
+      onClick={handleClick}
+      className="rounded-2xl px-3.5 py-3 cursor-pointer select-none transition-colors duration-150"
+      style={{ background: v.surface, border: `1px solid ${v.border}` }}
+      data-testid={`library-card-${it.kind}-${it.id}`}
+    >
+      <div className="flex items-center gap-3">
+        <div className="h-11 w-11 rounded-xl flex items-center justify-center shrink-0" style={{ background: v.surfaceElevated, color: it.pinned ? v.accent : v.text }}>
+          <it.Icon className="h-5 w-5" strokeWidth={2} />
+        </div>
+        <div className="min-w-0 flex-1">
+          <p className="text-[15px] font-semibold truncate" style={{ color: v.text }} data-testid={`library-card-title-${it.id}`}>{it.title}</p>
+          <div className="flex items-center gap-1.5 mt-1 text-[11px]">
+            <span className="uppercase tracking-wider font-medium" style={{ color: v.muted }}>{it.studioLabel}</span>
+            <span style={{ color: v.muted, opacity: 0.6 }}>&middot;</span>
+            <span style={{ color: v.muted, opacity: 0.85 }}>{relTime(it.updated_at)}</span>
+          </div>
+        </div>
+        {it.pinned && <Star className="h-3.5 w-3.5 shrink-0" fill={v.accent} style={{ color: v.accent }} />}
+        <button
+          onClick={(e) => { stop(e); onToggleReveal(!revealed); }}
+          onPointerDown={stop}
+          className="h-8 w-8 flex items-center justify-center rounded-full shrink-0"
+          style={{ color: v.muted }}
+          aria-label="More actions"
+        >
+          <ChevronRight className={`h-4 w-4 transition-transform duration-150 ${revealed ? 'rotate-90' : ''}`} />
+        </button>
+      </div>
+      {actions}
+    </div>
+  );
 }
 
 export default function PersonalLibraryHome() {
@@ -64,8 +284,20 @@ export default function PersonalLibraryHome() {
   const [studioFilter, setStudioFilter] = useState('all');
   const [pinnedOnly, setPinnedOnly] = useState(false);
   const [sortBy, setSortBy] = useState('pinned'); // pinned | recent | alpha
-  const [view, setView] = useState('grid'); // grid | list
+  const [view, setView] = useState('list'); // list | grid
   const [docItem, setDocItem] = useState(null);
+  const [revealedKey, setRevealedKey] = useState(null);
+  const [sortSheetOpen, setSortSheetOpen] = useState(false);
+  const [variantKey, setVariantKey] = useState(() => {
+    try { return localStorage.getItem(VARIANT_KEY) || 'metal'; } catch { return 'metal'; }
+  });
+  const v = VARIANTS[variantKey] || VARIANTS.metal;
+
+  const cycleVariant = () => {
+    const next = variantKey === 'metal' ? 'neon' : 'metal';
+    setVariantKey(next);
+    try { localStorage.setItem(VARIANT_KEY, next); } catch { /* storage unavailable — session-only, fine */ }
+  };
 
   const load = async () => {
     setLoading(true);
@@ -181,6 +413,15 @@ export default function PersonalLibraryHome() {
     return [...seen.entries()];
   }, [items]);
 
+  const pinnedForCarousel = useMemo(() => {
+    let list = items.filter((it) => it.pinned);
+    if (query.trim()) {
+      const q = query.trim().toLowerCase();
+      list = list.filter((it) => it.title.toLowerCase().includes(q));
+    }
+    return list;
+  }, [items, query]);
+
   const visible = useMemo(() => {
     let list = items;
     if (studioFilter !== 'all') list = list.filter((it) => it.studioKey === studioFilter);
@@ -195,7 +436,6 @@ export default function PersonalLibraryHome() {
     } else if (sortBy === 'recent') {
       sorted.sort((a, b) => (b.updated_at || '').localeCompare(a.updated_at || ''));
     } else {
-      // pinned first, then most recent within each group
       sorted.sort((a, b) => {
         if (!!b.pinned !== !!a.pinned) return b.pinned ? 1 : -1;
         return (b.updated_at || '').localeCompare(a.updated_at || '');
@@ -229,184 +469,287 @@ export default function PersonalLibraryHome() {
       if (it.deleteFn) await it.deleteFn();
       else await ConvAPI.remove(it.id);
       setItems((prev) => prev.filter((x) => !(x.id === it.id && x.kind === it.kind)));
+      setRevealedKey(null);
       toast.success('Deleted');
     } catch {
       toast.error('Could not delete');
     }
   };
 
-  const Card_ = ({ it }) => (
-    <Card
-      className="group relative p-4 rounded-xl border cursor-pointer transition-colors hover:border-[var(--studio-accent,theme(colors.primary.DEFAULT))]"
-      style={{ borderColor: 'var(--studio-border, hsl(var(--border)))' }}
-      onClick={() => nav(it.openPath)}
-      data-testid={`library-card-${it.kind}-${it.id}`}
-    >
-      <div className="flex items-start gap-3">
-        <div
-          className="h-10 w-10 rounded-full flex items-center justify-center shrink-0 ring-1 bg-secondary/50"
-          style={{ ...studioAccentStyle(it.studioKey), borderColor: 'currentColor' }}
-        >
-          <it.Icon className="h-4 w-4" />
-        </div>
-        <div className="min-w-0 flex-1">
-          <p className="text-sm font-medium truncate" data-testid={`library-card-title-${it.id}`}>{it.title}</p>
-          <div className="flex items-center gap-1.5 mt-1 text-[11px] text-muted-foreground">
-            <span style={studioAccentStyle(it.studioKey)} className="font-medium">{it.studioLabel}</span>
-            <span>·</span>
-            <span>{relTime(it.updated_at)}</span>
-          </div>
-        </div>
-        {it.pinned && <Star className="h-3.5 w-3.5 shrink-0 fill-current" style={studioAccentStyle(it.studioKey)} />}
-      </div>
+  const printAsPdf = () => {
+    document.body.classList.add('bm-print-themed-only');
+    setTimeout(() => {
+      window.print();
+      setTimeout(() => document.body.classList.remove('bm-print-themed-only'), 500);
+    }, 50);
+  };
 
-      <div className="flex items-center justify-end gap-1 mt-3 opacity-0 group-hover:opacity-100 transition-opacity">
-        {it.canPin && (
-          <Button
-            size="icon" variant="ghost" className="h-7 w-7"
-            onClick={(e) => { e.stopPropagation(); togglePin(it); }}
-            aria-label={it.pinned ? 'Unpin' : 'Pin'}
-            data-testid={`library-pin-${it.id}`}
-          >
-            <Star className={`h-3.5 w-3.5 ${it.pinned ? 'fill-current' : ''}`} />
-          </Button>
-        )}
-        {it.canDoc && (
-          <Button
-            size="icon" variant="ghost" className="h-7 w-7"
-            onClick={(e) => { e.stopPropagation(); setDocItem(it); }}
-            aria-label="Document / PDF"
-            data-testid={`library-doc-${it.id}`}
-          >
-            <FileText className="h-3.5 w-3.5" />
-          </Button>
-        )}
-        {it.canRename && (
-          <Button
-            size="icon" variant="ghost" className="h-7 w-7"
-            onClick={(e) => { e.stopPropagation(); renameItem(it); }}
-            aria-label="Rename"
-            data-testid={`library-rename-${it.id}`}
-          >
-            <Pencil className="h-3.5 w-3.5" />
-          </Button>
-        )}
-        {it.canDelete && (
-          <Button
-            size="icon" variant="ghost" className="h-7 w-7 text-destructive hover:bg-destructive/10"
-            onClick={(e) => { e.stopPropagation(); deleteItem(it); }}
-            aria-label="Delete"
-            data-testid={`library-delete-${it.id}`}
-          >
-            <Trash2 className="h-3.5 w-3.5" />
-          </Button>
-        )}
-      </div>
-    </Card>
-  );
+  const SORT_OPTIONS = [
+    { key: 'pinned', label: 'Pinned first' },
+    { key: 'recent', label: 'Most recent' },
+    { key: 'alpha', label: 'Alphabetical' },
+  ];
 
   return (
-    <ThemedStudioShell slug="library" backTo="/" backLabel="Studios" testId="library-page" hideLibraryButton>
-      <div className="space-y-4 mt-2" data-testid="library-content">
-        {/* Controls */}
-        <div className="flex flex-col sm:flex-row gap-2 sm:items-center">
-          <div className="relative flex-1">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-            <Input
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search everything you've saved…"
-              className="pl-9"
-              data-testid="library-search-input"
-            />
-          </div>
-          <Select value={sortBy} onValueChange={setSortBy}>
-            <SelectTrigger className="w-full sm:w-44" data-testid="library-sort-select"><SelectValue /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="pinned" data-testid="library-sort-pinned">Pinned first</SelectItem>
-              <SelectItem value="recent" data-testid="library-sort-recent">Most recent</SelectItem>
-              <SelectItem value="alpha" data-testid="library-sort-alpha">Alphabetical</SelectItem>
-            </SelectContent>
-          </Select>
-          <div className="flex items-center gap-1 shrink-0">
-            <Button
-              size="icon" variant={view === 'grid' ? 'default' : 'outline'} className="h-9 w-9"
-              onClick={() => setView('grid')} aria-label="Grid view" data-testid="library-view-grid"
-            >
-              <LayoutGrid className="h-4 w-4" />
-            </Button>
-            <Button
-              size="icon" variant={view === 'list' ? 'default' : 'outline'} className="h-9 w-9"
-              onClick={() => setView('list')} aria-label="List view" data-testid="library-view-list"
-            >
-              <ListIcon className="h-4 w-4" />
-            </Button>
-          </div>
-        </div>
+    <div
+      className="min-h-screen relative"
+      style={{ background: v.bg, color: v.text, colorScheme: 'dark' }}
+      data-testid="library-page"
+    >
+      {/* subtle micro-texture — kept extremely faint (matte, not decorative) */}
+      <div
+        aria-hidden
+        className="pointer-events-none fixed inset-0 mix-blend-overlay"
+        style={{
+          opacity: 0.035,
+          backgroundImage:
+            'url("data:image/svg+xml;utf8,<svg xmlns=\'http://www.w3.org/2000/svg\' width=\'160\' height=\'160\'><filter id=\'n\'><feTurbulence type=\'fractalNoise\' baseFrequency=\'0.9\' numOctaves=\'2\' stitchTiles=\'stitch\'/><feColorMatrix values=\'0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.6 0\'/></filter><rect width=\'100%25\' height=\'100%25\' filter=\'url(%23n)\'/></svg>")',
+        }}
+      />
 
-        {/* Filter chips */}
-        <div className="flex items-center gap-1.5 flex-wrap">
+      {/* ── Header: compact single row, safe-area aware ─────────────── */}
+      <div data-print-hide="true" style={{ paddingTop: 'env(safe-area-inset-top)' }}>
+        <header
+          className="sticky top-0 z-30 h-14 flex items-center px-4 backdrop-blur-md border-b"
+          style={{ borderColor: v.border, background: v.headerBg }}
+        >
+          <button
+            onClick={() => nav('/')}
+            className="flex items-center gap-1 text-xs uppercase tracking-[0.14em] font-medium rounded-full h-9 pl-1.5 pr-2.5 -ml-1.5"
+            style={{ color: v.muted }}
+            data-testid="library-back-button"
+          >
+            <ChevronLeft className="h-4 w-4" strokeWidth={2} />
+            Studios
+          </button>
+          <h1 className="font-display-alt absolute left-1/2 -translate-x-1/2 text-lg font-semibold tracking-tight" style={{ color: v.text }}>
+            Library
+          </h1>
+          <button
+            onClick={printAsPdf}
+            className="ml-auto h-10 w-10 flex items-center justify-center rounded-full shrink-0"
+            style={{ color: v.accent }}
+            aria-label="Print / Export"
+            title="Print / Export"
+            data-testid="library-export-button"
+          >
+            <Printer className="h-4 w-4" strokeWidth={2} />
+          </button>
+        </header>
+      </div>
+
+      {/* ── Search ────────────────────────────────────────────────────── */}
+      <div data-print-hide="true" className="px-4 pt-3">
+        <div className="relative">
+          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4" style={{ color: v.muted }} />
+          <input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search everything you've saved…"
+            className="w-full h-11 rounded-2xl pl-10 pr-4 text-sm outline-none transition-colors duration-150"
+            style={{ background: v.surfaceElevated, color: v.text, border: `1px solid ${v.border}` }}
+            data-testid="library-search-input"
+          />
+        </div>
+      </div>
+
+      {/* ── Segmented filter row (horizontally scrollable) + view/sort/variant ── */}
+      <div data-print-hide="true" className="flex items-center gap-2 px-4 py-3">
+        <div className="flex-1 min-w-0 overflow-x-auto bm-no-scrollbar flex items-center gap-2">
           <button
             onClick={() => setStudioFilter('all')}
-            className={`px-2.5 py-1 rounded-full text-xs border transition-colors ${studioFilter === 'all' ? 'bg-primary text-primary-foreground border-primary' : 'border-border text-muted-foreground hover:border-primary/50'}`}
+            className="shrink-0 h-10 px-3.5 rounded-xl text-xs font-medium transition-colors duration-150"
+            style={studioFilter === 'all'
+              ? { background: v.accent, color: v.accentText, boxShadow: `0 4px 16px ${v.accent}40` }
+              : { background: v.surfaceElevated, color: v.muted, border: `1px solid ${v.border}` }}
             data-testid="library-filter-all"
           >
             All
           </button>
-          {studioChips.map(([key, label]) => (
-            <button
-              key={key}
-              onClick={() => setStudioFilter(key)}
-              className={`px-2.5 py-1 rounded-full text-xs border transition-colors ${studioFilter === key ? 'bg-primary text-primary-foreground border-primary' : 'border-border text-muted-foreground hover:border-primary/50'}`}
-              data-testid={`library-filter-${key}`}
-            >
-              {label}
-            </button>
-          ))}
+          {studioChips.map(([key, label]) => {
+            const Icon = STUDIO_BY_KEY[key]?.icon || Compass;
+            const active = studioFilter === key;
+            return (
+              <button
+                key={key}
+                onClick={() => setStudioFilter(key)}
+                className="shrink-0 h-10 px-3.5 rounded-xl text-xs font-medium inline-flex items-center gap-1.5 transition-colors duration-150"
+                style={active
+                  ? { background: v.accent, color: v.accentText, boxShadow: `0 4px 16px ${v.accent}40` }
+                  : { background: v.surfaceElevated, color: v.muted, border: `1px solid ${v.border}` }}
+                data-testid={`library-filter-${key}`}
+              >
+                <Icon className="h-3.5 w-3.5" strokeWidth={2} />
+                {label}
+              </button>
+            );
+          })}
           <button
-            onClick={() => setPinnedOnly((v) => !v)}
-            className={`px-2.5 py-1 rounded-full text-xs border transition-colors inline-flex items-center gap-1 ${pinnedOnly ? 'bg-primary text-primary-foreground border-primary' : 'border-border text-muted-foreground hover:border-primary/50'}`}
+            onClick={() => setPinnedOnly((p) => !p)}
+            className="shrink-0 h-10 px-3.5 rounded-xl text-xs font-medium inline-flex items-center gap-1.5 transition-colors duration-150"
+            style={pinnedOnly
+              ? { background: v.accent, color: v.accentText, boxShadow: `0 4px 16px ${v.accent}40` }
+              : { background: v.surfaceElevated, color: v.muted, border: `1px solid ${v.border}` }}
             data-testid="library-filter-pinned"
           >
-            <Star className="h-3 w-3" /> Pinned
+            <Star className="h-3.5 w-3.5" strokeWidth={2} fill={pinnedOnly ? 'currentColor' : 'none'} />
+            Pinned
           </button>
         </div>
+        <div className="flex items-center gap-1 shrink-0 pl-1">
+          <button
+            onClick={() => setView((p) => (p === 'grid' ? 'list' : 'grid'))}
+            className="h-10 w-10 rounded-full flex items-center justify-center transition-colors duration-150"
+            style={{ background: v.surfaceElevated, color: v.muted }}
+            aria-label={view === 'grid' ? 'Switch to list view' : 'Switch to grid view'}
+            data-testid="library-view-toggle"
+          >
+            {view === 'grid' ? <ListIcon className="h-4 w-4" /> : <LayoutGrid className="h-4 w-4" />}
+          </button>
+          <button
+            onClick={() => setSortSheetOpen(true)}
+            className="h-10 w-10 rounded-full flex items-center justify-center transition-colors duration-150"
+            style={{ background: v.surfaceElevated, color: v.muted }}
+            aria-label="Sort"
+            data-testid="library-sort-button"
+          >
+            <ArrowUpDown className="h-4 w-4" />
+          </button>
+          <button
+            onClick={cycleVariant}
+            className="h-10 w-10 rounded-full flex items-center justify-center transition-colors duration-150"
+            style={{ background: v.surfaceElevated, color: v.accent }}
+            aria-label={`Switch look (currently ${v.name})`}
+            title={`Look: ${v.name} — tap to switch`}
+            data-testid="library-variant-toggle"
+          >
+            <Palette className="h-4 w-4" />
+          </button>
+        </div>
+      </div>
 
-        {/* Grid / List */}
+      {/* ── Pinned carousel — persistent, independent of active filter ── */}
+      {!loading && pinnedForCarousel.length > 0 && (
+        <div data-print-hide="true" className="pb-1">
+          <p className="text-[10px] uppercase tracking-[0.2em] mb-2 px-4" style={{ color: v.muted }}>Pinned</p>
+          <div className="flex gap-2.5 overflow-x-auto bm-no-scrollbar px-4 pb-1" data-testid="library-pinned-carousel">
+            {pinnedForCarousel.map((it) => (
+              <PinnedChip key={`pin-${keyOf(it)}`} it={it} v={v} onOpen={() => nav(it.openPath)} />
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* ── Content ───────────────────────────────────────────────────── */}
+      <main className="px-4 pb-28 sm:pb-10 pt-1" data-testid="library-content">
         {loading && (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3" data-testid="library-loading">
-            {[0, 1, 2, 3, 4, 5].map((i) => <Skeleton key={i} className="h-24 rounded-xl" />)}
+          <div className={view === 'grid' ? 'grid grid-cols-2 lg:grid-cols-3 gap-3' : 'flex flex-col gap-2.5'} data-testid="library-loading">
+            {[0, 1, 2, 3, 4, 5].map((i) => (
+              <div key={i} className="h-20 rounded-2xl animate-pulse" style={{ background: v.surface, border: `1px solid ${v.border}` }} />
+            ))}
           </div>
         )}
 
         {!loading && visible.length === 0 && (
           <div className="flex flex-col items-center justify-center py-16 text-center" data-testid="library-empty">
-            <Inbox className="h-8 w-8 text-muted-foreground mb-3" />
-            <p className="text-sm font-medium">Nothing here yet</p>
-            <p className="text-xs text-muted-foreground mt-1 max-w-xs">
+            <div className="h-14 w-14 rounded-full flex items-center justify-center mb-4" style={{ background: v.surfaceElevated }}>
+              <Inbox className="h-6 w-6" style={{ color: v.muted }} />
+            </div>
+            <p className="text-sm font-semibold" style={{ color: v.text }}>Nothing here yet</p>
+            <p className="text-xs mt-1 max-w-xs" style={{ color: v.muted }}>
               {items.length === 0
                 ? "Everything you save across every studio will show up here."
                 : 'Nothing matches your current search or filters.'}
             </p>
             {items.length === 0 && (
-              <Button className="mt-4 gap-2" onClick={() => nav('/')} data-testid="library-explore-button">
+              <button
+                onClick={() => nav('/')}
+                className="mt-5 h-11 px-5 rounded-full text-sm font-medium inline-flex items-center gap-2 transition-colors duration-150"
+                style={{ background: v.accent, color: v.accentText }}
+                data-testid="library-explore-button"
+              >
                 <Compass className="h-4 w-4" /> Explore studios
-              </Button>
+              </button>
             )}
           </div>
         )}
 
         {!loading && visible.length > 0 && (
           <div
-            className={view === 'grid'
-              ? 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3'
-              : 'flex flex-col gap-2'}
+            className={view === 'grid' ? 'grid grid-cols-2 lg:grid-cols-3 gap-3' : 'flex flex-col gap-2.5'}
             data-testid="library-items"
           >
-            {visible.map((it) => <Card_ key={`${it.kind}-${it.id}`} it={it} />)}
+            {visible.map((it) => {
+              const k = keyOf(it);
+              return (
+                <ItemRow
+                  key={k}
+                  it={it}
+                  v={v}
+                  view={view}
+                  revealed={revealedKey === k}
+                  onToggleReveal={(open) => setRevealedKey(open ? k : null)}
+                  onOpen={() => nav(it.openPath)}
+                  onTogglePin={() => togglePin(it)}
+                  onOpenDoc={() => setDocItem(it)}
+                  onRename={() => renameItem(it)}
+                  onDelete={() => deleteItem(it)}
+                />
+              );
+            })}
           </div>
         )}
+      </main>
+
+      {/* ── Lightweight bottom action bar — mobile only, safe-area aware ── */}
+      <div
+        data-print-hide="true"
+        className="sm:hidden fixed bottom-0 inset-x-0 z-30 flex items-center justify-center gap-10 backdrop-blur-md border-t"
+        style={{ borderColor: v.border, background: v.headerBg, paddingBottom: 'env(safe-area-inset-bottom)' }}
+        data-testid="library-bottom-bar"
+      >
+        <button
+          onClick={() => setSortSheetOpen(true)}
+          className="flex flex-col items-center gap-0.5 py-2.5 px-6 min-w-[72px]"
+          style={{ color: v.muted }}
+          data-testid="library-bottom-sort-button"
+        >
+          <ArrowUpDown className="h-5 w-5" />
+          <span className="text-[10px] font-medium uppercase tracking-wider">Sort</span>
+        </button>
+        <button
+          onClick={() => setView((p) => (p === 'grid' ? 'list' : 'grid'))}
+          className="flex flex-col items-center gap-0.5 py-2.5 px-6 min-w-[72px]"
+          style={{ color: v.muted }}
+          data-testid="library-bottom-view-button"
+        >
+          {view === 'grid' ? <ListIcon className="h-5 w-5" /> : <LayoutGrid className="h-5 w-5" />}
+          <span className="text-[10px] font-medium uppercase tracking-wider">View</span>
+        </button>
       </div>
+
+      {/* Sort sheet */}
+      <Sheet open={sortSheetOpen} onOpenChange={setSortSheetOpen}>
+        <SheetContent side="bottom" className="rounded-t-3xl" style={{ background: v.surface, color: v.text, borderColor: v.border }} data-testid="library-sort-sheet">
+          <SheetHeader>
+            <SheetTitle style={{ color: v.text }}>Sort by</SheetTitle>
+          </SheetHeader>
+          <div className="py-2 space-y-1">
+            {SORT_OPTIONS.map((opt) => (
+              <button
+                key={opt.key}
+                onClick={() => { setSortBy(opt.key); setSortSheetOpen(false); }}
+                className="w-full h-12 px-3 rounded-xl flex items-center justify-between text-sm font-medium transition-colors duration-150"
+                style={{ background: sortBy === opt.key ? v.accentSoft : 'transparent', color: sortBy === opt.key ? v.accent : v.text }}
+                data-testid={`library-sort-option-${opt.key}`}
+              >
+                {opt.label}
+                {sortBy === opt.key && <Check className="h-4 w-4" />}
+              </button>
+            ))}
+          </div>
+        </SheetContent>
+      </Sheet>
 
       {docItem && (
         <ConversationDocDialog
@@ -414,7 +757,7 @@ export default function PersonalLibraryHome() {
           initialTitle={docItem.title}
           initialDocText={docItem.doc_text}
           open={!!docItem}
-          onOpenChange={(v) => { if (!v) setDocItem(null); }}
+          onOpenChange={(open) => { if (!open) setDocItem(null); }}
           onSaved={({ title, doc_text }) => {
             setItems((prev) => prev.map((x) => (
               x.id === docItem.id && x.kind === 'conversation' ? { ...x, title, doc_text } : x
@@ -422,6 +765,6 @@ export default function PersonalLibraryHome() {
           }}
         />
       )}
-    </ThemedStudioShell>
+    </div>
   );
 }

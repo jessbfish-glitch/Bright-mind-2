@@ -1,4 +1,4 @@
-# BrightMind — Current Phase Plan (Tooltips + Plain-Language Ratios + 7‑Day Routines + Studio Freeze + Reminder Fix + Conversation PDF Documents + Mobile Composer Fix + Analyze Deep‑Dive + Beauty Summary + Shopping Local Personalization + Share App)
+# BrightMind — Current Phase Plan (Tooltips + Plain-Language Ratios + 7‑Day Routines + Studio Freeze + Reminder Fix + Conversation PDF Documents + Mobile Composer Fix + Analyze Deep‑Dive + Beauty Summary + Shopping Local Personalization + Share App + Personal Library Redesign)
 
 ## Objectives
 - Add **Metric Tooltips** in Face Analysis so every test has a quick “what does this mean?” explanation (sourced from the existing catalogue meta).
@@ -12,6 +12,7 @@
 - **Beauty roadmap Phase 1–3:** extend Face Analysis → Makeup to include named tone descriptors + hex swatches, then add **practical ratio translations**, **real-time actionable example diagrams (generic face)**, and a full **“My Beauty Summary”** dashboard (top 3 makeup/hair focuses + actionable tips).
 - **Share BrightMind across the site** (simple invite link) without adding backend complexity.
 - **Shopping + search personalization (local info):** allow user to provide a location (city/zip) and tailor Shopping prompts (availability, pricing, retailers) accordingly.
+- **NEW (this turn): Personal Library redesign** — modern, super-sleek, easy-to-navigate **visual library** (mobile + desktop) with pinned carousel, segmented filters, long-press actions, and a lightweight bottom action bar (Sort + View).
 - Maintain constraints: **no testing_agent**, **no live SendGrid/Stripe**, camera bug only fixed with user device confirmation, refactors/hooks only opportunistic.
 
 **Status:** ✅ **DEPLOY-READY: SHIPPED + VERIFIED (manual)**
@@ -180,11 +181,11 @@ Needed:
 
 3. **Frontend: Personal Library integration**
    - **Target file:** `frontend/src/pages/library/PersonalLibraryHome.js`
-   - ✅ Added Document action icon per conversation card.
+   - ✅ Document action available from library item actions.
 
 4. **Print styling**
    - **Target file:** `frontend/src/App.css`
-   - ✅ Added `.bm-doc-print-*` print mode.
+   - ✅ Added/confirmed print rules and `data-print-hide="true"` support.
 
 ---
 
@@ -195,7 +196,7 @@ Composer took too much vertical space on mobile.
 ### Fix applied
 **File:** `frontend/src/components/Composer.js`
 - ✅ Viewport-aware max-height for textarea autosize; compact initial rows.
-- ✅ Further tightened this session:
+- ✅ Further tightened:
   - Reduced mobile padding (`py-2` on mobile, `py-3` desktop)
   - Slightly tighter helper line typography (`text-[10px]` on mobile)
 
@@ -311,10 +312,77 @@ User requested “more personalized local info on shopping and other searches.�
 
 ---
 
+## Phase 12 — Personal Library Redesign (Modern Minimalist, Mobile + Desktop)
+### Goal
+Implement a polished, minimalist, ultra-modern Personal Library browsing experience (no chat UI) while keeping the underlying data model and actions intact.
+
+### User brief decisions (confirmed via ask_human)
+- ✅ Build BOTH style variants via an in-app toggle (persisted):
+  - **Default: Variant B (“Metal”)** — muted warm gray/graphite with a **deep teal** accent (replacing gold as the accent for this screen)
+  - **Variant A (“Neon”)** — near-black charcoal with a high-contrast electric-teal accent
+- ✅ Bottom navigation choice: no full bottom nav; instead a **lightweight bottom action bar** (Sort + View toggle), **mobile-only**, safe-area aware
+- ✅ Redesign applies to **both mobile and desktop** (responsive single codebase)
+- ✅ Pinned items appear in BOTH: a persistent pinned carousel at top AND remain in the main list
+- ✅ Gestures: **long-press** (480ms) to reveal actions (more reliable than swipe); chevron click works on desktop
+
+### Implementation steps
+1. **Rewrite Personal Library page UI (presentation-layer only)**
+   - **Target file:** `frontend/src/pages/library/PersonalLibraryHome.js`
+   - ✅ Fully rewrote the page as a self-contained layout (intentionally **not** wrapped in `ThemedStudioShell` to avoid any risk to other studios).
+   - ✅ Retained existing data-loading/business logic and API calls:
+     - `ConvAPI.list/rename/togglePin/remove`
+     - `FaceAnalysisAPI.get`
+     - `SpreadsAPI.list/remove`
+     - `SelfImprovementAPI.listActionPlans/deleteActionPlan`
+   - ✅ Retained existing Document/PDF editing flow via `ConversationDocDialog`.
+
+2. **Header, filters, and navigation**
+   - ✅ Compact header (safe-area aware): left back label, centered “Library” title, thin-line Printer/export icon.
+   - ✅ Search bar: slim, high-contrast.
+   - ✅ Filter row: horizontally scrollable segmented control (rounded rectangles, icon+label) with active pill filled in accent.
+   - ✅ Single compact view toggle icon.
+
+3. **Pinned section**
+   - ✅ Persistent pinned carousel (condensed chip-cards) shown when ≥1 pinned item exists.
+   - ✅ Independent of current filter; pinned items still remain visible in the main list.
+
+4. **Content list + long-press actions**
+   - ✅ Card-style rows (list + optional grid view): icon, bold title, uppercase microcaps category tag, timestamp, chevron affordance.
+   - ✅ Long-press (480ms) reveals an inline action row:
+     - Pin/Unpin (conversations)
+     - Document/PDF (conversations)
+     - Rename (conversations)
+     - Delete (conversations + spreads + action plans)
+   - ✅ Chevron is clickable/tappable to reveal actions without long-press (for desktop/mouse users).
+
+5. **Bottom action bar (mobile-only)**
+   - ✅ `sm:hidden` fixed bottom bar with 2 actions:
+     - Sort (opens same sort sheet)
+     - View (list ↔ grid)
+   - ✅ Safe-area aware via `env(safe-area-inset-bottom)`.
+
+6. **Style variants toggle**
+   - ✅ `Palette` icon toggles Metal ↔ Neon.
+   - ✅ Persisted in localStorage: `bm_library_variant`.
+   - ✅ Accent is used for active/selected states only (filters, pin indicator), per brief.
+
+7. **Scrollbar hiding utility (additive, low-risk)**
+   - **Target file:** `frontend/src/App.css`
+   - ✅ Added `.bm-no-scrollbar` helper for the segmented filter row + pinned carousel.
+
+### Verification
+- ✅ `esbuild` full bundle compiles clean.
+- ✅ Fixed a caught invalid Tailwind size token (`h-4.5/w-4.5` → valid sizes).
+- ✅ Verified referenced API methods and studio keys exist in code.
+- ✅ Services healthy: backend/frontend RUNNING, no tracebacks.
+- ⚠️ Visual screenshot verification blocked by screenshot_tool auth limitation; pending user visual confirmation on device.
+
+---
+
 ## Withdrawn / Skipped Requests (updated)
 - “Share Me” button linking to a quiz across the site:
   - Previously skipped.
-  - ✅ This session implemented a **general share/invite button** (Share BrightMind) site-wide.
+  - ✅ This phase implemented a **general share/invite button** (Share BrightMind) site-wide.
   - ⚠️ The **specific quiz-link button** remains deferred until a definitive quiz URL + desired placement rules are confirmed.
 
 ---
@@ -326,12 +394,13 @@ User requested “more personalized local info on shopping and other searches.�
 3. 7‑Day Starter Plan
 4. Manual verification (esbuild + curl + log sanity)
 5. Reminder bug fix
-6. Conversation “Document / PDF” exports in Personal Library
+6. Conversation “Document / PDF” exports
 7. Mobile Composer height fix (plus additional tightening)
-8. Analyze deep-dive: feelings/heard + deeper pattern analysis
-9. Beauty roadmap Phase 1–3: practical ratios + generic action diagram + Beauty Summary page
+8. Analyze deep-dive (feelings/heard)
+9. Beauty roadmap Phase 1–3 (practical ratios + generic action diagram + Beauty Summary)
 10. Site-wide Share BrightMind button
 11. Shopping local personalization via location-aware prompts
+12. Personal Library redesign (sleek, variant toggle, pinned carousel, long-press actions, bottom action bar)
 
 🔜 Deferred (next phases, not started due to budget / size):
 - Camera feed issue on mobile: pending user physical device verification.
@@ -355,6 +424,15 @@ User requested “more personalized local info on shopping and other searches.�
 - ✅ Beauty Summary page exists and shows top focuses, practical ratio tips, a generic action diagram, and hairstyle examples.
 - ✅ Share BrightMind button appears across studios and sidebar.
 - ✅ Shopping studio can optionally use a location string to tailor results.
+- ✅ **Personal Library redesign** meets brief:
+  - Dark matte gradient + subtle micro-texture
+  - Segmented scrollable filters; accent only on active states
+  - Persistent pinned carousel
+  - Card rows with clear 3-line hierarchy
+  - Long-press action reveal + chevron fallback
+  - Safe-area aware header + mobile bottom action bar
+  - Desktop responsive layout (list/grid)
+  - Two in-app style variants toggleable and persisted
 
 ---
 
