@@ -22,11 +22,12 @@ import { useState } from 'react';
 import { motion } from 'framer-motion';
 import { Link, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
-import { ArrowLeft, Library as LibraryIcon, FileDown, Trash2, Printer } from 'lucide-react';
+import { ArrowLeft, Library as LibraryIcon, FileDown, Trash2, Printer, Gift } from 'lucide-react';
 import { getTheme, studioKeyForSlug } from '@/lib/studio-themes';
 import { STUDIO_BY_KEY } from '@/lib/studios';
 import { ConvAPI } from '@/lib/api';
 import MagicalBackground from '@/components/MagicalBackground';
+import ShareAppButton from '@/components/ShareAppButton';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 
 function formatLibDate(iso) {
@@ -238,32 +239,42 @@ export function ThemedStudioShell({
           {backLabel}
         </Link>
 
-        {(studioMeta || subnav) && (
-          <div className="ml-auto flex items-center gap-2">
-            <button
-              onClick={printAsPdf}
-              className="inline-flex items-center gap-1.5 rounded-full px-3 h-7 text-[11px] uppercase tracking-[0.18em] border transition-opacity hover:opacity-100 opacity-80"
-              style={{ color: t.accent, borderColor: `${t.accent}44`, background: `${t.accent}12` }}
-              data-testid="themed-pdf-button"
-              title="Print / Save as PDF"
-            >
-              <Printer className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">PDF</span>
-            </button>
-            {studioMeta && !hideLibraryButton && (
+        <div className="ml-auto flex items-center gap-2">
+          <ShareAppButton
+            variant="outline"
+            size="sm"
+            className="h-7 rounded-full px-3 text-[11px] uppercase tracking-[0.18em] gap-1.5 border"
+            iconClassName="h-3.5 w-3.5"
+            showLabel
+            testId="themed-share-app"
+          />
+          {(studioMeta || subnav) && (
+            <>
               <button
-                onClick={openLibrary}
+                onClick={printAsPdf}
                 className="inline-flex items-center gap-1.5 rounded-full px-3 h-7 text-[11px] uppercase tracking-[0.18em] border transition-opacity hover:opacity-100 opacity-80"
                 style={{ color: t.accent, borderColor: `${t.accent}44`, background: `${t.accent}12` }}
-                data-testid="themed-library-button"
+                data-testid="themed-pdf-button"
+                title="Print / Save as PDF"
               >
-                <LibraryIcon className="h-3.5 w-3.5" />
-                <span className="hidden sm:inline">Library</span>
+                <Printer className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">PDF</span>
               </button>
-            )}
-            {subnav}
-          </div>
-        )}
+              {studioMeta && !hideLibraryButton && (
+                <button
+                  onClick={openLibrary}
+                  className="inline-flex items-center gap-1.5 rounded-full px-3 h-7 text-[11px] uppercase tracking-[0.18em] border transition-opacity hover:opacity-100 opacity-80"
+                  style={{ color: t.accent, borderColor: `${t.accent}44`, background: `${t.accent}12` }}
+                  data-testid="themed-library-button"
+                >
+                  <LibraryIcon className="h-3.5 w-3.5" />
+                  <span className="hidden sm:inline">Library</span>
+                </button>
+              )}
+              {subnav}
+            </>
+          )}
+        </div>
       </header>
 
       {/* Hero */}

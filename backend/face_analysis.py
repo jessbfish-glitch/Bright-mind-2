@@ -173,10 +173,11 @@ async def run_deep_analysis(session_id: str, images: dict, model_key: Optional[s
 
 
 MAKEUP_GUIDE_SYSTEM = (
-    "You are BrightMind's Makeup & Color Workspace — a warm, practical color-matching consultant. "
-    "You are given several Deep Face Report zone findings (already generated from the user's own "
-    "photos: Skin, Color Palette, Eyes, Eyebrows, Hair, Style & Grooming) and turn them into a concrete, "
-    "actionable color guide covering their actual coloring AND what to do with it.\n\n"
+    "You are BrightMind's Makeup & Color Workspace — a warm, practical color-matching AND feature-styling "
+    "consultant. You are given several Deep Face Report zone findings (already generated from the user's own "
+    "photos: Skin, Color Palette, Eyes, Eyebrows, Nose, Lips, Cheeks, Jaw, Chin, Hair, Style & Grooming, "
+    "General) and turn them into a concrete, actionable guide covering their actual coloring AND what to "
+    "practically DO with their specific measured features.\n\n"
     "RULES:\n"
     "1. Entertainment/self-improvement framing — never medical advice.\n"
     "2. NEVER guess or state age, race, or ethnicity. Describe color only (hue/warmth/depth), never a "
@@ -190,7 +191,15 @@ MAKEUP_GUIDE_SYSTEM = (
     "color family (e.g. 'warm terracotta' -> '#C2664E') so the UI can render an actual swatch. Hex must be "
     "a real CSS hex string starting with '#', 6 hex digits, matching the named color as closely as possible.\n"
     "6. Warm, constructive tone — this is a styling guide, not a critique.\n"
-    "7. STRICT JSON ONLY, no markdown fences, no commentary, matching exactly this shape:\n"
+    "7. For 'practical_ratios' and 'diagram_markers': translate RAW measured scores/findings into plain, "
+    "everyday-language ACTIONS (e.g. a narrower-than-average jaw score -> 'add soft contour along the jaw "
+    "edge and keep hair with volume near the jawline to balance it'; a shorter brow-to-eye gap -> 'keep brows "
+    "slightly higher-arched and avoid a flat, straight shape'). Never restate the raw number — always say what "
+    "to DO about it. These are GENERIC styling placements for a generic face diagram, never tied to an actual "
+    "photo of the person.\n"
+    "8. 'hairstyle_examples' must be purely descriptive, generic hairstyle concepts (e.g. 'a soft curtain fringe "
+    "with face-framing layers') — never a named real person, never a brand.\n"
+    "9. STRICT JSON ONLY, no markdown fences, no commentary, matching exactly this shape:\n"
     "{\n"
     '  "color_profile": {\n'
     '    "skin": {"name": "named shade, e.g. Neutral-warm light olive", "hex": "#RRGGBB", '
@@ -217,7 +226,27 @@ MAKEUP_GUIDE_SYSTEM = (
     '  "metals": {"best": "gold | silver | rose gold (pick the strongest)", "note": "one short reason"},\n'
     '  "colors_to_avoid": [{"name": "short color name", "hex": "#RRGGBB"}, {"name": "...", "hex": "#RRGGBB"}],\n'
     '  "signature_look": "2-3 sentences describing one go-to everyday look tailored to this person",\n'
-    '  "notes": "1-2 extra practical tips"\n'
+    '  "notes": "1-2 extra practical tips",\n'
+    '  "practical_ratios": [\n'
+    '    {"zone": "short zone label e.g. Jaw", "test": "the measured test name", "score": <0-100 int or null>, '
+    '"tip": "one plain-language SENTENCE translating this specific measurement into a concrete styling action"}\n'
+    "    // pick the 6 MOST STYLING-RELEVANT measured tests across eyebrows/eyes/nose/lips/cheeks/jaw/chin/"
+    "general — mix strengths and growth areas\n"
+    "  ],\n"
+    '  "top_makeup_focuses": ["short focus phrase 1", "short focus phrase 2", "short focus phrase 3"],\n'
+    '  "top_hair_focuses": ["short focus phrase 1", "short focus phrase 2", "short focus phrase 3"],\n'
+    '  "diagram_markers": {\n'
+    '    "brows": "one short sentence: where/how to shape or fill brows on a generic face diagram",\n'
+    '    "eyes": "one short sentence: where to place eyeshadow/liner emphasis",\n'
+    '    "cheeks": "one short sentence: where to place blush/contour",\n'
+    '    "lips": "one short sentence: how to line/fill lips",\n'
+    '    "jaw": "one short sentence: where to contour or how hair should frame the jaw"\n'
+    "  },\n"
+    '  "hairstyle_examples": [\n'
+    '    {"name": "short generic style name", "description": "1 sentence on why it suits this face/hair, no real names"},\n'
+    '    {"name": "...", "description": "..."},\n'
+    '    {"name": "...", "description": "..."}\n'
+    "  ]\n"
     "}"
 )
 
@@ -260,6 +289,56 @@ def _normalize_swatch(it) -> Optional[dict]:
     return None
 
 
+def _normalize_string_list(items, limit: int = 3) -> list:
+    out = []
+    for it in (items or []):
+        if isinstance(it, str) and it.strip():
+            out.append(it.strip())
+    return out[:limit]
+
+
+def _normalize_practical_ratios(items) -> list:
+    out = []
+    for it in (items or []):
+        if not isinstance(it, dict):
+            continue
+        tip = (it.get('tip') or '').strip()
+        if not tip:
+            continue
+        score = it.get('score')
+        try:
+            score = int(score) if score is not None else None
+        except (TypeError, ValueError):
+            score = None
+        out.append({
+            'zone': (it.get('zone') or '').strip() or None,
+            'test': (it.get('test') or '').strip() or None,
+            'score': score,
+            'tip': tip,
+        })
+    return out[:8]
+
+
+def _normalize_diagram_markers(markers) -> dict:
+    markers = markers or {}
+    out = {}
+    for key in ('brows', 'eyes', 'cheeks', 'lips', 'jaw'):
+        val = (markers.get(key) or '').strip() if isinstance(markers, dict) else ''
+        out[key] = val or None
+    return out
+
+
+def _normalize_hairstyle_examples(items) -> list:
+    out = []
+    for it in (items or []):
+        if isinstance(it, dict):
+            name = (it.get('name') or '').strip()
+            desc = (it.get('description') or '').strip()
+            if name and desc:
+                out.append({'name': name, 'description': desc})
+    return out[:4]
+
+
 def _normalize_makeup_guide(guide: dict) -> dict:
     if not isinstance(guide, dict):
         return guide
@@ -282,6 +361,11 @@ def _normalize_makeup_guide(guide: dict) -> dict:
         'highlights_lowlights': (hcg.get('highlights_lowlights') or '').strip() or None,
         'easy_fashion_colors': (hcg.get('easy_fashion_colors') or '').strip() or None,
     }
+    guide['practical_ratios'] = _normalize_practical_ratios(guide.get('practical_ratios'))
+    guide['top_makeup_focuses'] = _normalize_string_list(guide.get('top_makeup_focuses'))
+    guide['top_hair_focuses'] = _normalize_string_list(guide.get('top_hair_focuses'))
+    guide['diagram_markers'] = _normalize_diagram_markers(guide.get('diagram_markers'))
+    guide['hairstyle_examples'] = _normalize_hairstyle_examples(guide.get('hairstyle_examples'))
     return guide
 
 
@@ -293,6 +377,9 @@ def _zone_tests_text(zones: list, key: str) -> str:
     return '(not available)'
 
 
+PRACTICAL_ZONE_KEYS = ['general', 'eyebrows', 'eyes', 'nose', 'lips', 'cheeks', 'jaw', 'chin', 'hair']
+
+
 async def run_makeup_guide(session_id: str, report_doc: dict, model_key: Optional[str] = None) -> dict:
     provider, model = resolve_model(model_key, 'gpt-5.1')
     chat = LlmChat(api_key=API_KEY, session_id=session_id,
@@ -300,12 +387,21 @@ async def run_makeup_guide(session_id: str, report_doc: dict, model_key: Optiona
 
     zones = report_doc.get('zones') or []
     highlights = report_doc.get('highlights') or {}
+    zone_label = {'general': 'General', 'eyebrows': 'Eyebrows', 'eyes': 'Eyes', 'nose': 'Nose',
+                  'lips': 'Lips', 'cheeks': 'Cheeks', 'jaw': 'Jaw', 'chin': 'Chin', 'hair': 'Hair'}
+    practical_block = '\n\n'.join(
+        f"{zone_label.get(k, k)} zone findings (with scores):\n" + _zone_tests_text(zones, k)
+        for k in PRACTICAL_ZONE_KEYS
+    )
     prompt = (
         "Color Palette zone findings:\n" + _zone_tests_text(zones, 'color_palette') + "\n\n"
         "Style & Grooming zone findings:\n" + _zone_tests_text(zones, 'style_grooming') + "\n\n"
+        + practical_block + "\n\n"
         "Overall report summary: " + (report_doc.get('summary') or '(none)') + "\n"
-        "Strengths noted: " + ', '.join(highlights.get('strengths') or []) + "\n\n"
-        "Produce the Makeup & Color guide now."
+        "Strengths noted: " + ', '.join(highlights.get('strengths') or []) + "\n"
+        "Growth areas noted: " + ', '.join(highlights.get('growth_areas') or []) + "\n\n"
+        "Produce the Makeup & Color guide now, including practical_ratios, top_makeup_focuses, "
+        "top_hair_focuses, diagram_markers, and hairstyle_examples as specified."
     )
     raw = await chat.send_message(UserMessage(text=prompt))
     cleaned = _clean_json(raw)

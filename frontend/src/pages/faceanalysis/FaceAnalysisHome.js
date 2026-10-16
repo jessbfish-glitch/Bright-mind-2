@@ -19,7 +19,7 @@ import { toast } from 'sonner';
 import {
   ScanFace, Camera, Upload, ShieldCheck, Sparkles, Loader2, RefreshCw,
   AlertTriangle, X, Trash2, Info, CheckCircle2, TrendingUp, Images, Check,
-  Palette, Droplet, Compass, ArrowRight, BookOpenCheck, Gauge, HelpCircle,
+  Palette, Droplet, Compass, ArrowRight, BookOpenCheck, Gauge, HelpCircle, Target,
 } from 'lucide-react';
 import ThemedStudioShell from '@/components/ThemedStudioShell';
 import { QuickShareButton } from '@/components/QuickShareButton';
@@ -631,7 +631,15 @@ export default function FaceAnalysisHome() {
                     <CardTitle className="text-sm">Do something with it</CardTitle>
                     <CardDescription>Your report feeds these workspaces automatically.</CardDescription>
                   </CardHeader>
-                  <CardContent className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                  <CardContent className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+                    <Button asChild variant="outline" className="h-auto flex-col items-start gap-1 p-3 text-left" data-testid="face-howto-cta-summary">
+                      <Link to="/studio/faceanalysis/summary">
+                        <Target className="h-4 w-4 mb-1" style={{ color: 'var(--studio-accent)' }} />
+                        <span className="text-sm font-medium">My Beauty Summary</span>
+                        <span className="text-xs text-muted-foreground">Top focuses + action diagram</span>
+                        <ArrowRight className="h-3.5 w-3.5 mt-1" />
+                      </Link>
+                    </Button>
                     <Button asChild variant="outline" className="h-auto flex-col items-start gap-1 p-3 text-left" data-testid="face-howto-cta-makeup">
                       <Link to="/studio/faceanalysis/makeup">
                         <Palette className="h-4 w-4 mb-1" style={{ color: 'var(--studio-accent)' }} />

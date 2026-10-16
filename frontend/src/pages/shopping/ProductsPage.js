@@ -7,10 +7,12 @@ import { useNavigate } from 'react-router-dom';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { ShoppingBag, Loader2, Sparkles } from 'lucide-react';
+import { ShoppingBag, Loader2, Sparkles, MapPin } from 'lucide-react';
 import { toast } from 'sonner';
 import ThemedStudioShell from '@/components/ThemedStudioShell';
 import { ConvAPI } from '@/lib/api';
+
+const LOCATION_KEY = 'bm_shopping_location';
 
 const ACTIONS = [
   {
@@ -47,12 +49,27 @@ export default function ProductsPage() {
   const nav = useNavigate();
   const [busy, setBusy] = useState(false);
   const [q, setQ] = useState('');
+  const [location, setLocation] = useState(() => {
+    try { return localStorage.getItem(LOCATION_KEY) || ''; } catch { return ''; }
+  });
+
+  const saveLocation = (v) => {
+    setLocation(v);
+    try { localStorage.setItem(LOCATION_KEY, v); } catch { /* storage unavailable — fine, just session-only */ }
+  };
+
+  const withLocation = (prompt) => {
+    const loc = location.trim();
+    return loc
+      ? `${prompt}\n\nMy location / area: ${loc}. Please tailor retailer names, local store availability, and typical local pricing to this area where relevant.`
+      : prompt;
+  };
 
   const start = async (mode, prompt, title, extra = {}) => {
     setBusy(true);
     try {
       const { data: conv } = await ConvAPI.create(title, mode);
-      sessionStorage.setItem(`bm-seed-${conv.id}`, JSON.stringify({ mode, genre: null, prompt, ...extra }));
+      sessionStorage.setItem(`bm-seed-${conv.id}`, JSON.stringify({ mode, genre: null, prompt: withLocation(prompt), ...extra }));
       nav(`/c/${conv.id}`);
     } catch (e) {
       toast.error(e?.response?.data?.detail || 'Could not start');
@@ -71,6 +88,20 @@ export default function ProductsPage() {
 
   return (
     <ThemedStudioShell slug="shopping/products" backTo="/studio/shopping" backLabel="Shopping" testId="shop-products">
+      {/* Local personalization */}
+      <Card className="mt-4 magical-card" data-testid="shop-location-card">
+        <CardContent className="py-3 flex items-center gap-2">
+          <MapPin className="h-4 w-4 shrink-0 text-muted-foreground" />
+          <Input
+            value={location}
+            onChange={(e) => saveLocation(e.target.value)}
+            placeholder="Your city or zip (optional) — get locally relevant stores & pricing"
+            className="h-9 text-sm"
+            data-testid="shop-location-input"
+          />
+        </CardContent>
+      </Card>
+
       {/* Quick ask */}
       <Card className="mt-4 magical-card" data-testid="shop-quick-ask-card">
         <CardHeader className="pb-2">

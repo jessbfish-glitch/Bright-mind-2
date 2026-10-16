@@ -94,6 +94,7 @@ import FinancialResourcesPage from '@/pages/financial/FinancialResourcesPage';
 // Face Analysis Studio — single themed page (consent → scan → AI read)
 import FaceAnalysisHome from '@/pages/faceanalysis/FaceAnalysisHome';
 import MakeupGuidePage from '@/pages/faceanalysis/MakeupGuidePage';
+import BeautySummaryPage from '@/pages/faceanalysis/BeautySummaryPage';
 import SkinStudioHome from '@/pages/skinstudio/SkinStudioHome';
 import SkinPlanPage from '@/pages/skinstudio/SkinPlanPage';
 import SkinProductsPage from '@/pages/skinstudio/ProductsPage';
@@ -232,6 +233,7 @@ function App() {
               {/* Face Analysis Studio: single themed page */}
               <Route path="/studio/faceanalysis" element={<RequirePro><FaceAnalysisHome /></RequirePro>} />
               <Route path="/studio/faceanalysis/makeup" element={<RequirePro><MakeupGuidePage /></RequirePro>} />
+              <Route path="/studio/faceanalysis/summary" element={<RequirePro><BeautySummaryPage /></RequirePro>} />
 
               {/* Skin Studio: landing + themed sub-pages (moved out of Shopping) */}
               <Route path="/studio/skinstudio"          element={<RequirePro><SkinStudioHome /></RequirePro>} />

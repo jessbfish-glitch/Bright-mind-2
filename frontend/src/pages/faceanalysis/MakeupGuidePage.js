@@ -12,7 +12,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
 import {
-  Palette, Sparkles, Loader2, RefreshCw, ScanFace, ArrowRight,
+  Palette, Sparkles, Loader2, RefreshCw, ScanFace, ArrowRight, Target,
   AlertTriangle, Gem, Ban,
 } from 'lucide-react';
 import ThemedStudioShell from '@/components/ThemedStudioShell';
@@ -196,6 +196,11 @@ export default function MakeupGuidePage() {
                 {guideUpdatedAt && (
                   <p className="text-[11px] text-muted-foreground">Saved {new Date(guideUpdatedAt).toLocaleString()}</p>
                 )}
+                <Button asChild variant="outline" size="sm" className="gap-1.5 mt-1" data-testid="makeup-guide-summary-link">
+                  <Link to="/studio/faceanalysis/summary">
+                    <Target className="h-3.5 w-3.5" /> See my Beauty Summary <ArrowRight className="h-3.5 w-3.5" />
+                  </Link>
+                </Button>
               </CardContent>
             </Card>
 

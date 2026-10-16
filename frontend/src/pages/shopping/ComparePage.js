@@ -9,10 +9,12 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
-import { Scale, Zap, Loader2, Sparkles } from 'lucide-react';
+import { Scale, Zap, Loader2, Sparkles, MapPin } from 'lucide-react';
 import { toast } from 'sonner';
 import ThemedStudioShell from '@/components/ThemedStudioShell';
 import { ConvAPI } from '@/lib/api';
+
+const LOCATION_KEY = 'bm_shopping_location';
 
 export default function ComparePage() {
   const nav = useNavigate();
@@ -21,14 +23,24 @@ export default function ComparePage() {
   const [b, setB] = useState('');
   const [context, setContext] = useState('');
   const [pick, setPick] = useState('');
+  const [location, setLocation] = useState(() => {
+    try { return localStorage.getItem(LOCATION_KEY) || ''; } catch { return ''; }
+  });
+
+  const saveLocation = (v) => {
+    setLocation(v);
+    try { localStorage.setItem(LOCATION_KEY, v); } catch { /* storage unavailable — fine, just session-only */ }
+  };
 
   const startVs = async () => {
     if (!a.trim() || !b.trim()) { toast.error('Fill both items'); return; }
     setBusy(true);
     try {
+      const loc = location.trim();
       const prompt = [
         `Compare these two options head-to-head: "${a.trim()}" VS "${b.trim()}".`,
         context.trim() ? `Context / what I actually need: ${context.trim()}` : null,
+        loc ? `My location / area: ${loc} — tailor availability and pricing to this area where relevant.` : null,
         '',
         'Please deliver:',
         '1) A short one-line verdict up front.',
@@ -52,9 +64,11 @@ export default function ComparePage() {
     if (!pick.trim()) { toast.error('List at least two options'); return; }
     setBusy(true);
     try {
+      const loc = location.trim();
       const prompt = [
         `This or that — one-shot pick. Options: ${pick.trim()}`,
         context.trim() ? `Context: ${context.trim()}` : null,
+        loc ? `My location / area: ${loc} — tailor availability and pricing to this area where relevant.` : null,
         '',
         'Rules:',
         '• Pick ONE winner up front, in one clear sentence.',
@@ -74,6 +88,20 @@ export default function ComparePage() {
 
   return (
     <ThemedStudioShell slug="shopping/compare" backTo="/studio/shopping" backLabel="Shopping" testId="shop-compare">
+      {/* Local personalization */}
+      <Card className="mt-4 magical-card" data-testid="compare-location-card">
+        <CardContent className="py-3 flex items-center gap-2">
+          <MapPin className="h-4 w-4 shrink-0 text-muted-foreground" />
+          <Input
+            value={location}
+            onChange={(e) => saveLocation(e.target.value)}
+            placeholder="Your city or zip (optional) — get locally relevant stores & pricing"
+            className="h-9 text-sm"
+            data-testid="compare-location-input"
+          />
+        </CardContent>
+      </Card>
+
       <div className="mt-4 grid grid-cols-1 md:grid-cols-2 gap-4">
         {/* This vs That */}
         <Card className="magical-card" data-testid="compare-vs-card">

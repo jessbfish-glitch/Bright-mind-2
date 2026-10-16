@@ -452,7 +452,7 @@ export default function Composer({
           {aboveInput}
         </div>
       )}
-      <div className="max-w-3xl mx-auto px-3 sm:px-6 py-3">
+      <div className="max-w-3xl mx-auto px-3 sm:px-6 py-2 sm:py-3">
         {/* PDF attachment chip (pdf mode) */}
         {singleFile && mode === 'pdf' && (
           <div className="mb-2 inline-flex items-center gap-2 bg-secondary border border-border rounded-xl px-3 py-1.5 text-sm mr-2" data-testid="composer-file-chip">
@@ -558,7 +558,7 @@ export default function Composer({
           </Button>
         </div>
 
-        <div className="mt-1.5 text-[11px] text-muted-foreground text-center flex items-center justify-center gap-2">
+        <div className="mt-1 sm:mt-1.5 text-[10px] sm:text-[11px] text-muted-foreground text-center flex items-center justify-center gap-2">
           {m.icon && <m.icon className="h-3 w-3" />}
           <span>{helperLine}</span>
         </div>

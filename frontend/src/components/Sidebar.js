@@ -15,6 +15,7 @@ import { Badge } from '@/components/ui/badge';
 import { useAuth } from '@/contexts/AuthContext';
 import { useAppSettings } from '@/contexts/AppSettingsContext';
 import { tagColor } from '@/components/TagsEditor';
+import ShareAppButton from '@/components/ShareAppButton';
 
 export default function Sidebar({
   user, conversations, activeId, onNewChat, onSelect, onRename, onDelete, onOpenSettings,
@@ -275,6 +276,7 @@ export default function Sidebar({
         >
           <HelpCircle className="h-4 w-4" />
         </Button>
+        <ShareAppButton testId={`sidebar-share-app-${variant}`} />
         <Button
           variant="ghost" size="icon"
           onClick={onOpenSettings}
