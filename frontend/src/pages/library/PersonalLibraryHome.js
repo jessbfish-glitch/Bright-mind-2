@@ -122,23 +122,27 @@ const ACTION_BTN = 'h-11 w-11 rounded-full flex items-center justify-center tran
 const VIEW_MODE_KEY = 'bm_library_viewmode';
 
 // ── "Explorer" view palette — deep teal/slate monochrome (per brief), with
-// a gold accent for active/selected states so it stays cohesive with the
-// rest of BrightMind (which uses gold as its single site-wide accent).
+// a BRIGHTER gold accent for active/selected states so it stays cohesive
+// with the rest of BrightMind (which uses gold as its single site-wide
+// accent), and a layered dark-jewel-toned teal background (two soft teal
+// glows over a near-black base) for depth/dimensionality instead of one
+// flat color.
 // Font note: the brief asked for Inter/Segoe UI, which aren't in this
 // project's approved font list — using Figtree (already the app body font)
 // for row/UI text instead, which gives the same clean, data-dense feel.
 const EXPLORER = {
-  bg: '#002b36',
-  headerBg: 'rgba(2,38,47,0.85)',
-  panel: '#073642',
-  panelHover: '#0b3f4d',
-  border: '#0f4a58',
-  textPrimary: '#eef6f6',
-  textSecondary: '#8fb3b8',
-  textTertiary: '#5c7d82',
-  accent: '#d4a954',
-  accentGlow: 'rgba(212,169,84,0.35)',
-  accentSoft: 'rgba(212,169,84,0.14)',
+  bg: 'radial-gradient(1200px 700px at 50% -10%, #0f4a42 0%, transparent 60%), ' +
+      'radial-gradient(900px 620px at 100% 108%, #0a3a3a 0%, transparent 55%), #02110f',
+  headerBg: 'rgba(3,20,19,0.86)',
+  panel: '#0a3330',
+  panelHover: '#10433e',
+  border: '#1a544c',
+  textPrimary: '#f1f6f4',
+  textSecondary: '#86afa7',
+  textTertiary: '#52756e',
+  accent: '#f2bd4f',
+  accentGlow: 'rgba(242,189,79,0.42)',
+  accentSoft: 'rgba(242,189,79,0.17)',
 };
 
 // ── Shared view-mode toggle — rendered in both views' header area so
