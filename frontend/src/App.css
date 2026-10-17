@@ -200,6 +200,13 @@ code, pre, kbd, samp {
 .bm-no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
 .bm-no-scrollbar::-webkit-scrollbar { display: none; }
 
+/* Personal Library "Explorer" view — Windows File Explorer-style detail
+   row hover (subtle lighter-teal tint), kept as a plain CSS class since
+   the row's base colors are set via inline style (two different visual
+   variants/views share this file). */
+.lib-explorer-row { transition: background-color 150ms ease-out; }
+.lib-explorer-row:hover { background-color: rgba(255,255,255,0.035); }
+
 /* Tag color utilities — vibrant rotation (gold/pink/red/lime/cyan/violet/black) */
 .bm-tag-1 { background: hsl(var(--t1) / 0.18); color: hsl(var(--t1-fg)); border-color: hsl(var(--t1) / 0.45); }
 .bm-tag-2 { background: hsl(var(--t2) / 0.16); color: hsl(var(--t2-fg)); border-color: hsl(var(--t2) / 0.45); }

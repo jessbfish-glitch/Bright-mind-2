@@ -1,4 +1,4 @@
-# BrightMind — Current Phase Plan (Tooltips + Plain-Language Ratios + 7‑Day Routines + Studio Freeze + Reminder Fix + Conversation PDF Documents + Mobile Composer Fix + Analyze Deep‑Dive + Beauty Summary + Shopping Local Personalization + Share App + Personal Library Redesign)
+# BrightMind — Current Phase Plan (Tooltips + Plain-Language Ratios + 7‑Day Routines + Studio Freeze + Reminder Fix + Conversation PDF Documents + Mobile Composer Fix + Analyze Deep‑Dive + Beauty Summary + Shopping Local Personalization + Share App + Personal Library: Cards + Explorer Views)
 
 ## Objectives
 - Add **Metric Tooltips** in Face Analysis so every test has a quick “what does this mean?” explanation (sourced from the existing catalogue meta).
@@ -6,18 +6,20 @@
 - Add **Step-by-Step Routines** by introducing a cached, regenerate-able **7‑Day Starter Plan** in Skin Studio (structured day-by-day AM/PM steps) and allow saving it into Personal Library via the existing Action Plan save endpoint.
 - Add **Studio Freeze / Under-Construction Mode** as an admin-tunable setting per studio that blocks studio entry points for regular users (admins bypass).
 - **BUG FIX (cheap): Fix in-app reminders not firing (even when the app is open)** by correcting repeating-occurrence trigger computation and dedup behavior.
-- Add **Conversation “Document / PDF”** exports integrated into **Personal Library**, including **on-site editing** (Book Builder-style workflow), then print/download to PDF.
+- Add **Conversation “Document / PDF”** exports integrated into **Personal Library**, including **on-site editing**, then print/download to PDF.
 - **Mobile UX fix (urgent):** prevent the mobile chat composer from eating most of the screen (especially in Analyze/Journal/Story), so the analysis/results area remains readable.
 - **Analyze Studio deep-dive (urgent):** support richer “live conversation” analysis by letting the user explicitly capture how it felt + what they heard/took away, and generate a deeper whole-conversation pattern read.
 - **Beauty roadmap Phase 1–3:** extend Face Analysis → Makeup to include named tone descriptors + hex swatches, then add **practical ratio translations**, **real-time actionable example diagrams (generic face)**, and a full **“My Beauty Summary”** dashboard (top 3 makeup/hair focuses + actionable tips).
 - **Share BrightMind across the site** (simple invite link) without adding backend complexity.
 - **Shopping + search personalization (local info):** allow user to provide a location (city/zip) and tailor Shopping prompts (availability, pricing, retailers) accordingly.
-- **NEW (this turn): Personal Library redesign** — modern, super-sleek, easy-to-navigate **visual library** (mobile + desktop) with pinned carousel, segmented filters, long-press actions, and a lightweight bottom action bar (Sort + View).
+- **Personal Library redesign (NEW evolving scope):** provide **two library navigation paradigms** behind a persistent toggle:
+  - **Cards View**: modern, sleek visual card/list browsing (pinned carousel, segmented filters, long-press actions, lightweight bottom action bar)
+  - **Explorer View**: Windows File Explorer-style **directory-tree + detail table** in deep teal/slate with a gold accent, including breadcrumb, sortable columns, and a status bar; mobile uses fewer columns.
 - Maintain constraints: **no testing_agent**, **no live SendGrid/Stripe**, camera bug only fixed with user device confirmation, refactors/hooks only opportunistic.
 
 **Status:** ✅ **DEPLOY-READY: SHIPPED + VERIFIED (manual)**
 
-Notes on verification: user credit budget remains tight; `testing_agent` skipped. Verification performed via `curl/python/esbuild` + service logs. Automation `screenshot_tool` login remains blocked by a known partitioned-cookie tooling quirk (treated as tooling limitation, not product bug). UI changes were verified via code review plus end-to-end backend schema verification via curl.
+Notes on verification: user credit budget remains tight; `testing_agent` skipped. Verification performed via `curl/python/esbuild` + service logs. Automation `screenshot_tool` login remains blocked by a known partitioned-cookie tooling quirk (treated as tooling limitation, not product bug). UI changes were verified by code review + compilation checks + curl end-to-end backend output checks where applicable.
 
 ---
 
@@ -312,20 +314,21 @@ User requested “more personalized local info on shopping and other searches.�
 
 ---
 
-## Phase 12 — Personal Library Redesign (Modern Minimalist, Mobile + Desktop)
+## Phase 12 — Personal Library (Cards + Explorer Views)
 ### Goal
-Implement a polished, minimalist, ultra-modern Personal Library browsing experience (no chat UI) while keeping the underlying data model and actions intact.
+Provide a highly usable Personal Library with two paradigms:
+- **Cards View** for visual browsing (mobile-first but responsive)
+- **Explorer View** for data-dense, Windows File Explorer-like navigation (deep teal/slate with gold accent), still usable on mobile.
 
 ### User brief decisions (confirmed via ask_human)
-- ✅ Build BOTH style variants via an in-app toggle (persisted):
-  - **Default: Variant B (“Metal”)** — muted warm gray/graphite with a **deep teal** accent (replacing gold as the accent for this screen)
-  - **Variant A (“Neon”)** — near-black charcoal with a high-contrast electric-teal accent
-- ✅ Bottom navigation choice: no full bottom nav; instead a **lightweight bottom action bar** (Sort + View toggle), **mobile-only**, safe-area aware
-- ✅ Redesign applies to **both mobile and desktop** (responsive single codebase)
-- ✅ Pinned items appear in BOTH: a persistent pinned carousel at top AND remain in the main list
-- ✅ Gestures: **long-press** (480ms) to reveal actions (more reliable than swipe); chevron click works on desktop
+- ✅ Keep BOTH views — add a persistent toggle between **Cards** and **Explorer** (saved to localStorage).
+- ✅ Mobile Detail View: fewer columns on phones (Name + Date only); Category column appears at `sm:` and up.
+- ✅ Folder tree on mobile: horizontal row of Quick-Access-style icon tiles (scrollable).
+- ✅ Pinned: keep as its own separate pinned view (Explorer “Pinned” folder tile; Cards retains pinned carousel).
+- ✅ Color: deep teal monochrome base + **gold accent** for cohesion with the site.
 
 ### Implementation steps
+#### 12A — Cards View (modern minimalist)
 1. **Rewrite Personal Library page UI (presentation-layer only)**
    - **Target file:** `frontend/src/pages/library/PersonalLibraryHome.js`
    - ✅ Fully rewrote the page as a self-contained layout (intentionally **not** wrapped in `ThemedStudioShell` to avoid any risk to other studios).
@@ -338,43 +341,89 @@ Implement a polished, minimalist, ultra-modern Personal Library browsing experie
 
 2. **Header, filters, and navigation**
    - ✅ Compact header (safe-area aware): left back label, centered “Library” title, thin-line Printer/export icon.
-   - ✅ Search bar: slim, high-contrast.
-   - ✅ Filter row: horizontally scrollable segmented control (rounded rectangles, icon+label) with active pill filled in accent.
-   - ✅ Single compact view toggle icon.
+   - ✅ Search bar.
+   - ✅ Horizontally scrollable segmented filters (studio chips + pinned chip).
+   - ✅ View toggle (list/grid) + Sort sheet.
 
 3. **Pinned section**
-   - ✅ Persistent pinned carousel (condensed chip-cards) shown when ≥1 pinned item exists.
-   - ✅ Independent of current filter; pinned items still remain visible in the main list.
+   - ✅ Persistent pinned carousel shown when ≥1 pinned item exists.
+   - ✅ Pinned items stay visible in the main list.
 
 4. **Content list + long-press actions**
-   - ✅ Card-style rows (list + optional grid view): icon, bold title, uppercase microcaps category tag, timestamp, chevron affordance.
-   - ✅ Long-press (480ms) reveals an inline action row:
+   - ✅ Card-style rows (list + optional grid): icon, title, microcaps category tag, timestamp.
+   - ✅ Long-press (480ms) reveals inline action row:
      - Pin/Unpin (conversations)
      - Document/PDF (conversations)
      - Rename (conversations)
      - Delete (conversations + spreads + action plans)
-   - ✅ Chevron is clickable/tappable to reveal actions without long-press (for desktop/mouse users).
+   - ✅ Chevron is clickable to reveal actions (desktop-friendly fallback).
 
 5. **Bottom action bar (mobile-only)**
-   - ✅ `sm:hidden` fixed bottom bar with 2 actions:
-     - Sort (opens same sort sheet)
-     - View (list ↔ grid)
-   - ✅ Safe-area aware via `env(safe-area-inset-bottom)`.
+   - ✅ Sort + View buttons, safe-area aware.
 
-6. **Style variants toggle**
-   - ✅ `Palette` icon toggles Metal ↔ Neon.
-   - ✅ Persisted in localStorage: `bm_library_variant`.
-   - ✅ Accent is used for active/selected states only (filters, pin indicator), per brief.
+6. **Style variants toggle (Cards only)**
+   - ✅ Metal ↔ Neon toggle persisted (`bm_library_variant`).
 
-7. **Scrollbar hiding utility (additive, low-risk)**
+7. **Scrollbar hiding utility**
    - **Target file:** `frontend/src/App.css`
-   - ✅ Added `.bm-no-scrollbar` helper for the segmented filter row + pinned carousel.
+   - ✅ Added `.bm-no-scrollbar` helper.
+
+#### 12B — Explorer View (Windows File Explorer-style)
+1. **Add Explorer view as sibling block to Cards view**
+   - **Target file:** `frontend/src/pages/library/PersonalLibraryHome.js`
+   - ✅ Added an Explorer-mode rendering path (no backend changes).
+   - ✅ Shares the same underlying data/actions (load/togglePin/rename/delete/print/doc dialog).
+
+2. **Persistent Cards/Explorer toggle**
+   - ✅ Added `ModeToggle` component.
+   - ✅ Persisted to localStorage as `bm_library_viewmode`.
+   - ✅ Toggle visible in BOTH views’ header area.
+
+3. **Explorer theme palette + cohesion**
+   - ✅ Added `EXPLORER` palette constant:
+     - Deep teal base (`#002b36` family) + slate separators
+     - Gold accent (`#d4a954`) for active/selected states (site cohesion)
+   - ✅ Documented font substitution: uses existing app fonts (Figtree / Space Grotesk) since Inter/Segoe UI aren’t in the project’s font set.
+
+4. **Breadcrumb bar**
+   - ✅ Sticky breadcrumb header showing `Library > Folder`.
+
+5. **Folder tree navigation**
+   - ✅ Implemented as a horizontally scrollable row of `FolderTile` icon tiles:
+     - All
+     - Pinned
+     - One tile per studio represented in current items
+
+6. **Detail view table (sortable columns)**
+   - ✅ Sortable columns:
+     - Name
+     - Date
+     - Category (hidden on mobile; appears from `sm:` breakpoint)
+   - ✅ Sort state kept separate from Cards view.
+
+7. **Row actions**
+   - ✅ Each row includes a kebab (`MoreVertical`) dropdown menu:
+     - Pin/Unpin (if applicable)
+     - Document (conversations)
+     - Rename (conversations)
+     - Delete
+   - ✅ Single click opens the item.
+
+8. **Status bar**
+   - ✅ Fixed bottom status bar:
+     - Item count
+     - “Synced · X pinned” (storage/usage substituted by sync info, since the app has no quota model).
+
+9. **Hover affordance**
+   - **Target file:** `frontend/src/App.css`
+   - ✅ Added `.lib-explorer-row:hover` subtle tint (150ms).
 
 ### Verification
-- ✅ `esbuild` full bundle compiles clean.
-- ✅ Fixed a caught invalid Tailwind size token (`h-4.5/w-4.5` → valid sizes).
-- ✅ Verified referenced API methods and studio keys exist in code.
-- ✅ Services healthy: backend/frontend RUNNING, no tracebacks.
+- ✅ `esbuild` full bundle compiles clean after the Explorer additions.
+- ✅ Confirmed newly used lucide-react icons exist in installed package:
+  - `LayoutPanelTop`, `Folder`, `Home`, `MoreVertical`, `Cloud`, `ChevronUp`, `ChevronDown`.
+- ✅ Confirmed shadcn dropdown export names match `dropdown-menu.jsx`.
+- ✅ Services healthy: backend/frontend RUNNING.
 - ⚠️ Visual screenshot verification blocked by screenshot_tool auth limitation; pending user visual confirmation on device.
 
 ---
@@ -400,13 +449,15 @@ Implement a polished, minimalist, ultra-modern Personal Library browsing experie
 9. Beauty roadmap Phase 1–3 (practical ratios + generic action diagram + Beauty Summary)
 10. Site-wide Share BrightMind button
 11. Shopping local personalization via location-aware prompts
-12. Personal Library redesign (sleek, variant toggle, pinned carousel, long-press actions, bottom action bar)
+12. Personal Library Cards redesign
+13. Personal Library Explorer view (Windows-style) + persistent mode toggle
 
 🔜 Deferred (next phases, not started due to budget / size):
 - Camera feed issue on mobile: pending user physical device verification.
 - Quiz-link Share Me button across the site: pending quiz URL + placement confirmation.
 - Global user preference for location (move from localStorage on Shopping pages → account settings synced to DB).
 - Hook-dependency cleanup sweep (160+ issues) + big-file refactors (`server.py`, `ChatPage.js`, `book_builder.py`).
+- Optional future: add a true “storage usage” concept (quota meter) to make Explorer status bar match Windows more closely.
 
 ---
 
@@ -424,15 +475,9 @@ Implement a polished, minimalist, ultra-modern Personal Library browsing experie
 - ✅ Beauty Summary page exists and shows top focuses, practical ratio tips, a generic action diagram, and hairstyle examples.
 - ✅ Share BrightMind button appears across studios and sidebar.
 - ✅ Shopping studio can optionally use a location string to tailor results.
-- ✅ **Personal Library redesign** meets brief:
-  - Dark matte gradient + subtle micro-texture
-  - Segmented scrollable filters; accent only on active states
-  - Persistent pinned carousel
-  - Card rows with clear 3-line hierarchy
-  - Long-press action reveal + chevron fallback
-  - Safe-area aware header + mobile bottom action bar
-  - Desktop responsive layout (list/grid)
-  - Two in-app style variants toggleable and persisted
+- ✅ **Personal Library supports both paradigms**:
+  - **Cards View**: dark matte gradient + subtle micro-texture, segmented filters, pinned carousel, card rows with clear hierarchy, long-press actions, safe-area aware header + mobile bottom action bar, responsive list/grid.
+  - **Explorer View**: deep teal/slate monochrome base with gold accent for active states, breadcrumb path, folder tiles row (All/Pinned/Studios), sortable detail header, high-density rows with subtle hover, row action menu, status bar showing item counts.
 
 ---
 
