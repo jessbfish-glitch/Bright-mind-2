@@ -3,7 +3,7 @@
  *   "This vs That" — deep side-by-side comparison
  *   "This or That" — quick single-winner pick with a 1-sentence why
  */
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -12,24 +12,34 @@ import { Textarea } from '@/components/ui/textarea';
 import { Scale, Zap, Loader2, Sparkles, MapPin } from 'lucide-react';
 import { toast } from 'sonner';
 import ThemedStudioShell from '@/components/ThemedStudioShell';
-import { ConvAPI } from '@/lib/api';
-
-const LOCATION_KEY = 'bm_shopping_location';
+import { ConvAPI, AuthAPI } from '@/lib/api';
+import { useAuth } from '@/contexts/AuthContext';
 
 export default function ComparePage() {
   const nav = useNavigate();
+  const { user, refresh } = useAuth();
   const [busy, setBusy] = useState(false);
   const [a, setA] = useState('');
   const [b, setB] = useState('');
   const [context, setContext] = useState('');
   const [pick, setPick] = useState('');
-  const [location, setLocation] = useState(() => {
-    try { return localStorage.getItem(LOCATION_KEY) || ''; } catch { return ''; }
-  });
+  const [location, setLocation] = useState(user?.location || '');
+  const [savingLocation, setSavingLocation] = useState(false);
 
-  const saveLocation = (v) => {
-    setLocation(v);
-    try { localStorage.setItem(LOCATION_KEY, v); } catch { /* storage unavailable — fine, just session-only */ }
+  useEffect(() => { setLocation(user?.location || ''); }, [user?.location]);
+
+  const saveLocation = async () => {
+    const trimmed = location.trim();
+    if (trimmed === (user?.location || '')) return;
+    setSavingLocation(true);
+    try {
+      await AuthAPI.updateProfile(trimmed);
+      await refresh?.();
+    } catch {
+      toast.error('Could not save your location');
+    } finally {
+      setSavingLocation(false);
+    }
   };
 
   const startVs = async () => {

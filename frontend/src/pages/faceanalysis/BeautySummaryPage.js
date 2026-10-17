@@ -27,6 +27,8 @@ import { Progress } from '@/components/ui/progress';
 import { Skeleton } from '@/components/ui/skeleton';
 import { FaceAnalysisAPI } from '@/lib/api';
 import { logSwallowed } from '@/lib/devlog';
+import ToneReferenceChip from '@/components/ToneReferenceChip';
+import { bucketHairTextureReference } from '@/data/faceReferenceImages';
 
 function FocusCard({ text, index, icon: Icon }) {
   return (
@@ -261,15 +263,19 @@ export default function BeautySummaryPage() {
                   <CardTitle className="text-sm flex items-center gap-2">
                     <Wind className="h-4 w-4" style={{ color: 'var(--studio-accent)' }} /> Hairstyle ideas for you
                   </CardTitle>
-                  <CardDescription>Generic style concepts — not real people, just the shapes/techniques that suit you.</CardDescription>
+                  <CardDescription>Generic style concepts — not real people, just the shapes/techniques that suit you. Texture photos are generic stock images, for illustration only.</CardDescription>
                 </CardHeader>
                 <CardContent className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                  {guide.hairstyle_examples.map((h, i) => (
-                    <div key={i} className="rounded-xl border p-3" style={{ borderColor: 'var(--studio-border, hsl(var(--border)))' }} data-testid={`beauty-summary-hairstyle-${i}`}>
-                      <p className="text-sm font-medium">{h.name}</p>
-                      <p className="text-xs text-muted-foreground mt-1">{h.description}</p>
-                    </div>
-                  ))}
+                  {guide.hairstyle_examples.map((h, i) => {
+                    const ref = bucketHairTextureReference(`${h.name} ${h.description}`);
+                    return (
+                      <div key={i} className="rounded-xl border p-3 space-y-2" style={{ borderColor: 'var(--studio-border, hsl(var(--border)))' }} data-testid={`beauty-summary-hairstyle-${i}`}>
+                        {ref && <ToneReferenceChip reference={{ ...ref, caption: `${ref.label}-texture example` }} testId={`beauty-summary-hairstyle-ref-${i}`} />}
+                        <p className="text-sm font-medium">{h.name}</p>
+                        <p className="text-xs text-muted-foreground">{h.description}</p>
+                      </div>
+                    );
+                  })}
                 </CardContent>
               </Card>
             )}

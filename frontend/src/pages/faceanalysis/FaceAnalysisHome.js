@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import ThemedStudioShell from '@/components/ThemedStudioShell';
 import { QuickShareButton } from '@/components/QuickShareButton';
+import FaceDiagram from '@/components/FaceDiagram';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -121,6 +122,52 @@ function testDescription(catalogueMeta, zoneKey, testName) {
   const zone = (catalogueMeta?.catalogue || []).find((z) => z.key === zoneKey);
   const test = (zone?.tests || []).find((t) => t.name === testName);
   return test?.description || null;
+}
+
+// The Beauty Summary's practical_ratios are zone-level styling call-outs (not
+// exact catalogue test names — the AI picks ~6 of the most styling-relevant
+// measured findings and paraphrases them), so matching is done at the ZONE
+// level rather than per individual test. Each zone key maps to the loose
+// keyword(s) the AI tends to use for that zone's label.
+const ZONE_KEYWORDS = {
+  eyebrows: ['brow'],
+  eyes: ['eye'], // also covers "Under-Eye"
+  nose: ['nose'],
+  lips: ['lip'],
+  cheeks: ['cheek'],
+  jaw: ['jaw'],
+  chin: ['chin'],
+  hair: ['hair'],
+  general: ['general'],
+};
+
+/** Finds the (at most one) practical, plain-language "what to DO" tip
+ * generated for this zone, if the Beauty Summary has been built. Only a
+ * handful of styling-relevant zones get one of these — every test still has
+ * its own AI-written finding text, this just adds an actionable layer for
+ * the zones the styling guide singled out. */
+function findPracticalTipForZone(practicalRatios, zoneKey) {
+  if (!Array.isArray(practicalRatios) || !zoneKey) return null;
+  const keywords = ZONE_KEYWORDS[zoneKey] || [zoneKey];
+  const match = practicalRatios.find((r) => {
+    const rZone = (r.zone || '').toLowerCase();
+    return keywords.some((kw) => rZone.includes(kw));
+  });
+  return match || null;
+}
+
+function PracticalTipChip({ item }) {
+  if (!item?.tip) return null;
+  return (
+    <div
+      className="rounded-lg px-3 py-2 text-xs leading-snug flex items-start gap-2 mb-2.5"
+      style={{ background: 'var(--studio-accent)14', color: 'var(--studio-accent2, var(--studio-accent))' }}
+      data-testid="face-zone-practical-tip"
+    >
+      <Target className="h-3.5 w-3.5 mt-0.5 shrink-0" />
+      <span><span className="font-medium">In practice ({item.test}):</span> {item.tip}</span>
+    </div>
+  );
 }
 
 function TestHelpPopover({ description }) {
@@ -316,6 +363,9 @@ export default function FaceAnalysisHome() {
   };
 
   const filledCount = Object.keys(captures).filter((k) => captures[k]).length;
+
+  const diagramMarkers = report?.makeup_guide?.diagram_markers;
+  const hasDiagramMarkers = diagramMarkers && Object.values(diagramMarkers).some(Boolean);
 
   const shareMarkdown = report?.summary
     ? [
@@ -571,6 +621,32 @@ export default function FaceAnalysisHome() {
                     <span>The full zone-by-zone breakdown didn't format cleanly this time — the summary above is still accurate. Try "New deep scan" for the full breakdown.</span>
                   </div>
                 )}
+
+                {hasDiagramMarkers ? (
+                  <Card data-testid="face-diagram-card">
+                    <CardHeader className="pb-2">
+                      <CardTitle className="text-sm flex items-center gap-2">
+                        <Target className="h-4 w-4" style={{ color: 'var(--studio-accent)' }} /> Where to apply — actionable example
+                      </CardTitle>
+                      <CardDescription>Tap a pin on this generic face diagram for a placement tip. (Illustrative only — not your photo.)</CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                      <FaceDiagram markers={diagramMarkers} accent="var(--studio-accent)" />
+                    </CardContent>
+                  </Card>
+                ) : (
+                  <Card data-testid="face-diagram-build-cta">
+                    <CardContent className="py-5 flex flex-col sm:flex-row items-center justify-between gap-3 text-center sm:text-left">
+                      <div>
+                        <p className="text-sm font-medium">Want an actionable "where to apply" diagram?</p>
+                        <p className="text-xs text-muted-foreground mt-0.5">Build your Beauty Summary to unlock a tappable face diagram with placement tips.</p>
+                      </div>
+                      <Button asChild size="sm" style={{ background: 'var(--studio-accent)', color: '#fff' }} data-testid="face-diagram-build-cta-button">
+                        <Link to="/studio/faceanalysis/summary">Build it <ArrowRight className="h-3.5 w-3.5 ml-1" /></Link>
+                      </Button>
+                    </CardContent>
+                  </Card>
+                )}
               </TabsContent>
 
               {/* ── Details: full zone-by-zone breakdown ─────────────── */}
@@ -579,7 +655,7 @@ export default function FaceAnalysisHome() {
                   <Card data-testid="face-zones-card">
                     <CardHeader>
                       <CardTitle className="text-base">Full breakdown, zone by zone</CardTitle>
-                      <CardDescription>Tap a zone to see every test's finding.</CardDescription>
+                      <CardDescription>Tap a zone to see every test's finding — zones with a Beauty Summary tip show it first.</CardDescription>
                     </CardHeader>
                     <CardContent>
                       <Accordion type="single" collapsible className="w-full" data-testid="face-zones-accordion">
@@ -589,6 +665,7 @@ export default function FaceAnalysisHome() {
                               {zoneLabel(zone.key)} <span className="text-muted-foreground ml-2 text-xs">({(zone.tests || []).length})</span>
                             </AccordionTrigger>
                             <AccordionContent>
+                              <PracticalTipChip item={findPracticalTipForZone(report.makeup_guide?.practical_ratios, zone.key)} />
                               <div className="space-y-3">
                                 {(zone.tests || []).map((t, i) => (
                                   <div key={t.name || i} className="border-b last:border-0 pb-2 last:pb-0" style={{ borderColor: 'var(--studio-border, hsl(var(--border)))' }} data-testid={`face-test-${zone.key}-${i}`}>

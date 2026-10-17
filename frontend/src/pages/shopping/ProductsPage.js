@@ -2,7 +2,7 @@
  * ProductsPage — ingredient decoder, recall lookup, health-concern reader.
  * Every action seeds a chat/vision conversation (no new backend).
  */
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -10,9 +10,8 @@ import { Input } from '@/components/ui/input';
 import { ShoppingBag, Loader2, Sparkles, MapPin } from 'lucide-react';
 import { toast } from 'sonner';
 import ThemedStudioShell from '@/components/ThemedStudioShell';
-import { ConvAPI } from '@/lib/api';
-
-const LOCATION_KEY = 'bm_shopping_location';
+import { ConvAPI, AuthAPI } from '@/lib/api';
+import { useAuth } from '@/contexts/AuthContext';
 
 const ACTIONS = [
   {
@@ -47,15 +46,26 @@ const ACTIONS = [
 
 export default function ProductsPage() {
   const nav = useNavigate();
+  const { user, refresh } = useAuth();
   const [busy, setBusy] = useState(false);
   const [q, setQ] = useState('');
-  const [location, setLocation] = useState(() => {
-    try { return localStorage.getItem(LOCATION_KEY) || ''; } catch { return ''; }
-  });
+  const [location, setLocation] = useState(user?.location || '');
+  const [savingLocation, setSavingLocation] = useState(false);
 
-  const saveLocation = (v) => {
-    setLocation(v);
-    try { localStorage.setItem(LOCATION_KEY, v); } catch { /* storage unavailable — fine, just session-only */ }
+  useEffect(() => { setLocation(user?.location || ''); }, [user?.location]);
+
+  const saveLocation = async () => {
+    const trimmed = location.trim();
+    if (trimmed === (user?.location || '')) return;
+    setSavingLocation(true);
+    try {
+      await AuthAPI.updateProfile(trimmed);
+      await refresh?.();
+    } catch {
+      toast.error('Could not save your location');
+    } finally {
+      setSavingLocation(false);
+    }
   };
 
   const withLocation = (prompt) => {
@@ -88,17 +98,19 @@ export default function ProductsPage() {
 
   return (
     <ThemedStudioShell slug="shopping/products" backTo="/studio/shopping" backLabel="Shopping" testId="shop-products">
-      {/* Local personalization */}
+      {/* Local personalization — saved to your account, used across studios */}
       <Card className="mt-4 magical-card" data-testid="shop-location-card">
         <CardContent className="py-3 flex items-center gap-2">
           <MapPin className="h-4 w-4 shrink-0 text-muted-foreground" />
           <Input
             value={location}
-            onChange={(e) => saveLocation(e.target.value)}
+            onChange={(e) => setLocation(e.target.value)}
+            onBlur={saveLocation}
             placeholder="Your city or zip (optional) — get locally relevant stores & pricing"
             className="h-9 text-sm"
             data-testid="shop-location-input"
           />
+          {savingLocation && <Loader2 className="h-4 w-4 animate-spin shrink-0 text-muted-foreground" />}
         </CardContent>
       </Card>
 

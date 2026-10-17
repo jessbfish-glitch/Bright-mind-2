@@ -1,5 +1,5 @@
-import { Moon, Sun, LogOut, Eye, Type, CreditCard, KeyRound, Loader2 } from 'lucide-react';
-import { useState } from 'react';
+import { Moon, Sun, LogOut, Eye, Type, CreditCard, KeyRound, Loader2, MapPin } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from '@/components/ui/sheet';
@@ -18,8 +18,27 @@ import { AuthAPI } from '@/lib/api';
 
 export default function SettingsDrawer({ open, onOpenChange, onLogout }) {
   const { theme, setTheme, focusMode, setFocusMode, dyslexia, setDyslexia, fontSize, setFontSize } = usePrefs();
-  const { user } = useAuth();
+  const { user, refresh } = useAuth();
   const [pwOpen, setPwOpen] = useState(false);
+  const [location, setLocation] = useState(user?.location || '');
+  const [savingLocation, setSavingLocation] = useState(false);
+
+  useEffect(() => { setLocation(user?.location || ''); }, [user?.location]);
+
+  const saveLocation = async () => {
+    const trimmed = location.trim();
+    if (trimmed === (user?.location || '')) return;
+    setSavingLocation(true);
+    try {
+      await AuthAPI.updateProfile(trimmed);
+      await refresh?.();
+      toast.success(trimmed ? 'Location saved' : 'Location cleared');
+    } catch (e) {
+      toast.error(e?.response?.data?.detail || 'Could not save location');
+    } finally {
+      setSavingLocation(false);
+    }
+  };
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
@@ -99,6 +118,26 @@ export default function SettingsDrawer({ open, onOpenChange, onLogout }) {
             <div className="text-sm mb-3">
               <div className="font-medium">{user?.name}</div>
               <div className="text-muted-foreground">{user?.email}</div>
+            </div>
+            <div className="mb-4">
+              <Label htmlFor="account-location" className="text-xs text-muted-foreground flex items-center gap-1.5 mb-1.5">
+                <MapPin className="h-3.5 w-3.5" /> Your location (optional)
+              </Label>
+              <div className="flex gap-2 items-center">
+                <Input
+                  id="account-location"
+                  value={location}
+                  onChange={(e) => setLocation(e.target.value)}
+                  onBlur={saveLocation}
+                  placeholder="City or zip — used for locally-tailored results"
+                  className="h-9 text-sm"
+                  data-testid="account-location-input"
+                />
+                {savingLocation && <Loader2 className="h-4 w-4 animate-spin shrink-0 text-muted-foreground" />}
+              </div>
+              <p className="text-[11px] text-muted-foreground mt-1.5">
+                Used across studios (like Shopping) to tailor results to your area. Saved to your account, not just this browser.
+              </p>
             </div>
             <Button
               asChild variant="outline" className="w-full gap-2 rounded-xl mb-2"

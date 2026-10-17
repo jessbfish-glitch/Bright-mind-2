@@ -318,6 +318,13 @@ class ChangePasswordReq(BaseModel):
     new_password: str = Field(min_length=6, max_length=128)
 
 
+class UpdateProfileReq(BaseModel):
+    """Account-wide profile fields, currently just `location` — a free-text
+    city/region the user opts to share so any studio (Shopping today, more
+    later) can tailor results without asking per-page. Empty string clears it."""
+    location: Optional[str] = None
+
+
 # Honored Guest — a shared demo login. Anyone can sign in with
 # "honored guest" / "me". Each successful login increments the counter.
 # After 5 logins the user is bounced to the paywall like any other free user.
@@ -582,6 +589,20 @@ async def me(user=Depends(get_current_user)):
     u['subscription_trial_end'] = sub.get('trial_end')
     u['subscription_current_period_end'] = sub.get('current_period_end')
     u['subscription_cancel_at_period_end'] = bool(sub.get('cancel_at_period_end'))
+    return u
+
+
+@api.patch('/auth/profile')
+async def update_profile(body: UpdateProfileReq, user=Depends(get_current_user)):
+    """Update account-wide profile fields (currently just `location`)."""
+    updates = {}
+    if body.location is not None:
+        updates['location'] = body.location.strip()[:120]
+    if updates:
+        await users_col.update_one({'id': user['id']}, {'$set': updates})
+    u = await users_col.find_one({'id': user['id']}, {'_id': 0, 'password_hash': 0})
+    if not u:
+        raise HTTPException(404, 'User not found')
     return u
 
 

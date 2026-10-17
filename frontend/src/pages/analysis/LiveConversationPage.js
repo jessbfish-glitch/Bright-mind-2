@@ -8,19 +8,31 @@
  * was actually said, a named pattern (with how many times it's shown up
  * this week), and one calm line to try saying.
  *
- * Nothing is permanently recorded — audio never leaves this session, and
- * only the resulting text card is kept in memory (shareable/printable via
- * the header's Share/PDF buttons if the user chooses to).
+ * Nothing is permanently recorded by default — audio never leaves this
+ * session, and only the resulting text card is kept in memory (shareable
+ * via the header's Share button, or printable, if the user chooses to).
+ *
+ * Optional "Save this session" (explicit opt-in only): turns the current
+ * said/pattern/suggestion snapshot into a normal saved Conversation
+ * (mode "analyze", so it files under Analysis Studio in the Personal
+ * Library) with a `doc_text` summary — the exact same Document/PDF record
+ * type every other conversation already gets. Saving is the ONLY way any
+ * of this ever leaves the browser tab permanently; the no-recording
+ * default is unchanged unless the user taps this button.
  */
 import { useEffect, useRef, useState, useCallback } from 'react';
 import { toast } from 'sonner';
 import ThemedStudioShell from '@/components/ThemedStudioShell';
 import { QuickShareButton } from '@/components/QuickShareButton';
-import { AudioAPI, LiveAnalysisAPI } from '@/lib/api';
+import { ConversationDocDialog } from '@/components/ConversationDocDialog';
+import { AudioAPI, LiveAnalysisAPI, ConvAPI } from '@/lib/api';
 import { logSwallowed } from '@/lib/devlog';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Mic, MicOff, Copy, Check, MessageSquareText, AlertTriangle, Loader2, ShieldAlert } from 'lucide-react';
+import {
+  Mic, MicOff, Copy, Check, MessageSquareText, AlertTriangle, Loader2,
+  ShieldAlert, Save, FileText,
+} from 'lucide-react';
 
 const CHUNK_MS = 9000;
 const MAX_TRANSCRIPT_CHARS = 3000;
@@ -33,6 +45,9 @@ export default function LiveConversationPage() {
   const [suggestion, setSuggestion] = useState('');
   const [copied, setCopied] = useState(false);
   const [micError, setMicError] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [savedConv, setSavedConv] = useState(null); // { id, title, doc_text } once saved this session
+  const [docDialogOpen, setDocDialogOpen] = useState(false);
 
   const streamRef = useRef(null);
   const recorderRef = useRef(null);
@@ -119,6 +134,7 @@ export default function LiveConversationPage() {
       stopRef.current = false;
       transcriptRef.current = '';
       setSaid(''); setPattern(null); setSuggestion('');
+      setSavedConv(null);
       setListening(true);
       startSegment(stream);
     } catch {
@@ -146,6 +162,43 @@ export default function LiveConversationPage() {
     suggestion && `**Try saying this**\n\n"${suggestion}"`,
   ].filter(Boolean).join('\n\n');
 
+  const buildDocText = () => [
+    `Live Conversation — ${new Date().toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}`,
+    said && `WHAT WAS ACTUALLY SAID\n${said}`,
+    pattern && `PATTERN\n${pattern.name} — ${ordinal(pattern.count)} time this week`,
+    suggestion && `TRY SAYING THIS\n"${suggestion}"`,
+    '— Saved manually from a live conversation session on BrightMind. Audio was never recorded; only this text summary was kept, by your choice.',
+  ].filter(Boolean).join('\n\n');
+
+  const saveSession = async () => {
+    if (!said && !pattern && !suggestion) return;
+    setSaving(true);
+    try {
+      const docText = buildDocText();
+      if (savedConv) {
+        // Already saved once this session — update the existing record
+        // in place instead of creating a duplicate.
+        await ConvAPI.update(savedConv.id, { doc_text: docText });
+        setSavedConv((prev) => ({ ...prev, doc_text: docText }));
+        toast.success('Updated your saved session');
+      } else {
+        const title = pattern?.name
+          ? `Live conversation — ${pattern.name}`
+          : `Live conversation — ${new Date().toLocaleDateString()}`;
+        const { data: conv } = await ConvAPI.create(title, 'analyze');
+        await ConvAPI.update(conv.id, { doc_text: docText });
+        setSavedConv({ id: conv.id, title, doc_text: docText });
+        toast.success('Session saved to your Library');
+      }
+      setDocDialogOpen(true);
+    } catch (e) {
+      logSwallowed('LiveConversationPage: save session', e);
+      toast.error(e?.response?.data?.detail || 'Could not save this session — try again');
+    } finally {
+      setSaving(false);
+    }
+  };
+
   return (
     <ThemedStudioShell slug="analyze" backTo="/studio/analysis" backLabel="Analysis Studio" testId="live-conversation">
       <div className="mt-4 max-w-xl mx-auto space-y-4">
@@ -162,12 +215,38 @@ export default function LiveConversationPage() {
               </span>
             )}
           </h1>
-          {said && <QuickShareButton title="Live conversation" content={shareContent} source="live_conversation" testId="live-conversation-share" />}
+          {said && (
+            <div className="flex items-center gap-2">
+              <QuickShareButton title="Live conversation" content={shareContent} source="live_conversation" testId="live-conversation-share" />
+              <Button
+                onClick={saveSession}
+                disabled={saving}
+                size="sm"
+                variant={savedConv ? 'outline' : 'default'}
+                className="h-8 gap-1.5 magical-btn"
+                data-testid="live-save-session-button"
+              >
+                {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
+                {savedConv ? 'Update saved' : 'Save this session'}
+              </Button>
+            </div>
+          )}
         </div>
+
+        {savedConv && (
+          <button
+            onClick={() => setDocDialogOpen(true)}
+            className="flex items-center gap-1.5 text-xs rounded-lg px-2.5 py-1.5 -mt-1 w-fit"
+            style={{ color: 'var(--studio-accent)', background: 'color-mix(in srgb, var(--studio-accent) 12%, transparent)' }}
+            data-testid="live-view-saved-document"
+          >
+            <FileText className="h-3.5 w-3.5" /> Saved to your Library — view / export as PDF
+          </button>
+        )}
 
         <div className="flex items-start gap-2 text-xs rounded-xl p-3" style={{ background: 'color-mix(in srgb, var(--studio-accent) 14%, transparent)', color: 'var(--studio-muted)' }} data-testid="live-consent-note">
           <ShieldAlert className="h-3.5 w-3.5 mt-0.5 shrink-0" />
-          <span>Only use this with the other person&apos;s knowledge. Nothing is recorded or saved — audio stays on this device and is thrown away after each chunk is read.</span>
+          <span>Only use this with the other person&apos;s knowledge. Nothing is recorded or saved by default — audio stays on this device and is thrown away after each chunk is read. Tap &ldquo;Save this session&rdquo; below if you want to keep a text summary in your Library.</span>
         </div>
 
         {micError && (
@@ -233,6 +312,17 @@ export default function LiveConversationPage() {
           </Card>
         )}
       </div>
+
+      {savedConv && (
+        <ConversationDocDialog
+          conversationId={savedConv.id}
+          initialTitle={savedConv.title}
+          initialDocText={savedConv.doc_text}
+          open={docDialogOpen}
+          onOpenChange={setDocDialogOpen}
+          onSaved={({ title, doc_text }) => setSavedConv((prev) => ({ ...prev, title, doc_text }))}
+        />
+      )}
     </ThemedStudioShell>
   );
 }

@@ -21,6 +21,8 @@ import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { FaceAnalysisAPI } from '@/lib/api';
 import { logSwallowed } from '@/lib/devlog';
+import ToneReferenceChip from '@/components/ToneReferenceChip';
+import { bucketSkinReference, bucketEyeReference } from '@/data/faceReferenceImages';
 
 const METAL_HEX = {
   gold: '#D4AF37',
@@ -208,16 +210,21 @@ export default function MakeupGuidePage() {
               <Card data-testid="makeup-guide-profile-card">
                 <CardHeader className="pb-2">
                   <CardTitle className="text-sm">Your color profile</CardTitle>
+                  <CardDescription className="text-[11px]">Reference photos are generic stock images for illustration only — not a match to your actual photo.</CardDescription>
                 </CardHeader>
                 <CardContent className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   {['skin', 'eyes', 'hair', 'eyebrows'].map((k) => {
                     const c = guide.color_profile[k];
                     if (!c) return null;
+                    const ref = k === 'skin' ? bucketSkinReference(c.hex, c.name)
+                      : k === 'eyes' ? bucketEyeReference(c.name, c.comparison)
+                      : null;
                     return (
-                      <div key={k} className="space-y-1" data-testid={`makeup-guide-profile-${k}`}>
+                      <div key={k} className="space-y-1.5" data-testid={`makeup-guide-profile-${k}`}>
                         <p className="text-[11px] uppercase tracking-wider text-muted-foreground capitalize">{k}</p>
                         <Swatch hex={c.hex} name={c.name} testId={`makeup-guide-profile-swatch-${k}`} />
                         {c.comparison && <p className="text-xs text-muted-foreground">{c.comparison}</p>}
+                        {ref && <ToneReferenceChip reference={ref} testId={`makeup-guide-profile-ref-${k}`} />}
                       </div>
                     );
                   })}
