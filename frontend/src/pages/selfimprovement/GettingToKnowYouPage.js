@@ -16,6 +16,7 @@ import { toast } from 'sonner';
 import {
   Plus, Loader2, Trash2, Sparkles, StickyNote, MessageSquareText, Image as ImageIcon,
   FileText, Users, Clock, BookOpen, Pencil, ChevronDown, ChevronUp, X,
+  Link2, Eye, AlertTriangle, HeartHandshake,
 } from 'lucide-react';
 import ThemedStudioShell from '@/components/ThemedStudioShell';
 import { Button } from '@/components/ui/button';
@@ -26,6 +27,10 @@ import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import {
+  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
+} from '@/components/ui/select';
+import { Alert, AlertTitle, AlertDescription } from '@/components/ui/alert';
+import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter,
 } from '@/components/ui/dialog';
 import {
@@ -35,7 +40,9 @@ import {
 import { Skeleton } from '@/components/ui/skeleton';
 import { Markdown } from '@/components/Markdown';
 import { getTheme } from '@/lib/studio-themes';
-import { GTKYAPI } from '@/lib/api';
+import { GTKYAPI, ContactsAPI } from '@/lib/api';
+
+const UNLINKED = '__none__';
 
 const THEME_SLUG = 'selfimprovement/gtky';
 
@@ -175,6 +182,11 @@ function ProfileListView({ theme }) {
                     <Sparkles className="h-3 w-3 mr-1" /> Synthesized
                   </Badge>
                 )}
+                {p.contact_name && (
+                  <Badge variant="outline" style={{ borderColor: theme.border, color: theme.muted }} data-testid={`gtky-profile-linked-badge-${p.id}`}>
+                    <Link2 className="h-3 w-3 mr-1" /> {p.contact_name}
+                  </Badge>
+                )}
               </div>
               <div className="text-[11px] mt-3" style={{ color: theme.muted }}>Updated {timeAgo(p.updated_at)}</div>
             </Card>
@@ -285,6 +297,8 @@ function ProfileWorkspaceView({ theme, profileId }) {
   const [showEdit, setShowEdit] = useState(false);
   const [editName, setEditName] = useState('');
   const [editRelationship, setEditRelationship] = useState('');
+  const [editContactId, setEditContactId] = useState(UNLINKED);
+  const [contacts, setContacts] = useState([]);
   const photoInputRef = useRef(null);
   const pdfInputRef = useRef(null);
 
@@ -299,6 +313,9 @@ function ProfileWorkspaceView({ theme, profileId }) {
   }, [profileId, nav]);
 
   useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    ContactsAPI.list().then(({ data }) => setContacts(data || [])).catch(() => setContacts([]));
+  }, []);
 
   const addNote = async () => {
     if (!noteText.trim()) {
@@ -395,6 +412,7 @@ function ProfileWorkspaceView({ theme, profileId }) {
   const openEdit = () => {
     setEditName(profile.subject_name || '');
     setEditRelationship(profile.relationship || '');
+    setEditContactId(profile.contact_id || UNLINKED);
     setShowEdit(true);
   };
 
@@ -404,11 +422,15 @@ function ProfileWorkspaceView({ theme, profileId }) {
       return;
     }
     try {
-      const { data } = await GTKYAPI.update(profileId, { subject_name: editName.trim(), relationship: editRelationship.trim() });
+      const { data } = await GTKYAPI.update(profileId, {
+        subject_name: editName.trim(),
+        relationship: editRelationship.trim(),
+        contact_id: editContactId === UNLINKED ? '' : editContactId,
+      });
       setProfile((p) => ({ ...p, ...data }));
       setShowEdit(false);
-    } catch {
-      toast.error('Could not save changes');
+    } catch (e) {
+      toast.error(e?.response?.data?.detail || 'Could not save changes');
     }
   };
 
@@ -429,11 +451,16 @@ function ProfileWorkspaceView({ theme, profileId }) {
     <ThemedStudioShell slug={THEME_SLUG} backTo="/studio/selfimprovement/gtky" backLabel="Getting to Know You" testId="gtky-workspace">
       <div className="mt-4 flex items-start justify-between flex-wrap gap-3">
         <div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
             <h2 className="font-display text-2xl font-bold" style={{ color: theme.text }} data-testid="gtky-subject-name">{profile.subject_name}</h2>
             <button onClick={openEdit} className="p-1 rounded-md hover:opacity-70" style={{ color: theme.muted }} data-testid="gtky-edit-person-btn" aria-label="Edit person">
               <Pencil className="h-3.5 w-3.5" />
             </button>
+            {profile.contact_name && (
+              <Badge variant="outline" style={{ borderColor: theme.border, color: theme.muted }} data-testid="gtky-linked-contact-badge">
+                <Link2 className="h-3 w-3 mr-1" /> Linked to Analyze Studio: {profile.contact_name}
+              </Badge>
+            )}
           </div>
           {profile.relationship && <p className="text-sm mt-0.5" style={{ color: theme.muted }}>{profile.relationship}</p>}
         </div>
@@ -527,7 +554,7 @@ function ProfileWorkspaceView({ theme, profileId }) {
             </p>
             <Button onClick={synthesize} disabled={synthesizing || entries.length === 0} data-testid="gtky-synthesize-btn" style={{ background: theme.accent, color: '#160f0d' }}>
               {synthesizing ? <Loader2 className="h-4 w-4 mr-1.5 animate-spin" /> : <Sparkles className="h-4 w-4 mr-1.5" />}
-              {profile.generated_at ? 'Regenerate' : 'Generate Timeline & Memoir'}
+              {profile.generated_at ? 'Regenerate' : 'Generate Insights'}
             </Button>
           </div>
 
@@ -541,11 +568,38 @@ function ProfileWorkspaceView({ theme, profileId }) {
           )}
 
           {profile.generated_at && (
-            <Tabs defaultValue="timeline">
-              <TabsList data-testid="gtky-synthesis-subtabs">
+            <Tabs defaultValue="perspective">
+              <TabsList className="flex-wrap h-auto" data-testid="gtky-synthesis-subtabs">
+                <TabsTrigger value="perspective" data-testid="gtky-subtab-perspective"><Eye className="h-3.5 w-3.5 mr-1.5" />Overall Perspective</TabsTrigger>
+                <TabsTrigger value="sugarcoat" data-testid="gtky-subtab-sugarcoat"><AlertTriangle className="h-3.5 w-3.5 mr-1.5" />Don't Sugarcoat It</TabsTrigger>
+                <TabsTrigger value="improve" data-testid="gtky-subtab-improve"><HeartHandshake className="h-3.5 w-3.5 mr-1.5" />Improve This Relationship</TabsTrigger>
                 <TabsTrigger value="timeline" data-testid="gtky-subtab-timeline"><Clock className="h-3.5 w-3.5 mr-1.5" />Timeline</TabsTrigger>
                 <TabsTrigger value="memoir" data-testid="gtky-subtab-memoir"><BookOpen className="h-3.5 w-3.5 mr-1.5" />Memoir</TabsTrigger>
               </TabsList>
+              <TabsContent value="perspective" className="mt-3">
+                <Card className="p-5" style={{ background: theme.mode === 'dark' ? '#1c1310' : '#fff', borderColor: theme.border }} data-testid="gtky-perspective-output">
+                  <Markdown content={profile.overall_perspective || '_Nothing yet._'} />
+                </Card>
+              </TabsContent>
+              <TabsContent value="sugarcoat" className="mt-3 space-y-3">
+                <Alert className="border-none" style={{ background: theme.mode === 'dark' ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.03)', borderColor: theme.border }} data-testid="gtky-sugarcoat-notice">
+                  <AlertTriangle className="h-4 w-4" style={{ color: theme.accent }} />
+                  <AlertTitle style={{ color: theme.text }}>Blunt by design</AlertTitle>
+                  <AlertDescription style={{ color: theme.muted }}>
+                    This read skips the cushioning on purpose — it's for your eyes only. It's <strong>not</strong> a
+                    crisis resource. If you're in danger or thinking about harming yourself, please stop and reach
+                    out for real help now — call or text <strong>988</strong> (US) or your local emergency line.
+                  </AlertDescription>
+                </Alert>
+                <Card className="p-5" style={{ background: theme.mode === 'dark' ? '#1c1310' : '#fff', borderColor: theme.border }} data-testid="gtky-sugarcoat-output">
+                  <Markdown content={profile.dont_sugarcoat || '_Nothing yet._'} />
+                </Card>
+              </TabsContent>
+              <TabsContent value="improve" className="mt-3">
+                <Card className="p-5" style={{ background: theme.mode === 'dark' ? '#1c1310' : '#fff', borderColor: theme.border }} data-testid="gtky-improve-output">
+                  <Markdown content={profile.relationship_self_improvement || '_Nothing yet._'} />
+                </Card>
+              </TabsContent>
               <TabsContent value="timeline" className="mt-3">
                 <Card className="p-5" style={{ background: theme.mode === 'dark' ? '#1c1310' : '#fff', borderColor: theme.border }} data-testid="gtky-timeline-output">
                   <Markdown content={profile.timeline_markdown || '_Nothing yet._'} />
@@ -587,6 +641,21 @@ function ProfileWorkspaceView({ theme, profileId }) {
             <div>
               <Label htmlFor="gtky-edit-relationship">Relationship</Label>
               <Input id="gtky-edit-relationship" value={editRelationship} onChange={(e) => setEditRelationship(e.target.value)} data-testid="gtky-edit-relationship-input" />
+            </div>
+            <div>
+              <Label htmlFor="gtky-edit-contact-link">Link to a person in Analyze Studio</Label>
+              <Select value={editContactId} onValueChange={setEditContactId}>
+                <SelectTrigger id="gtky-edit-contact-link" data-testid="gtky-edit-contact-select"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={UNLINKED}>Not linked</SelectItem>
+                  {contacts.map((c) => (
+                    <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <p className="text-[11px] mt-1" style={{ color: theme.muted }}>
+                Linking pulls in that person's Analyze Studio conversations too, for a fuller relationship read.
+              </p>
             </div>
           </div>
           <DialogFooter>

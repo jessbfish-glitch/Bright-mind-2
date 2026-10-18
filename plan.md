@@ -1,4 +1,4 @@
-# BrightMind — Current Phase Plan (Tooltips + Plain-Language Ratios + 7‑Day Routines + Studio Freeze + Reminder Fix + Conversation PDF Documents + Mobile Composer Fix + Analyze Deep‑Dive + Beauty Summary + Shopping Local Personalization + Share App + Personal Library: Explorer View + Deep Face Report Visual/Action Layer)
+# BrightMind — Current Phase Plan (Tooltips + Plain-Language Ratios + 7‑Day Routines + Studio Freeze + Reminder Fix + Conversation PDF Documents + Mobile Composer Fix + Analyze Deep‑Dive + Beauty Summary + Shopping Local Personalization + Share App + Personal Library: Explorer View + Deep Face Report Visual/Action Layer + **Analyze↔GTKY People Relationship Insights**)
 
 ## Objectives
 - Add **Metric Tooltips** in Face Analysis so every test has a quick “what does this mean?” explanation (sourced from the existing catalogue meta).
@@ -12,11 +12,18 @@
 - **Beauty roadmap Phase 1–3 (expanded + updated):**
   - Color profile swatches + hex chips
   - Practical ratio translations + actionable diagram
-  - **NEW (this session):** Deep Report gets a **visual/action layer**: generic stock-photo “real-life comparison” references (skin/eyes) + hairstyle texture preview icons + zone-level “In practice” callouts.
+  - Deep Report gets a **visual/action layer**: generic stock-photo “real-life comparison” references (skin/eyes) + hairstyle texture preview icons + zone-level “In practice” callouts.
 - **Share BrightMind across the site** (simple invite link) without adding backend complexity.
 - **Shopping + search personalization (local info):** allow user to provide a location (city/zip) and tailor Shopping prompts (availability, pricing, retailers) accordingly.
 - **Personal Library redesign (UPDATED MANDATE):**
   - Final direction is **Explorer-only** (Windows File Explorer-style deep teal monochrome + gold accent). Prior “two-view toggle” requirement is no longer active.
+- **NEW (13-credit feature request): Tie Analyze Studio “People” to Self Improvement → “Getting to Know You” (GTKY)**
+  - Link a GTKY person to an Analyze contact.
+  - Generate (in the same single synthesize call):
+    - **Overall Perspective** on the relationship.
+    - **Don’t Sugarcoat It** (blunt impact read; safety banner).
+    - **Self-Improvement for the Relationship** (concrete actions).
+
 - Maintain constraints:
   - **no testing_agent** (user credit conservation)
   - **no live SendGrid/Stripe**
@@ -192,7 +199,7 @@ Move Face/beauty findings away from chat and into a visual dashboard experience.
    - **Target files:** `frontend/src/App.js`, `frontend/src/pages/faceanalysis/FaceAnalysisHome.js`, `frontend/src/pages/faceanalysis/MakeupGuidePage.js`
    - ✅ Cross-links in place.
 
-### NEW (this session) — “Deep Skin Analysis Color Feedback & Practical Face Ratios” visual/action upgrades
+### “Deep Skin Analysis Color Feedback & Practical Face Ratios” visual/action upgrades
 **Completed with frontend-only changes (zero backend regression risk):**
 
 1. **Generic, celebrity-free reference photo library + bucketing helpers**
@@ -231,7 +238,7 @@ Move Face/beauty findings away from chat and into a visual dashboard experience.
 - ✅ `curl` verified real production user (`admin@brightmind.dev`) has `makeup_guide` with `color_profile`, `diagram_markers`, `practical_ratios`, `hairstyle_examples`.
 - ✅ Node one-liners verified bucketing logic matches real returned data (skin -> fair; eyes -> hazel; hairstyle text -> wavy).
 - ✅ Node one-liners verified zone matching hits 5/6 practical ratio zones correctly (eyebrows, eyes, lips, cheeks, jaw).
-- ✅ esbuild compiles clean for all touched pages/components.
+- ✅ esbuild compiles clean for all touched files.
 - ⚠️ screenshot_tool still unreliable for auth in this environment.
 
 ---
@@ -270,6 +277,56 @@ Verification:
 
 ---
 
+## Phase 13 — **Analyze ↔ GTKY People Relationship Insights** (13-credit request)
+### Goal
+Unify the Analyze Studio “People” memory (contacts + linked conversations) with Self Improvement → “Getting to Know You” (GTKY) profiles so each person can have:
+- A grounded, high-signal relationship read (from both GTKY sources + linked Analyze conversations)
+- A balanced **Overall Perspective**
+- A blunt **Don’t Sugarcoat It** impact read
+- A concrete **Improve This Relationship** action list
+
+### Implementation steps
+#### Backend (COMPLETED)
+**File:** `backend/getting_to_know_you.py`
+- ✅ `gtky_profiles` now store:
+  - `contact_id`, `contact_name` (link to Analyze contacts)
+  - `overall_perspective`, `dont_sugarcoat`, `relationship_self_improvement` (new synthesis outputs)
+- ✅ `PATCH /api/gtky/profiles/{id}` accepts `contact_id`:
+  - Links to an existing Analyze contact (checks `contacts_col`, snapshots `contact_name`)
+  - Empty string unlinks (`contact_id=None`, `contact_name=None`)
+- ✅ `GET /api/gtky/profiles` list now returns `contact_id`/`contact_name` for badges.
+- ✅ `POST /api/gtky/profiles/{id}/synthesize`:
+  - Pulls in linked Analyze conversation messages (`db.conversations` + `db.messages`) as extra high-signal source material when linked.
+  - Single LLM call now returns 5 fields:
+    - `timeline_markdown`, `memoir_markdown`, `overall_perspective`, `dont_sugarcoat`, `relationship_self_improvement`
+  - No extra LLM calls added (still one combined synthesis call).
+
+#### Frontend (COMPLETED)
+**File:** `frontend/src/pages/selfimprovement/GettingToKnowYouPage.js`
+- ✅ Edit dialog now includes **“Link to a person in Analyze Studio”** selector (uses `ContactsAPI.list()`).
+- ✅ Header shows linked badge `Linked to Analyze Studio: {name}` when linked.
+- ✅ List view shows a small linked badge per profile when linked.
+- ✅ Synthesis area upgraded:
+  - Button renamed to **Generate Insights**
+  - New sub-tabs:
+    - **Overall Perspective**
+    - **Don’t Sugarcoat It** (with safety banner consistent with existing DontSugarcoat room tone)
+    - **Improve This Relationship**
+    - Timeline
+    - Memoir
+
+#### Verification (COMPLETED)
+- ✅ End-to-end verified via `curl` on live preview:
+  - create Analyze contact → create GTKY profile → link → add entry → synthesize → validate all 5 fields → cleanup.
+- ✅ `esbuild` compile check for updated GTKY page.
+- ✅ backend/frontend logs checked; clean.
+
+### Follow-ups (Optional, not required for shipping)
+- 🔜 Add a *reverse jump* from Analyze People contact detail dialog → open the linked GTKY profile (requires a small lookup endpoint or storing `gtky_profile_id` on contact; optional).
+- 🔜 Add “Generate relationship breakdown (blunt/coach mode)” directly inside Analyze People UI (reusing these same fields) if you want it there too.
+
+---
+
 ## Withdrawn / Skipped Requests (updated)
 - Hook-dependency cleanup sweep (160+ issues) + big-file refactors (`server.py`, `ChatPage.js`): deferred.
 - SendGrid live email delivery + Stripe live payments: deferred pending keys.
@@ -290,7 +347,8 @@ Verification:
 9. Share BrightMind button
 10. Global shopping location (account-wide)
 11. Personal Library Explorer redesign (deep teal)
-12. **NEW:** Deep Report visual/action layer (reference images + FaceDiagram on Deep Report + zone-level “In practice” callouts)
+12. Deep Report visual/action layer (reference images + FaceDiagram on Deep Report + zone-level “In practice” callouts)
+13. **Analyze ↔ GTKY People Relationship Insights** (linking + new insight outputs)
 
 🔜 Deferred (next phases, not started due to budget / size):
 - Camera feed issue on mobile: pending user physical mobile test confirmation.
@@ -318,6 +376,9 @@ Verification:
 - ✅ Share BrightMind button appears across studios and sidebar.
 - ✅ Shopping personalization uses an account-wide location setting.
 - ✅ Personal Library is Explorer-style only in deep teal monochrome with gold accents.
+- ✅ GTKY profiles can be linked/unlinked to Analyze contacts.
+- ✅ GTKY synthesize produces (in one call) Timeline + Memoir + Overall Perspective + Don’t Sugarcoat It + Improve This Relationship.
+- ✅ UI shows these insights in structured tabs with a clear safety banner for blunt mode.
 
 ---
 

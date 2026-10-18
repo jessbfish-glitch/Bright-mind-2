@@ -75,6 +75,9 @@ def _strip_json_fence(raw: str) -> str:
 def build_router(get_current_user, db):
     router = APIRouter()
     profiles_col = db.gtky_profiles
+    contacts_col = db.contacts
+    convs_col = db.conversations
+    msgs_col = db.messages
 
     async def _get_owned(profile_id: str, user_id: str) -> dict:
         doc = await profiles_col.find_one({'id': profile_id, 'user_id': user_id})
@@ -105,6 +108,8 @@ def build_router(get_current_user, db):
                 'relationship': d.get('relationship'),
                 'entries_count': len(d.get('entries') or []),
                 'has_synthesis': bool(d.get('timeline_markdown') or d.get('memoir_markdown')),
+                'contact_id': d.get('contact_id'),
+                'contact_name': d.get('contact_name'),
                 'generated_at': d.get('generated_at'),
                 'created_at': d.get('created_at'),
                 'updated_at': d.get('updated_at'),
@@ -124,6 +129,8 @@ def build_router(get_current_user, db):
             'id': _make_id(), 'user_id': user['id'], 'subject_name': name[:120],
             'relationship': (body.relationship or '').strip()[:120], 'notes': '',
             'entries': [], 'timeline_markdown': None, 'memoir_markdown': None, 'generated_at': None,
+            'contact_id': None, 'contact_name': None,
+            'overall_perspective': None, 'dont_sugarcoat': None, 'relationship_self_improvement': None,
             'created_at': now, 'updated_at': now,
         }
         await profiles_col.insert_one(dict(doc))
@@ -141,11 +148,30 @@ def build_router(get_current_user, db):
         subject_name: Optional[str] = None
         relationship: Optional[str] = None
         notes: Optional[str] = None
+        contact_id: Optional[str] = None
 
     @router.patch('/api/gtky/profiles/{profile_id}')
     async def update_profile(profile_id: str, body: UpdateProfileReq, user=Depends(get_current_user)):
         await _get_owned(profile_id, user['id'])
-        patch = {k: v for k, v in body.dict(exclude_unset=True).items()}
+        fields = body.dict(exclude_unset=True)
+        patch = {}
+        if fields.get('subject_name') is not None:
+            patch['subject_name'] = fields['subject_name'].strip()[:120]
+        if fields.get('relationship') is not None:
+            patch['relationship'] = fields['relationship'].strip()[:120]
+        if fields.get('notes') is not None:
+            patch['notes'] = fields['notes']
+        if 'contact_id' in fields:
+            cid = (fields.get('contact_id') or '').strip()
+            if cid:
+                contact = await contacts_col.find_one({'id': cid, 'user_id': user['id']})
+                if not contact:
+                    raise HTTPException(404, 'That Analyze Studio person was not found')
+                patch['contact_id'] = cid
+                patch['contact_name'] = contact.get('name')
+            else:
+                patch['contact_id'] = None
+                patch['contact_name'] = None
         if patch:
             patch['updated_at'] = _now_iso()
             await profiles_col.update_one({'id': profile_id}, {'$set': patch})
@@ -281,26 +307,68 @@ def build_router(get_current_user, db):
             listing_parts.append(f"{head}\n{(e.get('extracted_text') or '')[:4000]}")
         corpus = '\n\n---\n\n'.join(listing_parts)
 
+        # If this profile is linked to a person in the Analyze Studio ("People"),
+        # pull in the real conversation history about them too, so the
+        # relationship read is grounded in actual chat patterns, not just
+        # the manually-compiled sources above.
+        linked_count = 0
+        if proj.get('contact_id'):
+            contact_convs = await convs_col.find(
+                {'user_id': user['id'], 'contact_id': proj['contact_id']}, {'_id': 0, 'id': 1},
+            ).to_list(length=200)
+            conv_ids = [c['id'] for c in contact_convs]
+            linked_count = len(conv_ids)
+            if conv_ids:
+                conv_msgs = await msgs_col.find(
+                    {'conversation_id': {'$in': conv_ids}}, {'_id': 0, 'text': 1},
+                ).sort('created_at', 1).to_list(length=1500)
+                contact_corpus = '\n\n---\n\n'.join(
+                    (m.get('text') or '')[:1000] for m in conv_msgs if m.get('text')
+                )[:12000]
+                if contact_corpus.strip():
+                    corpus += (
+                        "\n\n=== Linked Analyze Studio conversations about this same person ===\n\n"
+                        + contact_corpus
+                    )
+
         sys_msg = (
-            "You are a thoughtful personal historian and memoir writer. The user has compiled a set of "
-            "documents, photos, notes, and past conversations about a specific person and wants two things "
-            "built from ALL of it combined:\n\n"
-            "1. A TIMELINE \u2014 a chronological, factual, analytical breakdown. Group entries by date/period "
+            "You are a thoughtful personal historian AND an emotionally intelligent, brutally honest "
+            "relationship coach. The user has compiled material (documents, photos, notes, past "
+            "conversations, and — when available — real Analyze Studio chat history) about a specific "
+            "person. From ALL of it combined, build FIVE things:\n\n"
+            "1. TIMELINE \u2014 a chronological, factual, analytical breakdown. Group entries by date/period "
             "when you can infer it (say \"date unknown\" rather than guessing), note key events, "
             "relationships, and patterns you notice across sources. Use markdown headings and bullet points. "
             "Be honest and specific, not generic.\n\n"
-            "2. A MEMOIR \u2014 a warm, readable narrative passage (a few paragraphs to a short chapter) that "
+            "2. MEMOIR \u2014 a warm, readable narrative passage (a few paragraphs to a short chapter) that "
             "tells this person's story in flowing prose, grounded ONLY in what's actually in the material "
             "given. Do not invent facts, dialogue, or events not supported by the source material \u2014 where "
             "there are gaps, write around them gracefully rather than fabricating detail.\n\n"
+            "3. OVERALL PERSPECTIVE \u2014 a balanced, 3-5 sentence read on who this person is to the user and "
+            "the overall shape of this relationship right now, drawing on everything above.\n\n"
+            "4. DON'T SUGARCOAT IT \u2014 a blunt, unflinching 4-6 sentence read on how this specific person and "
+            "their interactions are actually AFFECTING the user's life right now (energy, mood, self-esteem, "
+            "time, other relationships) \u2014 name real patterns plainly, including uncomfortable ones, without "
+            "cruelty or insults. This is for the user's eyes only \u2014 do not soften it for politeness, but "
+            "do not diagnose or moralize either.\n\n"
+            "5. SELF-IMPROVEMENT FOR THE RELATIONSHIP \u2014 3-5 concrete, practical actions the USER "
+            "specifically can take to improve this relationship (communication, boundaries, expectations, "
+            "or \u2014 if that's genuinely the healthiest read \u2014 stepping back). Actionable, not vague. "
+            "Markdown bullet list.\n\n"
             "Return STRICT JSON only, no markdown fence, no prose outside the JSON:\n"
-            '{"timeline": "<markdown>", "memoir": "<markdown>"}'
+            '{"timeline": "<markdown>", "memoir": "<markdown>", "overall_perspective": "<plain text>", '
+            '"dont_sugarcoat": "<plain text>", "relationship_self_improvement": "<markdown bullet list>"}'
         )
         context_lines = [f"Person: {subject}"]
         if relationship:
             context_lines.append(f"Relationship to the user: {relationship}")
         if notes:
             context_lines.append(f"User's own notes: {notes}")
+        if linked_count:
+            context_lines.append(
+                f"Note: {linked_count} real Analyze Studio conversation(s) about this same person are "
+                "included below as additional, higher-signal source material."
+            )
         header = '\n'.join(context_lines)
 
         chat = LlmChat(
@@ -313,15 +381,21 @@ def build_router(get_current_user, db):
             data = json.loads(_strip_json_fence(reply))
             timeline_md = (data.get('timeline') or '').strip()
             memoir_md = (data.get('memoir') or '').strip()
+            overall_perspective = (data.get('overall_perspective') or '').strip()
+            dont_sugarcoat = (data.get('dont_sugarcoat') or '').strip()
+            relationship_self_improvement = (data.get('relationship_self_improvement') or '').strip()
         except Exception:
             logger.exception('gtky: could not parse synthesis reply')
             raise HTTPException(500, 'Could not build the timeline/memoir \u2014 try again')
 
         now = _now_iso()
-        await profiles_col.update_one(
-            {'id': profile_id},
-            {'$set': {'timeline_markdown': timeline_md, 'memoir_markdown': memoir_md, 'generated_at': now, 'updated_at': now}},
-        )
-        return {'timeline_markdown': timeline_md, 'memoir_markdown': memoir_md, 'generated_at': now}
+        update_fields = {
+            'timeline_markdown': timeline_md, 'memoir_markdown': memoir_md,
+            'overall_perspective': overall_perspective, 'dont_sugarcoat': dont_sugarcoat,
+            'relationship_self_improvement': relationship_self_improvement,
+            'generated_at': now, 'updated_at': now,
+        }
+        await profiles_col.update_one({'id': profile_id}, {'$set': update_fields})
+        return {**update_fields}
 
     return router
