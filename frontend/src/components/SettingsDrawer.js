@@ -1,4 +1,4 @@
-import { Moon, Sun, LogOut, Eye, Type, CreditCard, KeyRound, Loader2, MapPin } from 'lucide-react';
+import { Moon, Sun, LogOut, Eye, Type, CreditCard, KeyRound, Loader2, MapPin, BrainCircuit } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
@@ -145,6 +145,14 @@ export default function SettingsDrawer({ open, onOpenChange, onLogout }) {
             >
               <Link to="/billing" onClick={() => onOpenChange?.(false)}>
                 <CreditCard className="h-4 w-4" /> Manage subscription
+              </Link>
+            </Button>
+            <Button
+              asChild variant="outline" className="w-full gap-2 rounded-xl mb-2"
+              data-testid="view-memory-button"
+            >
+              <Link to="/memory" onClick={() => onOpenChange?.(false)}>
+                <BrainCircuit className="h-4 w-4" /> Your Memory
               </Link>
             </Button>
             <Button

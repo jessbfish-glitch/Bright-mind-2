@@ -68,16 +68,18 @@ def _coerce(d):
 def format_personal_context(
     natal_chart: Optional[dict] = None,
     spirit_profile: Optional[dict] = None,
+    memory_digest: Optional[str] = None,
 ) -> str:
     """Render a short personal-context block (sun/moon/rising + archetype +
-    animal guide + MBTI) suitable for prepending to a system prompt.
+    animal guide + MBTI + cross-studio Memory Profile) suitable for
+    prepending to a system prompt.
 
-    Returns the empty string when both inputs are missing/empty so callers
+    Returns the empty string when ALL inputs are missing/empty so callers
     can safely concatenate.
     """
     chart = _coerce(natal_chart)
     spirit = _coerce(spirit_profile)
-    if not chart and not spirit:
+    if not chart and not spirit and not memory_digest:
         return ''
 
     lines: list[str] = []
@@ -136,5 +138,9 @@ def format_personal_context(
         supp_names = [a.get('name') for a in supp if isinstance(a, dict) and a.get('name')]
         if supp_names:
             lines.append('  - Supporting archetypes: ' + ', '.join(supp_names[:3]))
+
+    if memory_digest:
+        lines.append('')
+        lines.append(memory_digest)
 
     return '\n'.join(lines)

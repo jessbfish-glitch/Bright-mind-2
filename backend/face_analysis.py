@@ -195,8 +195,17 @@ MAKEUP_GUIDE_SYSTEM = (
     "everyday-language ACTIONS (e.g. a narrower-than-average jaw score -> 'add soft contour along the jaw "
     "edge and keep hair with volume near the jawline to balance it'; a shorter brow-to-eye gap -> 'keep brows "
     "slightly higher-arched and avoid a flat, straight shape'). Never restate the raw number — always say what "
-    "to DO about it. These are GENERIC styling placements for a generic face diagram, never tied to an actual "
-    "photo of the person.\n"
+    "to DO about it. 'diagram_markers' are GENERIC styling placements for a generic face diagram (always fill "
+    "these in, as a fallback). For EACH 'practical_ratios' entry, ALSO fill in 'meaning': one short, plain-"
+    "language sentence explaining what that specific measurement actually indicates about THIS person's face "
+    "(e.g. 'Your jaw is narrower relative to your cheekbones than average, which is part of why your face "
+    "reads as heart-shaped rather than square') — understanding FIRST, action second.\n"
+    "7b. If an actual photo of the person is attached to this message, ALSO fill in 'photo_markers': 5-8 pins "
+    "placed at the real, approximate (x, y) location IN THAT PHOTO (x/y as percentages, 0-100, of the photo's "
+    "width/height, where 0,0 is the top-left corner) for the most useful makeup placements (brows, eyes, "
+    "cheeks/contour, lips, jaw/contour) — each with a specific tip for exactly where on THEIR face to apply "
+    "it, based on what you can actually see in the photo (their real proportions, not a generic face). If no "
+    "photo is attached, return an empty list for 'photo_markers'.\n"
     "8. 'hairstyle_examples' must be purely descriptive, generic hairstyle concepts (e.g. 'a soft curtain fringe "
     "with face-framing layers') — never a named real person, never a brand.\n"
     "9. STRICT JSON ONLY, no markdown fences, no commentary, matching exactly this shape:\n"
@@ -229,6 +238,7 @@ MAKEUP_GUIDE_SYSTEM = (
     '  "notes": "1-2 extra practical tips",\n'
     '  "practical_ratios": [\n'
     '    {"zone": "short zone label e.g. Jaw", "test": "the measured test name", "score": <0-100 int or null>, '
+    '"meaning": "1 short sentence: what this specific measurement indicates about their face, plain language", '
     '"tip": "one plain-language SENTENCE translating this specific measurement into a concrete styling action"}\n'
     "    // pick the 6 MOST STYLING-RELEVANT measured tests across eyebrows/eyes/nose/lips/cheeks/jaw/chin/"
     "general — mix strengths and growth areas\n"
@@ -242,6 +252,13 @@ MAKEUP_GUIDE_SYSTEM = (
     '    "lips": "one short sentence: how to line/fill lips",\n'
     '    "jaw": "one short sentence: where to contour or how hair should frame the jaw"\n'
     "  },\n"
+    '  "photo_markers": [\n'
+    '    {"label": "short label e.g. Cheekbones", "x": <0-100 float, % from left edge of the attached photo>, '
+    '"y": <0-100 float, % from top edge of the attached photo>, '
+    '"tip": "specific placement instruction for exactly this spot on THEIR photo"}\n'
+    "    // ONLY if a photo was attached to this message — 5-8 pins at the REAL locations in that photo. "
+    "Empty list if no photo was attached.\n"
+    "  ],\n"
     '  "hairstyle_examples": [\n'
     '    {"name": "short generic style name", "description": "1 sentence on why it suits this face/hair, no real names"},\n'
     '    {"name": "...", "description": "..."},\n'
@@ -314,6 +331,7 @@ def _normalize_practical_ratios(items) -> list:
             'zone': (it.get('zone') or '').strip() or None,
             'test': (it.get('test') or '').strip() or None,
             'score': score,
+            'meaning': (it.get('meaning') or '').strip() or None,
             'tip': tip,
         })
     return out[:8]
@@ -326,6 +344,39 @@ def _normalize_diagram_markers(markers) -> dict:
         val = (markers.get(key) or '').strip() if isinstance(markers, dict) else ''
         out[key] = val or None
     return out
+
+
+def _coerce_pct(v) -> Optional[float]:
+    try:
+        v = float(v)
+    except (TypeError, ValueError):
+        return None
+    if v != v:  # NaN
+        return None
+    return max(0.0, min(100.0, v))
+
+
+def _normalize_photo_markers(items) -> list:
+    """Validates AI-estimated pin positions on the user's OWN uploaded photo
+    (x/y as percentages of the photo's width/height). Drops anything that
+    doesn't have a usable position + tip, so a malformed entry never renders
+    a stray pin in a random spot."""
+    out = []
+    for it in (items or []):
+        if not isinstance(it, dict):
+            continue
+        tip = (it.get('tip') or '').strip()
+        x = _coerce_pct(it.get('x'))
+        y = _coerce_pct(it.get('y'))
+        if not tip or x is None or y is None:
+            continue
+        out.append({
+            'label': (it.get('label') or '').strip() or 'Tip',
+            'x': round(x, 1),
+            'y': round(y, 1),
+            'tip': tip,
+        })
+    return out[:8]
 
 
 def _normalize_hairstyle_examples(items) -> list:
@@ -365,6 +416,7 @@ def _normalize_makeup_guide(guide: dict) -> dict:
     guide['top_makeup_focuses'] = _normalize_string_list(guide.get('top_makeup_focuses'))
     guide['top_hair_focuses'] = _normalize_string_list(guide.get('top_hair_focuses'))
     guide['diagram_markers'] = _normalize_diagram_markers(guide.get('diagram_markers'))
+    guide['photo_markers'] = _normalize_photo_markers(guide.get('photo_markers'))
     guide['hairstyle_examples'] = _normalize_hairstyle_examples(guide.get('hairstyle_examples'))
     return guide
 
@@ -380,7 +432,8 @@ def _zone_tests_text(zones: list, key: str) -> str:
 PRACTICAL_ZONE_KEYS = ['general', 'eyebrows', 'eyes', 'nose', 'lips', 'cheeks', 'jaw', 'chin', 'hair']
 
 
-async def run_makeup_guide(session_id: str, report_doc: dict, model_key: Optional[str] = None) -> dict:
+async def run_makeup_guide(session_id: str, report_doc: dict, model_key: Optional[str] = None,
+                            front_photo_b64: Optional[str] = None) -> dict:
     provider, model = resolve_model(model_key, 'gpt-5.1')
     chat = LlmChat(api_key=API_KEY, session_id=session_id,
                     system_message=MAKEUP_GUIDE_SYSTEM).with_model(provider, model)
@@ -393,17 +446,26 @@ async def run_makeup_guide(session_id: str, report_doc: dict, model_key: Optiona
         f"{zone_label.get(k, k)} zone findings (with scores):\n" + _zone_tests_text(zones, k)
         for k in PRACTICAL_ZONE_KEYS
     )
+    photo_note = (
+        "\n\nA real photo of this person is attached below — use it to fill in 'photo_markers' with "
+        "their REAL approximate feature locations (not a generic face)."
+        if front_photo_b64 else
+        "\n\nNo photo is attached this time — return an empty list for 'photo_markers'."
+    )
     prompt = (
         "Color Palette zone findings:\n" + _zone_tests_text(zones, 'color_palette') + "\n\n"
         "Style & Grooming zone findings:\n" + _zone_tests_text(zones, 'style_grooming') + "\n\n"
         + practical_block + "\n\n"
         "Overall report summary: " + (report_doc.get('summary') or '(none)') + "\n"
         "Strengths noted: " + ', '.join(highlights.get('strengths') or []) + "\n"
-        "Growth areas noted: " + ', '.join(highlights.get('growth_areas') or []) + "\n\n"
-        "Produce the Makeup & Color guide now, including practical_ratios, top_makeup_focuses, "
-        "top_hair_focuses, diagram_markers, and hairstyle_examples as specified."
+        "Growth areas noted: " + ', '.join(highlights.get('growth_areas') or []) + "\n"
+        + photo_note + "\n\n"
+        "Produce the Makeup & Color guide now, including practical_ratios (with 'meaning' + 'tip' for "
+        "each), top_makeup_focuses, top_hair_focuses, diagram_markers, photo_markers, and "
+        "hairstyle_examples as specified."
     )
-    raw = await chat.send_message(UserMessage(text=prompt))
+    file_contents = [ImageContent(front_photo_b64)] if front_photo_b64 else None
+    raw = await chat.send_message(UserMessage(text=prompt, file_contents=file_contents))
     cleaned = _clean_json(raw)
     try:
         parsed = json.loads(cleaned)
@@ -428,6 +490,7 @@ def build_router(get_current_user, db):
 
     @router.post('/api/face-analysis/deep-interpret')
     async def deep_interpret(body: DeepInterpretBody, user=Depends(get_current_user)):
+        front_raw = (body.images or {}).get('front')  # original data URL (kept for display/re-use)
         images = {k: _strip_data_url(v) for k, v in (body.images or {}).items() if v}
         if not images.get('front'):
             raise HTTPException(400, 'A straight-on front photo is required to run a Deep Report')
@@ -440,6 +503,13 @@ def build_router(get_current_user, db):
             logger.exception('face deep analysis failed')
             raise HTTPException(500, f'Deep Report failed: {e}')
 
+        # Keep the front photo (only) so the Beauty Summary's "where to apply"
+        # diagram can be pinned to the user's ACTUAL face instead of a
+        # generic illustration. Size-capped so a single oversized upload
+        # can never bloat the document; falls back to the generic diagram
+        # if skipped. Deleting the report (below) deletes this too.
+        front_photo = front_raw if front_raw and len(front_raw) < 6_000_000 else None
+
         doc = {
             'user_id': user['id'],
             'angles_provided': list(images.keys()),
@@ -448,6 +518,7 @@ def build_router(get_current_user, db):
             'zones': parsed.get('zones') or [],
             'parse_error': bool(parsed.get('parse_error')),
             'total_tests': total_test_count(),
+            'front_photo': front_photo,
             'updated_at': _now_iso(),
         }
         await col.update_one({'user_id': user['id']}, {'$set': doc}, upsert=True)
@@ -466,8 +537,9 @@ def build_router(get_current_user, db):
         doc = await col.find_one({'user_id': user['id']}, {'_id': 0})
         if not doc or not doc.get('zones'):
             raise HTTPException(400, 'Run your Deep Report first — the Makeup & Color Workspace is built from it.')
+        front_photo_b64 = _strip_data_url(doc.get('front_photo') or '') or None
         try:
-            guide = await run_makeup_guide(f"{user['id']}:face_analysis_makeup", doc)
+            guide = await run_makeup_guide(f"{user['id']}:face_analysis_makeup", doc, front_photo_b64=front_photo_b64)
         except Exception as e:
             logger.exception('makeup guide generation failed')
             raise HTTPException(500, f'Makeup & Color guide failed: {e}')
@@ -480,6 +552,14 @@ def build_router(get_current_user, db):
     @router.delete('/api/face-analysis/profile')
     async def delete_profile(user=Depends(get_current_user)):
         await col.delete_one({'user_id': user['id']})
+        return {'ok': True}
+
+    @router.delete('/api/face-analysis/photo')
+    async def delete_photo(user=Depends(get_current_user)):
+        """Removes just the stored front photo (used for the actual-photo
+        makeup diagram), keeping the rest of the Deep Report + guide intact.
+        The photo diagram falls back to the generic illustration afterward."""
+        await col.update_one({'user_id': user['id']}, {'$set': {'front_photo': None}})
         return {'ok': True}
 
     return router

@@ -24,6 +24,7 @@ import {
 import ThemedStudioShell from '@/components/ThemedStudioShell';
 import { QuickShareButton } from '@/components/QuickShareButton';
 import FaceDiagram from '@/components/FaceDiagram';
+import PhotoMakeupDiagram from '@/components/PhotoMakeupDiagram';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -362,10 +363,22 @@ export default function FaceAnalysisHome() {
     }
   };
 
+  const removeStoredPhoto = async () => {
+    try {
+      await FaceAnalysisAPI.removePhoto();
+      setReport((r) => (r ? { ...r, front_photo: null } : r));
+      toast.success('Your stored photo was removed');
+    } catch {
+      toast.error('Could not remove the photo — try again');
+    }
+  };
+
   const filledCount = Object.keys(captures).filter((k) => captures[k]).length;
 
   const diagramMarkers = report?.makeup_guide?.diagram_markers;
   const hasDiagramMarkers = diagramMarkers && Object.values(diagramMarkers).some(Boolean);
+  const photoMarkers = report?.makeup_guide?.photo_markers;
+  const hasPhotoDiagram = report?.front_photo && photoMarkers?.length > 0;
 
   const shareMarkdown = report?.summary
     ? [
@@ -622,7 +635,27 @@ export default function FaceAnalysisHome() {
                   </div>
                 )}
 
-                {hasDiagramMarkers ? (
+                {hasPhotoDiagram ? (
+                  <Card data-testid="face-photo-diagram-card">
+                    <CardHeader className="pb-2">
+                      <CardTitle className="text-sm flex items-center gap-2">
+                        <Target className="h-4 w-4" style={{ color: 'var(--studio-accent)' }} /> Where to apply — on your photo
+                      </CardTitle>
+                      <CardDescription>Tap a pin for exactly where to apply it on your own face.</CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                      <PhotoMakeupDiagram photoDataUri={report.front_photo} markers={photoMarkers} accent="var(--studio-accent)" />
+                      <button
+                        type="button"
+                        onClick={removeStoredPhoto}
+                        className="text-[11px] text-muted-foreground underline underline-offset-2 mt-2 block mx-auto hover:opacity-80"
+                        data-testid="face-photo-diagram-remove-btn"
+                      >
+                        Remove my stored photo
+                      </button>
+                    </CardContent>
+                  </Card>
+                ) : hasDiagramMarkers ? (
                   <Card data-testid="face-diagram-card">
                     <CardHeader className="pb-2">
                       <CardTitle className="text-sm flex items-center gap-2">

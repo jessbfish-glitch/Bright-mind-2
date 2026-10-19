@@ -301,17 +301,27 @@ def _build_chat(session_id: str, model_key: str, history: List[Dict],
     return chat
 
 
+def _with_memory(system_message: str, memory_digest: Optional[str] = None) -> str:
+    """Appends the cross-studio Memory Profile digest to any system prompt."""
+    if not memory_digest:
+        return system_message
+    return f"{system_message}\n\n{memory_digest}"
+
+
 async def chat_text(session_id: str, history: List[Dict], user_text: str,
                     model_key: Optional[str] = None,
-                    images_b64: Optional[List[str]] = None) -> str:
+                    images_b64: Optional[List[str]] = None,
+                    memory_digest: Optional[str] = None) -> str:
     """Plain chat. If images are attached, transparently switch to a
     vision-capable provider and pass the images along."""
     if images_b64:
         return await chat_vision(
             session_id, history, user_text,
             image_b64=None, images_b64=images_b64, model_key=model_key,
+            memory_digest=memory_digest,
         )
-    chat = _build_chat(session_id, model_key or 'gpt-5.1', history)
+    chat = _build_chat(session_id, model_key or 'gpt-5.1', history,
+                        system_message=_with_memory(DEFAULT_SYSTEM, memory_digest))
     resp = await chat.send_message(UserMessage(text=user_text))
     return resp
 
@@ -319,7 +329,8 @@ async def chat_text(session_id: str, history: List[Dict], user_text: str,
 async def chat_vision(session_id: str, history: List[Dict], user_text: str,
                       image_b64: Optional[str] = None,
                       model_key: Optional[str] = None,
-                      images_b64: Optional[List[str]] = None) -> str:
+                      images_b64: Optional[List[str]] = None,
+                      memory_digest: Optional[str] = None) -> str:
     provider, model = _resolve_model(model_key, VISION_DEFAULT)
     # Force a vision-capable provider if user picked one without vision via files
     if provider == 'anthropic':
@@ -327,7 +338,7 @@ async def chat_vision(session_id: str, history: List[Dict], user_text: str,
     chat = LlmChat(
         api_key=API_KEY,
         session_id=session_id,
-        system_message=DEFAULT_SYSTEM,
+        system_message=_with_memory(DEFAULT_SYSTEM, memory_digest),
     ).with_model(provider, model)
     for msg in history:
         if msg.get('role') in ('user', 'assistant') and msg.get('content'):
@@ -350,7 +361,8 @@ async def chat_vision(session_id: str, history: List[Dict], user_text: str,
 
 async def chat_pdf(session_id: str, history: List[Dict], user_text: str,
                    pdf_bytes: bytes, filename: str = 'document.pdf',
-                   model_key: Optional[str] = None) -> str:
+                   model_key: Optional[str] = None,
+                   memory_digest: Optional[str] = None) -> str:
     # emergent lib supports files only via gemini
     provider, model = MODEL_MAP[PDF_DEFAULT]
     # Ephemeral temp file — written and deleted within one request.
@@ -365,7 +377,7 @@ async def chat_pdf(session_id: str, history: List[Dict], user_text: str,
         chat = LlmChat(
             api_key=API_KEY,
             session_id=session_id,
-            system_message=DEFAULT_SYSTEM,
+            system_message=_with_memory(DEFAULT_SYSTEM, memory_digest),
         ).with_model(provider, model)
         for msg in history:
             if msg.get('role') in ('user', 'assistant') and msg.get('content'):
@@ -444,6 +456,7 @@ async def analyze_conversation(session_id: str, history: List[Dict], content: st
     personal = format_personal_context(
         (user_profile or {}).get('natal_chart'),
         (user_profile or {}).get('spirit_profile'),
+        (user_profile or {}).get('memory_digest'),
     )
     chat = LlmChat(
         api_key=API_KEY,
@@ -588,6 +601,7 @@ async def chat_analyze_followup(session_id: str, history: List[Dict],
     personal = format_personal_context(
         (user_profile or {}).get('natal_chart'),
         (user_profile or {}).get('spirit_profile'),
+        (user_profile or {}).get('memory_digest'),
     )
     chat = LlmChat(
         api_key=API_KEY,
@@ -686,6 +700,7 @@ async def chat_journal(session_id: str, history: List[Dict], user_text: str,
     personal = format_personal_context(
         (user_profile or {}).get('natal_chart'),
         (user_profile or {}).get('spirit_profile'),
+        (user_profile or {}).get('memory_digest'),
     )
     chat = LlmChat(
         api_key=API_KEY,
@@ -773,6 +788,7 @@ async def chat_story(session_id: str, history: List[Dict], user_text: str,
     personal = format_personal_context(
         (user_profile or {}).get('natal_chart'),
         (user_profile or {}).get('spirit_profile'),
+        (user_profile or {}).get('memory_digest'),
     )
     chat = LlmChat(
         api_key=API_KEY,
@@ -889,6 +905,7 @@ async def chat_ad(session_id: str, history: List[Dict], user_text: str,
     personal = format_personal_context(
         (user_profile or {}).get('natal_chart'),
         (user_profile or {}).get('spirit_profile'),
+        (user_profile or {}).get('memory_digest'),
     )
     chat = LlmChat(
         api_key=API_KEY,
@@ -1015,6 +1032,7 @@ async def chat_music_video(session_id: str, history: List[Dict], user_text: str,
     personal = format_personal_context(
         (user_profile or {}).get('natal_chart'),
         (user_profile or {}).get('spirit_profile'),
+        (user_profile or {}).get('memory_digest'),
     )
     chat = LlmChat(
         api_key=API_KEY,
@@ -1167,6 +1185,7 @@ async def chat_tarot(session_id: str, history: List[Dict], user_text: str,
     personal = format_personal_context(
         (user_profile or {}).get('natal_chart'),
         (user_profile or {}).get('spirit_profile'),
+        (user_profile or {}).get('memory_digest'),
     )
     # In tarot we replace the default usage instruction with a tarot-specific
     # one that explicitly permits resonance with the chart/archetype.
@@ -1338,7 +1357,8 @@ async def chat_songwriting(session_id: str, history: List[Dict], user_text: str,
                              transformation_id: Optional[str] = None,
                              transformation_ids: Optional[List[str]] = None,
                              reference_lyrics: Optional[str] = None,
-                             model_key: Optional[str] = None) -> str:
+                             model_key: Optional[str] = None,
+                             memory_digest: Optional[str] = None) -> str:
     """Songwriting (poetry or lyrics) turn. Honors form / structure / genre /
     era / mood / transformation / reference song. Used both for the initial
     write and for every follow-up refinement.
@@ -1351,7 +1371,7 @@ async def chat_songwriting(session_id: str, history: List[Dict], user_text: str,
     chat = LlmChat(
         api_key=API_KEY,
         session_id=session_id,
-        system_message=base + SUGGESTIONS_INSTRUCTION,
+        system_message=base + SUGGESTIONS_INSTRUCTION + (memory_digest and f"\n\n{memory_digest}" or ''),
     ).with_model(provider, model)
     for msg in history:
         if msg.get('role') in ('user', 'assistant') and msg.get('content'):

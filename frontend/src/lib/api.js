@@ -272,12 +272,21 @@ export const TarotAPI = {
   read: (convId, body) => api.post(`/conversations/${convId}/tarot`, body, { timeout: 180000 }),
 };
 
+export const MemoryAPI = {
+  list: () => api.get('/memory'),
+  add: (category, content) => api.post('/memory', { category, content }),
+  update: (id, content) => api.patch(`/memory/${id}`, { content }),
+  remove: (id) => api.delete(`/memory/${id}`),
+  clearAll: () => api.delete('/memory'),
+};
+
 export const FaceAnalysisAPI = {
   catalogue: () => axios.get(`${API_BASE}/face-analysis/catalogue`, { timeout: 20000 }),
   // images: {front, smile?, left?, right?, down?} — base64 data URLs, sent only once, never stored.
   deepInterpret: (images) => api.post('/face-analysis/deep-interpret', { images }, { timeout: 180000 }),
   get: () => api.get('/face-analysis/profile'),
   remove: () => api.delete('/face-analysis/profile'),
+  removePhoto: () => api.delete('/face-analysis/photo'),
   makeupGuide: () => api.post('/face-analysis/makeup-guide', {}, { timeout: 60000 }),
 };
 

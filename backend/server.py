@@ -90,6 +90,7 @@ from tarot_data import (
 from llm_service import TAROT_VOICES
 from llm_service import interpret_natal_chart, interpret_spirit_profile
 from llm_service import chat_studio_refine
+from memory_service import get_memory_digest, update_memory_from_exchange
 from songwriting_data import all_options as songwriting_options
 from natal_chart import compute_chart as natal_compute_chart, geocode as natal_geocode
 from spiritual_data import (
@@ -194,21 +195,27 @@ async def _recent_vision_images(conv_id: str, limit: int = 4) -> List[str]:
 
 
 async def _load_user_profile(user_id: str) -> dict:
-    """Fetch the user's saved natal chart + spirit profile so we can inject
-    them into LLM prompts that benefit from personalization (Tarot, Journal,
-    Story).  Returns ``{}`` if the user has neither saved.
+    """Fetch the user's saved natal chart + spirit profile + long-term
+    Memory Profile digest so we can inject them into LLM prompts for
+    personalization. The memory digest applies across EVERY studio.
+    Returns ``{}`` if the user has none of these saved.
     """
     doc = await users_col.find_one(
         {'id': user_id},
         {'_id': 0, 'natal_chart': 1, 'spirit_profile': 1},
     )
-    if not doc:
-        return {}
     out: dict = {}
-    if doc.get('natal_chart'):
-        out['natal_chart'] = doc['natal_chart']
-    if doc.get('spirit_profile'):
-        out['spirit_profile'] = doc['spirit_profile']
+    if doc:
+        if doc.get('natal_chart'):
+            out['natal_chart'] = doc['natal_chart']
+        if doc.get('spirit_profile'):
+            out['spirit_profile'] = doc['spirit_profile']
+    try:
+        digest = await get_memory_digest(db, user_id)
+        if digest:
+            out['memory_digest'] = digest
+    except Exception:
+        logger.exception('memory: digest load failed')
     return out
 
 
@@ -272,7 +279,31 @@ async def _save_message(conv_id: str, role: str, text: str = '',
         {'id': conv_id},
         {'$set': {'updated_at': now_iso()}},
     )
+    if role == 'assistant' and (text or '').strip():
+        asyncio.create_task(_update_memory_from_conv(conv_id, text, mode))
     return msg
+
+
+async def _update_memory_from_conv(conv_id: str, assistant_text: str, mode: Optional[str] = None):
+    """Fire-and-forget hook so EVERY studio's conversation (not just a
+    hand-picked few) feeds the user's cross-app Memory Profile. Centralized
+    here in _save_message so no individual studio endpoint has to remember
+    to wire this up. Never allowed to affect the actual chat response."""
+    try:
+        conv = await convs_col.find_one({'id': conv_id}, {'_id': 0, 'user_id': 1, 'mode': 1})
+        if not conv or not conv.get('user_id'):
+            return
+        user_msg = await msgs_col.find_one(
+            {'conversation_id': conv_id, 'role': 'user'},
+            {'_id': 0, 'text': 1},
+            sort=[('created_at', -1)],
+        )
+        user_text = (user_msg or {}).get('text') or ''
+        if not user_text.strip():
+            return
+        await update_memory_from_exchange(db, conv['user_id'], user_text, assistant_text, mode=mode or conv.get('mode'))
+    except Exception:
+        logger.exception('memory: background update failed')
 
 
 def _serialize_msg(m: dict) -> dict:
@@ -772,7 +803,8 @@ async def post_chat(conv_id: str, body: ChatReq, user=Depends(get_current_user))
         if block:
             prompt_text = f"{block}\n\n---\nUser: {body.text}"
     try:
-        reply = await chat_text(conv_id, history, prompt_text, model_key=body.model)
+        memory_digest = (await _load_user_profile(user['id'])).get('memory_digest')
+        reply = await chat_text(conv_id, history, prompt_text, model_key=body.model, memory_digest=memory_digest)
     except Exception as e:
         logger.exception('chat_text failed')
         raise HTTPException(500, f'LLM error: {e}')
@@ -849,6 +881,7 @@ async def post_vision(
         reply = await chat_vision(
             conv_id, history, prompt_text,
             image_b64=None, images_b64=images_b64, model_key=model,
+            memory_digest=(await _load_user_profile(user['id'])).get('memory_digest'),
         )
     except Exception as e:
         logger.exception('chat_vision failed')
@@ -877,7 +910,9 @@ async def post_pdf(
         mode='pdf', model=model,
     )
     try:
-        reply = await chat_pdf(conv_id, history, text, raw, filename=pdf.filename or 'document.pdf', model_key=model)
+        memory_digest = (await _load_user_profile(user['id'])).get('memory_digest')
+        reply = await chat_pdf(conv_id, history, text, raw, filename=pdf.filename or 'document.pdf',
+                               model_key=model, memory_digest=memory_digest)
     except Exception as e:
         logger.exception('chat_pdf failed')
         raise HTTPException(500, f'PDF error: {e}')
@@ -2819,6 +2854,7 @@ async def post_songwriting(conv_id: str, body: SongwritingBody,
     )
 
     try:
+        memory_digest = (await _load_user_profile(user['id'])).get('memory_digest')
         reply = await chat_songwriting(
             conv_id, history, body.text,
             kind=body.kind,
@@ -2831,6 +2867,7 @@ async def post_songwriting(conv_id: str, body: SongwritingBody,
             transformation_ids=tx_ids or None,
             reference_lyrics=body.reference_lyrics,
             model_key=body.model,
+            memory_digest=memory_digest,
         )
     except Exception as e:
         logger.exception('chat_songwriting failed')
@@ -3087,6 +3124,9 @@ app.include_router(_build_gtky_router(get_current_user, db))
 # Insights" reading generated from the resulting geometric ratios.
 from face_analysis import build_router as _build_face_analysis_router  # noqa: E402
 app.include_router(_build_face_analysis_router(get_current_user, db))
+
+from memory_service import build_router as _build_memory_router  # noqa: E402
+app.include_router(_build_memory_router(get_current_user, db))
 
 # Password reset — "Forgot password" email flow (SendGrid when configured,
 # else an on-screen dev-link fallback) + admin lookup/reset-password tools.

@@ -28,6 +28,7 @@ from pydantic import BaseModel, Field
 from emergentintegrations.llm.chat import LlmChat, UserMessage
 
 from llm_common import API_KEY, format_personal_context, resolve_model
+from memory_service import get_memory_digest
 
 logger = logging.getLogger('brightmind.selfimprovement')
 
@@ -92,13 +93,18 @@ async def _load_profile(db, user_id: str) -> dict:
     doc = await db.users.find_one(
         {'id': user_id}, {'_id': 0, 'natal_chart': 1, 'spirit_profile': 1}
     )
-    if not doc:
-        return {}
     out = {}
-    if doc.get('natal_chart'):
-        out['natal_chart'] = doc['natal_chart']
-    if doc.get('spirit_profile'):
-        out['spirit_profile'] = doc['spirit_profile']
+    if doc:
+        if doc.get('natal_chart'):
+            out['natal_chart'] = doc['natal_chart']
+        if doc.get('spirit_profile'):
+            out['spirit_profile'] = doc['spirit_profile']
+    try:
+        digest = await get_memory_digest(db, user_id)
+        if digest:
+            out['memory_digest'] = digest
+    except Exception:
+        logger.exception('memory: digest load failed (self-improvement)')
     return out
 
 
@@ -394,7 +400,7 @@ def build_router(get_current_user, db):
     async def _generate_daily(user_id: str) -> dict:
         corpus = await _gather_corpus(db, user_id)
         profile = await _load_profile(db, user_id)
-        personal = format_personal_context(profile.get('natal_chart'), profile.get('spirit_profile'))
+        personal = format_personal_context(profile.get('natal_chart'), profile.get('spirit_profile'), profile.get('memory_digest'))
         try:
             content = await _run_llm(
                 DAILY_SYSTEM + personal, _corpus_block(corpus['text']),
