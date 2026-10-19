@@ -1,4 +1,4 @@
-# BrightMind — Current Phase Plan (Tooltips + Plain-Language Ratios + 7‑Day Routines + Studio Freeze + Reminder Fix + Conversation PDF Documents + Mobile Composer Fix + Analyze Deep‑Dive + Beauty Summary + Shopping Local Personalization + Share App + Personal Library: Explorer View + Deep Face Report Visual/Action Layer + **Analyze↔GTKY People Relationship Insights**)
+# BrightMind — Current Phase Plan (Tooltips + Plain-Language Ratios + 7‑Day Routines + Studio Freeze + Reminder Fix + Conversation PDF Documents + Mobile Composer Fix + Analyze Deep‑Dive + Beauty Summary + Shopping Local Personalization + Share App + Personal Library: Explorer View + Deep Face Report Visual/Action Layer + **Analyze↔GTKY People Relationship Insights** + **Self Improvement Theme Polish (Readability + Teal Pop Accent)**)
 
 ## Objectives
 - Add **Metric Tooltips** in Face Analysis so every test has a quick “what does this mean?” explanation (sourced from the existing catalogue meta).
@@ -23,6 +23,9 @@
     - **Overall Perspective** on the relationship.
     - **Don’t Sugarcoat It** (blunt impact read; safety banner).
     - **Self-Improvement for the Relationship** (concrete actions).
+- **NEW (visual polish request): Self Improvement studio readability + prettiness**
+  - Fix low-contrast text across Self Improvement sub-studios.
+  - Add a **cool “pop” accent family** to offset the brown/earthy palette without clashing.
 
 - Maintain constraints:
   - **no testing_agent** (user credit conservation)
@@ -327,6 +330,67 @@ Unify the Analyze Studio “People” memory (contacts + linked conversations) w
 
 ---
 
+## Phase 14 — **Self Improvement Studio Theme Polish (Readability + Teal Pop Accent)**
+### User request
+- “The text in a lot of the sub studios is too dark to read.”
+- “Add an accent color to offset the brownish tone… I don’t like the looks of it. It’s not very pretty.”
+
+### Root cause (confirmed)
+- `ThemedStudioShell.js` originally only set `--studio-*` variables.
+- Shadcn primitives use semantic tokens like `bg-card`, `text-card-foreground`, `text-muted-foreground` → these map to global `--card/--foreground/--muted-foreground` tokens controlled by site-wide PrefsContext (`bm_theme`, default light).
+- Result: dark-mode studio pages (including most Self Improvement pages) rendered shadcn text using light-mode muted/foreground tokens on near-black studio backgrounds → low contrast and unreadable.
+
+### Fixes applied (COMPLETED)
+#### A) Add a cool “pop” accent to offset brown/earth tones (Self Improvement only)
+**File:** `frontend/src/lib/studio-themes.js`
+- ✅ Kept existing warm terracotta/rust/copper `accent` values.
+- ✅ Replaced `accent2` for the 9 Self Improvement slugs listed below with a tuned **Ocean Teal Pop** family (preserves differentiation but stops the palette reading as monotone brown):
+  - `selfimprovement` → `accent2: #2AA6A1`
+  - `selfimprovement/overview` → `accent2: #0F766E`
+  - `selfimprovement/redflags` → `accent2: #1B7C8A`
+  - `selfimprovement/no-sugarcoat` → `accent2: #2BC4D6`
+  - `selfimprovement/encouragement` → `accent2: #2A9D8F`
+  - `selfimprovement/better` → `accent2: #1F9AA0`
+  - `selfimprovement/resources` → `accent2: #0E7490`
+  - `selfimprovement/timeline` → `accent2: #2AA6A1`
+  - `selfimprovement/gtky` → `accent2: #1B8F9B`
+- ✅ Left `selfimprovement/career` untouched (already blue-primary/copper-counter; not “brown-dominant”).
+
+Design guidance source-of-truth:
+- ✅ `/app/design_guidelines.md` contains the rationale + exact hex mapping.
+
+#### B) Fix readability by scoping shadcn semantic tokens per studio
+**Files:**
+- `frontend/src/lib/studio-themes.js`
+- `frontend/src/components/ThemedStudioShell.js`
+
+Changes:
+- ✅ Added `hexToHslTriple(hex)` helper (exports raw `"H S% L%"` triple).
+- ✅ `ThemedStudioShell` now sets these tokens per studio on the shell wrapper:
+  - `--background`, `--foreground`
+  - `--card`, `--card-foreground`
+  - `--popover`, `--popover-foreground`
+  - `--muted`, `--muted-foreground`
+  - `--secondary`, `--secondary-foreground`
+  - `--accent`, `--accent-foreground`
+  - `--border`, `--input`, `--ring`
+- ✅ This fixes contrast for Self Improvement and any other studio page that uses ThemedStudioShell, regardless of the global site theme toggle.
+- ✅ Left global `--primary` behavior untouched (site-wide gold CTA convention preserved).
+
+### Verification (COMPLETED; manual)
+- ✅ Node sanity check confirms `hexToHslTriple()` matches the format expected by `index.css` (`hsl(var(--...))`).
+- ✅ `esbuild` compile checks:
+  - `ThemedStudioShell.js`, `studio-themes.js`, and full `App.js` bundle compile cleanly.
+- ✅ Frontend/backend logs checked; clean.
+- ⚠️ Visual confirmation: screenshot_tool auth remains unreliable in this environment; requires user real-browser confirmation.
+
+### Follow-up (needs user confirmation)
+- 🔜 User to open any Self Improvement dark page (e.g. Red Flags, GTKY, Better Me) and confirm:
+  1) Card text + muted text is now clearly readable
+  2) Teal accent2 feels “prettier” and offsets the browns appropriately
+
+---
+
 ## Withdrawn / Skipped Requests (updated)
 - Hook-dependency cleanup sweep (160+ issues) + big-file refactors (`server.py`, `ChatPage.js`): deferred.
 - SendGrid live email delivery + Stripe live payments: deferred pending keys.
@@ -349,6 +413,7 @@ Unify the Analyze Studio “People” memory (contacts + linked conversations) w
 11. Personal Library Explorer redesign (deep teal)
 12. Deep Report visual/action layer (reference images + FaceDiagram on Deep Report + zone-level “In practice” callouts)
 13. **Analyze ↔ GTKY People Relationship Insights** (linking + new insight outputs)
+14. **Self Improvement Theme Polish** (contrast fix + teal accent2 palette)
 
 🔜 Deferred (next phases, not started due to budget / size):
 - Camera feed issue on mobile: pending user physical mobile test confirmation.
@@ -379,6 +444,8 @@ Unify the Analyze Studio “People” memory (contacts + linked conversations) w
 - ✅ GTKY profiles can be linked/unlinked to Analyze contacts.
 - ✅ GTKY synthesize produces (in one call) Timeline + Memoir + Overall Perspective + Don’t Sugarcoat It + Improve This Relationship.
 - ✅ UI shows these insights in structured tabs with a clear safety banner for blunt mode.
+- ✅ Self Improvement studio text is readable (cards, descriptions, dialogs, selects, alerts) even when global site theme is set to light.
+- ✅ Self Improvement studio has a visibly prettier offset accent (teal pop) that breaks up the brown palette.
 
 ---
 

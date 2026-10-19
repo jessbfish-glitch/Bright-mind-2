@@ -559,7 +559,7 @@ export const STUDIO_THEMES = {
     subtitle: 'Overall Perspective · Red Flags · Daily Encouragement · Better Me · Resources.',
     mode: 'dark',
     accent:    '#c17a54',       // warm terracotta / copper
-    accent2:   '#7f9b82',       // sage counter
+    accent2:   '#2aa6a1',       // ocean-teal pop — breaks the brown-on-brown monotony
     surface:   '#170f0c',       // deep umber-black
     text:      '#faf3ec',
     muted:     '#a4897c',
@@ -578,7 +578,7 @@ export const STUDIO_THEMES = {
     subtitle: 'Communication style, self-awareness, self-esteem, and where to grow — from everything you\u2019ve shared.',
     mode: 'light',
     accent:    '#a8552f',       // deep terracotta ink
-    accent2:   '#5f7a63',       // sage
+    accent2:   '#0f766e',       // deep sea-teal — reads like "ink" on parchment
     surface:   '#f3e9df',       // warm parchment
     text:      '#2a1810',
     muted:     '#8a6d5c',
@@ -597,7 +597,7 @@ export const STUDIO_THEMES = {
     subtitle: 'An honest, compassionate read on patterns worth your attention.',
     mode: 'dark',
     accent:    '#c2542f',       // ember rust — serious, not cartoon-red
-    accent2:   '#8a8f7a',       // muted olive, grounding counter
+    accent2:   '#1b7c8a',       // cooler, bluer teal — diagnostic, not cliché warning-green
     surface:   '#120d0a',
     text:      '#f5ece5',
     muted:     '#8c7264',
@@ -616,7 +616,7 @@ export const STUDIO_THEMES = {
     subtitle: 'The plain, unflattering truth about what\u2019s not working \u2014 and exactly what to do about it.',
     mode: 'dark',
     accent:    '#c94f3a',       // hard, hot rust-red — sharper than Red Flags' ember
-    accent2:   '#4f4d47',       // flat graphite — "just the facts", no warmth added
+    accent2:   '#2bc4d6',       // bright cyan-teal — "cold truth" energy, intentionally high-contrast
     surface:   '#0c0b0a',
     text:      '#f1ece5',
     muted:     '#82796f',
@@ -635,7 +635,7 @@ export const STUDIO_THEMES = {
     subtitle: 'A short, honest message and one thing to sit with today.',
     mode: 'light',
     accent:    '#d98a3d',       // warm honey/amber
-    accent2:   '#6f8f6a',       // sage green
+    accent2:   '#2a9d8f',       // soft green-teal — fresh morning air against honey/amber
     surface:   '#fdf3e4',       // buttery morning light
     text:      '#331f0c',
     muted:     '#9c7a52',
@@ -654,7 +654,7 @@ export const STUDIO_THEMES = {
     subtitle: 'Pick a role — communicator, friend, parent, boss — get a guide grounded in your own patterns.',
     mode: 'dark',
     accent:    '#b5794a',       // warm oak / copper
-    accent2:   '#6f8f83',       // sage-teal
+    accent2:   '#1f9aa0',       // balanced teal — "systems + clarity" against dark oak
     surface:   '#140f0b',
     text:      '#f6ede3',
     muted:     '#93796a',
@@ -673,7 +673,7 @@ export const STUDIO_THEMES = {
     subtitle: 'Books, hotlines, and tools worth your time — curated, not affiliate links.',
     mode: 'light',
     accent:    '#4f7a63',       // deep sage
-    accent2:   '#a8703f',       // warm copper counter
+    accent2:   '#0e7490',       // teal-blue counter — stops the page reading as "more olive"
     surface:   '#eef2ec',
     text:      '#182019',
     muted:     '#6f8378',
@@ -691,7 +691,7 @@ export const STUDIO_THEMES = {
     subtitle: 'How your Overall Perspective has changed as you keep journaling and chatting.',
     mode: 'dark',
     accent:    '#8a6a45',       // aged copper
-    accent2:   '#6f9b7f',       // growth-green sage
+    accent2:   '#2aa6a1',       // peacock-teal "progress line" pop, ties back to the hub
     surface:   '#14100c',
     text:      '#f4ede4',
     muted:     '#8f7c6a',
@@ -727,7 +727,7 @@ export const STUDIO_THEMES = {
     subtitle: 'Compile documents, photos, and past chats about someone into one timeline and memoir.',
     mode: 'dark',
     accent:    '#b5735a',       // faded-photograph sepia rose
-    accent2:   '#7f9b82',       // sage counter (matches family)
+    accent2:   '#1b8f9b',       // clearer, bluer teal — avoids competing with sepia nostalgia
     surface:   '#160f0d',
     text:      '#f6ece4',
     muted:     '#9c8175',
@@ -1007,6 +1007,40 @@ export const STUDIO_THEMES = {
 
 export function getTheme(slug) {
   return STUDIO_THEMES[slug] || STUDIO_THEMES['tarot/learn'];
+}
+
+/**
+ * Converts a '#rrggbb' hex color into the raw "H S% L%" triple format
+ * Tailwind/shadcn CSS variables expect (consumed as `hsl(var(--x))`).
+ * Used by ThemedStudioShell to scope shadcn's semantic color tokens
+ * (card/background/foreground/muted/border) to each studio's own theme,
+ * instead of leaving them on the site-wide light/dark toggle — which is
+ * what previously made text unreadable in dark-mode studios whenever the
+ * site-wide preference was set to "light".
+ */
+export function hexToHslTriple(hex) {
+  if (!hex || typeof hex !== 'string') return '0 0% 50%';
+  const m = hex.replace('#', '');
+  const r = parseInt(m.slice(0, 2), 16) / 255;
+  const g = parseInt(m.slice(2, 4), 16) / 255;
+  const b = parseInt(m.slice(4, 6), 16) / 255;
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  let h = 0;
+  let s = 0;
+  const l = (max + min) / 2;
+  const d = max - min;
+  if (d !== 0) {
+    s = d / (1 - Math.abs(2 * l - 1));
+    switch (max) {
+      case r: h = ((g - b) / d) % 6; break;
+      case g: h = (b - r) / d + 2; break;
+      default: h = (r - g) / d + 4; break;
+    }
+    h *= 60;
+    if (h < 0) h += 360;
+  }
+  return `${Math.round(h)} ${Math.round(s * 100)}% ${Math.round(l * 100)}%`;
 }
 
 /**

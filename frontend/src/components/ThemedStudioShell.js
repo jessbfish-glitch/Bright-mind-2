@@ -23,7 +23,7 @@ import { motion } from 'framer-motion';
 import { Link, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { ArrowLeft, Library as LibraryIcon, FileDown, Trash2, Printer, Gift } from 'lucide-react';
-import { getTheme, studioKeyForSlug } from '@/lib/studio-themes';
+import { getTheme, studioKeyForSlug, hexToHslTriple } from '@/lib/studio-themes';
 import { STUDIO_BY_KEY } from '@/lib/studios';
 import { ConvAPI } from '@/lib/api';
 import MagicalBackground from '@/components/MagicalBackground';
@@ -114,6 +114,16 @@ export function ThemedStudioShell({
 
   // CSS custom properties that scope this page's "world".
   // Children components can read these via `style={{ background: 'var(--studio-accent)' }}`.
+  //
+  // We ALSO scope shadcn's semantic tokens (--card, --muted-foreground, etc.)
+  // to this studio's own theme. Without this, components built with plain
+  // shadcn classes (Card, CardDescription, Badge, Select, ...) fall back to
+  // the SITE-WIDE light/dark toggle instead of the per-studio theme — which
+  // is what caused low-contrast / unreadable text in dark-mode studios
+  // whenever the site-wide preference was "light" (medium-gray text on a
+  // near-black custom studio background). Scoping these as inline CSS
+  // variables on this wrapper fixes it for every studio that uses this
+  // shell, not just Self Improvement.
   const cssVars = {
     '--studio-accent':  t.accent,
     '--studio-accent2': t.accent2,
@@ -121,6 +131,21 @@ export function ThemedStudioShell({
     '--studio-text':    t.text,
     '--studio-muted':   t.muted,
     '--studio-border':  t.border,
+    '--background':           hexToHslTriple(t.surface),
+    '--foreground':           hexToHslTriple(t.text),
+    '--card':                 hexToHslTriple(t.surface),
+    '--card-foreground':      hexToHslTriple(t.text),
+    '--popover':              hexToHslTriple(t.surface),
+    '--popover-foreground':   hexToHslTriple(t.text),
+    '--muted':                hexToHslTriple(t.border),
+    '--muted-foreground':     hexToHslTriple(t.muted),
+    '--secondary':            hexToHslTriple(t.border),
+    '--secondary-foreground': hexToHslTriple(t.text),
+    '--accent':               hexToHslTriple(t.border),
+    '--accent-foreground':    hexToHslTriple(t.text),
+    '--border':               hexToHslTriple(t.border),
+    '--input':                hexToHslTriple(t.border),
+    '--ring':                 hexToHslTriple(t.accent),
   };
 
   return (
