@@ -1,15 +1,77 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   User as UserIcon, FileText, Download, Sparkles, Wand2,
-  Pencil, Check, X, Replace, Copy, Edit3,
+  Pencil, Check, X, Replace, Copy, Edit3, UserPlus, ArrowUpRight, Loader2,
 } from 'lucide-react';
 import { Markdown } from '@/components/Markdown';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { toast } from 'sonner';
-import { MessagesAPI } from '@/lib/api';
+import { MessagesAPI, ConvAPI } from '@/lib/api';
 import { parseSuggestions, suggestionsForMode } from '@/lib/suggestions';
 import SuggestionChips from '@/components/SuggestionChips';
+
+// PersonMentionChip — surfaces when a studio's reply mentions a name that
+// matches an existing Contact (detected server-side, no extra LLM call).
+// Lets the user jump to that person's Self-Improvement "People" profile, or
+// link this whole conversation to them, without any auto-linking happening
+// silently (per "suggest, don't auto-link" requirement).
+function PersonMentionChip({ mention, conversationId }) {
+  const nav = useNavigate();
+  const [linking, setLinking] = useState(false);
+  const [linked, setLinked] = useState(false);
+
+  const linkConversation = async () => {
+    if (!conversationId) return;
+    setLinking(true);
+    try {
+      await ConvAPI.update(conversationId, { contact_id: mention.contact_id });
+      setLinked(true);
+      toast.success(`Linked this chat to ${mention.name}`);
+    } catch {
+      toast.error('Could not link this conversation');
+    } finally {
+      setLinking(false);
+    }
+  };
+
+  return (
+    <div
+      className="inline-flex items-center gap-1 rounded-full border border-border bg-secondary/60 pl-2.5 pr-1 py-1 text-xs"
+      data-testid={`person-mention-chip-${mention.contact_id}`}
+    >
+      <UserPlus className="h-3 w-3 text-muted-foreground shrink-0" />
+      <span className="text-muted-foreground">Mentioned:</span>
+      <span className="font-medium">{mention.name}</span>
+      <button
+        type="button"
+        onClick={() => nav(`/studio/selfimprovement/people?contact=${mention.contact_id}`)}
+        className="ml-1 inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 hover:bg-background/80 hover:text-foreground"
+        title={`View ${mention.name}'s profile`}
+        data-testid={`person-mention-view-${mention.contact_id}`}
+      >
+        View <ArrowUpRight className="h-2.5 w-2.5" />
+      </button>
+      {!linked ? (
+        <button
+          type="button"
+          onClick={linkConversation}
+          disabled={linking}
+          className="inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 hover:bg-background/80 hover:text-foreground disabled:opacity-60"
+          title="Link this conversation to them"
+          data-testid={`person-mention-link-${mention.contact_id}`}
+        >
+          {linking ? <Loader2 className="h-2.5 w-2.5 animate-spin" /> : 'Link chat'}
+        </button>
+      ) : (
+        <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 text-muted-foreground">
+          <Check className="h-2.5 w-2.5" /> Linked
+        </span>
+      )}
+    </div>
+  );
+}
 
 function extractIllustrationPrompts(text) {
   if (!text) return [];
@@ -294,6 +356,15 @@ export function MessageBubble({
             mode={msg.mode}
             onPick={(s) => onSuggestionPick && onSuggestionPick(s)}
           />
+        )}
+
+        {/* Person mention chips — suggest linking to an existing Contact */}
+        {isAssistant && !editing && msg.people_mentions?.length > 0 && (
+          <div className="flex flex-wrap gap-1.5 max-w-full" data-testid="person-mention-row">
+            {msg.people_mentions.map((p) => (
+              <PersonMentionChip key={p.contact_id} mention={p} conversationId={msg.conversation_id} />
+            ))}
+          </div>
         )}
 
         {msg.model && (

@@ -166,7 +166,7 @@ def build_router(get_current_user, db):
             if cid:
                 contact = await contacts_col.find_one({'id': cid, 'user_id': user['id']})
                 if not contact:
-                    raise HTTPException(404, 'That Analyze Studio person was not found')
+                    raise HTTPException(404, 'That person was not found')
                 patch['contact_id'] = cid
                 patch['contact_name'] = contact.get('name')
             else:

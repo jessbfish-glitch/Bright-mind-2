@@ -1,34 +1,46 @@
 [
   {
-    "content": "Phase 1: Metric Tooltips (Popover) in FaceAnalysisHome Details tab",
+    "content": "Rewrite memory_service.py: specifics-preserving extraction prompt, 'commitments' category, recent_transcript context, unified checkins extraction, checkins CRUD endpoints",
     "status": "completed"
   },
   {
-    "content": "Phase 1: Plain-Language score labels next to ScoreBar",
+    "content": "Update server.py: pass recent transcript into memory update, add lightweight people-mention detection in _save_message, pass through people_mentions in _serialize_msg",
     "status": "completed"
   },
   {
-    "content": "Phase 2: Backend frozen_studios schema (admin.py + server.py /api/settings)",
+    "content": "Add CheckinsAPI to frontend lib/api.js",
     "status": "completed"
   },
   {
-    "content": "Phase 2: AppSettingsContext defaults + AdminPage Studio Freeze card",
+    "content": "Add inline person-mention chip to MessageBubble.js (link conversation / view profile)",
     "status": "completed"
   },
   {
-    "content": "Phase 2: Gate studio routes in RequirePro + UnderConstructionBanner",
+    "content": "Create CheckInsPage.js + route in App.js + link in SettingsDrawer.js",
     "status": "completed"
   },
   {
-    "content": "Phase 3: Backend GET/POST /api/skin/day-plan (user_data.py)",
+    "content": "Add proactive check-in banner to EmptyState.js (new chat screen)",
     "status": "completed"
   },
   {
-    "content": "Phase 3: SkinAPI wiring + RoutinePage 7-Day Starter Plan UI",
+    "content": "Add 'commitments' category to MemoryPage.js UI",
     "status": "completed"
   },
   {
-    "content": "Verification: esbuild + curl for all new endpoints/pages",
+    "content": "Add contact deep-link (?contact=id) support to ContactsPanel.js",
+    "status": "completed"
+  },
+  {
+    "content": "Backend verification via curl/python (memory extraction, checkins, mention detection)",
+    "status": "completed"
+  },
+  {
+    "content": "Frontend esbuild compile check + screenshot spot-check",
+    "status": "completed"
+  },
+  {
+    "content": "Update plan.md with Phase 18 (Memory Specifics + Check-ins + People Mentions)",
     "status": "completed"
   }
 ]

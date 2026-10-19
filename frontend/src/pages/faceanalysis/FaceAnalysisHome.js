@@ -708,6 +708,11 @@ export default function FaceAnalysisHome() {
                                     </div>
                                     <p className="text-xs text-muted-foreground mt-0.5">{t.finding}</p>
                                     <ScoreBar value={t.score} />
+                                    {t.meaning && (
+                                      <p className="text-xs mt-1" style={{ color: 'var(--studio-accent)' }}>
+                                        <span className="font-medium">What this means for you:</span> {t.meaning}
+                                      </p>
+                                    )}
                                   </div>
                                 ))}
                               </div>

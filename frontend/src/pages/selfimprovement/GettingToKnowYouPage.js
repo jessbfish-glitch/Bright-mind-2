@@ -458,7 +458,7 @@ function ProfileWorkspaceView({ theme, profileId }) {
             </button>
             {profile.contact_name && (
               <Badge variant="outline" style={{ borderColor: theme.border, color: theme.muted }} data-testid="gtky-linked-contact-badge">
-                <Link2 className="h-3 w-3 mr-1" /> Linked to Analyze Studio: {profile.contact_name}
+                <Link2 className="h-3 w-3 mr-1" /> Linked to People: {profile.contact_name}
               </Badge>
             )}
           </div>
@@ -643,7 +643,7 @@ function ProfileWorkspaceView({ theme, profileId }) {
               <Input id="gtky-edit-relationship" value={editRelationship} onChange={(e) => setEditRelationship(e.target.value)} data-testid="gtky-edit-relationship-input" />
             </div>
             <div>
-              <Label htmlFor="gtky-edit-contact-link">Link to a person in Analyze Studio</Label>
+              <Label htmlFor="gtky-edit-contact-link">Link to a person in People</Label>
               <Select value={editContactId} onValueChange={setEditContactId}>
                 <SelectTrigger id="gtky-edit-contact-link" data-testid="gtky-edit-contact-select"><SelectValue /></SelectTrigger>
                 <SelectContent>
@@ -654,7 +654,7 @@ function ProfileWorkspaceView({ theme, profileId }) {
                 </SelectContent>
               </Select>
               <p className="text-[11px] mt-1" style={{ color: theme.muted }}>
-                Linking pulls in that person's Analyze Studio conversations too, for a fuller relationship read.
+                Linking pulls in that person's chat history from People too, for a fuller relationship read.
               </p>
             </div>
           </div>

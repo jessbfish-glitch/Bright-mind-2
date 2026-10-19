@@ -22,6 +22,7 @@ Endpoints:
 import asyncio
 import logging
 import os
+import re
 from emergentintegrations.llm.chat import LlmChat, UserMessage
 import uuid
 import base64
@@ -257,6 +258,41 @@ def _pet_context_block(pet: dict) -> str:
     return '\n'.join(parts)
 
 
+async def _detect_people_mentions(user_id: str, texts: List[str], exclude_contact_id: Optional[str] = None) -> List[dict]:
+    """Lightweight, zero-LLM-cost scan for existing Contacts' first names
+    appearing in the given texts, so ANY studio's chat reply can surface a
+    'link to this person' suggestion automatically — no per-studio wiring,
+    no extra LLM call. Only ever suggests people already saved as Contacts."""
+    combined = ' '.join(t for t in texts if t)
+    if not combined.strip():
+        return []
+    try:
+        contacts = await contacts_col.find(
+            {'user_id': user_id}, {'_id': 0, 'id': 1, 'name': 1},
+        ).to_list(length=200)
+    except Exception:
+        logger.exception('people-mention: contacts fetch failed')
+        return []
+    mentions: List[dict] = []
+    for c in contacts:
+        if exclude_contact_id and c.get('id') == exclude_contact_id:
+            continue
+        name = (c.get('name') or '').strip()
+        if not name:
+            continue
+        first = name.split()[0]
+        if len(first) < 2:
+            continue
+        try:
+            if re.search(rf'\b{re.escape(first)}\b', combined, re.IGNORECASE):
+                mentions.append({'contact_id': c['id'], 'name': name})
+        except re.error:
+            continue
+        if len(mentions) >= 3:
+            break
+    return mentions
+
+
 async def _save_message(conv_id: str, role: str, text: str = '',
                         attachments: Optional[List[dict]] = None,
                         model: Optional[str] = None,
@@ -281,6 +317,23 @@ async def _save_message(conv_id: str, role: str, text: str = '',
     )
     if role == 'assistant' and (text or '').strip():
         asyncio.create_task(_update_memory_from_conv(conv_id, text, mode))
+        # Synchronous (cheap, no LLM) so the chip can appear immediately in
+        # the response the frontend already receives for this turn.
+        try:
+            conv = await convs_col.find_one({'id': conv_id}, {'_id': 0, 'user_id': 1, 'contact_id': 1})
+            if conv and conv.get('user_id'):
+                last_user = await msgs_col.find_one(
+                    {'conversation_id': conv_id, 'role': 'user'},
+                    {'_id': 0, 'text': 1}, sort=[('created_at', -1)],
+                )
+                mentions = await _detect_people_mentions(
+                    conv['user_id'], [text, (last_user or {}).get('text')],
+                    exclude_contact_id=conv.get('contact_id'),
+                )
+                if mentions:
+                    msg['people_mentions'] = mentions
+        except Exception:
+            logger.exception('people-mention: detection failed')
     return msg
 
 
@@ -288,20 +341,41 @@ async def _update_memory_from_conv(conv_id: str, assistant_text: str, mode: Opti
     """Fire-and-forget hook so EVERY studio's conversation (not just a
     hand-picked few) feeds the user's cross-app Memory Profile. Centralized
     here in _save_message so no individual studio endpoint has to remember
-    to wire this up. Never allowed to affect the actual chat response."""
+    to wire this up. Never allowed to affect the actual chat response.
+
+    Also feeds a few turns of recent conversation context (not just the
+    single latest exchange) so multi-turn specifics — e.g. a schedule or
+    dollar amount pieced together across several messages — aren't silently
+    dropped just because any single exchange looked like "logistics"."""
     try:
         conv = await convs_col.find_one({'id': conv_id}, {'_id': 0, 'user_id': 1, 'mode': 1})
         if not conv or not conv.get('user_id'):
             return
-        user_msg = await msgs_col.find_one(
-            {'conversation_id': conv_id, 'role': 'user'},
-            {'_id': 0, 'text': 1},
-            sort=[('created_at', -1)],
-        )
-        user_text = (user_msg or {}).get('text') or ''
+        recent = await msgs_col.find(
+            {'conversation_id': conv_id}, {'_id': 0, 'role': 1, 'text': 1},
+        ).sort('created_at', -1).to_list(length=9)
+        recent = list(reversed(recent))  # chronological; last item is the assistant_text just saved
+        if not recent:
+            return
+        user_text = ''
+        for m in reversed(recent[:-1]):
+            if m.get('role') == 'user' and (m.get('text') or '').strip():
+                user_text = m['text']
+                break
         if not user_text.strip():
             return
-        await update_memory_from_exchange(db, conv['user_id'], user_text, assistant_text, mode=mode or conv.get('mode'))
+        earlier = recent[:-2] if len(recent) > 2 else []
+        transcript_lines = []
+        for m in earlier[-6:]:
+            txt = (m.get('text') or '')[:400]
+            if txt:
+                role_label = 'User' if m.get('role') == 'user' else 'Assistant'
+                transcript_lines.append(f"{role_label}: {txt}")
+        recent_transcript = '\n'.join(transcript_lines) if transcript_lines else None
+        await update_memory_from_exchange(
+            db, conv['user_id'], user_text, assistant_text, mode=mode or conv.get('mode'),
+            recent_transcript=recent_transcript,
+        )
     except Exception:
         logger.exception('memory: background update failed')
 
@@ -324,7 +398,7 @@ def _serialize_msg(m: dict) -> dict:
     for key in (
         'songwriting_kind', 'songwriting_params',
         'tarot_spread_id', 'tarot_cards', 'tarot_voice',
-        'scene_cast_ids',
+        'scene_cast_ids', 'people_mentions',
     ):
         if key in m:
             out[key] = m[key]

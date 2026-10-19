@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import ThemedStudioShell from '@/components/ThemedStudioShell';
 import FaceDiagram from '@/components/FaceDiagram';
+import PhotoMakeupDiagram from '@/components/PhotoMakeupDiagram';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
@@ -64,7 +65,10 @@ function RatioRow({ item, index }) {
           <span className="text-[11px] tabular-nums text-muted-foreground w-8 text-right">{item.score}</span>
         </div>
       )}
-      <p className="text-sm mt-1.5">{item.tip}</p>
+      {item.meaning && (
+        <p className="text-sm mt-1.5 text-muted-foreground"><span className="font-medium text-foreground">What this means:</span> {item.meaning}</p>
+      )}
+      <p className="text-sm mt-1"><span className="font-medium">In practice:</span> {item.tip}</p>
     </div>
   );
 }
@@ -75,12 +79,14 @@ export default function BeautySummaryPage() {
   const [guide, setGuide] = useState(null);
   const [guideUpdatedAt, setGuideUpdatedAt] = useState(null);
   const [generating, setGenerating] = useState(false);
+  const [frontPhoto, setFrontPhoto] = useState(null);
 
   useEffect(() => {
     (async () => {
       try {
         const { data } = await FaceAnalysisAPI.get();
         if (!data?.summary) { setPhase('no-report'); return; }
+        setFrontPhoto(data.front_photo || null);
         if (data.makeup_guide) {
           setGuide(data.makeup_guide);
           setGuideUpdatedAt(data.makeup_guide_updated_at || null);
@@ -109,6 +115,18 @@ export default function BeautySummaryPage() {
     }
   };
 
+  const removeStoredPhoto = async () => {
+    try {
+      await FaceAnalysisAPI.removePhoto();
+      setFrontPhoto(null);
+      toast.success('Your stored photo was removed');
+    } catch {
+      toast.error('Could not remove the photo \u2014 try again');
+    }
+  };
+
+  const photoMarkers = guide?.photo_markers;
+  const hasPhotoDiagram = frontPhoto && photoMarkers?.length > 0;
   const hasDiagramMarkers = guide?.diagram_markers && Object.values(guide.diagram_markers).some(Boolean);
 
   return (
@@ -225,7 +243,27 @@ export default function BeautySummaryPage() {
             )}
 
             {/* Real-time actionable diagram */}
-            {hasDiagramMarkers && (
+            {hasPhotoDiagram ? (
+              <Card data-testid="beauty-summary-photo-diagram-card">
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-sm flex items-center gap-2">
+                    <Target className="h-4 w-4" style={{ color: 'var(--studio-accent)' }} /> Where to apply — on your photo
+                  </CardTitle>
+                  <CardDescription>Tap a pin for exactly where to apply it on your own face.</CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <PhotoMakeupDiagram photoDataUri={frontPhoto} markers={photoMarkers} accent="var(--studio-accent)" />
+                  <button
+                    type="button"
+                    onClick={removeStoredPhoto}
+                    className="text-[11px] text-muted-foreground underline underline-offset-2 mt-2 block mx-auto hover:opacity-80"
+                    data-testid="beauty-summary-photo-remove-btn"
+                  >
+                    Remove my stored photo
+                  </button>
+                </CardContent>
+              </Card>
+            ) : hasDiagramMarkers && (
               <Card data-testid="beauty-summary-diagram-card">
                 <CardHeader className="pb-2">
                   <CardTitle className="text-sm flex items-center gap-2">

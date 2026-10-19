@@ -1,4 +1,4 @@
-# BrightMind — Current Phase Plan (Tooltips + Plain-Language Ratios + 7‑Day Routines + Studio Freeze + Reminder Fix + Conversation PDF Documents + Mobile Composer Fix + Analyze Deep‑Dive + Beauty Summary + Shopping Local Personalization + Share App + Personal Library: Explorer View + Deep Face Report Visual/Action Layer + **Analyze↔GTKY People Relationship Insights** + **Self Improvement Theme Polish (Readability + Teal Pop Accent)** + **CROSS‑APP MEMORY (EXTREMELY PERSONAL)** + Face Photo Makeup Placement)
+# BrightMind — Current Phase Plan (Tooltips + Plain-Language Ratios + 7‑Day Routines + Studio Freeze + Reminder Fix + Conversation PDF Documents + Mobile Composer Fix + Analyze Deep‑Dive + Beauty Summary + Shopping Local Personalization + Share App + Personal Library: Explorer View + Deep Face Report Visual/Action Layer + **Analyze↔GTKY People Relationship Insights** + **Self Improvement Theme Polish (Readability + Teal Pop Accent)** + **CROSS‑APP MEMORY (EXTREMELY PERSONAL)** + Face Photo Makeup Placement + **Memory Specifics + Check-ins + People-Mention Auto‑Suggest**)
 
 ## Objectives
 - Add **Metric Tooltips** in Face Analysis so every test has a quick “what does this mean?” explanation (sourced from catalogue meta).
@@ -15,24 +15,32 @@
 - **Personal Library redesign:** Explorer-only deep teal monochrome.
 - **Analyze↔GTKY People Relationship Insights**.
 - **Self Improvement theme polish:** readability + prettier accent.
-- **NEW (P0, user-directed): CROSS‑APP MEMORY**
+- **NEW (P0, user-directed): CROSS‑APP MEMORY (EXTREMELY PERSONAL)**
   - The AI remembers the user across **every studio** and **every conversation**.
   - Memory updates **after every conversation automatically**.
   - Visible **Memory page in Settings** to view/edit/delete/clear.
   - Goal: extremely intimate and personal.
+- **NEW (P0, user-directed): MEMORY MUST PRESERVE EXACT SPECIFICS + PROACTIVE FOLLOW‑UPS**
+  - Memory must keep **exact** schedules/dates/amounts (no vague summaries).
+  - Add proactive “follow-ups” surfaced via a **Check-ins** hub and contextually in conversation.
+  - Follow-ups appear:
+    1) **Dedicated Check-ins page/notification area**
+    2) **Only when relevant** during conversation
+    3) **Proactively** on new-chat screen across studios
 - **IN FLIGHT:** Face Analysis “Where to apply” **on the user’s actual photo**, plus clearer proportion meaning.
-- **NEW (not started): People-linking UX across studios**
-  - Mentions of the same person anywhere should suggest linking to that person.
-  - “People” should live inside a consolidated “Self‑Improvement & Relationships” studio.
+- **NEW: People-linking UX across studios**
+  - Mentions of the same person anywhere should **suggest** linking to that person.
+  - “People” lives inside a consolidated “Self‑Improvement & Relationships” studio.
+- **PAUSED (per user):** Animated/video makeup application tips in Face Analysis.
 
 Maintain constraints:
 - **no testing_agent** (credit conservation)
 - screenshot_tool auth unreliability treated as tooling limitation
 - refactors/hooks only opportunistic
 
-**Status:** ✅ **DEPLOY-READY: SHIPPED + VERIFIED (manual)** (Memory feature now included)
+**Status:** ✅ **DEPLOY-READY: SHIPPED + VERIFIED (manual)** (Memory + Check-ins + People-mention suggestions now included)
 
-Verification notes: manual verification via `curl/python/esbuild` + service logs + targeted Node sanity checks; screenshot_tool login remains blocked by partitioned-cookie tooling quirk.
+Verification notes: manual verification via `curl/python/esbuild` + service logs + targeted Node sanity checks; screenshot_tool login remains flaky in this environment.
 
 ---
 
@@ -130,12 +138,12 @@ Verification notes: manual verification via `curl/python/esbuild` + service logs
 
 ### Implementation steps
 #### Backend (COMPLETED)
-**New file:** `backend/memory_service.py`
+**File:** `backend/memory_service.py`
 - ✅ Data model: `memory_facts` collection with `{id, user_id, category, content, source_mode, created_at, updated_at}`
 - ✅ Memory digest: `get_memory_digest(db, user_id)`
   - Categorized output designed for direct system-prompt injection.
 - ✅ Automatic extraction/merge: `update_memory_from_exchange(db, user_id, user_text, assistant_text, mode)`
-  - One background LLM call per assistant reply
+  - Background LLM call per assistant reply
   - Produces add/update/remove ops; merges into `memory_facts`
 - ✅ CRUD API:
   - `GET /api/memory`
@@ -146,19 +154,13 @@ Verification notes: manual verification via `curl/python/esbuild` + service logs
 
 **File:** `backend/server.py`
 - ✅ Mounted memory router
-- ✅ Centralized update hook: `_save_message()` now triggers background memory update on every assistant message.
-  - This guarantees **every studio** participates without per-studio wiring.
-- ✅ `_load_user_profile()` now includes `memory_digest`.
+- ✅ Centralized update hook: `_save_message()` triggers background memory update on every assistant message.
+  - Guarantees **every studio** participates without per-studio wiring.
+- ✅ `_load_user_profile()` includes `memory_digest`.
 
 **Files:** `backend/llm_common.py`, `backend/llm_service.py`
-- ✅ `format_personal_context()` extended to include memory digest.
+- ✅ `format_personal_context()` includes memory digest.
 - ✅ Memory injected into all studios already using `user_profile`.
-- ✅ Added explicit `memory_digest` support to:
-  - `chat_text`, `chat_vision`, `chat_pdf`
-  - `chat_songwriting`
-
-**File:** `backend/self_improvement.py`
-- ✅ Self Improvement profile loader now also fetches memory digest.
 
 #### Frontend (COMPLETED)
 **New page:** `frontend/src/pages/MemoryPage.js`
@@ -172,13 +174,8 @@ Verification notes: manual verification via `curl/python/esbuild` + service logs
 - ✅ `frontend/src/components/SettingsDrawer.js`: added “Your Memory” link
 
 ### Verification (COMPLETED)
-- ✅ End-to-end verified via `curl`:
-  1) Send personal facts in one conversation
-  2) Memory auto-extracts within seconds
-  3) Start a brand-new conversation — AI references remembered info without being told again
-  4) Memory can be cleared
-- ✅ `esbuild` compiles clean for backend/frontend touched files
-- ✅ Logs clean
+- ✅ End-to-end verified via `curl` and logs.
+- ✅ `esbuild` compiles clean for touched files.
 
 ### Follow-ups (Optional hardening)
 - 🔜 Add server-side throttling/backoff if a user sends very rapid messages (prevent memory update pile-up).
@@ -195,7 +192,7 @@ Verification notes: manual verification via `curl/python/esbuild` + service logs
 #### Backend (COMPLETED)
 **File:** `backend/face_analysis.py`
 - ✅ Stores `front_photo` (data URI; size-capped) on Deep Report save.
-- ✅ `run_makeup_guide()` now optionally attaches the real photo to the LLM call.
+- ✅ `run_makeup_guide()` optionally attaches the real photo to the LLM call.
 - ✅ Makeup guide schema extended:
   - `photo_markers[]`: pins with `{label, x, y, tip}` where x/y are percentages in the real photo.
   - `practical_ratios[].meaning`: 1 short sentence explaining what that measurement means.
@@ -203,7 +200,7 @@ Verification notes: manual verification via `curl/python/esbuild` + service logs
 
 #### Frontend (PARTIAL)
 - ✅ New component: `frontend/src/components/PhotoMakeupDiagram.js` (pins on real photo)
-- ✅ `FaceAnalysisHome.js` now prefers photo diagram when `front_photo` + `photo_markers` exist; otherwise falls back to generic FaceDiagram.
+- ✅ `FaceAnalysisHome.js` prefers photo diagram when `front_photo` + `photo_markers` exist; otherwise falls back to generic FaceDiagram.
 - ✅ Added `FaceAnalysisAPI.removePhoto()` in `frontend/src/lib/api.js`
 - ✅ Wired missing `removeStoredPhoto()` handler in `FaceAnalysisHome.js`
 
@@ -220,30 +217,94 @@ Verification status:
 
 ---
 
-## Phase 17 — People Linking UX Across Studios (NOT STARTED)
-### New user request
-- “Mentions of the same people in any studio should suggest a link back to that person.”
-- “People sub-studio needs to be in the Self‑Improvement & Relationships studio.”
+## Phase 17 — People Linking UX Across Studios (COMPLETED)
+### User requirements
+- ✅ “Mentions of the same people anywhere should suggest a link back to that person.”
+- ✅ People lives inside Self‑Improvement (already migrated in prior session).
+- ✅ Must be “suggest, don’t auto-link.”
 
-### Proposed implementation (to be confirmed)
-1) **Canonical Person entity**
-   - Use Analyze `contacts` as the canonical record.
-   - GTKY profiles link to contacts (already built).
-2) **Mention detection + suggestion UI**
-   - On chat send, extract candidate person-names from the latest user message.
-   - If a name closely matches an existing contact/GTKY profile, show a small “Link to person?” suggestion chip.
-3) **Navigation restructuring**
-   - Add a “People” entry inside Self Improvement (or a new “Relationships” studio section) that routes to the existing ContactsPanel-based UI.
+### Implementation
+#### Backend (COMPLETED)
+**File:** `backend/server.py`
+- ✅ Added `_detect_people_mentions()` (regex-based; zero-LLM cost) to detect mentions of existing Contacts.
+- ✅ Wired mention detection into `_save_message()` so **every studio** can emit suggestions automatically.
+- ✅ Adds `people_mentions` onto assistant message payload.
+- ✅ `_serialize_msg` passes `people_mentions` through to frontend.
 
-Dependencies:
-- Requires small UI/route work (no heavy backend).
-- Optional: add fuzzy matching endpoint or do matching client-side from `ContactsAPI.list()`.
+#### Frontend (COMPLETED)
+**File:** `frontend/src/components/MessageBubble.js`
+- ✅ Renders “Mentioned: {Name}” chip row when `msg.people_mentions` exists.
+- ✅ Provides actions:
+  - **View profile**: deep-link to Self-Improvement People page (`/studio/selfimprovement/people?contact=...`)
+  - **Link chat**: PATCH conversation to set `contact_id` (user-confirmed action)
+
+**File:** `frontend/src/components/ContactsPanel.js`
+- ✅ Supports `?contact=<id>` deep link to auto-open that person’s detail dialog.
+
+### Verification (COMPLETED)
+- ✅ Created contact “Sarah”; sent a message mentioning “Sarah”; confirmed API response contained `people_mentions`.
+- ✅ Verified link-chat flow via `PATCH /api/conversations/{id}`.
+
+---
+
+## Phase 18 — Memory Specifics + Check-ins (Follow-ups) (COMPLETED)
+### Why this phase exists
+User reported a concrete failure mode: when discussing child-support paperwork and repeating specifics (schedule + amount), the app forgot the details later when asked “how do they add up?”. This phase upgrades memory to preserve exact specificity and adds a first-class follow-up system.
+
+### Goals
+- ✅ Memory stores **exact** specifics (numbers, dates, schedules), not vague summaries.
+- ✅ Follow-ups/check-ins exist as a unified system:
+  1) Dedicated **Check-ins** hub
+  2) Brought up in-chat **only when relevant** (via system prompt injection)
+  3) Proactive surfacing on new-chat screen
+- ✅ Keep cost low: **one** extraction call per assistant reply.
+
+### Implementation
+#### Backend (COMPLETED)
+**File:** `backend/memory_service.py`
+- ✅ Rewrote extraction prompt to explicitly preserve exact numbers/dates/schedules (“never generalize”).
+- ✅ Added new Memory category: `commitments` for schedules/amounts/deadlines/legal/financial specifics.
+- ✅ Combined memory + check-in extraction into a **single** LLM call per exchange (cost-conscious).
+- ✅ Added `checkins` collection + CRUD endpoints:
+  - `GET /api/checkins`
+  - `POST /api/checkins`
+  - `PATCH /api/checkins/{id}` (status open/done/dismissed)
+  - `DELETE /api/checkins/{id}`
+- ✅ `get_memory_digest()` now injects open check-ins into every studio’s system prompt.
+
+**File:** `backend/server.py`
+- ✅ `_update_memory_from_conv` now includes a small **recent transcript** (last ~6 prior turns) to capture multi-turn specifics.
+
+#### Frontend (COMPLETED)
+**File:** `frontend/src/lib/api.js`
+- ✅ Added `CheckinsAPI`.
+
+**New page:** `frontend/src/pages/CheckInsPage.js`
+- ✅ Route `/checkins`
+- ✅ Mark done / dismiss / reopen.
+
+**File:** `frontend/src/components/SettingsDrawer.js`
+- ✅ Added Settings link: “Check-ins”.
+
+**File:** `frontend/src/components/EmptyState.js`
+- ✅ Shows a dismissible “Pick up where you left off” banner using open check-ins.
+
+**File:** `frontend/src/pages/MemoryPage.js`
+- ✅ Added `commitments` category UI.
+
+### Verification (COMPLETED; manual, credit-conserving)
+- ✅ Sent exact custody schedule + exact dollar amount + exact hearing date.
+- ✅ Confirmed `memory_facts` stored all with full precision under `commitments`.
+- ✅ Confirmed check-in auto-created.
+- ✅ Confirmed brand-new conversation recalled exact schedule + amount without any prior thread context.
+- ✅ Verified check-in status transitions.
+- ✅ Frontend esbuild compile passes.
 
 ---
 
 ## Withdrawn / Skipped Requests (updated)
 - Hook-dependency cleanup sweep + big-file refactors: deferred.
-- SendGrid live email delivery: deferred (key needed).
+- SendGrid live email delivery: deferred (key needed) — user said “skip for now.”
 - Face Analysis mobile camera feed issue: pending user physical device confirmation.
 
 ---
@@ -263,25 +324,36 @@ Dependencies:
 11. Personal Library explorer
 12. Analyze↔GTKY relationship insights
 13. Self Improvement theme polish
-14. **Cross‑app Memory** (DONE)
+14. Cross‑app Memory
+15. People hub unified into Self‑Improvement (prior session)
+16. **People mention auto-suggest + link-to-profile chips**
+17. **Memory specifics + Check-ins**
 
 🔜 Next to implement:
-15. Finish Face Analysis photo-anchored diagram in Beauty Summary + ratio meaning display.
-16. Design and implement cross-studio People linking suggestions + People placement inside Self‑Improvement/Relationships studio.
+18. Finish Face Analysis photo-anchored diagram in Beauty Summary + ratio `meaning` display.
+
+⏸️ Paused (per user):
+- Animated/video makeup application tips.
 
 ---
 
 ## Success Criteria (updated)
 - ✅ Memory exists across every studio: starting a fresh chat references durable facts from prior conversations.
+- ✅ Memory preserves exact specifics (numbers/dates/schedules) and does not generalize them away.
 - ✅ Memory updates after every assistant reply (background task), and never blocks chat.
 - ✅ User can view/edit/delete/clear memory from Settings → Memory.
-- ✅ Existing studios still function normally (no regressions).
+- ✅ Check-ins exist as a first-class system:
+  - Dedicated Check-ins page
+  - Proactive prompt on new-chat screen
+  - Injected into prompts so AI can follow up naturally when relevant
+- ✅ Person mentions anywhere can be suggested/linked to existing People/Contacts, with one tap.
 - 🔜 Face Analysis can show “where to apply” pins on the user’s actual photo (not only generic diagram).
-- 🔜 Ratio results include a plain-language “meaning” sentence that makes the proportion understandable.
-- 🔜 Person mentions anywhere can be linked/suggested to existing People/GTKY entries, and People lives in Self‑Improvement/Relationships.
+- 🔜 Beauty Summary shows ratio `meaning` text.
 
 ---
 
 ## Deferred / Out of Scope
 - Mobile camera feed issue: pending user physical verification.
 - Large hook-dependency cleanup + big-file refactors: postponed.
+- SendGrid live email: deferred.
+- Google sign-in + Razorpay: future.

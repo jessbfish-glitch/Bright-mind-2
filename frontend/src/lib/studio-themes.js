@@ -742,6 +742,26 @@ export const STUDIO_THEMES = {
     grain: 0.06,
   },
 
+  'selfimprovement/people': {
+    label: 'People',
+    subtitle: 'A private memory of who you talk about, with honest relationship breakdowns.',
+    mode: 'dark',
+    accent:    '#9c6a4a',       // warmer, deeper rosewood than GTKY's sepia — a close sibling, not a twin
+    accent2:   '#2aa6a1',       // the same ocean-teal pop used across self-improvement's dark rooms
+    surface:   '#140e0c',
+    text:      '#f5ece3',
+    muted:     '#9a7e71',
+    border:    '#271b16',
+    studioFamily: 'writing',
+    bg:
+      'radial-gradient(1000px 700px at 80% -10%, #4a2c2450 0%, transparent 65%), ' +
+      'radial-gradient(700px 500px at 5% 105%, #1b8f9b30 0%, transparent 60%), ' +
+      'radial-gradient(420px 320px at 45% 50%, #9c6a4a20 0%, transparent 70%), ' +
+      '#140e0c',
+    hero: { kind: 'analytical', glyph: '◈', label: 'Self Improvement · People' },
+    grain: 0.06,
+  },
+
   // ─── Reminders & Schedule Studio ────────────────────────────────────────
   // A calm, functional "planner desk" — denim blue (trust/focus) against
   // warm marigold (alert/alarm) — deliberately utilitarian, easy to scan.

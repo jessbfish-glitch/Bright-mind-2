@@ -280,6 +280,13 @@ export const MemoryAPI = {
   clearAll: () => api.delete('/memory'),
 };
 
+export const CheckinsAPI = {
+  list: () => api.get('/checkins'),
+  add: (content) => api.post('/checkins', { content }),
+  setStatus: (id, status) => api.patch(`/checkins/${id}`, { status }),
+  remove: (id) => api.delete(`/checkins/${id}`),
+};
+
 export const FaceAnalysisAPI = {
   catalogue: () => axios.get(`${API_BASE}/face-analysis/catalogue`, { timeout: 20000 }),
   // images: {front, smile?, left?, right?, down?} — base64 data URLs, sent only once, never stored.

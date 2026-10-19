@@ -71,8 +71,11 @@ DEEP_REPORT_SYSTEM = (
     "5. Ground every finding in what is actually visible in the provided photos. If a relevant angle "
     "wasn't provided, give your best available read from what you do have and keep that finding brief "
     "and generic rather than fabricating detail you can't see.\n"
-    "6. Keep each individual test 'finding' SHORT — a single crisp phrase or short clause, about "
-    "6-16 words. Do not write paragraphs per test; this is a scannable report, not an essay.\n"
+    "6. For EVERY test, give TWO short pieces, each ~6-16 words, not paragraphs — this stays a scannable "
+    "report, not an essay: 'finding' (what you actually observed) and 'meaning' (one plain-language "
+    "sentence on what that specific observation means for THIS person — e.g. not just 'jaw is narrower "
+    "than average' but 'this is part of why your face reads as heart-shaped rather than square'). Every "
+    "single test gets both, even quick ones.\n"
     "7. Respond with STRICT JSON ONLY — no markdown fences, no commentary before or after the JSON."
 )
 
@@ -115,7 +118,8 @@ def _response_schema_hint() -> str:
         "    {\n"
         '      "key": "<zone key exactly as given>",\n'
         '      "tests": [\n'
-        '        {"name": "<test name exactly as given>", "finding": "short finding phrase", '
+        '        {"name": "<test name exactly as given>", "finding": "short finding phrase (what was observed)", '
+        '"meaning": "short plain-language phrase: what this specifically means for this person", '
         '"score": <0-100 integer if the test tag is measured, else null>}\n'
         "      ]\n"
         "    }\n"

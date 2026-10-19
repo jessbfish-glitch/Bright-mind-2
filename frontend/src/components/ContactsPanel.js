@@ -11,7 +11,7 @@
  * so we feature-detect and just hide the button everywhere else.
  */
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import {
   Users, Plus, Contact as ContactIcon, Smartphone, RefreshCw,
@@ -48,6 +48,7 @@ function formatRel(iso) {
 
 export default function ContactsPanel({ theme: t }) {
   const nav = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [contacts, setContacts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [addOpen, setAddOpen] = useState(false);
@@ -64,6 +65,23 @@ export default function ContactsPanel({ theme: t }) {
     ContactsAPI.list().then(({ data }) => setContacts(data || [])).catch(() => {}).finally(() => setLoading(false));
   };
   useEffect(() => { load(); }, []);
+
+  // Deep-link support: a "View {Name}" chip elsewhere in the app (e.g. a
+  // chat mention suggestion) can open this person directly via
+  // /studio/selfimprovement/people?contact=<id>.
+  useEffect(() => {
+    const cid = searchParams.get('contact');
+    if (!cid) return;
+    ContactsAPI.get(cid)
+      .then(({ data }) => setDetail(data))
+      .catch(() => toast.error('Could not open that person'));
+    // Clear the query param so refresh/closing doesn't re-trigger it, while
+    // keeping the dialog open via local state.
+    const next = new URLSearchParams(searchParams);
+    next.delete('contact');
+    setSearchParams(next, { replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const createContact = async () => {
     if (!newName.trim()) { toast.error('Give this person a name first'); return; }

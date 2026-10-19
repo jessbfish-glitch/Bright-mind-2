@@ -22,9 +22,10 @@ import {
 import {
   ArrowLeft, BrainCircuit, Loader2, Plus, Pencil, Trash2, Sparkles,
   UserCircle2, Heart, Palette, Briefcase, HeartPulse, Target, History, MoreHorizontal,
+  CalendarClock,
 } from 'lucide-react';
 
-const CATEGORIES = ['identity', 'relationships', 'preferences', 'work', 'health', 'goals', 'history', 'other'];
+const CATEGORIES = ['identity', 'relationships', 'preferences', 'work', 'health', 'goals', 'commitments', 'history', 'other'];
 
 const CATEGORY_META = {
   identity:      { label: 'Identity & Basics',     icon: UserCircle2 },
@@ -33,6 +34,7 @@ const CATEGORY_META = {
   work:          { label: 'Work & Routine',         icon: Briefcase },
   health:        { label: 'Health & Wellbeing',     icon: HeartPulse },
   goals:         { label: 'Goals & Growth',         icon: Target },
+  commitments:   { label: 'Schedules, Numbers & Commitments', icon: CalendarClock },
   history:       { label: 'Life History',           icon: History },
   other:         { label: 'Other',                  icon: MoreHorizontal },
 };

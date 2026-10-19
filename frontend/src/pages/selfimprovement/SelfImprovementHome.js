@@ -1,10 +1,11 @@
 /**
- * SelfImprovementHome — landing page for the Self Improvement studio.
- * Nine "rooms": Overview, Red Flags, Don't Sugarcoat It, Daily Encouragement,
- * Better Me, Career Paths, Growth Timeline, Getting to Know You, Resources.
+ * SelfImprovementHome — landing page for the Self Improvement & Relationships
+ * studio. Ten "rooms": Overview, Red Flags, Don't Sugarcoat It, Daily
+ * Encouragement, Better Me, Career Paths, Growth Timeline, Getting to Know
+ * You, People, Resources.
  */
 import { useNavigate } from 'react-router-dom';
-import { Compass, Flag, Sunrise, Wrench, Library, Briefcase, TrendingUp, Users, Target } from 'lucide-react';
+import { Compass, Flag, Sunrise, Wrench, Library, Briefcase, TrendingUp, Users, Target, Contact } from 'lucide-react';
 import { motion } from 'framer-motion';
 import ThemedStudioShell from '@/components/ThemedStudioShell';
 import { STUDIO_THEMES } from '@/lib/studio-themes';
@@ -18,6 +19,7 @@ const DOORS = [
   { slug: 'selfimprovement/career',        to: '/studio/selfimprovement/career',        Icon: Briefcase },
   { slug: 'selfimprovement/timeline',      to: '/studio/selfimprovement/timeline',      Icon: TrendingUp },
   { slug: 'selfimprovement/gtky',          to: '/studio/selfimprovement/gtky',          Icon: Users },
+  { slug: 'selfimprovement/people',        to: '/studio/selfimprovement/people',        Icon: Contact },
   { slug: 'selfimprovement/resources',     to: '/studio/selfimprovement/resources',     Icon: Library },
 ];
 
@@ -66,7 +68,7 @@ export default function SelfImprovementHome() {
       </div>
       <div className="mt-10 text-xs uppercase tracking-[0.22em]" style={{ color: STUDIO_THEMES['selfimprovement'].muted }}>
         <Compass className="inline h-3 w-3 mr-1.5" />
-        Nine rooms, one mirror.
+        Ten rooms, one mirror.
       </div>
     </ThemedStudioShell>
   );

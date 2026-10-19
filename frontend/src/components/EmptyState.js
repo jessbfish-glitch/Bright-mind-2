@@ -1,8 +1,10 @@
+import { useEffect, useState } from 'react';
 import {
   Sparkles, MessageSquare, Image as ImageIcon, FileText, HeartHandshake, BookOpen, Feather,
-  Megaphone, Film,
+  Megaphone, Film, CalendarCheck, X, ArrowRight,
 } from 'lucide-react';
 import { Card } from '@/components/ui/card';
+import { CheckinsAPI } from '@/lib/api';
 
 const SUGGESTIONS = [
   {
@@ -80,8 +82,57 @@ const SUGGESTIONS = [
 ];
 
 export default function EmptyState({ onPick, userName }) {
+  const [checkins, setCheckins] = useState([]);
+
+  useEffect(() => {
+    CheckinsAPI.list()
+      .then(({ data }) => setCheckins((data.checkins || []).filter((c) => c.status === 'open').slice(0, 2)))
+      .catch(() => {});
+  }, []);
+
+  const dismissCheckin = async (id) => {
+    setCheckins((prev) => prev.filter((c) => c.id !== id));
+    try { await CheckinsAPI.setStatus(id, 'dismissed'); } catch { /* local removal still stands */ }
+  };
+
+  const askAboutCheckin = (c) => {
+    onPick({ mode: 'chat', text: `Can we pick back up on this: ${c.content}` });
+  };
+
   return (
     <div className="min-h-full flex flex-col items-center justify-center px-4 py-10">
+      {checkins.length > 0 && (
+        <div className="w-full max-w-3xl mb-5 space-y-2" data-testid="checkin-banner">
+          {checkins.map((c) => (
+            <div
+              key={c.id}
+              className="flex items-start gap-3 rounded-2xl border border-[hsl(var(--pop-teal))]/35 bg-[hsl(var(--pop-teal))]/8 px-4 py-3"
+              data-testid={`checkin-banner-item-${c.id}`}
+            >
+              <CalendarCheck className="h-4 w-4 mt-0.5 shrink-0 text-[hsl(var(--pop-teal))]" />
+              <div className="min-w-0 flex-1">
+                <p className="text-xs uppercase tracking-wider text-muted-foreground mb-0.5">Pick up where you left off</p>
+                <p className="text-sm truncate">{c.content}</p>
+              </div>
+              <button
+                onClick={() => askAboutCheckin(c)}
+                className="shrink-0 inline-flex items-center gap-1 text-xs font-medium rounded-full px-2.5 py-1 hover:bg-background/70 text-[hsl(var(--pop-teal))]"
+                data-testid={`checkin-banner-ask-${c.id}`}
+              >
+                Ask about this <ArrowRight className="h-3 w-3" />
+              </button>
+              <button
+                onClick={() => dismissCheckin(c.id)}
+                className="shrink-0 h-6 w-6 inline-flex items-center justify-center rounded-full hover:bg-background/70 text-muted-foreground"
+                aria-label="Dismiss" data-testid={`checkin-banner-dismiss-${c.id}`}
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+
       <div className="relative bm-hero-glow bm-noise w-full max-w-3xl rounded-3xl p-8 sm:p-10 text-center overflow-hidden border border-[hsl(var(--gold))]/30">
         <div className="relative">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-card border border-[hsl(var(--gold))]/40 text-[11px] text-[hsl(var(--gold-dark))] dark:text-[hsl(var(--gold-bright))] mb-4 tracking-[0.16em] uppercase">

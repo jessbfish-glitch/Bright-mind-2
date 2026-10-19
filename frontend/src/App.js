@@ -20,6 +20,7 @@ import PaymentSuccessPage from '@/pages/PaymentSuccessPage';
 import PaymentCancelPage from '@/pages/PaymentCancelPage';
 import BillingPage from '@/pages/BillingPage';
 import MemoryPage from '@/pages/MemoryPage';
+import CheckInsPage from '@/pages/CheckInsPage';
 
 // Tarot Studio — themed landing + 5 themed sub-pages
 import TarotHome from '@/pages/tarot/TarotHome';
@@ -56,7 +57,6 @@ import {
   AnalysisImagesPage,
   AnalysisDocumentsPage,
 } from '@/pages/analysis/AnalysisSubPages';
-import AnalysisPeoplePage from '@/pages/analysis/AnalysisPeoplePage';
 import LiveConversationPage from '@/pages/analysis/LiveConversationPage';
 
 // Animal Kingdom Studio — themed landing + 3 sub-pages
@@ -80,6 +80,7 @@ import ResourcesPage from '@/pages/selfimprovement/ResourcesPage';
 import TimelinePage from '@/pages/selfimprovement/TimelinePage';
 import CareerPathsPage from '@/pages/selfimprovement/CareerPathsPage';
 import GettingToKnowYouPage from '@/pages/selfimprovement/GettingToKnowYouPage';
+import SelfImprovementPeoplePage from '@/pages/selfimprovement/PeoplePage';
 import DontSugarcoatPage from '@/pages/selfimprovement/DontSugarcoatPage';
 
 // Reminders & Schedule Studio — single themed page (quick add + calendar/agenda)
@@ -160,6 +161,7 @@ function App() {
               <Route path="/paywall" element={<RequireAuth><PaywallPage /></RequireAuth>} />
               <Route path="/billing" element={<RequireAuth><BillingPage /></RequireAuth>} />
               <Route path="/memory" element={<RequireAuth><MemoryPage /></RequireAuth>} />
+              <Route path="/checkins" element={<RequireAuth><CheckInsPage /></RequireAuth>} />
               <Route path="/payment/success" element={<RequireAuth><PaymentSuccessPage /></RequireAuth>} />
               <Route path="/payment/cancel"  element={<RequireAuth><PaymentCancelPage /></RequireAuth>} />
 
@@ -197,7 +199,7 @@ function App() {
               <Route path="/studio/analysis/conversations" element={<RequirePro><AnalysisConversationsPage /></RequirePro>} />
               <Route path="/studio/analysis/images"        element={<RequirePro><AnalysisImagesPage /></RequirePro>} />
               <Route path="/studio/analysis/documents"     element={<RequirePro><AnalysisDocumentsPage /></RequirePro>} />
-              <Route path="/studio/analysis/people"        element={<RequirePro><AnalysisPeoplePage /></RequirePro>} />
+              <Route path="/studio/analysis/people"        element={<Navigate to="/studio/selfimprovement/people" replace />} />
               <Route path="/studio/analysis/live"          element={<RequirePro><LiveConversationPage /></RequirePro>} />
 
               {/* Animal Kingdom Studio: landing + themed sub-pages */}
@@ -221,6 +223,7 @@ function App() {
               <Route path="/studio/selfimprovement/career"       element={<RequirePro><CareerPathsPage /></RequirePro>} />
               <Route path="/studio/selfimprovement/gtky"         element={<RequirePro><GettingToKnowYouPage /></RequirePro>} />
               <Route path="/studio/selfimprovement/gtky/:profileId" element={<RequirePro><GettingToKnowYouPage /></RequirePro>} />
+              <Route path="/studio/selfimprovement/people"       element={<RequirePro><SelfImprovementPeoplePage /></RequirePro>} />
               <Route path="/studio/selfimprovement/no-sugarcoat" element={<RequirePro><DontSugarcoatPage /></RequirePro>} />
 
               {/* Reminders & Schedule Studio: single themed page */}

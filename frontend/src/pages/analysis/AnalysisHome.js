@@ -1,13 +1,14 @@
 /**
  * AnalysisHome — Analysis Studio landing. Three themed "world doors" that
- * now skip straight into a fresh chat (no "prompt library" click-through):
+ * skip straight into a fresh chat (no "prompt library" click-through):
  *   Conversations (analyze), Images (vision), Documents (pdf).
- * People keeps its own bespoke memory page (not chat-based).
+ * Plus Live Conversation. "People" has moved to the Self Improvement &
+ * Relationships studio, alongside Getting to Know You.
  */
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
-import { HeartHandshake, Eye, FileText, Users, Radio, Loader2 } from 'lucide-react';
+import { HeartHandshake, Eye, FileText, Radio, Loader2 } from 'lucide-react';
 import { motion } from 'framer-motion';
 import ThemedStudioShell from '@/components/ThemedStudioShell';
 import { STUDIO_THEMES } from '@/lib/studio-themes';
@@ -21,7 +22,6 @@ const DOORS = [
   { slug: 'analyze', subModeKey: 'analyze', Icon: HeartHandshake },
   { slug: 'vision',  subModeKey: 'vision',  Icon: Eye },
   { slug: 'pdf',     subModeKey: 'pdf',     Icon: FileText },
-  { slug: 'analyze', to: '/studio/analysis/people', Icon: Users, override: { label: 'People', subtitle: 'A private memory of who you talk about, with relationship breakdowns.' } },
   { slug: 'analyze', to: '/studio/analysis/live', Icon: Radio, override: { label: 'Live Conversation', subtitle: 'Listen in real time — see the pattern, get a calm line to say.' } },
 ];
 
@@ -112,7 +112,7 @@ export default function AnalysisHome() {
       </div>
       <div className="mt-10 text-xs uppercase tracking-[0.22em]" style={{ color: STUDIO_THEMES[HOME_THEME_SLUG].muted }}>
         <HeartHandshake className="inline h-3 w-3 mr-1.5" />
-        Three rooms, one studio.
+        Four rooms, one studio.
       </div>
     </ThemedStudioShell>
   );
