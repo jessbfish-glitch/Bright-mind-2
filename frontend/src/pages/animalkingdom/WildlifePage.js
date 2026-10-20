@@ -84,7 +84,7 @@ export default function WildlifePage() {
           <div>
             <div className="text-sm font-semibold mb-2">Easy tips to start</div>
             <ul className="space-y-1.5 text-sm text-muted-foreground list-disc list-inside marker:text-[hsl(var(--pop-lime))]">
-              {VEGAN_TIPS.map((t, i) => <li key={i}>{t}</li>)}
+              {VEGAN_TIPS.map((t, i) => <li key={`${i}-${t.slice(0, 24)}`}>{t}</li>)}
             </ul>
           </div>
           <Button

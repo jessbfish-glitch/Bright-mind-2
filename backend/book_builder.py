@@ -31,16 +31,23 @@ any still-missing pages as a last step.
 "Rewrite this section on request" deliberately has NO new endpoint here — it
 reuses the existing generic /api/studio/refine (kind='book_section'), then
 the client PATCHes the section with the returned updated_canvas.
+
+Code-quality note: this router used to be ONE ~480-line `build_router()`
+function (cyclomatic complexity ~99). It's now split into focused
+sub-router builders (images, project CRUD, sections, AI assist, finalize)
+that each take only the collections/helpers they actually need, with
+`build_router()` as a thin composer. Behavior/routes are unchanged.
 """
 import asyncio
+import base64
 import json
 import logging
 import os
 import uuid as _uuid
 from datetime import datetime, timezone
-from typing import List, Optional
+from typing import Callable, List, Optional
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import BaseModel
 
 from emergentintegrations.llm.chat import LlmChat, UserMessage
@@ -130,38 +137,61 @@ async def _gen_image(prompt: str, provider: str) -> Optional[str]:
         return None
 
 
-def build_router(get_current_user, db):
+async def _get_owned(projects_col, project_id: str, user_id: str) -> dict:
+    doc = await projects_col.find_one({'id': project_id, 'user_id': user_id})
+    if not doc:
+        raise HTTPException(404, 'Book project not found')
+    return doc
+
+
+def _section_or_404(proj: dict, section_id: str) -> dict:
+    section = next((s for s in proj.get('sections', []) if s['id'] == section_id), None)
+    if not section:
+        raise HTTPException(404, 'Section not found')
+    return section
+
+
+# ---------------------------------------------------------------- Images --
+
+def _build_image_router(images_col) -> APIRouter:
+    """Public, unguessable-UUID image serving — this is what keeps
+    project/book documents small (see `_store_image` in illustration
+    helpers below: embedding base64 image data directly in the project/book
+    document is what was silently breaking illustrations on any book past
+    ~5 pages, by blowing past MongoDB's 16MB per-document limit)."""
     router = APIRouter()
-    projects_col = db.book_projects
-    picture_books_col = db.picture_books
-    convs_col = db.conversations
-    msgs_col = db.messages
-    images_col = db.book_images  # separate collection: keeps project/book docs small (Mongo's 16MB doc cap)
+
+    @router.get('/api/book-images/{image_id}')
+    async def get_book_image(image_id: str):
+        doc = await images_col.find_one({'id': image_id}, {'_id': 0, 'data': 1})
+        if not doc or not doc.get('data'):
+            raise HTTPException(404, 'Image not found')
+        try:
+            raw = base64.b64decode(doc['data'])
+        except Exception:
+            raise HTTPException(404, 'Image not found')
+        return Response(content=raw, media_type='image/png', headers={'Cache-Control': 'public, max-age=31536000, immutable'})
+
+    return router
+
+
+# ----------------------------------------------------- Illustration helpers --
+
+def _build_illustration_helpers(images_col, projects_col, picture_books_col):
+    """Builds the shared illustration pipeline (image storage + background
+    generation + concurrency-capped kickoff) used by BOTH the sections
+    router (per-section illustrate) and the finalize router (fill any pages
+    still missing an image when compiling the book). Returns the small set
+    of callables each of those routers actually needs."""
 
     async def _store_image(img_b64: Optional[str]) -> Optional[str]:
         """Persist a generated image as its OWN small document and return a
-        short `/api/book-images/{id}` URL. Critical: embedding base64 image
-        data (2-4MB each) directly in the project/book document is what was
-        silently breaking illustrations on any book past ~5 pages — the
-        combined document blew past MongoDB's 16MB per-document limit, so
-        later saves failed outright (showed as "Failed — tap to retry")."""
+        short `/api/book-images/{id}` URL (see `_build_image_router`)."""
         if not img_b64:
             return None
         image_id = _make_id()
         await images_col.insert_one({'id': image_id, 'data': img_b64, 'created_at': _now_iso()})
         return f'/api/book-images/{image_id}'
-
-    async def _get_owned(project_id: str, user_id: str) -> dict:
-        doc = await projects_col.find_one({'id': project_id, 'user_id': user_id})
-        if not doc:
-            raise HTTPException(404, 'Book project not found')
-        return doc
-
-    def _section_or_404(proj: dict, section_id: str) -> dict:
-        section = next((s for s in proj.get('sections', []) if s['id'] == section_id), None)
-        if not section:
-            raise HTTPException(404, 'Section not found')
-        return section
 
     async def _illustrate_section_bg(project_id: str, section_id: str, style_hint: str, provider: str, prompt_override: Optional[str] = None):
         try:
@@ -224,22 +254,39 @@ def build_router(get_current_user, db):
         _BG_TASKS.add(task)
         task.add_done_callback(_BG_TASKS.discard)
 
-    # ---------------------------------------------------------------- CRUD --
-
-    @router.get('/api/book-images/{image_id}')
-    async def get_book_image(image_id: str):
-        """Public, unguessable-UUID image serving — this is what keeps
-        project/book documents small (see _store_image above)."""
-        import base64
-        from fastapi import Response
-        doc = await images_col.find_one({'id': image_id}, {'_id': 0, 'data': 1})
-        if not doc or not doc.get('data'):
-            raise HTTPException(404, 'Image not found')
+    async def _finish_book_illustrations(book_id: str, missing_pages: List[dict], style_hint: str, provider: str):
         try:
-            raw = base64.b64decode(doc['data'])
+            sem = asyncio.Semaphore(4)
+
+            async def _fill(page):
+                async with sem:
+                    prompt = page.get('illustration_prompt') or await _derive_illustration_prompt(page.get('text', ''), style_hint)
+                    img_b64 = await _gen_image(prompt, provider)
+                    image_url = await _store_image(img_b64)
+                    await picture_books_col.update_one(
+                        {'id': book_id, 'pages.id': page['id']},
+                        {'$set': {
+                            'pages.$.illustration_prompt': prompt,
+                            'pages.$.image_data_uri': None,
+                            'pages.$.image_url': image_url,
+                            'pages.$.status': 'ready' if image_url else 'failed',
+                            'updated_at': _now_iso(),
+                        }},
+                    )
+            await asyncio.gather(*[_fill(p) for p in missing_pages])
+            await picture_books_col.update_one({'id': book_id}, {'$set': {'status': 'ready', 'updated_at': _now_iso()}})
         except Exception:
-            raise HTTPException(404, 'Image not found')
-        return Response(content=raw, media_type='image/png', headers={'Cache-Control': 'public, max-age=31536000, immutable'})
+            logger.exception('book builder finalize failed for %s', book_id)
+            await picture_books_col.update_one({'id': book_id}, {'$set': {'status': 'error', 'updated_at': _now_iso()}})
+
+    return _kick_off_illustration, _finish_book_illustrations
+
+
+# ---------------------------------------------------------------- CRUD --
+
+def _build_project_crud_router(get_current_user, projects_col, convs_col, msgs_col) -> APIRouter:
+    """Project-level CRUD: listing candidate sources + create/list/get/update/delete."""
+    router = APIRouter()
 
     class CreateProjectReq(BaseModel):
         title: str = 'Untitled Book'
@@ -293,7 +340,7 @@ def build_router(get_current_user, db):
 
     @router.get('/api/book-projects/{project_id}')
     async def get_project(project_id: str, user=Depends(get_current_user)):
-        doc = await _get_owned(project_id, user['id'])
+        doc = await _get_owned(projects_col, project_id, user['id'])
         doc.pop('_id', None)
         doc['sections'] = sorted(doc.get('sections', []), key=lambda s: s.get('order', 0))
         return doc
@@ -306,7 +353,7 @@ def build_router(get_current_user, db):
 
     @router.patch('/api/book-projects/{project_id}')
     async def update_project(project_id: str, body: UpdateProjectReq, user=Depends(get_current_user)):
-        await _get_owned(project_id, user['id'])
+        await _get_owned(projects_col, project_id, user['id'])
         patch = {k: v for k, v in body.dict(exclude_unset=True).items()}
         if patch:
             patch['updated_at'] = _now_iso()
@@ -319,7 +366,16 @@ def build_router(get_current_user, db):
         await projects_col.delete_one({'id': project_id, 'user_id': user['id']})
         return {'ok': True}
 
-    # ------------------------------------------------------------ Sections --
+    return router
+
+
+# ------------------------------------------------------------ Sections --
+
+def _build_sections_router(get_current_user, projects_col, picture_books_col, convs_col, msgs_col,
+                            kick_off_illustration: Callable) -> APIRouter:
+    """Section-level operations: add/edit/delete/reorder + per-section
+    illustrate (manual or auto-on-add) + a prompt-preview-only endpoint."""
+    router = APIRouter()
 
     class AddSectionReq(BaseModel):
         source_type: Optional[str] = None  # 'journal'|'fiction'|'memoir'|'article'|'freeform'
@@ -329,7 +385,7 @@ def build_router(get_current_user, db):
 
     @router.post('/api/book-projects/{project_id}/sections')
     async def add_section(project_id: str, body: AddSectionReq, user=Depends(get_current_user)):
-        proj = await _get_owned(project_id, user['id'])
+        proj = await _get_owned(projects_col, project_id, user['id'])
         text = (body.text or '').strip()
         title = (body.title or '').strip()
         source_type = body.source_type or 'freeform'
@@ -361,7 +417,7 @@ def build_router(get_current_user, db):
                 {'id': project_id, 'sections.id': section['id']},
                 {'$set': {'sections.$.illustration_status': 'generating'}},
             )
-            _kick_off_illustration(project_id, section['id'], proj.get('style_hint') or DEFAULT_STYLE)
+            kick_off_illustration(project_id, section['id'], proj.get('style_hint') or DEFAULT_STYLE)
         return section
 
     class UpdateSectionReq(BaseModel):
@@ -370,7 +426,7 @@ def build_router(get_current_user, db):
 
     @router.patch('/api/book-projects/{project_id}/sections/{section_id}')
     async def update_section(project_id: str, section_id: str, body: UpdateSectionReq, user=Depends(get_current_user)):
-        proj = await _get_owned(project_id, user['id'])
+        proj = await _get_owned(projects_col, project_id, user['id'])
         _section_or_404(proj, section_id)
         patch = {}
         if body.text is not None:
@@ -386,7 +442,7 @@ def build_router(get_current_user, db):
 
     @router.delete('/api/book-projects/{project_id}/sections/{section_id}')
     async def delete_section(project_id: str, section_id: str, user=Depends(get_current_user)):
-        proj = await _get_owned(project_id, user['id'])
+        proj = await _get_owned(projects_col, project_id, user['id'])
         _section_or_404(proj, section_id)
         remaining = [s for s in proj.get('sections', []) if s['id'] != section_id]
         remaining.sort(key=lambda s: s.get('order', 0))
@@ -400,7 +456,7 @@ def build_router(get_current_user, db):
 
     @router.post('/api/book-projects/{project_id}/sections/reorder')
     async def reorder_sections(project_id: str, body: ReorderReq, user=Depends(get_current_user)):
-        proj = await _get_owned(project_id, user['id'])
+        proj = await _get_owned(projects_col, project_id, user['id'])
         by_id = {s['id']: s for s in proj.get('sections', [])}
         final: List[dict] = []
         for sid in body.order:
@@ -420,7 +476,7 @@ def build_router(get_current_user, db):
 
     @router.post('/api/book-projects/{project_id}/sections/{section_id}/illustrate')
     async def illustrate_section(project_id: str, section_id: str, body: IllustrateReq, user=Depends(get_current_user)):
-        proj = await _get_owned(project_id, user['id'])
+        proj = await _get_owned(projects_col, project_id, user['id'])
         _section_or_404(proj, section_id)
         await projects_col.update_one(
             {'id': project_id, 'sections.id': section_id},
@@ -432,7 +488,7 @@ def build_router(get_current_user, db):
                 {'id': book_id, 'pages.id': section_id},
                 {'$set': {'pages.$.status': 'generating', 'updated_at': _now_iso()}},
             )
-        _kick_off_illustration(project_id, section_id, proj.get('style_hint') or DEFAULT_STYLE, body.provider, body.prompt)
+        kick_off_illustration(project_id, section_id, proj.get('style_hint') or DEFAULT_STYLE, body.provider, body.prompt)
         return {'ok': True, 'status': 'generating'}
 
     @router.post('/api/book-projects/{project_id}/sections/{section_id}/suggest-prompt')
@@ -440,17 +496,25 @@ def build_router(get_current_user, db):
         """One lightweight LLM call that returns a fresh AI-suggested illustration
         prompt for a section WITHOUT generating an image — lets the user preview
         and edit it before spending a generation call."""
-        proj = await _get_owned(project_id, user['id'])
+        proj = await _get_owned(projects_col, project_id, user['id'])
         section = _section_or_404(proj, section_id)
         style_hint = proj.get('style_hint') or DEFAULT_STYLE
         prompt = await _derive_illustration_prompt(section.get('text', ''), style_hint, section.get('title', ''))
         return {'prompt': prompt}
 
-    # ------------------------------------------------- AI assist: order/bridge --
+    return router
+
+
+# ------------------------------------------------- AI assist: order/bridge --
+
+def _build_ai_assist_router(get_current_user, projects_col) -> APIRouter:
+    """AI-assisted manuscript editing: suggest a better reading order, or
+    write short bridging transitions between consecutive sections."""
+    router = APIRouter()
 
     @router.post('/api/book-projects/{project_id}/suggest-order')
     async def suggest_order(project_id: str, user=Depends(get_current_user)):
-        proj = await _get_owned(project_id, user['id'])
+        proj = await _get_owned(projects_col, project_id, user['id'])
         sections = sorted(proj.get('sections', []), key=lambda s: s.get('order', 0))
         if len(sections) < 2:
             return {'sections': sections}
@@ -491,7 +555,7 @@ def build_router(get_current_user, db):
 
     @router.post('/api/book-projects/{project_id}/write-transitions')
     async def write_transitions(project_id: str, user=Depends(get_current_user)):
-        proj = await _get_owned(project_id, user['id'])
+        proj = await _get_owned(projects_col, project_id, user['id'])
         sections = sorted(proj.get('sections', []), key=lambda s: s.get('order', 0))
         if len(sections) < 2:
             raise HTTPException(400, 'Add at least 2 sections before writing transitions')
@@ -524,39 +588,24 @@ def build_router(get_current_user, db):
         await projects_col.update_one({'id': project_id}, {'$set': {'sections': new_sections, 'updated_at': _now_iso()}})
         return {'sections': new_sections}
 
-    # ---------------------------------------- Finalize: compile picture book --
+    return router
 
-    async def _finish_book_illustrations(book_id: str, missing_pages: List[dict], style_hint: str, provider: str):
-        try:
-            sem = asyncio.Semaphore(4)
 
-            async def _fill(page):
-                async with sem:
-                    prompt = page.get('illustration_prompt') or await _derive_illustration_prompt(page.get('text', ''), style_hint)
-                    img_b64 = await _gen_image(prompt, provider)
-                    image_url = await _store_image(img_b64)
-                    await picture_books_col.update_one(
-                        {'id': book_id, 'pages.id': page['id']},
-                        {'$set': {
-                            'pages.$.illustration_prompt': prompt,
-                            'pages.$.image_data_uri': None,
-                            'pages.$.image_url': image_url,
-                            'pages.$.status': 'ready' if image_url else 'failed',
-                            'updated_at': _now_iso(),
-                        }},
-                    )
-            await asyncio.gather(*[_fill(p) for p in missing_pages])
-            await picture_books_col.update_one({'id': book_id}, {'$set': {'status': 'ready', 'updated_at': _now_iso()}})
-        except Exception:
-            logger.exception('book builder finalize failed for %s', book_id)
-            await picture_books_col.update_one({'id': book_id}, {'$set': {'status': 'error', 'updated_at': _now_iso()}})
+# ---------------------------------------- Finalize: compile picture book --
+
+def _build_finalize_router(get_current_user, projects_col, picture_books_col,
+                            finish_book_illustrations: Callable) -> APIRouter:
+    """Compiles the ordered sections into a `picture_books` doc (creating or
+    updating the linked book), then fills any still-missing illustrations
+    in the background."""
+    router = APIRouter()
 
     class GenerateBookReq(BaseModel):
         provider: str = 'openai'
 
     @router.post('/api/book-projects/{project_id}/generate-book')
     async def generate_book(project_id: str, body: GenerateBookReq, user=Depends(get_current_user)):
-        proj = await _get_owned(project_id, user['id'])
+        proj = await _get_owned(projects_col, project_id, user['id'])
         sections = sorted(proj.get('sections', []), key=lambda s: s.get('order', 0))
         if not sections:
             raise HTTPException(400, 'Add at least one section first')
@@ -600,7 +649,7 @@ def build_router(get_current_user, db):
         # Auto-fill any pages still missing an illustration as part of finalizing.
         missing = [p for p in pages if not p.get('image_url')]
         if missing:
-            task = asyncio.create_task(_finish_book_illustrations(book_id, missing, style_hint, body.provider))
+            task = asyncio.create_task(finish_book_illustrations(book_id, missing, style_hint, body.provider))
             _BG_TASKS.add(task)
             task.add_done_callback(_BG_TASKS.discard)
         else:
@@ -609,4 +658,32 @@ def build_router(get_current_user, db):
         book = await picture_books_col.find_one({'id': book_id}, {'_id': 0})
         return book
 
+    return router
+
+
+def build_router(get_current_user, db) -> APIRouter:
+    """Thin composer: wires up the shared collections + illustration
+    helpers once, then aggregates each focused sub-router. All original
+    routes/behavior are preserved exactly — only the internal organization
+    changed (see module docstring)."""
+    projects_col = db.book_projects
+    picture_books_col = db.picture_books
+    convs_col = db.conversations
+    msgs_col = db.messages
+    images_col = db.book_images  # separate collection: keeps project/book docs small (Mongo's 16MB doc cap)
+
+    kick_off_illustration, finish_book_illustrations = _build_illustration_helpers(
+        images_col, projects_col, picture_books_col,
+    )
+
+    router = APIRouter()
+    router.include_router(_build_image_router(images_col))
+    router.include_router(_build_project_crud_router(get_current_user, projects_col, convs_col, msgs_col))
+    router.include_router(_build_sections_router(
+        get_current_user, projects_col, picture_books_col, convs_col, msgs_col, kick_off_illustration,
+    ))
+    router.include_router(_build_ai_assist_router(get_current_user, projects_col))
+    router.include_router(_build_finalize_router(
+        get_current_user, projects_col, picture_books_col, finish_book_illustrations,
+    ))
     return router

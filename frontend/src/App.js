@@ -21,6 +21,7 @@ import PaymentCancelPage from '@/pages/PaymentCancelPage';
 import BillingPage from '@/pages/BillingPage';
 import MemoryPage from '@/pages/MemoryPage';
 import CheckInsPage from '@/pages/CheckInsPage';
+import PatternsPage from '@/pages/PatternsPage';
 
 // Tarot Studio — themed landing + 5 themed sub-pages
 import TarotHome from '@/pages/tarot/TarotHome';
@@ -162,6 +163,7 @@ function App() {
               <Route path="/billing" element={<RequireAuth><BillingPage /></RequireAuth>} />
               <Route path="/memory" element={<RequireAuth><MemoryPage /></RequireAuth>} />
               <Route path="/checkins" element={<RequireAuth><CheckInsPage /></RequireAuth>} />
+              <Route path="/patterns" element={<RequireAuth><PatternsPage /></RequireAuth>} />
               <Route path="/payment/success" element={<RequireAuth><PaymentSuccessPage /></RequireAuth>} />
               <Route path="/payment/cancel"  element={<RequireAuth><PaymentCancelPage /></RequireAuth>} />
 

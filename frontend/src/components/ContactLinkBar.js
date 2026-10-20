@@ -4,7 +4,7 @@
  * conversation text, but the user always has to click to confirm before
  * anything actually links (per the "suggest, don't auto-link" requirement).
  */
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { UserPlus, X, Sparkles, Check, Loader2 } from 'lucide-react';
 import { ContactsAPI, ConvAPI } from '@/lib/api';
@@ -34,7 +34,7 @@ export default function ContactLinkBar({ conversationId, contactId, onLinked }) 
     else ContactsAPI.get(contactId).then(({ data }) => setLinkedName(data.name)).catch(() => {});
   }, [contactId, contacts]);
 
-  const runSuggest = async () => {
+  const runSuggest = useCallback(async () => {
     setSuggesting(true);
     setSuggestions([]);
     try {
@@ -45,9 +45,11 @@ export default function ContactLinkBar({ conversationId, contactId, onLinked }) 
     } finally {
       setSuggesting(false);
     }
-  };
+  }, [conversationId]);
 
-  useEffect(() => { if (open && !contactId) runSuggest(); /* eslint-disable-next-line */ }, [open]);
+  useEffect(() => {
+    if (open && !contactId) runSuggest();
+  }, [open, contactId, runSuggest]);
 
   const linkByName = async (name) => {
     const trimmed = name.trim();

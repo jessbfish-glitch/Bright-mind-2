@@ -1,46 +1,38 @@
 [
   {
-    "content": "Rewrite memory_service.py: specifics-preserving extraction prompt, 'commitments' category, recent_transcript context, unified checkins extraction, checkins CRUD endpoints",
+    "content": "Add GROWTH_PERSONA_DIRECTIVE to llm_common.py (app-wide, non-sycophantic, direct-but-kind)",
     "status": "completed"
   },
   {
-    "content": "Update server.py: pass recent transcript into memory update, add lightweight people-mention detection in _save_message, pass through people_mentions in _serialize_msg",
+    "content": "Add behavior_patterns collection + connected memory (related_person) + extend unified extraction prompt in memory_service.py",
     "status": "completed"
   },
   {
-    "content": "Add CheckinsAPI to frontend lib/api.js",
+    "content": "Inject patterns into get_memory_digest + add CRUD endpoints (/api/patterns)",
     "status": "completed"
   },
   {
-    "content": "Add inline person-mention chip to MessageBubble.js (link conversation / view profile)",
+    "content": "Add CheckinsAPI-style PatternsAPI to frontend lib/api.js",
     "status": "completed"
   },
   {
-    "content": "Create CheckInsPage.js + route in App.js + link in SettingsDrawer.js",
+    "content": "Create PatternsPage.js + route in App.js + link in SettingsDrawer.js",
     "status": "completed"
   },
   {
-    "content": "Add proactive check-in banner to EmptyState.js (new chat screen)",
+    "content": "Upgrade ThinkingBubble.js + App.css with 'alive' breathing/orbit/shimmer animation",
     "status": "completed"
   },
   {
-    "content": "Add 'commitments' category to MemoryPage.js UI",
+    "content": "Add bm-hero-glow-alive ambient breathing effect, apply to EmptyState hero",
     "status": "completed"
   },
   {
-    "content": "Add contact deep-link (?contact=id) support to ContactsPanel.js",
+    "content": "Verify backend (curl: pattern extraction, persona tone) + frontend esbuild",
     "status": "completed"
   },
   {
-    "content": "Backend verification via curl/python (memory extraction, checkins, mention detection)",
-    "status": "completed"
-  },
-  {
-    "content": "Frontend esbuild compile check + screenshot spot-check",
-    "status": "completed"
-  },
-  {
-    "content": "Update plan.md with Phase 18 (Memory Specifics + Check-ins + People Mentions)",
-    "status": "completed"
+    "content": "Update plan.md with this phase",
+    "status": "in_progress"
   }
 ]

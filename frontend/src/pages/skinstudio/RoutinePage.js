@@ -43,7 +43,7 @@ function StepList({ icon: Icon, label, steps, onAdd, onRemove, testPrefix, accen
         )}
         {steps.map((s, i) => (
           <div
-            key={i}
+            key={`${testPrefix}-${i}-${s}`}
             className="flex items-center gap-2 rounded-xl border p-2.5"
             style={{ borderColor: 'var(--studio-border, hsl(var(--border)))' }}
             data-testid={`${testPrefix}-step-${i}`}
@@ -208,7 +208,7 @@ function DayPlanSection() {
                         <div>
                           <p className="text-[11px] uppercase tracking-wider text-muted-foreground mb-1 flex items-center gap-1"><Sun className="h-3 w-3" /> AM</p>
                           <ul className="text-sm space-y-0.5 list-disc list-inside">
-                            {d.am.map((s, i) => <li key={i}>{s}</li>)}
+                            {d.am.map((s, i) => <li key={`${d.day}-am-${i}-${s.slice(0, 24)}`}>{s}</li>)}
                           </ul>
                         </div>
                       )}
@@ -216,7 +216,7 @@ function DayPlanSection() {
                         <div>
                           <p className="text-[11px] uppercase tracking-wider text-muted-foreground mb-1 flex items-center gap-1"><Moon className="h-3 w-3" /> PM</p>
                           <ul className="text-sm space-y-0.5 list-disc list-inside">
-                            {d.pm.map((s, i) => <li key={i}>{s}</li>)}
+                            {d.pm.map((s, i) => <li key={`${d.day}-pm-${i}-${s.slice(0, 24)}`}>{s}</li>)}
                           </ul>
                         </div>
                       )}

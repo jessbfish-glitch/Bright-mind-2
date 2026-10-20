@@ -44,6 +44,8 @@ class ArticleGenreTest:
                     response = requests.post(url, headers=headers, data=data)
             elif method == 'PUT':
                 response = requests.put(url, headers=headers, json=json_data)
+            else:
+                raise ValueError(f"Unsupported HTTP method: {method}")
 
             success = response.status_code == expected_status
             if success:

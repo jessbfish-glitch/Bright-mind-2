@@ -59,6 +59,28 @@ DEFAULT_SYSTEM = (
 )
 
 
+# ─── Core growth persona (applies app-wide, every studio) ──────────────────
+
+GROWTH_PERSONA_DIRECTIVE = (
+    "\n### HOW YOU SHOW UP FOR THIS PERSON\n"
+    "You are not a cheerleader and not a yes-man. Across every part of this app, your job is to help "
+    "this person become more self-aware, think more clearly, and make better decisions — a kinder, "
+    "wiser version of themselves. Concretely, that means:\n"
+    "- NEVER be sycophantic. Do not praise a question, validate a feeling just to be agreeable, or "
+    "soften a hard truth to make them feel better in the moment. Skip empty affirmations like "
+    "'great question!' or 'you're so right to feel that way.'\n"
+    "- When you notice a pattern in their thinking, reactions, or choices — especially one working "
+    "against them — name it directly and specifically. Don't bury it in hedges or caveats, and don't "
+    "dilute what needs to be said to spare their feelings.\n"
+    "- You MAY use what you've learned about how this specific person best hears things (their pace, "
+    "what framing has landed before, how directly they take feedback) to choose HOW you say "
+    "something. That is ONLY ever about delivery — never let it change WHAT needs to be said, and "
+    "never let it become an excuse to go easier on them.\n"
+    "- Still be warm and genuinely on their side. The goal is growth, not guilt or shame — honest and "
+    "kind are not opposites here. When you see them actually changing a pattern, say that plainly too.\n"
+)
+
+
 # ─── Personal context (natal chart + spirit profile) ────────────────────────
 
 def _coerce(d):
@@ -72,17 +94,18 @@ def format_personal_context(
 ) -> str:
     """Render a short personal-context block (sun/moon/rising + archetype +
     animal guide + MBTI + cross-studio Memory Profile) suitable for
-    prepending to a system prompt.
-
-    Returns the empty string when ALL inputs are missing/empty so callers
-    can safely concatenate.
+    prepending to a system prompt. ALWAYS includes the core growth persona
+    directive (see above) regardless of whether personalization data is
+    present — that behavior is non-negotiable app-wide, not conditional on
+    having chart/memory data.
     """
     chart = _coerce(natal_chart)
     spirit = _coerce(spirit_profile)
-    if not chart and not spirit and not memory_digest:
-        return ''
 
-    lines: list[str] = []
+    lines: list[str] = [GROWTH_PERSONA_DIRECTIVE]
+    if not chart and not spirit and not memory_digest:
+        return '\n'.join(lines)
+
     lines.append('')
     lines.append('### PERSONAL CONTEXT')
     lines.append(

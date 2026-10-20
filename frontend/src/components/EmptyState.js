@@ -133,7 +133,7 @@ export default function EmptyState({ onPick, userName }) {
         </div>
       )}
 
-      <div className="relative bm-hero-glow bm-noise w-full max-w-3xl rounded-3xl p-8 sm:p-10 text-center overflow-hidden border border-[hsl(var(--gold))]/30">
+      <div className="relative bm-hero-glow bm-alive bm-noise w-full max-w-3xl rounded-3xl p-8 sm:p-10 text-center overflow-hidden border border-[hsl(var(--gold))]/30">
         <div className="relative">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-card border border-[hsl(var(--gold))]/40 text-[11px] text-[hsl(var(--gold-dark))] dark:text-[hsl(var(--gold-bright))] mb-4 tracking-[0.16em] uppercase">
             <Sparkles className="h-3 w-3" />

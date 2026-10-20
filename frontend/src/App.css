@@ -226,6 +226,79 @@ code, pre, kbd, samp {
 }
 
 /* ============================================================
+   "ALIVE" THINKING STATE — used while the AI is composing a reply, so
+   waiting for a response feels like something is actually happening
+   rather than a dead pause. Only transform/opacity animated.
+   ============================================================ */
+@keyframes bm-think-breathe {
+    0%, 100%  { box-shadow: 0 0 0 0 hsl(var(--gold) / 0.45), 0 0 10px 2px hsl(var(--gold) / 0.25); transform: scale(1); }
+    50%       { box-shadow: 0 0 0 7px hsl(var(--gold) / 0.10), 0 0 16px 5px hsl(var(--gold) / 0.38); transform: scale(1.04); }
+}
+.bm-think-avatar {
+    animation: bm-think-breathe 1.7s ease-in-out infinite;
+}
+
+@keyframes bm-think-orbit {
+    0%   { transform: translate(-50%, -50%) rotate(0deg) translateX(15px) rotate(0deg); opacity: 0.35; }
+    50%  { opacity: 1; }
+    100% { transform: translate(-50%, -50%) rotate(360deg) translateX(15px) rotate(-360deg); opacity: 0.35; }
+}
+.bm-think-orbit-dot {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    animation: bm-think-orbit 1.6s linear infinite;
+    pointer-events: none;
+}
+
+@keyframes bm-think-shimmer-text {
+    0%   { background-position: 0% 50%; }
+    100% { background-position: 200% 50%; }
+}
+.bm-think-shimmer-text {
+    background-image: linear-gradient(90deg,
+        hsl(var(--muted-foreground)) 0%,
+        hsl(var(--gold)) 50%,
+        hsl(var(--muted-foreground)) 100%);
+    background-size: 220% 100%;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    animation: bm-think-shimmer-text 2s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .bm-think-avatar, .bm-think-orbit-dot, .bm-think-shimmer-text {
+        animation: none !important;
+    }
+}
+
+/* Ambient "alive" breathing glow — an opt-in pseudo-layer on top of
+   .bm-hero-glow so hero panels feel subtly alive even at rest, without
+   dimming/affecting the real foreground content (which sits above it). */
+.bm-hero-glow.bm-alive {
+    position: relative;
+}
+.bm-hero-glow.bm-alive::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background-image: inherit;
+    opacity: 0.6;
+    animation: bm-hero-pulse 9s ease-in-out infinite;
+    pointer-events: none;
+    border-radius: inherit;
+    z-index: 0;
+}
+@keyframes bm-hero-pulse {
+    0%, 100% { opacity: 0.45; }
+    50%      { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .bm-hero-glow.bm-alive::after { animation: none !important; }
+}
+
+/* ============================================================
    VELVET SPREAD BOARD — Tarot "Custom" sub-studio
    Deep ink-blue velvet + slow sheen + gold celestial embroidery.
    CSS-only (no WebGL/canvas) — see design_guidelines.md for spec.

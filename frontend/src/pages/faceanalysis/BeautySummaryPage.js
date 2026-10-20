@@ -220,7 +220,7 @@ export default function BeautySummaryPage() {
                     </CardHeader>
                     <CardContent className="space-y-2">
                       {guide.top_makeup_focuses.map((f, i) => (
-                        <FocusCard key={i} text={f} index={i} icon={Sparkles} />
+                        <FocusCard key={`makeup-focus-${i}-${f.slice(0, 24)}`} text={f} index={i} icon={Sparkles} />
                       ))}
                     </CardContent>
                   </Card>
@@ -234,7 +234,7 @@ export default function BeautySummaryPage() {
                     </CardHeader>
                     <CardContent className="space-y-2">
                       {guide.top_hair_focuses.map((f, i) => (
-                        <FocusCard key={i} text={f} index={i} icon={Wind} />
+                        <FocusCard key={`hair-focus-${i}-${f.slice(0, 24)}`} text={f} index={i} icon={Wind} />
                       ))}
                     </CardContent>
                   </Card>
@@ -288,7 +288,7 @@ export default function BeautySummaryPage() {
                 </CardHeader>
                 <CardContent className="space-y-3">
                   {guide.practical_ratios.map((r, i) => (
-                    <RatioRow key={i} item={r} index={i} />
+                    <RatioRow key={`ratio-${i}-${r.zone || r.test || ''}`} item={r} index={i} />
                   ))}
                 </CardContent>
               </Card>
@@ -307,7 +307,7 @@ export default function BeautySummaryPage() {
                   {guide.hairstyle_examples.map((h, i) => {
                     const ref = bucketHairTextureReference(`${h.name} ${h.description}`);
                     return (
-                      <div key={i} className="rounded-xl border p-3 space-y-2" style={{ borderColor: 'var(--studio-border, hsl(var(--border)))' }} data-testid={`beauty-summary-hairstyle-${i}`}>
+                      <div key={`hairstyle-${i}-${h.name || ''}`} className="rounded-xl border p-3 space-y-2" style={{ borderColor: 'var(--studio-border, hsl(var(--border)))' }} data-testid={`beauty-summary-hairstyle-${i}`}>
                         {ref && <ToneReferenceChip reference={{ ...ref, caption: `${ref.label}-texture example` }} testId={`beauty-summary-hairstyle-ref-${i}`} />}
                         <p className="text-sm font-medium">{h.name}</p>
                         <p className="text-xs text-muted-foreground">{h.description}</p>

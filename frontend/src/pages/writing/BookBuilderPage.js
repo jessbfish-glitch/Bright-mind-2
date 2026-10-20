@@ -182,7 +182,7 @@ function SectionCard({
   const [dirty, setDirty] = useState(false);
   const Icon = SOURCE_ICON[section.source_type] || PenLine;
 
-  useEffect(() => { setTitle(section.title || ''); setText(section.text || ''); setDirty(false); }, [section.id, section.updated_at]);
+  useEffect(() => { setTitle(section.title || ''); setText(section.text || ''); setDirty(false); }, [section.id, section.updated_at, section.title, section.text]);
 
   const save = () => { if (dirty) { onEdit(section.id, { title, text }); setDirty(false); } };
 

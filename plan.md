@@ -1,4 +1,4 @@
-# BrightMind — Current Phase Plan (Tooltips + Plain-Language Ratios + 7‑Day Routines + Studio Freeze + Reminder Fix + Conversation PDF Documents + Mobile Composer Fix + Analyze Deep‑Dive + Beauty Summary + Shopping Local Personalization + Share App + Personal Library: Explorer View + Deep Face Report Visual/Action Layer + **Analyze↔GTKY People Relationship Insights** + **Self Improvement Theme Polish (Readability + Teal Pop Accent)** + **CROSS‑APP MEMORY (EXTREMELY PERSONAL)** + Face Photo Makeup Placement + **Memory Specifics + Check-ins + People-Mention Auto‑Suggest**)
+# BrightMind — Current Phase Plan (Tooltips + Plain-Language Ratios + 7‑Day Routines + Studio Freeze + Reminder Fix + Conversation PDF Documents + Mobile Composer Fix + Analyze Deep‑Dive + Beauty Summary + Shopping Local Personalization + Share App + Personal Library: Explorer View + Deep Face Report Visual/Action Layer + **Analyze↔GTKY People Relationship Insights** + **Self Improvement Theme Polish (Readability + Teal Pop Accent)** + **CROSS‑APP MEMORY (EXTREMELY PERSONAL)** + Face Photo Makeup Placement + **Memory Specifics + Check-ins + People-Mention Auto‑Suggest** + **Growth-Oriented Persona + Connected Memory + Patterns** + **Alive UI Thinking State** + **Targeted Code-Quality Fixes**)
 
 ## Objectives
 - Add **Metric Tooltips** in Face Analysis so every test has a quick “what does this mean?” explanation (sourced from catalogue meta).
@@ -32,15 +32,28 @@
   - Mentions of the same person anywhere should **suggest** linking to that person.
   - “People” lives inside a consolidated “Self‑Improvement & Relationships” studio.
 - **PAUSED (per user):** Animated/video makeup application tips in Face Analysis.
+- **NEW (P0, user-directed): Growth-Oriented Persona + Connected Memory + Pattern Tracking (Take it further)**
+  - Persona must **never** be sycophantic or “merely supportive.”
+  - Must directly name flaws/patterns to improve human behavior and self-awareness.
+  - May adapt **delivery** to user preferences, never soften **the message**.
+  - Add **connected memory**: tie facts/patterns to real People/Contacts when applicable.
+  - Add **pattern tracking**: recurring thought/emotional/decision/relational patterns + evidence count + “improving” state.
+- **NEW:** “Alive” interaction polish
+  - Waiting/thinking state should feel visibly alive/active.
+  - Add subtle shimmer/sparkle and breathing glows (GPU-friendly, respects reduced motion).
+- **NEW:** Targeted code-quality fixes (risk-aware)
+  - Fix only confirmed runtime/security issues.
+  - Fix only true hook-dependency problems (verified by real ESLint rule).
+  - Refactor only the worst backend complexity hotspot (book_builder.py).
 
 Maintain constraints:
 - **no testing_agent** (credit conservation)
 - screenshot_tool auth unreliability treated as tooling limitation
-- refactors/hooks only opportunistic
+- refactors/hooks only opportunistic unless explicitly approved
 
-**Status:** ✅ **DEPLOY-READY: SHIPPED + VERIFIED (manual)** (Memory + Check-ins + People-mention suggestions now included)
+**Status:** ✅ **DEPLOY-READY: SHIPPED + VERIFIED (manual)** for Phase 19 additions (Persona/Patterns/Alive UI + targeted code-quality subset)
 
-Verification notes: manual verification via `curl/python/esbuild` + service logs + targeted Node sanity checks; screenshot_tool login remains flaky in this environment.
+Verification notes: manual verification via `curl/python/esbuild` + service logs; screenshot_tool login remains flaky in this environment.
 
 ---
 
@@ -302,10 +315,115 @@ User reported a concrete failure mode: when discussing child-support paperwork a
 
 ---
 
+## Phase 19 — Growth-Oriented Persona + Connected Memory + Patterns + Alive UI + Targeted Code-Quality Fixes (COMPLETED)
+### Why this phase exists
+User priority shifted: memory/interaction must feel **more complex, more personal, and more growth-oriented** — explicitly not “soft tone” or sycophantic. The AI should name flaws/patterns plainly to help users improve human behavior (thinking and reactions), while the UI should feel “alive” during interaction (visual confirmation it’s thinking).
+
+Also, a code-quality report flagged many issues; user chose a **risk-aware subset**: fix only critical hook-deps, refactor only the most complex backend hotspot, and patch true runtime/security bugs without destabilizing working features.
+
+### Goals
+- ✅ App-wide persona: never sycophantic; names patterns plainly; growth over comfort (still warm, not shaming).
+- ✅ Connected memory: facts/patterns can link to real saved Contacts via `related_person`.
+- ✅ Pattern tracking: recurring patterns categorized + evidence_count; supports “improving” state.
+- ✅ Transparency/control: Patterns visible in Settings with ability to archive/delete.
+- ✅ Alive UI: thinking/waiting state visibly animated; subtle ambient breathing on hero panel.
+- ✅ Code-quality: only verified issues fixed; avoid risky mass refactors.
+
+### Implementation
+#### A) Growth-Oriented Persona (COMPLETED)
+**File:** `backend/llm_common.py`
+- ✅ Added `GROWTH_PERSONA_DIRECTIVE`.
+- ✅ `format_personal_context()` now **always** prepends this directive, even when no chart/spirit/memory exists.
+  - Propagates across all studios because it is used by the shared prompt builder.
+
+#### B) Connected Memory + Patterns (COMPLETED)
+**File:** `backend/memory_service.py`
+- ✅ Extended the single extraction call to return **memory + checkins + patterns**.
+- ✅ Added `patterns` collection:
+  - `{id, user_id, category, content, related_person, status, evidence_count, first_observed, last_observed, ...}`
+  - Status: `active | improving | archived`
+- ✅ Connected memory: both facts and patterns may set `related_person` when it matches one of the user’s saved Contacts.
+  - Contacts names passed into extraction prompt as `KNOWN PEOPLE`.
+- ✅ `get_memory_digest()` now injects:
+  - Facts (with optional “re: Person” suffix)
+  - Active patterns (“worth naming directly when relevant”)
+  - Improving patterns (“growth so far”)
+  - Open check-ins
+- ✅ New Patterns endpoints:
+  - `GET /api/patterns`
+  - `PATCH /api/patterns/{id}` (status)
+  - `DELETE /api/patterns/{id}`
+
+#### C) Patterns UI (COMPLETED)
+**Files:**
+- ✅ `frontend/src/lib/api.js`: added `PatternsAPI`
+- ✅ New page: `frontend/src/pages/PatternsPage.js` (route `/patterns`)
+  - Lists Active / Improving / Archived
+  - Mark improving, archive, delete
+- ✅ `frontend/src/components/SettingsDrawer.js`: added “Patterns” link
+- ✅ `frontend/src/App.js`: wired `/patterns` route behind auth
+
+#### D) Alive UI: “Thinking” + ambient breathing (COMPLETED)
+**File:** `frontend/src/components/ThinkingBubble.js`
+- ✅ Added breathing glow on avatar + orbiting dots + shimmering “Thinking” text.
+
+**File:** `frontend/src/App.css`
+- ✅ Added `bm-think-*` animations (transform/opacity only) + reduced-motion support.
+- ✅ Added opt-in `.bm-hero-glow.bm-alive` ambient breathing layer.
+
+**File:** `frontend/src/components/EmptyState.js`
+- ✅ Applied `.bm-alive` to the main new-chat hero panel.
+
+#### E) Targeted Code-Quality Fixes (COMPLETED subset)
+**Backend (tests only, not served)**
+- ✅ Fixed real undefined-variable bug in `backend/test_article_genre.py` where `response` could be unset.
+- ✅ Removed dynamic-import use in `backend/test_custom_board_backend.py` (replaced `__import__('time')`).
+
+**Frontend hook dependencies (verified by real ESLint rule, not scanner counts)**
+- ✅ Fixed `frontend/src/components/ContactLinkBar.js`: stabilized `runSuggest` with `useCallback` and correct deps.
+- ✅ Fixed `frontend/src/pages/writing/BookBuilderPage.js`: corrected effect deps to include `section.title`/`section.text`.
+
+**Worst complexity refactor (user-approved)**
+- ✅ Refactored `backend/book_builder.py`:
+  - Split monolithic `build_router()` into focused sub-router builders:
+    - image serving
+    - illustration helpers
+    - project CRUD
+    - sections
+    - AI assist
+    - finalize
+  - Composed via a thin `build_router()`.
+  - `radon` shows A-grade complexity across functions post-refactor.
+
+**Array index as key**
+- ✅ Replaced index keys with content-based keys in:
+  - `RoutinePage.js`
+  - `BeautySummaryPage.js`
+  - `WildlifePage.js`
+  - (Left PullTab customPositions as-is due to stable, append-only behavior.)
+
+**Scanner false positives (documented)**
+- ℹ️ “83 comparison anti-patterns” in `server.py`/`tarot_data.py` were false positives (correct `is None` usage).
+- ℹ️ “176 hook deps” largely false positives; actual ESLint run found only the above issues.
+
+### Verification (COMPLETED; manual)
+- ✅ Verified patterns extraction, reinforcement (evidence_count increments), and related_person tagging via `curl`.
+- ✅ Verified `/api/patterns` CRUD.
+- ✅ Verified new frontend routes compile via `esbuild`.
+- ✅ Verified backend clean start/reload.
+- ✅ Cleaned up test data created during verification.
+
+### Still outstanding (carried forward)
+- 🔜 **localStorage encryption-in-place** (user-selected security scope) — not implemented yet.
+
+---
+
 ## Withdrawn / Skipped Requests (updated)
-- Hook-dependency cleanup sweep + big-file refactors: deferred.
+- Full hook-dependency cleanup sweep across app: deferred (only true findings fixed).
+- Large-file refactors of working code (ChatPage.js, Composer.js, PullTab.js, CustomBoardTab.js, FaceAnalysisHome.js, AnalyzeContextDialog.js, admin_billing.py): deferred.
 - SendGrid live email delivery: deferred (key needed) — user said “skip for now.”
 - Face Analysis mobile camera feed issue: pending user physical device confirmation.
+- Type hints for standalone test scripts: skipped (per user).
 
 ---
 
@@ -326,11 +444,14 @@ User reported a concrete failure mode: when discussing child-support paperwork a
 13. Self Improvement theme polish
 14. Cross‑app Memory
 15. People hub unified into Self‑Improvement (prior session)
-16. **People mention auto-suggest + link-to-profile chips**
-17. **Memory specifics + Check-ins**
+16. People mention auto-suggest + link-to-profile chips
+17. Memory specifics + Check-ins
+18. **Growth persona + Connected memory + Patterns + Patterns UI + Alive thinking state**
+19. **Targeted code-quality fixes + book_builder refactor**
 
 🔜 Next to implement:
-18. Finish Face Analysis photo-anchored diagram in Beauty Summary + ratio `meaning` display.
+20. **Finish Face Analysis photo-anchored diagram in Beauty Summary + ratio `meaning` display.**
+21. **localStorage encryption-in-place** for sensitive keys (auth + preferences) without changing mechanism.
 
 ⏸️ Paused (per user):
 - Animated/video makeup application tips.
@@ -347,8 +468,15 @@ User reported a concrete failure mode: when discussing child-support paperwork a
   - Proactive prompt on new-chat screen
   - Injected into prompts so AI can follow up naturally when relevant
 - ✅ Person mentions anywhere can be suggested/linked to existing People/Contacts, with one tap.
+- ✅ App-wide growth persona is enforced (non-sycophantic, names patterns directly, warm but not soft).
+- ✅ Patterns system exists and is transparent:
+  - Patterns extracted/reinforced over time with evidence_count
+  - “Improving” patterns are acknowledged as growth
+  - User can archive/delete patterns
+- ✅ UI visibly feels alive while waiting for AI response (ThinkingBubble upgraded) and hero feels subtly alive at rest.
 - 🔜 Face Analysis can show “where to apply” pins on the user’s actual photo (not only generic diagram).
 - 🔜 Beauty Summary shows ratio `meaning` text.
+- 🔜 Sensitive localStorage data is encrypted at rest (without changing login/session mechanism).
 
 ---
 
