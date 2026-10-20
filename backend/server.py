@@ -91,6 +91,7 @@ from tarot_data import (
 from llm_service import TAROT_VOICES
 from llm_service import interpret_natal_chart, interpret_spirit_profile
 from llm_service import chat_studio_refine
+from llm_common import format_personal_context
 from memory_service import get_memory_digest, update_memory_from_exchange
 from songwriting_data import all_options as songwriting_options
 from natal_chart import compute_chart as natal_compute_chart, geocode as natal_geocode
@@ -3117,12 +3118,17 @@ async def studio_refine(body: StudioRefineBody, user=Depends(get_current_user)):
     assistant_message: str = ''
     updated_canvas: Optional[str] = None
     try:
+        profile = await _load_user_profile(user['id'])
+        personal = format_personal_context(
+            profile.get('natal_chart'), profile.get('spirit_profile'), profile.get('memory_digest'),
+        )
         assistant_message, updated_canvas = await chat_studio_refine(
             session_id=session_id,
             kind=body.kind,
             canvas_text=body.canvas_text or '',
             history=history,
             user_message=body.user_message,
+            personal_context=personal,
         )
     except Exception as e:
         logger.exception('studio refine failed')

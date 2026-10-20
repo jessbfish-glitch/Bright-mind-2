@@ -43,7 +43,7 @@ _SYMBOLIC_KINDS = {'star_chart', 'spirit_quiz', 'tarot_pull', 'tarot_interpret'}
 _CANVAS_BLOCK_RE = re.compile(r"```canvas\s*\n(.*?)```", re.IGNORECASE | re.DOTALL)
 
 
-def _build_studio_refine_system(kind: str) -> str:
+def _build_studio_refine_system(kind: str, personal_context: str = '') -> str:
     label, domain = STUDIO_REFINE_KIND_LABELS.get(
         kind, ("the user's working draft", 'general assistance')
     )
@@ -78,6 +78,7 @@ def _build_studio_refine_system(kind: str) -> str:
         "  ```\n"
         "  (If you only want to suggest edits, you can describe them in prose without the "
         "```canvas block; the user will apply them manually.)\n"
+        f"{personal_context}"
     )
 
 
@@ -130,6 +131,7 @@ async def chat_studio_refine(
     history: List[Dict],
     user_message: str,
     model_key: Optional[str] = None,
+    personal_context: str = '',
 ) -> Tuple[str, Optional[str]]:
     """Refine a studio canvas through a back-and-forth chat.
 
@@ -140,12 +142,16 @@ async def chat_studio_refine(
         history: prior refine-thread turns [{role, text}]
         user_message: new user instruction/question
         model_key: optional model override (defaults to gpt-5.1)
+        personal_context: pre-formatted growth-persona + Memory Profile block
+            (see llm_common.format_personal_context) — keeps this refine chat
+            consistent with the same non-sycophantic, personalized voice used
+            everywhere else in the app, not a separate "editor mode" persona.
 
     Returns:
         (assistant_message, updated_canvas_or_None)
     """
     provider, model = _resolve_model(model_key, 'gpt-5.1')
-    system = _build_studio_refine_system(kind)
+    system = _build_studio_refine_system(kind, personal_context)
     chat = (
         LlmChat(api_key=API_KEY, session_id=session_id, system_message=system)
         .with_model(provider, model)

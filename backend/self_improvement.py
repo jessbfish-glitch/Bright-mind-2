@@ -343,9 +343,11 @@ def build_router(get_current_user, db):
                 'message_count': corpus['message_count'],
                 'min_messages_needed': MIN_MESSAGES_FOR_DEEP_ANALYSIS,
             }
+        profile = await _load_profile(db, user['id'])
+        personal = format_personal_context(profile.get('natal_chart'), profile.get('spirit_profile'), profile.get('memory_digest'))
         try:
             content = await _run_llm(
-                OVERVIEW_SYSTEM, _corpus_block(corpus['text']),
+                OVERVIEW_SYSTEM + personal, _corpus_block(corpus['text']),
                 session_id=f"selfimp-overview-{user['id']}",
             )
         except Exception as e:
@@ -378,9 +380,11 @@ def build_router(get_current_user, db):
                 'message_count': corpus['message_count'],
                 'min_messages_needed': MIN_MESSAGES_FOR_DEEP_ANALYSIS,
             }
+        profile = await _load_profile(db, user['id'])
+        personal = format_personal_context(profile.get('natal_chart'), profile.get('spirit_profile'), profile.get('memory_digest'))
         try:
             content = await _run_llm(
-                RED_FLAGS_SYSTEM, _corpus_block(corpus['text']),
+                RED_FLAGS_SYSTEM + personal, _corpus_block(corpus['text']),
                 session_id=f"selfimp-redflags-{user['id']}",
             )
         except Exception as e:
@@ -447,9 +451,11 @@ def build_router(get_current_user, db):
                 return existing
         corpus = await _gather_corpus(db, user['id'])
         system = BETTER_SYSTEM_TEMPLATE.format(role=role)
+        profile = await _load_profile(db, user['id'])
+        personal = format_personal_context(profile.get('natal_chart'), profile.get('spirit_profile'), profile.get('memory_digest'))
         try:
             content = await _run_llm(
-                system, _corpus_block(corpus['text']),
+                system + personal, _corpus_block(corpus['text']),
                 session_id=f"selfimp-better-{user['id']}-{role_key}",
             )
         except Exception as e:
@@ -482,9 +488,11 @@ def build_router(get_current_user, db):
             if existing:
                 return existing
         corpus = await _gather_corpus(db, user['id'])
+        profile = await _load_profile(db, user['id'])
+        personal = format_personal_context(profile.get('natal_chart'), profile.get('spirit_profile'), profile.get('memory_digest'))
         try:
             content = await _run_llm(
-                CAREER_SYSTEM, _corpus_block(corpus['text']),
+                CAREER_SYSTEM + personal, _corpus_block(corpus['text']),
                 session_id=f"selfimp-career-{user['id']}",
             )
         except Exception as e:
@@ -524,9 +532,11 @@ def build_router(get_current_user, db):
                 'message_count': corpus['message_count'],
                 'min_messages_needed': MIN_MESSAGES_FOR_DEEP_ANALYSIS,
             }
+        profile = await _load_profile(db, user['id'])
+        personal = format_personal_context(profile.get('natal_chart'), profile.get('spirit_profile'), profile.get('memory_digest'))
         try:
             content = await _run_llm(
-                DONT_SUGARCOAT_SYSTEM, _corpus_block(corpus['text']),
+                DONT_SUGARCOAT_SYSTEM + personal, _corpus_block(corpus['text']),
                 session_id=f"selfimp-nosugarcoat-{user['id']}",
             )
         except Exception as e:
