@@ -23,6 +23,7 @@ import MemoryPage from '@/pages/MemoryPage';
 import CheckInsPage from '@/pages/CheckInsPage';
 import PatternsPage from '@/pages/PatternsPage';
 import GoalsPage from '@/pages/GoalsPage';
+import HistoryQueryPage from '@/pages/HistoryQueryPage';
 
 // Tarot Studio — themed landing + 5 themed sub-pages
 import TarotHome from '@/pages/tarot/TarotHome';
@@ -167,6 +168,7 @@ function App() {
               <Route path="/checkins" element={<RequireAuth><CheckInsPage /></RequireAuth>} />
               <Route path="/patterns" element={<RequireAuth><PatternsPage /></RequireAuth>} />
               <Route path="/goals" element={<RequireAuth><GoalsPage /></RequireAuth>} />
+              <Route path="/history" element={<RequireAuth><HistoryQueryPage /></RequireAuth>} />
               <Route path="/payment/success" element={<RequireAuth><PaymentSuccessPage /></RequireAuth>} />
               <Route path="/payment/cancel"  element={<RequireAuth><PaymentCancelPage /></RequireAuth>} />
 

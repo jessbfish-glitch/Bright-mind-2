@@ -509,6 +509,11 @@ export const UsageAPI = {
   today: () => api.get('/usage/today'),
 };
 
+export const HistoryQueryAPI = {
+  ask: (query, { scope = 'all', person = null, theme = null, presentation = null } = {}) =>
+    api.post('/memory/query', { query, scope, person, theme, presentation }),
+};
+
 // ----- Reminders & Schedule Studio -----
 export const ScheduleAPI = {
   list:   () => api.get('/schedule/items'),

@@ -296,39 +296,50 @@ Verification notes: manual verification via `curl/python/esbuild` + service logs
 
 ## Phase 25 — **Customizable Memory Retrieval + Interactive Query System (P1)**
 ### Goal
-- Extend recall/search so users can ask about their history in natural language and control:
+- Let users ask about their history in natural language and control:
   - **Scope**: all conversations vs. specific themes vs. specific people
   - **Output style**: chronological vs. thematic
-  - **Snippets vs. summaries**: show real excerpts when requested
+  - Return both a **grounded answer** and the **real snippets** it was built from (messages + structured memory).
 
-### Implementation (IN PROGRESS)
-#### Backend (PARTIALLY DONE)
-✅ Added core orchestration functions to `backend/memory_service.py`:
-- `parse_history_query()` — cheap-model parsing into terms/person/presentation (fallback keyword strip)
-- `search_user_messages_multi()` — multi-term OR search
-- `gather_related_memory()` — pulls facts/patterns/goals/checkins related to terms/person
-- `synthesize_history_answer()` — grounded summary from snippets (cheap model, no inventions)
-- `answer_history_query()` — end-to-end orchestrator returning answer + snippet payload
+### Implementation (COMPLETED + VERIFIED)
+#### Backend
+- `backend/memory_service.py`
+  - Added orchestration and retrieval:
+    - `parse_history_query()` — cheap-model parse into `search_terms`, `person`, and `presentation` (fallback keyword strip)
+    - `search_user_messages_multi()` — OR search across multiple terms
+    - `gather_related_memory()` — pulls relevant facts/patterns/goals/checkins (structured memory) in addition to raw message snippets
+    - `synthesize_history_answer()` — grounded synthesis, cheap model, no invention
+    - `answer_history_query()` — end-to-end orchestrator
+  - ✅ Wired API endpoint:
+    - `POST /api/memory/query` (body: `{ query, scope, person, theme, presentation }`)
+  - ✅ Fixed a real live bug found during verification:
+    - Multi-word terms like **"work stress"** were previously treated as an exact literal substring and could miss true matches (e.g., "stressful lately").
+    - Added `_expand_terms_for_search()` so multi-word terms also match their significant component words.
+    - Verified fix live: same query went from **0 results → 6 grounded results**.
 
-🔜 Still to do (backend):
-- Wire router endpoint: **POST `/api/memory/query`** (body: `{ query, scope, person, theme, presentation }`) that calls `answer_history_query()`.
-- Ensure results include stable IDs/links (conversation_id + created_at already present for message snippets).
-- (Optional) Add lightweight caching for identical queries (future, only if needed).
+#### Frontend
+- `frontend/src/lib/api.js`
+  - Added `HistoryQueryAPI.ask()`.
+- `frontend/src/pages/HistoryQueryPage.js`
+  - New page at **`/history`**:
+    - Conversational input + session thread
+    - Scope selector: All / Person / Theme
+    - Person picker (uses `ContactsAPI.list()`)
+    - Presentation selector: auto / chronological / thematic
+    - Snippet cards show source type (message/fact/pattern/goal), date, studio/mode badge, related-person badges, and jump-to-conversation links for messages.
+- `frontend/src/App.js`
+  - Added route: `/history` (RequireAuth)
+- `frontend/src/components/SettingsDrawer.js`
+  - Added Settings button: **Ask about your history**
 
-#### Frontend (NOT STARTED)
-- Add `HistoryQueryAPI` helper in `lib/api.js`.
-- Add a dedicated Settings page (likely `HistorySearchPage.js`) with:
-  - Natural language input
-  - Scope picker (all / person / theme)
-  - Presentation toggle (chronological/thematic)
-  - Results shown as structured cards with citations + jump-to-conversation links
-- Add route + SettingsDrawer link (“Search your history”).
-
-#### Verification
-- Manual only:
-  - `curl` test POST `/api/memory/query`
-  - Smoke test UI rendering
-  - No `testing_agent`
+#### Verification (manual)
+- End-to-end verified live via `curl`:
+  - All 3 scopes (all/person/theme)
+  - Both presentations (chronological + thematic)
+  - Confirmed grounded answers + real snippets returned.
+  - Confirmed it surfaces structured memory (facts/patterns/goals) including an auto-extracted goal (“Address work burnout”).
+- Cleaned test data from the admin account after verification.
+- Backend logs clean; `esbuild` clean.
 
 ---
 
@@ -360,7 +371,7 @@ Verification notes: manual verification via `curl/python/esbuild` + service logs
 ### Verification (manual)
 - Unit-style direct function test:
   - non-admin blocked exactly on call #201 when limit=200
-  - admin/exempt email succeeded 300 calls with no blocks
+  - admin/exempt email succeeded 300 calls with no blocks
 - Live DB check: real `jessbefish@gmail.com` user has `is_admin=True`.
 - Live HTTP check: GET `/api/usage/today` returns `{unlimited:true}` for admin.
 - Backend logs clean; index created at startup; `esbuild` clean; no leftover test data.
@@ -371,12 +382,16 @@ Verification notes: manual verification via `curl/python/esbuild` + service logs
 ✅ Completed and deploy-ready through **Phase 26**.
 
 🔜 Next to implement:
-1. **Finish Phase 25 backend wiring:** add `POST /api/memory/query` and test via curl.
-2. **Phase 25 frontend:** build the History Search UI page + Settings link.
-3. **Task 2 (P1): Verify Saved Library in Sub-Categories**
+1. **Task 2 (P1): Verify Saved Library in Sub-Categories**
    - Validate “Save to Library” UX and persistence across **all Self‑Improvement variants**.
-4. **Weekly Growth Letter** (P2): short weekly note summarizing patterns improving + what to focus on next.
-5. **Protect-the-Vulnerable flag in Patterns** (P2).
+2. **Weekly Growth Letter** (P2): short weekly note summarizing patterns improving + what to focus on next.
+3. **Protect-the-Vulnerable flag in Patterns** (P2).
+4. **(Planned, not started) Proactive suggestion engine**
+   - Per user decision: **always ask first** (never auto-show sensitive content).
+5. **(Planned, not started) Light-touch Home navigation cohesion pass**
+   - Not a full redesign; only small improvements to keep studios manageable.
+6. **SEO Automation / Google Search Console integration (PAUSED)**
+   - Blockers: user skipped secret `GSC_SERVICE_ACCOUNT_JSON`; robots/sitemap domain mismatch fix not yet applied.
 
 ⏸️ Paused (per user):
 - Animated/video makeup application tips.
@@ -396,9 +411,9 @@ Verification notes: manual verification via `curl/python/esbuild` + service logs
 - ✅ Bulk uploads: 50 images; Documents room supports 50 mixed PDF/DOCX/TXT/images with batching + progress + clear errors.
 - ✅ SEO: canonical/title/description corrected for mymindsbrightai.com; basic render-blocking mitigations applied.
 - ✅ Goal-oriented memory: goals/progress/obstacles persist to MongoDB, show in digest across studios, and editable/visible via Goals UI.
-- ✅ **AI cost optimization shipped**: background extraction + recall parsing + doc-batch summarization rerouted to Flash; vision default moved to Flash; server-side image compression applied broadly; trivial-message extraction skip added.
-- ✅ **Usage Safety Net shipped**: daily AI allowance enforced at `_save_message()` (pre-LLM), global toast on 429, admin/exempt priority for jessbefish@gmail.com.
-- 🔜 Customizable history retrieval: user-controlled scope + format + conversational query interface (Phase 25) — backend functions done, endpoint + UI pending.
+- ✅ AI cost optimization shipped: background extraction + recall parsing + doc-batch summarization rerouted to Flash; vision default moved to Flash; server-side image compression applied broadly; trivial-message extraction skip added.
+- ✅ Usage Safety Net shipped: daily AI allowance enforced at `_save_message()` (pre-LLM), global toast on 429, admin/exempt priority for jessbefish@gmail.com.
+- ✅ **Interactive Query System shipped**: `/history` UI + POST `/api/memory/query` endpoint; scope + presentation controls; grounded answers + cited snippets; term-expansion bug fixed and verified.
 - 🔜 Saved Library UX verified across all Self‑Improvement variants.
 
 ---
@@ -409,3 +424,4 @@ Verification notes: manual verification via `curl/python/esbuild` + service logs
 - SendGrid live email: deferred.
 - Google sign-in + Razorpay: future.
 - Deeper performance: CLS root-cause + image delivery + JS dedup (needs larger audit beyond current SEO report).
+- SEO Automation / GSC: blocked until credentials provided + domain mismatch corrected.

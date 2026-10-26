@@ -591,10 +591,39 @@ async def parse_history_query(user_text: str, model_key: Optional[str] = None) -
         return fallback
 
 
+_QUERY_STOPWORDS = {'the', 'and', 'for', 'with', 'about', 'what', 'have', 'said', 'that', 'this', 'from'}
+
+
+def _expand_terms_for_search(terms: list) -> list:
+    """A multi-word term like "work stress" rarely appears as that exact
+    literal phrase in a real message ("stressful at work lately" wouldn't
+    match it). Expand each term into itself PLUS its individual
+    significant words, so matching is forgiving without losing the
+    precision of exact-phrase/proper-noun matches when they DO occur."""
+    expanded = []
+    for t in terms or []:
+        t = (t or '').strip()
+        if not t:
+            continue
+        expanded.append(t)
+        words = t.split()
+        if len(words) > 1:
+            expanded.extend(w for w in words if len(w) >= 3 and w.lower() not in _QUERY_STOPWORDS)
+    # dedupe, case-insensitive, preserve order
+    seen = set()
+    out = []
+    for t in expanded:
+        key = t.lower()
+        if key not in seen:
+            seen.add(key)
+            out.append(t)
+    return out
+
+
 async def search_user_messages_multi(db, user_id: str, terms: list, limit: int = 30) -> list:
     """Same as search_user_messages but matches ANY of several terms (OR),
     so a query like "work stress or my manager" finds mentions of either."""
-    terms = [t.strip() for t in (terms or []) if t and t.strip()]
+    terms = _expand_terms_for_search(terms)
     if not terms:
         return []
     convs = await db.conversations.find({'user_id': user_id}, {'_id': 0, 'id': 1, 'mode': 1, 'title': 1}).to_list(length=2000)
@@ -630,7 +659,7 @@ async def gather_related_memory(db, user_id: str, terms: list, person: Optional[
     search terms or tagged to the given person — richer than raw message
     excerpts since it surfaces what the AI has already distilled, not just
     what was literally typed."""
-    terms = [t for t in (terms or []) if t]
+    terms = _expand_terms_for_search(terms)
     clauses = []
     if terms:
         try:
