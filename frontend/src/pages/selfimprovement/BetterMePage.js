@@ -14,6 +14,8 @@ import { Markdown } from '@/components/Markdown';
 import { QuickShareButton } from '@/components/QuickShareButton';
 import { SelfImprovementAPI } from '@/lib/api';
 import { BETTER_ROLE_PRESETS } from '@/lib/selfimprovement-data';
+import { SavedPlanTools } from '@/components/SavedPlanTools';
+import { SubjectChat } from '@/components/SubjectChat';
 
 export default function BetterMePage() {
   const [role, setRole] = useState('');
@@ -151,6 +153,25 @@ export default function BetterMePage() {
             )}
           </CardContent>
         </Card>
+      )}
+
+      {report && (
+        <>
+          <SavedPlanTools
+            content={report.content}
+            source="si_better"
+            label={`Save this ${role ? `better ${role}` : 'guide'}`}
+            titlePrefix={role ? `Better ${role}` : 'Better guide'}
+            testId="si-better-save"
+          />
+          <SubjectChat
+            subjectType="selfimprovement_report"
+            subjectLabel={role ? `being a better ${role}` : 'this guide'}
+            subjectContext={report.content}
+            storageKey={`si-better-${role || 'default'}`}
+            testId="si-better-subject-chat"
+          />
+        </>
       )}
     </ThemedStudioShell>
   );

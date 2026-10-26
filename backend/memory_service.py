@@ -30,6 +30,7 @@ instead of treating every memory as an isolated, unlinked fact.
 import os
 import json
 import logging
+import re
 import uuid
 from datetime import datetime, timezone
 from typing import Optional
@@ -70,19 +71,49 @@ CATEGORY_LABEL = {
     'other': 'Other',
 }
 
-PATTERN_CATEGORIES = ['thought_pattern', 'emotional_pattern', 'decision_pattern', 'relational_pattern']
+PATTERN_CATEGORIES = ['thought_pattern', 'emotional_pattern', 'decision_pattern', 'relational_pattern', 'cognitive_distortion']
 
 PATTERN_CATEGORY_LABEL = {
     'thought_pattern': 'Thinking patterns',
     'emotional_pattern': 'Emotional patterns',
     'decision_pattern': 'Decision patterns',
     'relational_pattern': 'Relationship patterns',
+    'cognitive_distortion': 'Thinking traps (cognitive distortions)',
+}
+
+# Named CBT "thinking traps" — kept as a reference list so the extraction
+# LLM names these consistently (plain language, not jargon-only) instead of
+# inventing its own labels each time.
+COGNITIVE_DISTORTION_TYPES = [
+    'catastrophizing', 'black_and_white_thinking', 'mind_reading', 'fortune_telling',
+    'overgeneralization', 'personalization', 'emotional_reasoning', 'should_statements',
+    'labeling', 'mental_filtering', 'disqualifying_the_positive', 'magnification_minimization',
+]
+
+COGNITIVE_DISTORTION_LABEL = {
+    'catastrophizing': 'Catastrophizing (assuming the worst outcome)',
+    'black_and_white_thinking': 'Black-and-white thinking (no middle ground)',
+    'mind_reading': "Mind-reading (assuming you know what someone else thinks)",
+    'fortune_telling': 'Fortune-telling (predicting a bad outcome as fact)',
+    'overgeneralization': 'Overgeneralization (one event = always/never)',
+    'personalization': "Personalization (blaming yourself for things outside your control)",
+    'emotional_reasoning': 'Emotional reasoning (feeling it = it must be true)',
+    'should_statements': "'Should' statements (rigid rules for yourself or others)",
+    'labeling': 'Labeling (one mistake becomes a fixed identity)',
+    'mental_filtering': 'Mental filtering (dwelling on the negative, filtering out the positive)',
+    'disqualifying_the_positive': 'Disqualifying the positive (good things "don\'t count")',
+    'magnification_minimization': "Magnification/minimization (blowing up flaws, shrinking strengths)",
 }
 
 # active = still happening / worth naming when relevant
 # improving = the user has shown real, noticed change — name that too
 # archived = user dismissed it (stop tracking / stop surfacing)
 PATTERN_STATUSES = ('active', 'improving', 'archived')
+
+# active = still being worked toward
+# achieved = the user reached it — celebrate, don't keep surfacing as "to-do"
+# abandoned = user explicitly dropped it — stop tracking / stop surfacing
+GOAL_STATUSES = ('active', 'achieved', 'abandoned')
 
 EXTRACTION_SYSTEM = (
     "You maintain a single user's long-term MEMORY PROFILE, a short list of open CHECK-INS "
@@ -135,12 +166,56 @@ EXTRACTION_SYSTEM = (
     "clearly echoes something already reflected in existing memory) — don't invent patterns from a "
     "single ambiguous data point.\n"
     "- If this exchange is ANOTHER instance of a pattern already listed below, REINFORCE that pattern's "
-    "id instead of adding a near-duplicate.\n"
+    "id instead of adding a near-duplicate. CONTINUOUS LEARNING: if this exchange shows that pattern's "
+    "current suggested_approach clearly isn't landing (same defensiveness/shutdown happened again "
+    "despite it), or reveals new emotion_tags, or a clearly better way to open that topic next time, "
+    "reinforce it as an OBJECT {\"id\": \"<id>\", \"suggested_approach\": \"refined one-sentence "
+    "approach\", \"emotion_tags\": [\"...\"]} instead of a bare id string — only include the fields "
+    "that actually changed. A bare id string (no refinement) is fine when nothing new was learned.\n"
     "- If the user is explicitly reporting they handled this differently THIS time — caught themselves, "
     "chose otherwise, broke the cycle — do NOT just reinforce it as if nothing changed. Mark it in "
     "\"improving\" so the assistant can genuinely acknowledge the growth next time it comes up.\n"
     "- Tie a pattern to \"related_person\" (from KNOWN PEOPLE below) when it's specifically about how "
     "they relate to that person.\n\n"
+    "- EMOTIONS: for any pattern (especially category \"emotional_pattern\"), tag which specific "
+    "emotion(s) are actually present in how they're expressing this — e.g. frustration, sadness, "
+    "anxiety, anger, shame, overwhelm, guilt. Use real emotion words, not vague ones like 'upset'.\n"
+    "- COGNITIVE DISTORTIONS: separately from the 4 pattern categories above, also watch for specific "
+    "CBT-style \"thinking traps\" in how they're reasoning — catastrophizing, black-and-white "
+    "thinking, mind-reading, fortune-telling, overgeneralization, personalization, emotional "
+    "reasoning, should-statements, labeling, mental filtering, disqualifying the positive, "
+    "magnification/minimization. If one is clearly present, add/reinforce it as its own pattern with "
+    "category \"cognitive_distortion\" and set \"distortion_type\" to the matching key above.\n"
+    "- DEFENSIVE TRIGGERS: if the user's tone shifts toward short answers, deflection, justification, "
+    "irritation, or shutting down when a specific topic or person comes up (e.g. a specific "
+    "relationship, their job, their finances), set \"defensive_trigger\": true on that pattern, list "
+    "the topic(s) in \"trigger_topics\", and write a one-sentence \"suggested_approach\" for how the "
+    "assistant should open this topic next time (e.g. \"lead with validating how overwhelming this "
+    "feels before asking any direct question\") so future conversations can adapt their delivery "
+    "instead of triggering the same shutdown again.\n\n"
+
+    "PART 4 — GOALS. Separately, watch for GOALS: anything the user states they want to achieve, "
+    "change, work toward, or are hoping for — career, health, financial, relationship, personal, "
+    "creative, anything. This is different from a PATTERN (a recurring behavior) — a goal is a stated "
+    "forward-looking objective or aspiration, even informally phrased ('I really want to finally learn "
+    "Spanish', 'trying to save up for a house', 'I want to repair things with my brother', 'hoping to "
+    "get promoted this year').\n"
+    "- Add a new goal ONLY if it is not already covered by one of the EXISTING GOALS listed below "
+    "(reinforce/update the existing one instead of creating a near-duplicate).\n"
+    "- PROGRESS: if this exchange shows real forward movement on an existing goal — a concrete step "
+    "taken, a milestone hit, something they tried — add a short, specific, dated-feeling progress note "
+    "tied to that goal's id (e.g. \"Had the first tough conversation with their brother\", not vague "
+    "like \"made progress\").\n"
+    "- OBSTACLES: if the user mentions something getting in the way of an existing (or brand-new) "
+    "goal — time, money, fear, another person, a competing commitment, a habit — capture it as a short "
+    "specific obstacle tied to that goal's id.\n"
+    "- ACHIEVED: if the user says they've accomplished, finished, or reached a goal, mark it achieved "
+    "by id — this is good news, name it as such.\n"
+    "- ABANDONED: if the user explicitly says they've given up on, dropped, or no longer care about a "
+    "goal, mark it abandoned by id — never silently keep surfacing a goal they've dropped.\n"
+    "- Tie a goal to \"related_person\" (from KNOWN PEOPLE above) when it specifically involves that "
+    "person (e.g. repairing a relationship with them).\n"
+    "- Keep goal titles SHORT and specific (under 10 words); put any extra context in description.\n\n"
 
     "Return STRICT JSON only, no markdown fence, no commentary, in exactly this shape:\n"
     '{"memory": {"add": [{"category": "...", "content": "one specific, durable fact — exact numbers/'
@@ -150,11 +225,22 @@ EXTRACTION_SYSTEM = (
     '"checkins": {"add": [{"content": "short, specific thing to check on later"}], "resolve": '
     '["<existing checkin id>"]}, '
     '"patterns": {"add": [{"category": "thought_pattern|emotional_pattern|decision_pattern|'
-    'relational_pattern", "content": "specific, direct description of the pattern", "related_person": '
-    '"Name or null"}], "reinforce": ["<existing pattern id>"], "improving": ["<existing pattern id>"]}}\n'
-    'If nothing qualifies in a section, return an empty array for it. Never invent facts/patterns not '
-    "actually stated or clearly implied. Max 8 new memory facts, 3 new check-ins, and 2 new patterns "
-    "per exchange."
+    'relational_pattern|cognitive_distortion", "content": "specific, direct description of the '
+    'pattern", "related_person": "Name or null", "emotion_tags": ["frustration", "..."], '
+    '"distortion_type": "catastrophizing|black_and_white_thinking|mind_reading|fortune_telling|'
+    'overgeneralization|personalization|emotional_reasoning|should_statements|labeling|'
+    'mental_filtering|disqualifying_the_positive|magnification_minimization|null", '
+    '"defensive_trigger": false, "trigger_topics": ["..."], "suggested_approach": "one sentence or '
+    'null"}], "reinforce": ["<existing pattern id> OR {\\"id\\": \\"<id>\\", \\"suggested_approach\\": '
+    '\\"refined approach\\", \\"emotion_tags\\": [\\"...\\"]}"], "improving": ["<existing pattern id>"]}, '
+    '"goals": {"add": [{"title": "short specific goal, under 10 words", "description": "optional one '
+    'sentence of extra context or null", "related_person": "Name or null", "obstacles": ["optional '
+    'initial obstacle(s)"]}], "progress": [{"id": "<existing goal id>", "note": "short, specific, '
+    'dated-feeling progress note"}], "obstacle": [{"id": "<existing goal id>", "obstacle": "short '
+    'specific obstacle"}], "achieve": ["<existing goal id>"], "abandon": ["<existing goal id>"]}}\n'
+    'If nothing qualifies in a section, return an empty array for it. Never invent facts/patterns/goals '
+    "not actually stated or clearly implied. Max 8 new memory facts, 3 new check-ins, 2 new patterns, "
+    "2 new goals, 3 progress notes, and 3 obstacle notes per exchange."
 )
 
 
@@ -175,6 +261,19 @@ async def _active_patterns(db, user_id: str, limit: int = 60) -> list:
         ).sort('updated_at', -1).to_list(length=limit)
     except Exception:
         logger.exception('memory: active patterns fetch failed')
+        return []
+
+
+async def _active_goals(db, user_id: str, limit: int = 60) -> list:
+    """Goals still being worked toward — includes recently achieved ones
+    too (status filter happens at the call site) so the digest can
+    celebrate a recent win without permanently resurfacing it."""
+    try:
+        return await db.goals.find(
+            {'user_id': user_id, 'status': {'$in': ['active', 'achieved']}}, {'_id': 0},
+        ).sort('updated_at', -1).to_list(length=limit)
+    except Exception:
+        logger.exception('memory: active goals fetch failed')
         return []
 
 
@@ -209,8 +308,9 @@ async def get_memory_digest(db, user_id: str, max_chars: int = 8000) -> str:
 
     open_checkins = await _open_checkins(db, user_id, limit=8)
     patterns = await _active_patterns(db, user_id, limit=12)
+    goals = await _active_goals(db, user_id, limit=15)
 
-    if not facts and not open_checkins and not patterns:
+    if not facts and not open_checkins and not patterns and not goals:
         return ''
 
     lines = [
@@ -246,7 +346,11 @@ async def get_memory_digest(db, user_id: str, max_chars: int = 8000) -> str:
                 suffix = f" (re: {rp})" if rp else ''
                 seen = p.get('evidence_count') or 1
                 times = f", seen {seen}x" if seen > 1 else ''
-                lines.append(f"- [{PATTERN_CATEGORY_LABEL.get(p.get('category'), p.get('category'))}] {p.get('content') or ''}{suffix}{times}")
+                tags = p.get('emotion_tags') or []
+                emotion_suffix = f" [feels: {', '.join(tags)}]" if tags else ''
+                distortion = p.get('distortion_type')
+                distortion_suffix = f" [thinking trap: {COGNITIVE_DISTORTION_LABEL.get(distortion, distortion)}]" if distortion else ''
+                lines.append(f"- [{PATTERN_CATEGORY_LABEL.get(p.get('category'), p.get('category'))}] {p.get('content') or ''}{suffix}{times}{emotion_suffix}{distortion_suffix}")
         if improving_p:
             lines.append(
                 "\n### GROWTH SO FAR (they're actively working on these — acknowledge it plainly when it comes up, don't ignore the progress)"
@@ -255,6 +359,18 @@ async def get_memory_digest(db, user_id: str, max_chars: int = 8000) -> str:
                 rp = p.get('related_person')
                 suffix = f" (re: {rp})" if rp else ''
                 lines.append(f"- {p.get('content') or ''}{suffix}")
+
+        defensive_p = [p for p in patterns if p.get('defensive_trigger') and p.get('status') != 'archived']
+        if defensive_p:
+            lines.append(
+                "\n### HOW TO OPEN THESE SPECIFIC TOPICS WITH THIS PERSON (known defensive triggers — "
+                "lead with validation + a reflective question here, see EMOTIONAL INTELLIGENCE directive "
+                "above; do not open with a direct observation or confrontation on these)"
+            )
+            for p in defensive_p:
+                topics = ', '.join(p.get('trigger_topics') or []) or (p.get('related_person') or 'this topic')
+                approach = p.get('suggested_approach') or 'lead with validation, then a gentle reflective question'
+                lines.append(f"- {topics}: {approach}")
 
     if open_checkins:
         lines.append(
@@ -266,8 +382,163 @@ async def get_memory_digest(db, user_id: str, max_chars: int = 8000) -> str:
             if content:
                 lines.append(f"- {content}")
 
+    if goals:
+        active_g = [g for g in goals if g.get('status') == 'active']
+        achieved_g = [g for g in goals if g.get('status') == 'achieved']
+        if active_g:
+            lines.append(
+                "\n### GOALS THEY'RE WORKING TOWARD (compiled from everything they've said across every "
+                "conversation — use this to track real progress and gently hold them accountable, not "
+                "just cheerlead; bring up an obstacle if it's still blocking them)"
+            )
+            for g in active_g:
+                rp = g.get('related_person')
+                suffix = f" (re: {rp})" if rp else ''
+                notes = g.get('progress_notes') or []
+                latest_note = notes[-1].get('note') if notes else None
+                progress_suffix = f" — latest progress: {latest_note}" if latest_note else ' — no progress logged yet'
+                obstacles = g.get('obstacles') or []
+                obstacle_suffix = f" [current obstacle(s): {', '.join(obstacles[-2:])}]" if obstacles else ''
+                lines.append(f"- {g.get('title') or ''}{suffix}{progress_suffix}{obstacle_suffix}")
+        if achieved_g:
+            lines.append(
+                "\n### GOALS THEY'VE ACHIEVED (recent wins — acknowledge genuinely if it comes up naturally, "
+                "don't keep treating these as open to-dos)"
+            )
+            for g in achieved_g[:5]:
+                lines.append(f"- {g.get('title') or ''}")
+
     digest = '\n'.join(lines)
     return digest[:max_chars]
+
+
+# ===================== RECALL SEARCH ("pull up every mention of X") =====
+# Lets the user ask, in any chat, things like "pull up every time I
+# mentioned Sarah", "when did I talk about the Austin trip", "every mention
+# of March 15th" — and actually get grounded, specific results (real quotes
+# + dates) instead of the AI guessing from the summarized Memory Profile
+# alone. The summarized digest above is great for ongoing context, but it's
+# lossy by design; this does a real search over the user's own raw message
+# history (and their saved Memory facts) so "every mention" is actually
+# every mention, not just whatever got distilled into a pattern.
+
+RECALL_INTENT_RE = re.compile(
+    r"\b(pull up|every (time|mention)|all (the )?(times|mentions)|find (every|all)|"
+    r"search (for|my)|when did i (mention|talk|say)|show me every|look back|"
+    r"go back through|everything i('ve| have) said about)\b",
+    re.IGNORECASE,
+)
+
+_STOPWORDS = {
+    'of', 'about', 'on', 'did', 'i', 'we', 'me', 'my', 'the', 'a', 'an', 'to', 'mention',
+    'mentioned', 'mentions', 'mentioning', 'talk', 'talked', 'talking', 'discuss', 'discussed',
+    'every', 'all', 'time', 'times', 'pull', 'up', 'find', 'search', 'for', 'show', 'when',
+    'say', 'said', 'back', 'through', 'everything', 'have', 'go', "i've", 'look', 'and', 'or',
+}
+
+
+def looks_like_recall_request(user_text: str) -> bool:
+    return bool(RECALL_INTENT_RE.search(user_text or ''))
+
+
+async def extract_recall_query(user_text: str, model_key: Optional[str] = None) -> Optional[str]:
+    """Turns a natural-language recall request into a short search phrase
+    (a name, date, or event) — e.g. "can you pull up every time I
+    mentioned my sister Jenna" -> "Jenna". Falls back to a quick keyword
+    strip if the LLM call fails, so this never blocks the main reply.
+    """
+    try:
+        provider, model = resolve_model(model_key, 'gpt-5.1')
+        chat = LlmChat(
+            api_key=API_KEY, session_id=f'recall-{uuid.uuid4()}',
+            system_message=(
+                "Extract ONLY the specific name, date, or event the user wants to recall mentions "
+                "of from their message below. Reply with just that short phrase — 1 to 4 words, no "
+                "punctuation, no explanation. If there isn't a clear specific subject, reply with "
+                "exactly: NONE."
+            ),
+        ).with_model(provider, model)
+        resp = await chat.send_message(UserMessage(text=user_text))
+        phrase = (resp or '').strip().strip('"\'.')
+        if not phrase or phrase.upper() == 'NONE' or len(phrase) > 60:
+            return None
+        return phrase
+    except Exception:
+        words = [w for w in re.findall(r"[A-Za-z0-9']+", user_text or '') if w.lower() not in _STOPWORDS]
+        return ' '.join(words[:4]) if words else None
+
+
+async def search_user_messages(db, user_id: str, query: str, limit: int = 10) -> list:
+    """Case-insensitive substring search over every message in every
+    conversation this user owns, newest first. Returns real excerpts with
+    their conversation + date so results can be cited directly, not
+    paraphrased from memory.
+    """
+    query = (query or '').strip()
+    if not query or len(query) < 2:
+        return []
+    convs = await db.conversations.find({'user_id': user_id}, {'_id': 0, 'id': 1, 'mode': 1, 'title': 1}).to_list(length=2000)
+    if not convs:
+        return []
+    conv_by_id = {c['id']: c for c in convs}
+    conv_ids = list(conv_by_id.keys())
+    try:
+        pattern = re.compile(re.escape(query), re.IGNORECASE)
+    except re.error:
+        return []
+    cur = db.messages.find(
+        {'conversation_id': {'$in': conv_ids}, 'text': {'$regex': pattern}},
+        {'_id': 0, 'conversation_id': 1, 'role': 1, 'text': 1, 'created_at': 1},
+    ).sort('created_at', -1).limit(limit)
+    results = []
+    async for m in cur:
+        conv = conv_by_id.get(m.get('conversation_id'), {})
+        results.append({
+            'conversation_id': m.get('conversation_id'),
+            'mode': conv.get('mode'),
+            'title': conv.get('title'),
+            'role': m.get('role'),
+            'text': (m.get('text') or '')[:400],
+            'created_at': m.get('created_at'),
+        })
+    return results
+
+
+def format_recall_results(query: str, results: list) -> str:
+    if not results:
+        return (
+            f"\n### RECALL SEARCH — \"{query}\"\n"
+            f"No past mentions found. Tell the user plainly that you searched and didn't find anything "
+            f"matching \"{query}\" in their history — don't pretend to recall something that isn't there."
+        )
+    lines = [
+        f"\n### RECALL SEARCH RESULTS — \"{query}\" ({len(results)} found, newest first)",
+        "The user explicitly asked you to pull these up. List them out clearly (date + where it was "
+        "said + a short quote/summary of each) rather than vaguely summarizing — they asked to SEE the "
+        "mentions, not just hear that they exist.",
+    ]
+    for r in results:
+        date = (r.get('created_at') or '')[:10]
+        where = (r.get('title') or r.get('mode') or 'a conversation')
+        who = 'You' if r.get('role') == 'user' else 'Assistant'
+        lines.append(f"- [{date}] in \"{where}\" — {who}: \"{r.get('text')}\"")
+    return '\n'.join(lines)
+
+
+async def maybe_recall_search(db, user_id: str, user_text: str, model_key: Optional[str] = None) -> Optional[str]:
+    """One-stop helper for chat endpoints: if `user_text` looks like a
+    recall request, extracts the subject, searches, and returns a
+    ready-to-append digest block — or None if this message isn't a recall
+    request at all (the overwhelmingly common case, so this stays cheap).
+    """
+    if not looks_like_recall_request(user_text):
+        return None
+    query = await extract_recall_query(user_text, model_key)
+    if not query:
+        return None
+    results = await search_user_messages(db, user_id, query)
+    return format_recall_results(query, results)
+
 
 
 async def update_memory_from_exchange(db, user_id: str, user_text: str, assistant_text: str,
@@ -301,6 +572,15 @@ async def update_memory_from_exchange(db, user_id: str, user_text: str, assistan
             f"[{p['id']}] ({p.get('status')}) {p.get('content')}" for p in existing_patterns
         ) or '(none yet)'
 
+        existing_goals = await db.goals.find(
+            {'user_id': user_id, 'status': 'active'}, {'_id': 0, 'id': 1, 'title': 1, 'obstacles': 1, 'progress_notes': 1},
+        ).sort('updated_at', -1).to_list(length=40)
+        goals_block = '\n'.join(
+            f"[{g['id']}] {g.get('title')}"
+            + (f" (obstacles: {', '.join(g.get('obstacles') or [])})" if g.get('obstacles') else '')
+            for g in existing_goals
+        ) or '(none yet)'
+
         people = await _known_people(db, user_id, limit=100)
         people_block = ', '.join(people) if people else '(none saved yet)'
 
@@ -320,7 +600,8 @@ async def update_memory_from_exchange(db, user_id: str, user_text: str, assistan
             f"KNOWN PEOPLE (for related_person — use exactly as listed, or null): {people_block}\n\n"
             f"EXISTING MEMORY:\n{existing_block}\n\n"
             f"EXISTING OPEN CHECK-INS:\n{checkins_block}\n\n"
-            f"EXISTING ACTIVE PATTERNS:\n{patterns_block}\n"
+            f"EXISTING ACTIVE PATTERNS:\n{patterns_block}\n\n"
+            f"EXISTING ACTIVE GOALS:\n{goals_block}\n"
             f"{transcript_block}\n"
             f"LATEST EXCHANGE (most important — extract primarily from this):\n"
             f"User: {user_text[:3000]}\nAssistant: {(assistant_text or '')[:3000]}\n\n"
@@ -391,23 +672,109 @@ async def update_memory_from_exchange(db, user_id: str, user_text: str, assistan
             related_person = (item.get('related_person') or '').strip() or None
             if related_person and related_person not in people:
                 related_person = None
+            emotion_tags = [str(e).strip().lower() for e in (item.get('emotion_tags') or []) if str(e).strip()][:5]
+            distortion_type = item.get('distortion_type')
+            if distortion_type not in COGNITIVE_DISTORTION_TYPES:
+                distortion_type = None
+            trigger_topics = [str(t).strip() for t in (item.get('trigger_topics') or []) if str(t).strip()][:5]
+            defensive_trigger = bool(item.get('defensive_trigger'))
+            suggested_approach = (item.get('suggested_approach') or '').strip()[:300] or None
             await db.patterns.insert_one({
                 'id': _make_id(), 'user_id': user_id, 'category': category, 'content': content[:500],
                 'related_person': related_person, 'status': 'active', 'evidence_count': 1,
+                'emotion_tags': emotion_tags, 'distortion_type': distortion_type,
+                'trigger_topics': trigger_topics, 'defensive_trigger': defensive_trigger,
+                'suggested_approach': suggested_approach,
                 'source_mode': mode, 'first_observed': now, 'last_observed': now,
                 'created_at': now, 'updated_at': now,
             })
-        reinforce_ids = [r for r in (pat.get('reinforce') or []) if isinstance(r, str)][:6]
-        if reinforce_ids:
-            await db.patterns.update_many(
-                {'id': {'$in': reinforce_ids}, 'user_id': user_id},
-                {'$set': {'last_observed': now, 'updated_at': now}, '$inc': {'evidence_count': 1}},
+        reinforce_items = (pat.get('reinforce') or [])[:6]
+        for r in reinforce_items:
+            # Backward/forward compatible: plain id string (no refinement) OR
+            # {"id": ..., "suggested_approach": ..., "emotion_tags": [...]} —
+            # the "continuous learning" feedback loop: refine what we know
+            # works/doesn't for THIS pattern as new signal comes in, instead
+            # of only ever counting repetitions.
+            if isinstance(r, str):
+                rid, refinement = r, {}
+            elif isinstance(r, dict):
+                rid, refinement = r.get('id'), r
+            else:
+                continue
+            if not rid:
+                continue
+            update_set = {'last_observed': now, 'updated_at': now}
+            if refinement.get('suggested_approach'):
+                update_set['suggested_approach'] = str(refinement['suggested_approach']).strip()[:300]
+            if refinement.get('emotion_tags'):
+                update_set['emotion_tags'] = [str(e).strip().lower() for e in refinement['emotion_tags'] if str(e).strip()][:5]
+            if refinement.get('trigger_topics'):
+                update_set['trigger_topics'] = [str(t).strip() for t in refinement['trigger_topics'] if str(t).strip()][:5]
+            await db.patterns.update_one(
+                {'id': rid, 'user_id': user_id},
+                {'$set': update_set, '$inc': {'evidence_count': 1}},
             )
         improving_ids = [r for r in (pat.get('improving') or []) if isinstance(r, str)][:6]
         if improving_ids:
             await db.patterns.update_many(
                 {'id': {'$in': improving_ids}, 'user_id': user_id},
                 {'$set': {'status': 'improving', 'last_observed': now, 'updated_at': now}},
+            )
+
+        # --- goals (goal-oriented memory: aspirations, progress, obstacles) ---
+        goal_data = data.get('goals') or {}
+        for item in (goal_data.get('add') or [])[:2]:
+            title = (item.get('title') or '').strip()
+            if not title:
+                continue
+            related_person = (item.get('related_person') or '').strip() or None
+            if related_person and related_person not in people:
+                related_person = None
+            initial_obstacles = [str(o).strip() for o in (item.get('obstacles') or []) if str(o).strip()][:3]
+            await db.goals.insert_one({
+                'id': _make_id(), 'user_id': user_id, 'title': title[:140],
+                'description': (item.get('description') or '').strip()[:400] or None,
+                'related_person': related_person, 'status': 'active', 'evidence_count': 1,
+                'obstacles': initial_obstacles, 'progress_notes': [],
+                'source_mode': mode, 'first_observed': now, 'last_observed': now,
+                'created_at': now, 'updated_at': now,
+            })
+        for item in (goal_data.get('progress') or [])[:3]:
+            gid = item.get('id')
+            note = (item.get('note') or '').strip()
+            if not gid or not note:
+                continue
+            await db.goals.update_one(
+                {'id': gid, 'user_id': user_id},
+                {
+                    '$push': {'progress_notes': {'date': now, 'note': note[:300]}},
+                    '$set': {'last_observed': now, 'updated_at': now},
+                    '$inc': {'evidence_count': 1},
+                },
+            )
+        for item in (goal_data.get('obstacle') or [])[:3]:
+            gid = item.get('id')
+            obstacle = (item.get('obstacle') or '').strip()
+            if not gid or not obstacle:
+                continue
+            await db.goals.update_one(
+                {'id': gid, 'user_id': user_id},
+                {
+                    '$push': {'obstacles': {'$each': [obstacle[:200]], '$slice': -5}},
+                    '$set': {'last_observed': now, 'updated_at': now},
+                },
+            )
+        achieve_ids = [r for r in (goal_data.get('achieve') or []) if isinstance(r, str)][:6]
+        if achieve_ids:
+            await db.goals.update_many(
+                {'id': {'$in': achieve_ids}, 'user_id': user_id},
+                {'$set': {'status': 'achieved', 'last_observed': now, 'updated_at': now}},
+            )
+        abandon_ids = [r for r in (goal_data.get('abandon') or []) if isinstance(r, str)][:6]
+        if abandon_ids:
+            await db.goals.update_many(
+                {'id': {'$in': abandon_ids}, 'user_id': user_id},
+                {'$set': {'status': 'abandoned', 'last_observed': now, 'updated_at': now}},
             )
     except Exception:
         logger.exception('memory: extraction/merge failed')
@@ -418,11 +785,23 @@ def build_router(get_current_user, db):
     col = db.memory_facts
     checkins_col = db.checkins
     patterns_col = db.patterns
+    goals_col = db.goals
 
     @router.get('/api/memory')
     async def list_memory(user=Depends(get_current_user)):
         facts = await col.find({'user_id': user['id']}, {'_id': 0}).sort('updated_at', -1).to_list(length=500)
         return {'facts': facts, 'count': len(facts)}
+
+    @router.get('/api/memory/search')
+    async def search_memory(q: str = '', user=Depends(get_current_user)):
+        """Powers "pull up every mention of X" directly (also used
+        automatically inside chat — see maybe_recall_search / post_chat).
+        """
+        q = (q or '').strip()
+        if len(q) < 2:
+            raise HTTPException(400, 'Search term must be at least 2 characters')
+        results = await search_user_messages(db, user['id'], q, limit=25)
+        return {'query': q, 'results': results, 'count': len(results)}
 
     class UpdateFactReq(BaseModel):
         content: str
@@ -545,6 +924,101 @@ def build_router(get_current_user, db):
     @router.delete('/api/patterns/{pattern_id}')
     async def delete_pattern(pattern_id: str, user=Depends(get_current_user)):
         await patterns_col.delete_one({'id': pattern_id, 'user_id': user['id']})
+        return {'ok': True}
+
+    # -------- Goals (goal-oriented memory: aspirations, progress, obstacles) --------
+    @router.get('/api/goals')
+    async def list_goals(user=Depends(get_current_user)):
+        items = await goals_col.find(
+            {'user_id': user['id']}, {'_id': 0},
+        ).sort('updated_at', -1).to_list(length=300)
+        return {
+            'goals': items,
+            'active_count': len([g for g in items if g.get('status') == 'active']),
+            'achieved_count': len([g for g in items if g.get('status') == 'achieved']),
+        }
+
+    class AddGoalReq(BaseModel):
+        title: str
+        description: Optional[str] = None
+
+    @router.post('/api/goals')
+    async def add_goal(body: AddGoalReq, user=Depends(get_current_user)):
+        title = (body.title or '').strip()
+        if not title:
+            raise HTTPException(400, 'Title cannot be empty')
+        now = _now_iso()
+        doc = {
+            'id': _make_id(), 'user_id': user['id'], 'title': title[:140],
+            'description': (body.description or '').strip()[:400] or None,
+            'related_person': None, 'status': 'active', 'evidence_count': 1,
+            'obstacles': [], 'progress_notes': [],
+            'source_mode': 'manual', 'first_observed': now, 'last_observed': now,
+            'created_at': now, 'updated_at': now,
+        }
+        await goals_col.insert_one(dict(doc))
+        doc.pop('_id', None)
+        return doc
+
+    class GoalStatusReq(BaseModel):
+        status: str  # 'active' | 'achieved' | 'abandoned'
+
+    @router.patch('/api/goals/{goal_id}')
+    async def update_goal_status(goal_id: str, body: GoalStatusReq, user=Depends(get_current_user)):
+        if body.status not in GOAL_STATUSES:
+            raise HTTPException(400, 'Invalid status')
+        res = await goals_col.update_one(
+            {'id': goal_id, 'user_id': user['id']},
+            {'$set': {'status': body.status, 'updated_at': _now_iso()}},
+        )
+        if res.matched_count == 0:
+            raise HTTPException(404, 'Goal not found')
+        return {'ok': True}
+
+    class AddProgressReq(BaseModel):
+        note: str
+
+    @router.post('/api/goals/{goal_id}/progress')
+    async def add_goal_progress(goal_id: str, body: AddProgressReq, user=Depends(get_current_user)):
+        note = (body.note or '').strip()
+        if not note:
+            raise HTTPException(400, 'Note cannot be empty')
+        now = _now_iso()
+        res = await goals_col.update_one(
+            {'id': goal_id, 'user_id': user['id']},
+            {
+                '$push': {'progress_notes': {'date': now, 'note': note[:300]}},
+                '$set': {'last_observed': now, 'updated_at': now},
+                '$inc': {'evidence_count': 1},
+            },
+        )
+        if res.matched_count == 0:
+            raise HTTPException(404, 'Goal not found')
+        return {'ok': True}
+
+    class AddObstacleReq(BaseModel):
+        obstacle: str
+
+    @router.post('/api/goals/{goal_id}/obstacle')
+    async def add_goal_obstacle(goal_id: str, body: AddObstacleReq, user=Depends(get_current_user)):
+        obstacle = (body.obstacle or '').strip()
+        if not obstacle:
+            raise HTTPException(400, 'Obstacle cannot be empty')
+        now = _now_iso()
+        res = await goals_col.update_one(
+            {'id': goal_id, 'user_id': user['id']},
+            {
+                '$push': {'obstacles': {'$each': [obstacle[:200]], '$slice': -5}},
+                '$set': {'last_observed': now, 'updated_at': now},
+            },
+        )
+        if res.matched_count == 0:
+            raise HTTPException(404, 'Goal not found')
+        return {'ok': True}
+
+    @router.delete('/api/goals/{goal_id}')
+    async def delete_goal(goal_id: str, user=Depends(get_current_user)):
+        await goals_col.delete_one({'id': goal_id, 'user_id': user['id']})
         return {'ok': True}
 
     return router

@@ -1,11 +1,11 @@
 /**
  * SelfImprovementHome — landing page for the Self Improvement & Relationships
- * studio. Ten "rooms": Overview, Red Flags, Don't Sugarcoat It, Daily
+ * studio. Eleven "rooms": Overview, Red Flags, Don't Sugarcoat It, Daily
  * Encouragement, Better Me, Career Paths, Growth Timeline, Getting to Know
- * You, People, Resources.
+ * You, People, My Plans, Resources.
  */
 import { useNavigate } from 'react-router-dom';
-import { Compass, Flag, Sunrise, Wrench, Library, Briefcase, TrendingUp, Users, Target, Contact } from 'lucide-react';
+import { Compass, Flag, Sunrise, Wrench, Library, Briefcase, TrendingUp, Users, Target, Contact, ListChecks } from 'lucide-react';
 import { motion } from 'framer-motion';
 import ThemedStudioShell from '@/components/ThemedStudioShell';
 import { STUDIO_THEMES } from '@/lib/studio-themes';
@@ -20,6 +20,7 @@ const DOORS = [
   { slug: 'selfimprovement/timeline',      to: '/studio/selfimprovement/timeline',      Icon: TrendingUp },
   { slug: 'selfimprovement/gtky',          to: '/studio/selfimprovement/gtky',          Icon: Users },
   { slug: 'selfimprovement/people',        to: '/studio/selfimprovement/people',        Icon: Contact },
+  { slug: 'selfimprovement/plans',         to: '/studio/selfimprovement/plans',         Icon: ListChecks },
   { slug: 'selfimprovement/resources',     to: '/studio/selfimprovement/resources',     Icon: Library },
 ];
 

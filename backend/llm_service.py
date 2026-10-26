@@ -7,6 +7,7 @@ import base64
 import os
 import random
 import tempfile
+import uuid
 from typing import List, Dict, Optional
 
 from emergentintegrations.llm.chat import (
@@ -26,6 +27,7 @@ from llm_common import (
     VISION_DEFAULT,
     PDF_DEFAULT,
     DEFAULT_SYSTEM,
+    call_llm_with_retry,
     format_personal_context,
     resolve_model as _resolve_model,
 )
@@ -301,27 +303,41 @@ def _build_chat(session_id: str, model_key: str, history: List[Dict],
     return chat
 
 
-def _with_memory(system_message: str, memory_digest: Optional[str] = None) -> str:
-    """Appends the cross-studio Memory Profile digest to any system prompt."""
-    if not memory_digest:
-        return system_message
-    return f"{system_message}\n\n{memory_digest}"
+def _with_personal(system_message: str, user_profile: Optional[Dict] = None) -> str:
+    """Builds the final system prompt for a plain chat turn: base system
+    message + the shared growth persona + natal/spirit/Memory Profile
+    context — the SAME `format_personal_context()` every other studio
+    (Analyze, Self Improvement, Studio refine, etc.) already uses.
+
+    BUG FIX (P0, user-reported): this previously just appended the raw
+    memory digest string with no persona directive and no natal/spirit
+    context, so the app's main Chat studio — the most-used surface — was
+    silently missing the "getting to know you" framing and the full
+    connected-memory context that every other studio already had (Self
+    Improvement, Analyze, Studio refine). Routing through
+    `format_personal_context()` here closes that gap.
+    """
+    profile = user_profile or {}
+    personal = format_personal_context(
+        profile.get('natal_chart'), profile.get('spirit_profile'), profile.get('memory_digest'),
+    )
+    return f"{system_message}\n\n{personal}" if personal else system_message
 
 
 async def chat_text(session_id: str, history: List[Dict], user_text: str,
                     model_key: Optional[str] = None,
                     images_b64: Optional[List[str]] = None,
-                    memory_digest: Optional[str] = None) -> str:
+                    user_profile: Optional[Dict] = None) -> str:
     """Plain chat. If images are attached, transparently switch to a
     vision-capable provider and pass the images along."""
     if images_b64:
         return await chat_vision(
             session_id, history, user_text,
             image_b64=None, images_b64=images_b64, model_key=model_key,
-            memory_digest=memory_digest,
+            user_profile=user_profile,
         )
     chat = _build_chat(session_id, model_key or 'gpt-5.1', history,
-                        system_message=_with_memory(DEFAULT_SYSTEM, memory_digest))
+                        system_message=_with_personal(DEFAULT_SYSTEM, user_profile))
     resp = await chat.send_message(UserMessage(text=user_text))
     return resp
 
@@ -330,7 +346,7 @@ async def chat_vision(session_id: str, history: List[Dict], user_text: str,
                       image_b64: Optional[str] = None,
                       model_key: Optional[str] = None,
                       images_b64: Optional[List[str]] = None,
-                      memory_digest: Optional[str] = None) -> str:
+                      user_profile: Optional[Dict] = None) -> str:
     provider, model = _resolve_model(model_key, VISION_DEFAULT)
     # Force a vision-capable provider if user picked one without vision via files
     if provider == 'anthropic':
@@ -338,7 +354,7 @@ async def chat_vision(session_id: str, history: List[Dict], user_text: str,
     chat = LlmChat(
         api_key=API_KEY,
         session_id=session_id,
-        system_message=_with_memory(DEFAULT_SYSTEM, memory_digest),
+        system_message=_with_personal(DEFAULT_SYSTEM, user_profile),
     ).with_model(provider, model)
     for msg in history:
         if msg.get('role') in ('user', 'assistant') and msg.get('content'):
@@ -355,14 +371,14 @@ async def chat_vision(session_id: str, history: List[Dict], user_text: str,
         text=user_text or ('Describe these images.' if len(imgs) > 1 else 'Describe this image.'),
         file_contents=file_contents,
     )
-    resp = await chat.send_message(msg)
+    resp = await call_llm_with_retry(lambda: chat.send_message(msg))
     return resp
 
 
 async def chat_pdf(session_id: str, history: List[Dict], user_text: str,
                    pdf_bytes: bytes, filename: str = 'document.pdf',
                    model_key: Optional[str] = None,
-                   memory_digest: Optional[str] = None) -> str:
+                   user_profile: Optional[Dict] = None) -> str:
     # emergent lib supports files only via gemini
     provider, model = MODEL_MAP[PDF_DEFAULT]
     # Ephemeral temp file — written and deleted within one request.
@@ -377,7 +393,7 @@ async def chat_pdf(session_id: str, history: List[Dict], user_text: str,
         chat = LlmChat(
             api_key=API_KEY,
             session_id=session_id,
-            system_message=_with_memory(DEFAULT_SYSTEM, memory_digest),
+            system_message=_with_personal(DEFAULT_SYSTEM, user_profile),
         ).with_model(provider, model)
         for msg in history:
             if msg.get('role') in ('user', 'assistant') and msg.get('content'):
@@ -394,6 +410,99 @@ async def chat_pdf(session_id: str, history: List[Dict], user_text: str,
             os.unlink(tmp_path)
         except Exception:
             pass
+
+
+# ===================== BULK DOCUMENTS (PDF / DOCX / TXT + images) =====================
+# Powers the "Documents" room's bulk upload: up to 50 mixed PDF/DOCX/TXT/image
+# files in one go. Text is already extracted server-side (document_extraction.py)
+# before this is called — this function's job is purely the ANALYSIS step.
+#
+# "Batching": when there are many documents / a lot of combined text, sending
+# it all in one giant prompt risks blowing past context limits and producing
+# a worse, rushed answer. So instead we chunk the documents into small
+# batches, run a quick cheap summarization pass PER BATCH, then do one final
+# pass that synthesizes all the batch summaries (+ any images) into a single
+# cohesive report. For a normal-sized upload (a handful of files) this never
+# kicks in — it's a single fast pass exactly like before.
+
+DOCUMENTS_SYSTEM = (
+    "You are BrightMind, analyzing one or more documents and/or images the user just uploaded. "
+    "Read everything carefully and give a clear, well-organized answer in markdown: a short "
+    "summary, the key points/findings, anything that needs attention or action, and a direct "
+    "answer to the user's question if they asked one. Reference specific documents by name when "
+    "it's useful. If pre-made per-batch summaries are provided below (because there were too many "
+    "documents for one pass), synthesize them into ONE cohesive answer — don't just repeat them "
+    "back verbatim."
+)
+
+_BATCH_SUMMARY_SYSTEM = (
+    "Summarize the following document(s) concisely but completely: key facts, figures, dates, "
+    "names, and any action items or concerns. This summary will be combined with others afterward, "
+    "so be thorough and self-contained — don't assume anything else will be visible alongside it."
+)
+
+_DOC_BATCH_SIZE = 6            # documents per internal summarization batch
+_DOC_CHAR_BUDGET = 24_000      # total extracted-text chars allowed in a single-pass prompt
+
+
+async def _summarize_document_batch(docs: List[Dict], model_key: Optional[str] = None) -> str:
+    provider, model = _resolve_model(model_key, 'gpt-5.1')
+    corpus = '\n\n'.join(f"### {d['name']}\n{d['text']}" for d in docs)
+    chat = LlmChat(
+        api_key=API_KEY, session_id=f"docbatch-{uuid.uuid4()}",
+        system_message=_BATCH_SUMMARY_SYSTEM,
+    ).with_model(provider, model)
+    resp = await chat.send_message(UserMessage(text=corpus[:30_000]))
+    return resp
+
+
+async def chat_documents(session_id: str, history: List[Dict], user_text: str,
+                          documents: List[Dict],                 # [{'name': str, 'text': str}, ...]
+                          images_b64: Optional[List[str]] = None,
+                          model_key: Optional[str] = None,
+                          user_profile: Optional[Dict] = None) -> str:
+    personal = format_personal_context(
+        (user_profile or {}).get('natal_chart'),
+        (user_profile or {}).get('spirit_profile'),
+        (user_profile or {}).get('memory_digest'),
+    )
+
+    corpus = ''
+    if documents:
+        total_chars = sum(len(d.get('text', '')) for d in documents)
+        if len(documents) <= _DOC_BATCH_SIZE and total_chars <= _DOC_CHAR_BUDGET:
+            corpus = '\n\n'.join(f"### Document: {d['name']}\n{d['text']}" for d in documents)
+        else:
+            batches = [documents[i:i + _DOC_BATCH_SIZE] for i in range(0, len(documents), _DOC_BATCH_SIZE)]
+            summaries = []
+            for b in batches:
+                s = await _summarize_document_batch(b, model_key)
+                names = ', '.join(d['name'] for d in b)
+                summaries.append(f"### Batch summary ({names})\n{s}")
+            corpus = '\n\n'.join(summaries)
+
+    system = DOCUMENTS_SYSTEM + personal
+    if corpus:
+        system += f"\n\n### UPLOADED DOCUMENT CONTENT\n{corpus}"
+
+    prompt = user_text or ('Please analyze these documents and images.' if images_b64 else 'Please analyze these documents — summarize them and flag anything important.')
+
+    if images_b64:
+        provider, model = _resolve_model(model_key, VISION_DEFAULT)
+        if provider == 'anthropic':
+            provider, model = MODEL_MAP[VISION_DEFAULT]
+        chat = LlmChat(api_key=API_KEY, session_id=session_id, system_message=system).with_model(provider, model)
+        for msg in history:
+            if msg.get('role') in ('user', 'assistant') and msg.get('content'):
+                chat.messages.append({'role': msg['role'], 'content': msg['content']})
+        file_contents = [ImageContent(b) for b in images_b64 if b]
+        resp = await chat.send_message(UserMessage(text=prompt, file_contents=file_contents))
+        return resp
+
+    chat = _build_chat(session_id, model_key or 'gpt-5.1', history, system_message=system)
+    resp = await chat.send_message(UserMessage(text=prompt))
+    return resp
+
 
 
 async def generate_image_openai(prompt: str) -> str:
@@ -540,7 +649,7 @@ async def analyze_conversation(session_id: str, history: List[Dict], content: st
             if b64:
                 file_contents.append(ImageContent(b64))
     msg = UserMessage(text=wrapped, file_contents=file_contents or None)
-    resp = await chat.send_message(msg)
+    resp = await call_llm_with_retry(lambda: chat.send_message(msg))
     return resp
 
 
@@ -1358,7 +1467,7 @@ async def chat_songwriting(session_id: str, history: List[Dict], user_text: str,
                              transformation_ids: Optional[List[str]] = None,
                              reference_lyrics: Optional[str] = None,
                              model_key: Optional[str] = None,
-                             memory_digest: Optional[str] = None) -> str:
+                             user_profile: Optional[Dict] = None) -> str:
     """Songwriting (poetry or lyrics) turn. Honors form / structure / genre /
     era / mood / transformation / reference song. Used both for the initial
     write and for every follow-up refinement.
@@ -1368,10 +1477,15 @@ async def chat_songwriting(session_id: str, history: List[Dict], user_text: str,
         base = SONGWRITING_BASE_SYSTEM_POETRY
     else:
         base = SONGWRITING_BASE_SYSTEM_LYRICS
+    personal = format_personal_context(
+        (user_profile or {}).get('natal_chart'),
+        (user_profile or {}).get('spirit_profile'),
+        (user_profile or {}).get('memory_digest'),
+    )
     chat = LlmChat(
         api_key=API_KEY,
         session_id=session_id,
-        system_message=base + SUGGESTIONS_INSTRUCTION + (memory_digest and f"\n\n{memory_digest}" or ''),
+        system_message=base + SUGGESTIONS_INSTRUCTION + personal,
     ).with_model(provider, model)
     for msg in history:
         if msg.get('role') in ('user', 'assistant') and msg.get('content'):
@@ -1654,7 +1768,8 @@ async def interpret_natal_chart(session_id: str, chart: Dict, model_key: Optiona
         "by name throughout.\n\n"
         "```\n" + '\n'.join(lines) + "\n```"
     )
-    return await chat.send_message(UserMessage(text=text))
+    msg = UserMessage(text=text)
+    return await call_llm_with_retry(lambda: chat.send_message(msg))
 
 
 async def interpret_spirit_profile(session_id: str, profile: Dict, model_key: Optional[str] = None) -> str:
@@ -1685,8 +1800,54 @@ async def interpret_spirit_profile(session_id: str, profile: Dict, model_key: Op
         "throughout so I can trace your reasoning.\n\n"
         "```\n" + '\n'.join(lines) + "\n```"
     )
-    return await chat.send_message(UserMessage(text=text))
+    msg = UserMessage(text=text)
+    return await call_llm_with_retry(lambda: chat.send_message(msg))
 
+
+
+# ===================== SUBJECT CHAT (context-aware "ask about this") =====================
+# Reusable chat used by the SubjectChat frontend component: a short, focused
+# thread anchored to ONE specific subject (a saved Person, or one of the
+# user's own generated Self-Improvement reports) rather than a whole studio.
+# Still carries the full growth persona + cross-app Memory Profile via
+# format_personal_context — the subject context is layered ON TOP of that,
+# not instead of it, so the AI never "forgets" the person while focused on
+# one subject.
+
+SUBJECT_CHAT_SYSTEM = (
+    "You are BrightMind, continuing a focused side-conversation with the user about ONE "
+    "specific subject — not a whole new topic, not a generic chat. Stay anchored to that "
+    "subject unless the user clearly steers elsewhere themselves. Reference the subject "
+    "context given below naturally, as something you already know — never recite it back "
+    "verbatim, never say 'based on the context provided'. Keep replies focused and concrete; "
+    "this is a quick, specific exchange, not a full report."
+)
+
+
+async def chat_subject(session_id: str, history: List[Dict], user_text: str,
+                        subject_label: str, subject_type: str,
+                        subject_context: Optional[str] = None,
+                        model_key: Optional[str] = None,
+                        user_profile: Optional[Dict] = None) -> str:
+    personal = format_personal_context(
+        (user_profile or {}).get('natal_chart'),
+        (user_profile or {}).get('spirit_profile'),
+        (user_profile or {}).get('memory_digest'),
+    )
+    subj_lines = [f"\n\n### WHAT THIS CONVERSATION IS FOCUSED ON\nSubject: {subject_label} ({subject_type})"]
+    if subject_context:
+        subj_lines.append(subject_context.strip())
+    system = SUBJECT_CHAT_SYSTEM + personal + '\n'.join(subj_lines)
+
+    provider, model = _resolve_model(model_key, 'gpt-5.1')
+    chat = LlmChat(
+        api_key=API_KEY, session_id=session_id, system_message=system,
+    ).with_model(provider, model)
+    for msg in history:
+        if msg.get('role') in ('user', 'assistant') and msg.get('content'):
+            chat.messages.append({'role': msg['role'], 'content': msg['content']})
+    resp = await chat.send_message(UserMessage(text=user_text))
+    return resp
 
 
 # ─── Phase 17 (moved to llm_studio.py — re-exported here for backwards compat)

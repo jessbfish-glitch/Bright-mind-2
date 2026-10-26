@@ -115,12 +115,23 @@ export const ConvAPI = {
       timeout: 180000,
     });
   },
-  pdf: (id, file, text, model) => {
+  // `files` can be a single File (legacy) or an array of up to 50 mixed
+  // PDF/DOCX/TXT/image files. `onUploadProgress` drives the frontend
+  // progress bar for bigger batches (see Composer.js).
+  pdf: (id, files, text, model, onUploadProgress) => {
     const fd = new FormData();
-    fd.append('pdf', file);
+    const list = Array.isArray(files) ? files.filter(Boolean) : (files ? [files] : []);
+    for (const f of list) {
+      const isImage = f.type && f.type.startsWith('image/');
+      fd.append(isImage ? 'images' : 'documents', f);
+    }
     fd.append('text', text || '');
     fd.append('model', model || 'gemini-2.5-pro');
-    return api.post(`/conversations/${id}/pdf`, fd, { headers: { 'Content-Type': 'multipart/form-data' } });
+    return api.post(`/conversations/${id}/pdf`, fd, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+      timeout: 180000,
+      onUploadProgress,
+    });
   },
   imageGen: (id, prompt, provider) => api.post(`/conversations/${id}/image`, { prompt, provider }),
   analyze: (id, { text, model, participants, relationship, userRole, extraContext, feelings, heard, images }) => {
@@ -293,6 +304,15 @@ export const PatternsAPI = {
   remove: (id) => api.delete(`/patterns/${id}`),
 };
 
+export const GoalsAPI = {
+  list: () => api.get('/goals'),
+  add: (title, description) => api.post('/goals', { title, description }),
+  setStatus: (id, status) => api.patch(`/goals/${id}`, { status }),
+  addProgress: (id, note) => api.post(`/goals/${id}/progress`, { note }),
+  addObstacle: (id, obstacle) => api.post(`/goals/${id}/obstacle`, { obstacle }),
+  remove: (id) => api.delete(`/goals/${id}`),
+};
+
 export const FaceAnalysisAPI = {
   catalogue: () => axios.get(`${API_BASE}/face-analysis/catalogue`, { timeout: 20000 }),
   // images: {front, smile?, left?, right?, down?} — base64 data URLs, sent only once, never stored.
@@ -320,6 +340,12 @@ export const AstroAPI = {
 
 export const StudioAPI = {
   refine: (body) => api.post('/studio/refine', body, { timeout: 180000 }),
+};
+
+// ----- Subject Chat ("ask about this") — context-aware chat bar embedded on
+// subject-specific pages (a Person's profile, a Self-Improvement report) -----
+export const SubjectChatAPI = {
+  send: (body) => api.post('/subject-chat', body, { timeout: 180000 }),
 };
 
 export const TemplatesAPI = {
@@ -437,8 +463,9 @@ export const SelfImprovementAPI = {
   career:        (force = false) => api.post('/selfimprovement/career', { force }),
   timeline:      () => api.get('/selfimprovement/timeline'),
   noSugarcoat:   (force = false) => api.post('/selfimprovement/no-sugarcoat', { force }),
-  saveActionPlan:   (content, title, source) => api.post('/selfimprovement/action-plans', { content, title, source }),
+  saveActionPlan:   (content, title, source, due_date) => api.post('/selfimprovement/action-plans', { content, title, source, due_date }),
   listActionPlans:  () => api.get('/selfimprovement/action-plans'),
+  updateActionPlan: (id, body) => api.patch(`/selfimprovement/action-plans/${id}`, body),
   deleteActionPlan: (id) => api.delete(`/selfimprovement/action-plans/${id}`),
 };
 

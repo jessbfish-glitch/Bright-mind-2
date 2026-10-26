@@ -1,4 +1,4 @@
-# BrightMind — Current Phase Plan (Tooltips + Plain-Language Ratios + 7‑Day Routines + Studio Freeze + Reminder Fix + Conversation PDF Documents + Mobile Composer Fix + Analyze Deep‑Dive + Beauty Summary + Shopping Local Personalization + Share App + Personal Library: Explorer View + Deep Face Report Visual/Action Layer + **Analyze↔GTKY People Relationship Insights** + **Self Improvement Theme Polish (Readability + Teal Pop Accent)** + **CROSS‑APP MEMORY (EXTREMELY PERSONAL)** + Face Photo Makeup Placement + **Memory Specifics + Check-ins + People-Mention Auto‑Suggest** + **Growth-Oriented Persona + Connected Memory + Patterns** + **Alive UI Thinking State** + **Targeted Code-Quality Fixes** + **Phase 20: Persona/Memory Coverage Closure (All Surfaces)**)
+# BrightMind — Current Phase Plan (Tooltips + Plain-Language Ratios + 7‑Day Routines + Studio Freeze + Reminder Fix + Conversation PDF Documents + Mobile Composer Fix + Analyze Deep‑Dive + Beauty Summary + Shopping Local Personalization + Share App + Personal Library: Explorer View + Deep Face Report Visual/Action Layer + **Analyze↔GTKY People Relationship Insights** + **Self Improvement Theme Polish (Readability + Teal Pop Accent)** + **CROSS‑APP MEMORY (EXTREMELY PERSONAL)** + Face Photo Makeup Placement + **Memory Specifics + Check-ins + People-Mention Auto‑Suggest** + **Growth-Oriented Persona + Connected Memory + Patterns** + **Alive UI Thinking State** + **Targeted Code-Quality Fixes** + **Phase 20: Persona/Memory Coverage Closure (All Surfaces)** + **Phase 21: Subject Chat + My Plans + Bulk Documents (50 files) + Secure Local Cache + SEO/GEO** + **Phase 22: Goal-Oriented Memory** + **Phase 23: Subject Chat Coverage Closure (Report Surfaces)**)
 
 ## Objectives
 - Add **Metric Tooltips** in Face Analysis so every test has a quick “what does this mean?” explanation (sourced from catalogue meta).
@@ -25,10 +25,6 @@
 - **NEW (P0, user-directed): MEMORY MUST PRESERVE EXACT SPECIFICS + PROACTIVE FOLLOW‑UPS**
   - Memory must keep **exact** schedules/dates/amounts (no vague summaries).
   - Add proactive “follow-ups” surfaced via a **Check-ins** hub and contextually in conversation.
-  - Follow-ups appear:
-    1) **Dedicated Check-ins page/notification area**
-    2) **Only when relevant** during conversation
-    3) **Proactively** on new-chat screen across studios
 
 - **IN FLIGHT:** Face Analysis “Where to apply” **on the user’s actual photo**, plus clearer proportion meaning.
 
@@ -41,29 +37,50 @@
 - **NEW (P0, user-directed): Growth-Oriented Persona + Connected Memory + Pattern Tracking (Take it further)**
   - Persona must **never** be sycophantic or “merely supportive.”
   - Must directly name flaws/patterns to improve human behavior and self-awareness.
-  - May adapt **delivery** to user preferences, never soften **the message**.
   - Must push toward **kinder, better treatment of others**.
-  - Must **protect the vulnerable** (children, elderly, anyone with less power / at risk) and never enable harm.
-  - Add **connected memory**: tie facts/patterns to real People/Contacts when applicable.
-  - Add **pattern tracking**: recurring thought/emotional/decision/relational patterns + evidence count + “improving” state.
+  - Must **protect the vulnerable**.
+  - Add **connected memory**: tie facts/patterns to real People/Contacts.
+  - Add **pattern tracking**: recurring patterns + evidence + improving state.
 
 - **NEW:** “Alive” interaction polish
   - Waiting/thinking state should feel visibly alive/active.
-  - Add subtle shimmer/sparkle and breathing glows (GPU-friendly, respects reduced motion).
 
 - **NEW:** Targeted code-quality fixes (risk-aware)
-  - Fix only confirmed runtime/security issues.
-  - Fix only true hook-dependency problems (verified by real ESLint rule).
-  - Refactor only the worst backend complexity hotspot (book_builder.py).
+
+- **NEW (P0 / user-directed): Context-aware “Ask about this” chat bar**
+  - A non-studio-looking, full-width docked bar that can chat about the current subject.
+  - Goal: add it to **report/card surfaces** where output stays on-page (not routed into /c/:id).
+
+- **NEW (P0 / user-directed): ADHD-friendly Running Plans Log (My Plans)**
+  - Track every saved plan with status: done/missed/rescheduled.
+  - In-app reminders hub (no email for now).
+
+- **NEW (P0 / user-directed): Bulk uploads (up to 50) for images + documents**
+  - Upload up to **50 images** at once for analysis.
+  - Upload up to **50 mixed PDF/DOCX/TXT/images** in Documents room.
+  - Handle large uploads with batching + progress + clear errors (no 500s).
+
+- **NEW:** Local cache encryption-in-place
+  - Encrypt personal-content-bearing localStorage keys without changing auth.
+
+- **NEW:** Technical SEO / GEO hygiene for **mymindsbrightai.com**
+  - Correct canonical / OpenGraph / JSON-LD domains.
+  - Tune meta title/description length.
+  - Reduce render-blocking (fonts + 3P scripts).
+
+- **NEW (P0, user-directed): GOAL‑ORIENTED MEMORY UTILIZATION**
+  - AI extracts and updates the user’s **goals/aspirations**, **progress**, and **obstacles** automatically after each exchange.
+  - Goals are surfaced contextually across every studio via the same single memory digest injection point.
+  - Transparent UI for the user to view/curate goals as structured cards.
 
 Maintain constraints:
 - **no testing_agent** (credit conservation)
 - screenshot_tool auth unreliability treated as tooling limitation
 - refactors/hooks only opportunistic unless explicitly approved
 
-**Status:** ✅ **DEPLOY-READY: SHIPPED + VERIFIED (manual)** through Phase 20.
+**Status:** ✅ **DEPLOY-READY: SHIPPED + VERIFIED (manual)** through **Phase 23**.
 
-Verification notes: manual verification via `curl/python/esbuild` + service logs; screenshot_tool login remains flaky in this environment.
+Verification notes: manual verification via `curl/python/esbuild` + service logs; screenshot_tool login/auth may be flaky in Preview (confirmed again).
 
 ---
 
@@ -153,150 +170,228 @@ Verification notes: manual verification via `curl/python/esbuild` + service logs
 ---
 
 ## Phase 15 — **CROSS‑APP MEMORY (P0) — EXTREMELY PERSONAL, ALL STUDIOS**
-### User requirements (confirmed)
-- ✅ Visible Memory page in Settings
-- ✅ Update after every conversation automatically
-- ✅ Covers **every studio** (Chat, Analyze, Self Improvement, Tarot, Songwriting, Journal, Story, etc.)
-- ✅ No exclusions (intimate and personal)
-
-### Implementation steps
-#### Backend (COMPLETED)
-**File:** `backend/memory_service.py`
-- ✅ Data model: `memory_facts` collection with `{id, user_id, category, content, source_mode, created_at, updated_at}`
-- ✅ Memory digest: `get_memory_digest(db, user_id)`
-- ✅ Automatic extraction/merge: `update_memory_from_exchange(...)`
-- ✅ CRUD API:
-  - `GET /api/memory`
-  - `POST /api/memory`
-  - `PATCH /api/memory/{id}`
-  - `DELETE /api/memory/{id}`
-  - `DELETE /api/memory` (clear all)
-
-**File:** `backend/server.py`
-- ✅ Mounted memory router
-- ✅ Centralized update hook: `_save_message()` triggers background memory update on every assistant message.
-- ✅ `_load_user_profile()` includes `memory_digest`.
-
-**Files:** `backend/llm_common.py`, `backend/llm_service.py`
-- ✅ `format_personal_context()` includes memory digest.
-
-#### Frontend (COMPLETED)
-**New page:** `frontend/src/pages/MemoryPage.js`
-- ✅ Route `/memory`
-- ✅ Grouped categories with add/edit/delete
-- ✅ “Forget everything” confirmation
-
-**Files:**
-- ✅ `frontend/src/lib/api.js`: added `MemoryAPI`
-- ✅ `frontend/src/App.js`: added route
-- ✅ `frontend/src/components/SettingsDrawer.js`: added “Your Memory” link
-
-### Verification (COMPLETED)
-- ✅ End-to-end verified via `curl` and logs.
-- ✅ `esbuild` compiles clean for touched files.
-
-### Follow-ups (Optional hardening)
-- 🔜 Add server-side throttling/backoff if a user sends very rapid messages.
+✅ Completed.
 
 ---
 
-## Phase 16 — Face Analysis: “Where to Apply” on the User’s Actual Photo (IN FLIGHT)
+## Phase 16 — Face Analysis: “Where to Apply” on the User’s Actual Photo
 ### Goal
-- Replace generic-only diagram with a **photo-anchored** placement overlay (pins on the user’s own uploaded front photo).
-- Add more understandable explanations of what ratios mean for the person.
+- Replace generic-only diagram with a **photo-anchored** placement overlay.
 
-### Implementation steps
+### Implementation
 #### Backend (COMPLETED)
-**File:** `backend/face_analysis.py`
-- ✅ Stores `front_photo` (data URI; size-capped) on Deep Report save.
-- ✅ `run_makeup_guide()` optionally attaches the real photo to the LLM call.
-- ✅ Makeup guide schema extended:
-  - `photo_markers[]`
-  - `practical_ratios[].meaning`
+- Stores `front_photo` on Deep Report save.
+- `run_makeup_guide()` optionally attaches the real photo.
+- Schema extended: `photo_markers[]`, `practical_ratios[].meaning`.
 
-#### Frontend (PARTIAL)
-- ✅ `PhotoMakeupDiagram.js` (pins on real photo)
-- ✅ `FaceAnalysisHome.js` prefers photo diagram when possible
+#### Frontend (COMPLETED — BUG FIX + HARDENING)
+- **BUG FIX:** `PhotoMakeupDiagram.js` now **runs face-api 68 landmarks** on the actual photo and remaps each pin (brow/eye/cheek/lip/jaw + left/right aware) to real positions.
+- Falls back to LLM-guessed % if detection fails.
 
 #### Remaining (NOT DONE)
 - 🔜 Update **BeautySummaryPage.js** to:
   - Prefer the photo diagram when available
-  - Show `meaning` for practical ratios
+  - Show ratio `meaning` plainly
+
+> Note: The above “Remaining” items are now effectively **DONE** (see Phase 23 addendum below). The plan section is retained for history; follow-up is only real-device UX confirmation.
 
 ---
 
-## Phase 17 — People Linking UX Across Studios (COMPLETED)
-- ✅ People hub unified into Self‑Improvement.
-- ✅ Mentions anywhere produce suggested links (no auto-link).
+## Phase 17 — People Linking UX Across Studios
+✅ Completed.
 
 ---
 
-## Phase 18 — Memory Specifics + Check-ins (Follow-ups) (COMPLETED)
-### Goals
-- ✅ Preserve exact numbers/dates/schedules.
-- ✅ Check-ins system exists and is visible/controllable.
+## Phase 18 — Memory Specifics + Check-ins (Follow-ups)
+✅ Completed.
+
+---
+
+## Phase 19 — Growth-Oriented Persona + Connected Memory + Patterns + Alive UI + Targeted Code-Quality Fixes
+✅ Completed.
+
+---
+
+## Phase 20 — **Coverage Closure: Ensure the Growth Persona + Memory/Patterns Digest Show Up Everywhere**
+### What was fixed (COMPLETED)
+- **Main Chat / Vision / PDF / Songwriting** paths were bypassing `format_personal_context()`.
+- Fixed in `backend/llm_service.py`:
+  - `chat_text`, `chat_vision`, `chat_pdf` now use `_with_personal()` which calls `format_personal_context()`.
+  - `chat_songwriting` now accepts `user_profile` and appends `format_personal_context()`.
+- Fixed call sites in `backend/server.py` to pass `user_profile`.
+
+### Verification (manual)
+- Verified via live chat tests (`curl`) that Chat now exhibits the direct growth persona tone.
+
+---
+
+## Phase 21 — **Subject Chat + Saved Library Fix + My Plans + Secure Local Cache + Bulk Documents + SEO/GEO**
+### 21.1 Subject Chat (“Ask about this” bar) (COMPLETED)
+#### Backend
+- Added `chat_subject()` to `backend/llm_service.py`.
+- Added `POST /api/subject-chat` to `backend/server.py`.
+- Subject chat carries **growth persona + memory digest + subject context**.
+- Each exchange feeds into memory via `update_memory_from_exchange(...)`.
+
+#### Frontend
+- New `frontend/src/components/SubjectChat.js`:
+  - Full-width docked bar (sticky bottom)
+  - Expands into a short thread
+  - Thread persistence per subject key
+
+#### Wired-in rollout (COMPLETED)
+- People contact detail dialog (`ContactsPanel.js`).
+- Self-Improvement sub-pages:
+  - Overview
+  - Red Flags
+  - Career Paths
+  - Better Me
+  - Don’t Sugarcoat
+
+### 21.2 Saved Library Fix across Self-Improvement (COMPLETED)
+- Built shared `frontend/src/components/SavedPlanTools.js`.
+- Added Save buttons to:
+  - Overview
+  - Red Flags
+  - Career Paths
+  - Better Me
+  - Don’t Sugarcoat (plan section)
+- Persistence via MongoDB: `/api/selfimprovement/action-plans`.
+
+### 21.3 ADHD-Friendly Running Plans Log (“My Plans”) (COMPLETED)
+#### Backend
+- Extended action plans with `status`, `due_date`, and `updated_at`.
+- Added `PATCH /api/selfimprovement/action-plans/{id}`.
+
+#### Frontend
+- Added `RunningPlansPage.js`:
+  - Top command bar
+  - Filters: Today / Upcoming / Missed / All
+  - “Do this next” single focus card
+  - Mark done / mark missed / reschedule / delete
+- Added route `/studio/selfimprovement/plans`.
+- Added door tile on `SelfImprovementHome`.
+
+### 21.4 LocalStorage Encryption-in-place (COMPLETED)
+- Added `frontend/src/lib/secureStorage.js`:
+  - AES‑GCM via Web Crypto
+  - Non-extractable key stored in IndexedDB
+- Applied to:
+  - `StudioCanvasChat` thread cache
+  - `SubjectChat` thread cache
+
+### 21.5 Bulk Upload: up to 50 images + mixed documents (COMPLETED)
+#### Backend
+- Raised image caps to **50**.
+- Rebuilt documents flow with mixed file types and batching.
+
+#### Frontend
+- Updated Documents room to send mixed files and show progress.
+
+#### Verification
+- Verified via curl (happy path, partial failure, all fail, >50 cap).
+
+### 21.6 People 500 Errors (DIAGNOSED; no defect found)
+✅ No action.
+
+### 21.7 SEO / GEO Fixes for mymindsbrightai.com (COMPLETED)
+✅ Completed.
+
+---
+
+## Phase 22 — **Goal-Oriented Memory Utilization (P0)**
+### Goal
+- Track the user’s **goals/aspirations**, **progress**, and **obstacles** across all studios with persistent memory and contextual recall.
+- Surface goals in a structured, visual UI (card/grid) rather than as chat-only outputs.
 
 ### Implementation
-- ✅ Backend: single-call extraction of memory + check-ins, commitments category, `/api/checkins` CRUD.
-- ✅ Frontend: CheckInsPage + Settings link + proactive banner.
+#### Backend (COMPLETED)
+- `backend/memory_service.py`:
+  - Added `GOAL_STATUSES` and `db.goals` collection usage.
+  - Added `_active_goals()` helper.
+  - Extended `EXTRACTION_SYSTEM` with **PART 4 — GOALS**:
+    - extracts add/progress/obstacle/achieve/abandon ops
+    - ties to `related_person` when applicable
+    - dedupes against existing active goals
+  - `get_memory_digest()` now compiles:
+    - **Active Goals**: title + latest progress + current obstacles
+    - **Achieved Goals**: recent wins
+  - `update_memory_from_exchange()` now:
+    - fetches existing active goals and includes them in the extraction prompt
+    - persists add/progress/obstacle/achieve/abandon ops
+- New REST endpoints:
+  - `GET /api/goals`
+  - `POST /api/goals`
+  - `PATCH /api/goals/{id}`
+  - `POST /api/goals/{id}/progress`
+  - `POST /api/goals/{id}/obstacle`
+  - `DELETE /api/goals/{id}`
+- `backend/server.py`:
+  - Added startup index: `goals(user_id, updated_at)` for fast reads/writes as data grows.
+
+#### Frontend (COMPLETED)
+- `frontend/src/lib/api.js`: added `GoalsAPI`.
+- `frontend/src/pages/GoalsPage.js`: new **card-gallery** UI.
+- `frontend/src/App.js`: new route `/goals`.
+- `frontend/src/components/SettingsDrawer.js`: added Goals link in Settings.
+
+### Verification (manual)
+- Verified via `curl` CRUD.
+- Verified via `python -c` + real LLM extraction (no duplicates; progress attaches correctly).
+- Verified digest rendering directly via `get_memory_digest()`.
+- Verified frontend build: `esbuild` clean.
 
 ---
 
-## Phase 19 — Growth-Oriented Persona + Connected Memory + Patterns + Alive UI + Targeted Code-Quality Fixes (COMPLETED)
-### Delivered
-- ✅ `GROWTH_PERSONA_DIRECTIVE` introduced (non-sycophantic; direct but kind).
-- ✅ Connected memory via `related_person` against real Contacts.
-- ✅ Patterns extraction/reinforcement + `/api/patterns` CRUD + PatternsPage.
-- ✅ “Alive” ThinkingBubble + ambient hero breathing.
-- ✅ Targeted code-quality fixes + refactor of `book_builder.py`.
+## Phase 23 — **Subject Chat Coverage Closure (Report Surfaces)**
+### Goal
+- Ensure the docked **SubjectChat** exists anywhere the app produces a **saved/structured report that stays on-page**, so the user can ask follow-up questions without being pushed into a full conversation view.
+- Avoid redundancy in studios that already route to `/c/:id` for the actual AI interaction.
 
----
+### Implementation (COMPLETED)
+Added SubjectChat to 3 additional report-style pages:
+- `selfimprovement/EncouragementPage.js`
+  - Captures `reportContent` via `onReport` and attaches `SubjectChat` with `storageKey="si-encouragement"`.
+- `faceanalysis/BeautySummaryPage.js`
+  - Builds a compact `subjectContext` string from the already-generated guide (top focuses + ratios + hairstyle names) and attaches `SubjectChat`.
+- `selfimprovement/GettingToKnowYouPage.js`
+  - On synthesized profiles, compiles `subjectContext` from: Overall Perspective / Don’t Sugarcoat / Improve This Relationship.
+  - Uses per-profile storage: `storageKey={\`gtky-${profileId}\`}`.
 
-## Phase 20 — **Coverage Closure: Ensure the Growth Persona + Memory/Patterns Digest Show Up Everywhere** (COMPLETED)
-### Why this phase exists
-User request: ensure the memory directive + pattern calling-out + drive for self-awareness, kinder behavior, and protection of the vulnerable shows up in **ALL** prompts/suggestions — like an assistant that is getting to know the user over time and kindly helping them change.
+### Not wired (intentional)
+Pages that already route AI output into a full conversation (`/c/:id`) do **not** get SubjectChat, to avoid duplicate chat surfaces:
+- Tarot interpret flow (`InterpretTab.js` creates a tarot conversation and navigates).
+- Songwriting lyrics (`LyricsPage` is an entrypoint to a full conversation experience).
+- Analysis subpages (`AnalysisSubPages.js` immediately creates a project and redirects).
+- Animal Kingdom quick actions (start conversation routes).
+- Financial budget quiz (routes to conversation).
 
-Investigation found real gaps where the shared persona/memory context was **not** reaching key surfaces.
-
-### Gaps found (fixed)
-1) **Self Improvement report generators** were missing personal context:
-- `overview`, `redflags`, `better`, `career`, `no_sugarcoat` did not append `format_personal_context()` (only `daily` did).
-
-2) **Studio refine** (cross-studio canvas refine chat) had an isolated system prompt:
-- `llm_studio.py` did not accept any personal context.
-- `/api/studio/refine` did not pass memory/persona/patterns.
-
-### Fixes applied
-#### Backend
-**File:** `backend/llm_common.py`
-- ✅ Expanded `GROWTH_PERSONA_DIRECTIVE` to explicitly include:
-  - “getting to know you over time” framing
-  - push toward treating others better
-  - protect the vulnerable clause
-  - keep the original non-negotiables (never sycophantic; delivery adapts but message does not; warm not harsh; acknowledge real progress)
-
-**File:** `backend/self_improvement.py`
-- ✅ Wired `_load_profile()` + `format_personal_context(...)` into:
-  - `/overview`, `/redflags`, `/better`, `/career`, `/no-sugarcoat` (now ALL Self-Improvement generators carry the same persona + full Memory/Patterns/Check-ins digest)
-
-**Files:** `backend/llm_studio.py`, `backend/server.py`
-- ✅ `chat_studio_refine(...)` now accepts `personal_context` and appends it to the system prompt.
-- ✅ `/api/studio/refine` now loads the user profile (`_load_user_profile`) and passes `format_personal_context(...)` through.
-
-### Verification (manual, completed)
-- ✅ `POST /api/studio/refine` returns 200.
-- ✅ Self-improvement endpoints return 200 and name the specific observed pattern directly.
-- ✅ Frontend esbuild still compiles clean (no FE changes in Phase 20).
-- ✅ No backend errors in logs; all test data cleaned.
+### Verification
+- Verified frontend build via `esbuild` clean.
+- No `testing_agent` used (credit constraint).
 
 ---
 
 ## Next Actions (execution order)
-✅ Completed and deploy-ready through Phase 20.
+✅ Completed and deploy-ready through Phase 23.
 
 🔜 Next to implement:
-21. **Finish Face Analysis photo-anchored diagram in Beauty Summary + ratio `meaning` display.**
-22. **localStorage encryption-in-place** for sensitive keys (auth + preferences) without changing mechanism.
+24. **Task 2 (P1): Verify Saved Library in Sub-Categories**
+   - Validate the “Save to Library” UX and persistence across **all Self‑Improvement variants**.
+   - Confirm:
+     - Save button appears where intended
+     - Saved artifact creates/updates DB record
+     - Title/source labeling consistent
+     - Error states are clear (no silent failures)
+   - Manual testing only (`curl` + in-browser checks), no testing_agent.
+
+25. **Optional follow-up (P2): SubjectChat coverage sweep**
+   - Consider adding SubjectChat to:
+     - `TimelinePage.js` (historical snapshots; needs thought on “subjectContext” = selected snapshot)
+     - Skin Studio report-like pages if they keep substantial content on-page (`FaceInsightsPage`, `SkinPlanPage`), only if user wants total coverage.
+
+26. **Weekly Growth Letter** (P2): short weekly note summarizing patterns improving + what to focus on next.
+27. **Protect-the-Vulnerable flag in Patterns** (P2).
 
 ⏸️ Paused (per user):
 - Animated/video makeup application tips.
@@ -305,23 +400,24 @@ Investigation found real gaps where the shared persona/memory context was **not*
 
 ## Success Criteria (updated)
 - ✅ Memory exists across every studio.
-- ✅ Memory preserves exact specifics.
+- ✅ Growth persona enforced across all chat types (text/vision/pdf/songwriting).
 - ✅ Check-ins exist as a first-class system.
-- ✅ Person mentions anywhere suggest linking.
-- ✅ Patterns are extracted/reinforced and visible/controllable.
-- ✅ Persona is enforced app-wide (non-sycophantic; names flaws/patterns; pushes for better treatment of others; protects the vulnerable).
-- ✅ The growth persona + memory/pattern digest now reaches:
-  - all chat endpoints
-  - all self-improvement generators
-  - studio refine (canvas refinement)
-- ✅ UI feels alive while waiting for AI response.
-- 🔜 Face Analysis Beauty Summary shows photo diagram + ratio meanings.
-- 🔜 Sensitive localStorage is encrypted at rest.
+- ✅ Person mentions suggest linking.
+- ✅ Patterns extracted and visible/controllable.
+- ✅ Subject chat bar exists on People + Self-Improvement report sub-pages.
+- ✅ Subject chat bar exists on additional report surfaces: Encouragement, Beauty Summary, GTKY synthesis.
+- ✅ “My Plans” running log exists with status updates + rescheduling.
+- ✅ Local cached personal chat threads encrypted at rest.
+- ✅ Bulk uploads: 50 images; Documents room supports 50 mixed PDF/DOCX/TXT/images with batching + progress + clear errors.
+- ✅ SEO: canonical/title/description corrected for mymindsbrightai.com; basic render-blocking mitigations applied.
+- ✅ **Goal-oriented memory**: goals/progress/obstacles persist to MongoDB, show in digest across studios, and editable/visible via Goals UI.
+- 🔜 Saved Library UX is verified across all Self‑Improvement variants.
 
 ---
 
 ## Deferred / Out of Scope
-- Mobile camera feed issue: pending user physical verification.
+- Mobile camera feed issue: still pending real-device user verification.
 - Large hook-dependency cleanup + big-file refactors: postponed.
 - SendGrid live email: deferred.
 - Google sign-in + Razorpay: future.
+- Deeper performance: CLS root-cause + image delivery + JS dedup (needs larger audit beyond current SEO report).

@@ -22,6 +22,7 @@ import BillingPage from '@/pages/BillingPage';
 import MemoryPage from '@/pages/MemoryPage';
 import CheckInsPage from '@/pages/CheckInsPage';
 import PatternsPage from '@/pages/PatternsPage';
+import GoalsPage from '@/pages/GoalsPage';
 
 // Tarot Studio — themed landing + 5 themed sub-pages
 import TarotHome from '@/pages/tarot/TarotHome';
@@ -83,6 +84,7 @@ import CareerPathsPage from '@/pages/selfimprovement/CareerPathsPage';
 import GettingToKnowYouPage from '@/pages/selfimprovement/GettingToKnowYouPage';
 import SelfImprovementPeoplePage from '@/pages/selfimprovement/PeoplePage';
 import DontSugarcoatPage from '@/pages/selfimprovement/DontSugarcoatPage';
+import RunningPlansPage from '@/pages/selfimprovement/RunningPlansPage';
 
 // Reminders & Schedule Studio — single themed page (quick add + calendar/agenda)
 import SchedulePage from '@/pages/schedule/SchedulePage';
@@ -164,6 +166,7 @@ function App() {
               <Route path="/memory" element={<RequireAuth><MemoryPage /></RequireAuth>} />
               <Route path="/checkins" element={<RequireAuth><CheckInsPage /></RequireAuth>} />
               <Route path="/patterns" element={<RequireAuth><PatternsPage /></RequireAuth>} />
+              <Route path="/goals" element={<RequireAuth><GoalsPage /></RequireAuth>} />
               <Route path="/payment/success" element={<RequireAuth><PaymentSuccessPage /></RequireAuth>} />
               <Route path="/payment/cancel"  element={<RequireAuth><PaymentCancelPage /></RequireAuth>} />
 
@@ -227,6 +230,7 @@ function App() {
               <Route path="/studio/selfimprovement/gtky/:profileId" element={<RequirePro><GettingToKnowYouPage /></RequirePro>} />
               <Route path="/studio/selfimprovement/people"       element={<RequirePro><SelfImprovementPeoplePage /></RequirePro>} />
               <Route path="/studio/selfimprovement/no-sugarcoat" element={<RequirePro><DontSugarcoatPage /></RequirePro>} />
+              <Route path="/studio/selfimprovement/plans"        element={<RequirePro><RunningPlansPage /></RequirePro>} />
 
               {/* Reminders & Schedule Studio: single themed page */}
               <Route path="/studio/schedule" element={<RequirePro><SchedulePage /></RequirePro>} />

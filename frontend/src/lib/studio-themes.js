@@ -573,6 +573,25 @@ export const STUDIO_THEMES = {
     hero: { kind: 'spotlight', glyph: '◑', label: 'Self Improvement' },
     grain: 0.06,
   },
+  'selfimprovement/plans': {
+    label: 'My Plans',
+    subtitle: 'Every plan you\u2019ve saved, tracked in one place \u2014 one small next step at a time.',
+    mode: 'dark',
+    accent:    '#caa14a',       // warm gold — distinct from the terracotta family, signals "action/tracking"
+    accent2:   '#3aa0a6',       // teal companion, consistent with the Self Improvement family
+    surface:   '#120f0a',
+    text:      '#f7efe0',
+    muted:     '#a4927a',
+    border:    '#241e14',
+    studioFamily: 'writing',
+    bg:
+      'radial-gradient(1000px 650px at 50% -10%, #4a3a1c 0%, transparent 65%), ' +
+      'radial-gradient(700px 500px at 90% 105%, #1f3a3850 0%, transparent 60%), ' +
+      'radial-gradient(420px 300px at 10% 20%, #caa14a22 0%, transparent 70%), ' +
+      '#120f0a',
+    hero: { kind: 'spotlight', glyph: '◉', label: 'Self Improvement · My Plans' },
+    grain: 0.05,
+  },
   'selfimprovement/overview': {
     label: 'Overall Perspective',
     subtitle: 'Communication style, self-awareness, self-esteem, and where to grow — from everything you\u2019ve shared.',

@@ -13,12 +13,12 @@ import SortableImageGrid from '@/components/SortableImageGrid';
 import { VoiceMemosAPI, AudioAPI } from '@/lib/api';
 
 const PLACEHOLDERS = {
-  chat: 'Ask anything\u2026 (Shift+Enter for newline, paste or attach up to 20 photos)',
+  chat: 'Ask anything\u2026 (Shift+Enter for newline, paste or attach up to 50 photos)',
   vision: 'What do you want to know about these image(s)?',
-  pdf: 'Ask a question about your PDF, or leave blank for a summary',
+  pdf: 'Ask a question about your documents, or leave blank for a summary',
   image: 'Describe the image you want to generate\u2026',
-  analyze: 'Paste a conversation, attach up to 20 screenshots, or both\u2026',
-  journal: 'Today I\u2026 (text, mic, up to 20 photos, or a document)',
+  analyze: 'Paste a conversation, attach up to 50 screenshots, or both\u2026',
+  journal: 'Today I\u2026 (text, mic, up to 50 photos, or a document)',
   story: 'Open the scene, paste what you have, or describe what you want next\u2026',
   ad: 'Describe the brand, audience, format, or vibe\u2026 (e.g. \u201c30s TikTok script for an indie coffee brand\u201d)',
   music_video: 'Tell me the song \u2014 title, genre, BPM, lyrics, or just the vibe\u2026',
@@ -28,11 +28,16 @@ const ANALYZE_FOLLOWUP_PLACEHOLDER =
   'Ask about this analysis, paste a correction, or drop more screenshots\u2026';
 
 const ANALYZE_ACCEPT = '.txt,.eml,.md,text/plain,message/rfc822,image/*';
+const DOCUMENTS_ACCEPT = '.pdf,.docx,.txt,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,image/*';
 
 const BIG_MODES = ['analyze', 'journal', 'story', 'ad', 'music_video'];
-// Every mode that supports image attachments — all capped at 20.
+// Every mode that supports image attachments — all capped at 50.
 const IMAGE_MODES = ['chat', 'vision', 'analyze', 'journal', 'story', 'ad', 'music_video'];
-const MAX_IMAGES = 20;
+const MAX_IMAGES = 50;
+// Documents room — up to 50 mixed PDF/DOCX/TXT/image files per batch.
+const MAX_DOCUMENTS = 50;
+const MAX_DOC_SIZE = 15 * 1024 * 1024; // 15MB per document (matches backend)
+const DOC_EXTENSIONS = /\.(pdf|docx|txt)$/i;
 
 // ---- Client-side image compression ----------------------------------------
 // Raw phone-camera photos routinely land at 3–12MB each. Uploading 20 of
@@ -73,11 +78,11 @@ async function compressImage(file) {
 
 export default function Composer({
   mode, sending, onSend, onOpenAudio, storyGenre, seed, aboveInput = null,
-  isAnalyzeFollowup = false,
+  isAnalyzeFollowup = false, uploadProgress = null,
 }) {
   const [text, setText] = useState('');
   const [pdfFile, setPdfFile] = useState(null);
-  const [singleFile, setSingleFile] = useState(null); // used only for `pdf` mode
+  const [docFiles, setDocFiles] = useState([]); // `pdf` mode: up to 50 mixed PDF/DOCX/TXT/image files
   const [images, setImages] = useState([]); // multi-image attachments for every IMAGE_MODE
   const [listening, setListening] = useState(false);
   const [dictBusy, setDictBusy] = useState(false);
@@ -141,7 +146,7 @@ export default function Composer({
   }, [seed?.key]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Reset attachments on mode change
-  useEffect(() => { setSingleFile(null); setPdfFile(null); setImages([]); }, [mode]);
+  useEffect(() => { setDocFiles([]); setPdfFile(null); setImages([]); }, [mode]);
 
   const addImages = async (files) => {
     if (!files || files.length === 0) return;
@@ -189,19 +194,49 @@ export default function Composer({
     if (rejected > 0 && added === 0) toast.error('Could not add those files');
   };
 
+  const addDocFiles = (files) => {
+    if (!files || files.length === 0) return;
+    const incoming = Array.from(files);
+    const accepted = [];
+    let rejected = 0;
+    for (const f of incoming) {
+      const isImage = f.type && f.type.startsWith('image/');
+      const isDoc = DOC_EXTENSIONS.test(f.name) || ['application/pdf', 'text/plain', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'].includes(f.type);
+      if (!isImage && !isDoc) { rejected += 1; continue; }
+      const maxSize = isImage ? 8 * 1024 * 1024 : MAX_DOC_SIZE;
+      if (f.size > maxSize) {
+        toast.error(`"${f.name}" is too large (max ${isImage ? '8MB' : '15MB'})`);
+        continue;
+      }
+      accepted.push(f);
+    }
+    if (rejected > 0) toast.error(`${rejected} file${rejected > 1 ? 's' : ''} skipped — only PDF, DOCX, TXT, or images are supported here`);
+    setDocFiles((prev) => {
+      const room = Math.max(0, MAX_DOCUMENTS - prev.length);
+      const toAdd = accepted.slice(0, room);
+      if (accepted.length > toAdd.length) {
+        toast.error(`You can attach up to ${MAX_DOCUMENTS} files at once`);
+      }
+      if (toAdd.length > 0) toast.success(`Added ${toAdd.length} file${toAdd.length > 1 ? 's' : ''}`);
+      return [...prev, ...toAdd];
+    });
+  };
+
+  const removeDocFile = (idx) => setDocFiles((prev) => prev.filter((_, i) => i !== idx));
+
   const handleSend = () => {
     if (sending) return;
     // Pass a unified payload: `images[]` for every image mode, `pdf` for
-    // PDF attachments (journal + pdf mode), and `file` for legacy PDF-only
-    // mode. Studios read whichever fields they need.
+    // PDF attachments (journal), `docFiles[]` for the Documents room (up to
+    // 50 mixed PDF/DOCX/TXT/image files), and `file` for legacy callers.
     onSend({
       text: text.trim(),
-      file: singleFile,         // legacy: currently only PDF mode uses this
+      file: mode === 'pdf' ? docFiles : null,  // Documents room — array, handled in ChatPage.sendMessage
       pdf: pdfFile,             // journal PDF
-      images,                   // up to 20 photos for every image-capable mode
+      images,                   // up to 50 photos for every image-capable mode
     });
     setText('');
-    setSingleFile(null);
+    setDocFiles([]);
     setPdfFile(null);
     setImages([]);
     if (taRef.current) taRef.current.style.height = 'auto';
@@ -219,9 +254,7 @@ export default function Composer({
     const list = Array.from(e.target.files || []);
     if (list.length === 0) return;
     if (mode === 'pdf') {
-      const f = list[0];
-      if (f.type !== 'application/pdf') { toast.error('Please pick a PDF'); return; }
-      setSingleFile(f);
+      addDocFiles(list);
     } else if (mode === 'analyze') {
       // Analyze accepts either images OR a raw text transcript (.txt / .eml).
       const imageFiles = list.filter((f) => f.type && f.type.startsWith('image/'));
@@ -401,13 +434,13 @@ export default function Composer({
   };
 
   const accept =
-    mode === 'pdf' ? 'application/pdf' :
+    mode === 'pdf' ? DOCUMENTS_ACCEPT :
     mode === 'analyze' ? ANALYZE_ACCEPT :
     IMAGE_MODES.includes(mode) ? 'image/*' : '*/*';
 
   const showAttach = ['pdf', ...IMAGE_MODES].includes(mode);
   const attachLabel =
-    mode === 'pdf' ? 'Attach PDF' :
+    mode === 'pdf' ? `Attach PDF, DOCX, TXT, or images (max ${MAX_DOCUMENTS})` :
     mode === 'analyze' ? `Attach screenshots or .txt / .eml (max ${MAX_IMAGES})` :
     mode === 'vision' ? `Attach photos (max ${MAX_IMAGES})` :
     mode === 'journal' ? `Attach photos (max ${MAX_IMAGES})` :
@@ -453,14 +486,31 @@ export default function Composer({
         </div>
       )}
       <div className="max-w-3xl mx-auto px-3 sm:px-6 py-2 sm:py-3">
-        {/* PDF attachment chip (pdf mode) */}
-        {singleFile && mode === 'pdf' && (
-          <div className="mb-2 inline-flex items-center gap-2 bg-secondary border border-border rounded-xl px-3 py-1.5 text-sm mr-2" data-testid="composer-file-chip">
-            <FileText className="h-3.5 w-3.5" />
-            <span className="truncate max-w-[14rem]">{singleFile.name}</span>
-            <button onClick={() => setSingleFile(null)} aria-label="Remove attachment" data-testid="composer-remove-file-button">
-              <X className="h-3.5 w-3.5" />
-            </button>
+        {/* Upload progress — Documents room, batches of multiple files */}
+        {uploadProgress != null && uploadProgress < 100 && (
+          <div className="mb-2" data-testid="composer-upload-progress">
+            <div className="h-1.5 w-full rounded-full bg-secondary overflow-hidden">
+              <div
+                className="h-full rounded-full transition-[width] duration-150"
+                style={{ width: `${uploadProgress}%`, backgroundColor: 'hsl(var(--gold))' }}
+              />
+            </div>
+            <p className="text-[10px] text-muted-foreground mt-1">Uploading… {uploadProgress}%</p>
+          </div>
+        )}
+        {/* Documents room — chip list for every attached PDF/DOCX/TXT/image file */}
+        {docFiles.length > 0 && mode === 'pdf' && (
+          <div className="mb-2 flex flex-wrap gap-1.5" data-testid="composer-doc-chips">
+            {docFiles.map((f, i) => (
+              <div key={`${f.name}-${f.size}-${i}`} className="inline-flex items-center gap-1.5 bg-secondary border border-border rounded-xl px-2.5 py-1 text-xs" data-testid="composer-doc-chip">
+                <FileText className="h-3 w-3 shrink-0" />
+                <span className="truncate max-w-[10rem]">{f.name}</span>
+                <button onClick={() => removeDocFile(i)} aria-label={`Remove ${f.name}`} data-testid="composer-remove-doc-button">
+                  <X className="h-3 w-3" />
+                </button>
+              </div>
+            ))}
+            <span className="text-[10px] text-muted-foreground self-center">{docFiles.length}/{MAX_DOCUMENTS}</span>
           </div>
         )}
         {/* Universal photo grid — visible for every image-capable mode */}
@@ -487,7 +537,7 @@ export default function Composer({
           {showAttach && (
             <>
               <input ref={fileInputRef} type="file" accept={accept}
-                     multiple={IMAGE_MODES.includes(mode)}
+                     multiple={IMAGE_MODES.includes(mode) || mode === 'pdf'}
                      onChange={onFileChange} className="hidden" data-testid="composer-file-input" />
               <Button variant="ghost" size="icon" className="h-11 w-11 sm:h-10 sm:w-10 shrink-0"
                       onClick={() => fileInputRef.current?.click()}
@@ -521,7 +571,7 @@ export default function Composer({
                 : PLACEHOLDERS[mode]
             }
             rows={1}
-            className="flex-1 resize-none bg-transparent outline-none px-2 py-2 text-base sm:text-[15px] leading-[1.55] min-h-[40px] max-h-[360px]"
+            className="flex-1 resize-none bg-transparent outline-none px-2 py-2 text-base sm:text-[15px] leading-[1.55] min-h-[40px] max-h-[360px] text-foreground placeholder:text-muted-foreground"
             data-testid="composer-textarea"
           />
           <Button variant="ghost" size="icon"

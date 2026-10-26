@@ -31,6 +31,7 @@ import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
+import { SubjectChat } from '@/components/SubjectChat';
 
 const REL_TYPES = ['Partner', 'Family', 'Friend', 'Coworker', 'Ex', 'Other'];
 
@@ -358,6 +359,20 @@ export default function ContactsPanel({ theme: t }) {
                   </div>
                 </div>
               </div>
+
+              <SubjectChat
+                subjectType="person"
+                subjectLabel={detail.name}
+                subjectContext={[
+                  `Relationship: ${detail.relationship_type || 'Other'}`,
+                  detail.notes ? `Notes: ${detail.notes}` : '',
+                  detail.breakdown_text ? `Existing relationship breakdown: ${detail.breakdown_text}` : '',
+                ].filter(Boolean).join('\n')}
+                storageKey={detail.id}
+                accent="var(--studio-accent)"
+                className="-mx-6 -mb-6 mt-2 rounded-b-lg overflow-hidden"
+                testId="contact-subject-chat"
+              />
             </>
           )}
         </DialogContent>

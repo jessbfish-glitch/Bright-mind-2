@@ -677,6 +677,25 @@ code, pre, kbd, samp {
     }
 }
 
+/* Gradient "shimmer" text (.bm-gold-text, .bm-gold-shimmer-bg,
+   .bm-think-shimmer-text) renders via color:transparent +
+   background-clip:text so a gradient shows through on screen. That
+   gradient never survives printing (browsers generally drop background
+   images/gradients when printing), which leaves the text truly invisible
+   — just the page background showing. This applies to EVERY print flow
+   (not only the themed-studio one above), since these classes are used
+   app-wide (titles, badges, headings) outside ThemedStudioShell too. */
+@media print {
+    .bm-gold-text, .bm-gold-shimmer-bg, .bm-think-shimmer-text {
+        -webkit-text-fill-color: #1a1a1a !important;
+        color: #1a1a1a !important;
+        background: none !important;
+        -webkit-background-clip: unset !important;
+        background-clip: unset !important;
+        animation: none !important;
+    }
+}
+
 /* ============================================================
    MOBILE OPTIMIZATION — applies app-wide, no per-page changes
    needed. A large share of traffic is on phones, so these are

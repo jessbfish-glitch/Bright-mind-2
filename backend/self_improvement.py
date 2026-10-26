@@ -329,6 +329,7 @@ def build_router(get_current_user, db):
         content: str = Field(min_length=1, max_length=8000)
         title: Optional[str] = None
         source: Optional[str] = 'no_sugarcoat'
+        due_date: Optional[str] = None  # YYYY-MM-DD, optional — plans without one are "someday"
 
     @router.post('/api/selfimprovement/overview')
     async def overview(body: GenerateReq, user=Depends(get_current_user)):
@@ -566,11 +567,16 @@ def build_router(get_current_user, db):
         existing_count = await action_plans_col.count_documents({'user_id': user['id']})
         if existing_count >= MAX_SAVED_ACTION_PLANS:
             raise HTTPException(400, f'Max {MAX_SAVED_ACTION_PLANS} saved plans — delete an old one first')
+        now = _now_iso()
         doc = {
             'id': str(uuid.uuid4()), 'user_id': user['id'],
             'title': (body.title or 'Action plan').strip()[:120],
             'content': content, 'source': body.source,
-            'created_at': _now_iso(),
+            # Running Plans Log (ADHD-friendly) fields — every saved plan is
+            # trackable here: 'open' (not yet done), 'done', 'missed'
+            # (explicitly skipped), or 'rescheduled' (moved to a new date).
+            'status': 'open', 'due_date': body.due_date or None,
+            'created_at': now, 'updated_at': now,
         }
         await action_plans_col.insert_one(dict(doc))
         doc.pop('_id', None)
@@ -581,6 +587,33 @@ def build_router(get_current_user, db):
         cur = action_plans_col.find({'user_id': user['id']}, {'_id': 0}).sort('created_at', -1)
         items = await cur.to_list(length=MAX_SAVED_ACTION_PLANS)
         return {'items': items}
+
+    class UpdateActionPlanReq(BaseModel):
+        status: Optional[str] = None       # 'open' | 'done' | 'missed' | 'rescheduled'
+        due_date: Optional[str] = None     # YYYY-MM-DD, or '' to clear
+        title: Optional[str] = None
+
+    @router.patch('/api/selfimprovement/action-plans/{plan_id}')
+    async def update_action_plan(plan_id: str, body: UpdateActionPlanReq, user=Depends(get_current_user)):
+        updates = {}
+        if body.status is not None:
+            if body.status not in ('open', 'done', 'missed', 'rescheduled'):
+                raise HTTPException(400, 'Invalid status')
+            updates['status'] = body.status
+        if body.due_date is not None:
+            updates['due_date'] = body.due_date or None
+        if body.title is not None and body.title.strip():
+            updates['title'] = body.title.strip()[:120]
+        if not updates:
+            raise HTTPException(400, 'Nothing to update')
+        updates['updated_at'] = _now_iso()
+        res = await action_plans_col.update_one(
+            {'id': plan_id, 'user_id': user['id']}, {'$set': updates},
+        )
+        if res.matched_count == 0:
+            raise HTTPException(404, 'Plan not found')
+        doc = await action_plans_col.find_one({'id': plan_id, 'user_id': user['id']}, {'_id': 0})
+        return doc
 
     @router.delete('/api/selfimprovement/action-plans/{plan_id}')
     async def delete_action_plan(plan_id: str, user=Depends(get_current_user)):

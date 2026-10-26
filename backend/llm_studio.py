@@ -16,7 +16,7 @@ from emergentintegrations.llm.chat import LlmChat, UserMessage
 
 # Pull API key + model resolution from the cycle-free common module, NOT from
 # llm_service (which itself imports from us at the end of its file).
-from llm_common import API_KEY, resolve_model as _resolve_model
+from llm_common import API_KEY, call_llm_with_retry, resolve_model as _resolve_model
 
 
 STUDIO_REFINE_KIND_LABELS: Dict[str, Tuple[str, str]] = {
@@ -157,5 +157,6 @@ async def chat_studio_refine(
         .with_model(provider, model)
     )
     primer = _build_primer(canvas_text, history, user_message)
-    reply = await chat.send_message(UserMessage(text=primer))
+    msg = UserMessage(text=primer)
+    reply = await call_llm_with_retry(lambda: chat.send_message(msg))
     return _parse_studio_refine_reply(reply)

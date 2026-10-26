@@ -16,14 +16,15 @@ import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
   ArrowLeft, Brain, Sparkles, TrendingUp, Archive, RotateCcw, Trash2,
-  BrainCircuit, HeartPulse, Scale, Users,
+  BrainCircuit, HeartPulse, Scale, Users, AlertTriangle,
 } from 'lucide-react';
 
 const CATEGORY_META = {
-  thought_pattern:    { label: 'Thinking pattern',     icon: BrainCircuit },
-  emotional_pattern:  { label: 'Emotional pattern',    icon: HeartPulse },
-  decision_pattern:   { label: 'Decision pattern',     icon: Scale },
-  relational_pattern: { label: 'Relationship pattern', icon: Users },
+  thought_pattern:      { label: 'Thinking pattern',           icon: BrainCircuit },
+  emotional_pattern:    { label: 'Emotional pattern',          icon: HeartPulse },
+  decision_pattern:     { label: 'Decision pattern',           icon: Scale },
+  relational_pattern:   { label: 'Relationship pattern',       icon: Users },
+  cognitive_distortion: { label: 'Thinking trap',               icon: AlertTriangle },
 };
 
 function PatternRow({ p, onStatus, onDelete, busy }) {
@@ -61,8 +62,23 @@ function PatternRow({ p, onStatus, onDelete, busy }) {
           {p.evidence_count > 1 && !improving && (
             <span className="text-[10px] text-muted-foreground">seen {p.evidence_count}x</span>
           )}
+          {p.defensive_trigger && (
+            <span className="text-[10px] px-1.5 py-0.5 rounded-full flex items-center gap-0.5" style={{ background: 'hsl(0 65% 55% / 0.12)', color: 'hsl(0 65% 55%)' }} data-testid={`pattern-defensive-badge-${p.id}`}>
+              <AlertTriangle className="h-2.5 w-2.5" /> Sensitive topic
+            </span>
+          )}
+          {(p.emotion_tags || []).map((tag) => (
+            <span key={tag} className="text-[10px] px-1.5 py-0.5 rounded-full bg-secondary text-secondary-foreground">
+              {tag}
+            </span>
+          ))}
         </div>
         <p className="text-sm" data-testid={`pattern-content-${p.id}`}>{p.content}</p>
+        {p.suggested_approach && (
+          <p className="text-xs text-muted-foreground mt-1 italic" data-testid={`pattern-approach-${p.id}`}>
+            How to open this: {p.suggested_approach}
+          </p>
+        )}
       </div>
       <div className="flex items-center gap-1 shrink-0">
         {!improving && (

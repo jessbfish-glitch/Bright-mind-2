@@ -4,26 +4,26 @@
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
         <meta name="theme-color" content="#000000" />
-        <meta name="description" content="BrightMind is a personal AI suite that bundles ChatGPT-style chat, journaling, story and memoir writing, tarot, astrology, songwriting, ad and music-video brainstorming, image generation, PDF Q&amp;A, and Vision analysis in one friendly app for phone and desktop." />
+        <meta name="description" content="Explore BrightMind, a free personal AI suite for chat, writing, journaling, tarot, astrology, image generation, PDF Q&amp;A, and more — on phone or desktop." />
         <meta name="keywords" content="BrightMind, personal AI suite, ChatGPT alternative, AI journaling, AI story writing, AI songwriting, AI tarot, natal chart AI, ad copy AI, music video treatment AI, image generation, PDF Q&amp;A, vision AI" />
         <meta name="author" content="BrightMind" />
         <meta name="robots" content="index, follow, max-image-preview:large" />
-        <link rel="canonical" href="https://mybrightmindai.com/" />
+        <link rel="canonical" href="https://mymindsbrightai.com/" />
 
         <!-- Open Graph -->
         <meta property="og:type" content="website" />
         <meta property="og:site_name" content="BrightMind" />
         <meta property="og:title" content="BrightMind · Uniquely You — Your Personal AI Suite" />
         <meta property="og:description" content="Chat, journal, write stories, generate images, learn tarot, read your natal chart, draft ads and music-video treatments, write lyrics and poetry — all in one personal AI suite." />
-        <meta property="og:url" content="https://mybrightmindai.com/" />
+        <meta property="og:url" content="https://mymindsbrightai.com/" />
         <meta property="og:locale" content="en_US" />
-        <meta property="og:image" content="https://mybrightmindai.com/og-image.png" />
+        <meta property="og:image" content="https://mymindsbrightai.com/og-image.png" />
         <meta property="og:image:width" content="1200" />
         <meta property="og:image:height" content="630" />
         <meta name="twitter:card" content="summary_large_image" />
         <meta name="twitter:title" content="BrightMind · Uniquely You — Your Personal AI Suite" />
         <meta name="twitter:description" content="Chat, journal, write stories, generate images, learn tarot, read your natal chart, draft ads and music-video treatments, write lyrics and poetry — all in one personal AI suite." />
-        <meta name="twitter:image" content="https://mybrightmindai.com/og-image.png" />
+        <meta name="twitter:image" content="https://mymindsbrightai.com/og-image.png" />
 
         <!-- Twitter -->
         <meta name="twitter:card" content="summary_large_image" />
@@ -45,7 +45,14 @@
 
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-        <link href="https://fonts.googleapis.com/css2?family=Inter:wght@600&display=swap" rel="stylesheet" />
+        <!-- Non-render-blocking font load: fetch with a low-priority "print"
+             media query, then swap to "all" once it's actually loaded
+             (standard pattern — saves the render-blocking round trip the
+             SEO/speed audit flagged). The <noscript> fallback covers
+             JS-disabled/crawler clients so the font still loads for them. -->
+        <link href="https://fonts.googleapis.com/css2?family=Inter:wght@600&display=swap" rel="stylesheet"
+              media="print" onload="this.media='all'" />
+        <noscript><link href="https://fonts.googleapis.com/css2?family=Inter:wght@600&display=swap" rel="stylesheet" /></noscript>
 
         <!-- JSON-LD structured data: helps Google build a Knowledge Panel + rich results -->
         <script type="application/ld+json">
@@ -54,20 +61,20 @@
             "@graph": [
                 {
                     "@type": "Organization",
-                    "@id": "https://mybrightmindai.com/#organization",
+                    "@id": "https://mymindsbrightai.com/#organization",
                     "name": "BrightMind",
                     "alternateName": "BrightMind AI",
-                    "url": "https://mybrightmindai.com/",
-                    "logo": "https://mybrightmindai.com/apple-touch-icon.png",
+                    "url": "https://mymindsbrightai.com/",
+                    "logo": "https://mymindsbrightai.com/apple-touch-icon.png",
                     "description": "BrightMind is a personal AI suite that bundles chat, journaling, story and memoir writing, tarot, astrology, songwriting, ads, music videos, image generation and document analysis behind a single friendly app."
                 },
                 {
                     "@type": "WebSite",
-                    "@id": "https://mybrightmindai.com/#website",
-                    "url": "https://mybrightmindai.com/",
+                    "@id": "https://mymindsbrightai.com/#website",
+                    "url": "https://mymindsbrightai.com/",
                     "name": "BrightMind · Uniquely You",
                     "description": "A personal AI suite for chat, writing, tarot, astrology, songwriting, image generation and analysis.",
-                    "publisher": { "@id": "https://mybrightmindai.com/#organization" },
+                    "publisher": { "@id": "https://mymindsbrightai.com/#organization" },
                     "inLanguage": "en-US"
                 },
                 {
@@ -75,7 +82,7 @@
                     "name": "BrightMind",
                     "operatingSystem": "Web, iOS, Android",
                     "applicationCategory": "ProductivityApplication",
-                    "url": "https://mybrightmindai.com/",
+                    "url": "https://mymindsbrightai.com/",
                     "offers": {
                         "@type": "Offer",
                         "price": "0",
@@ -110,7 +117,7 @@
         work correctly both with client-side routing and a non-root public URL.
         Learn how to configure a non-root public URL by running `npm run build`.
         -->
-        <title>BrightMind · Uniquely You</title>
+        <title>BrightMind: Personal AI Suite for Chat, Writing, and Tarot</title>
         <script>
         window.addEventListener("error", function (e) {
             // Known benign case: DataCloneError thrown while the browser tries to
@@ -133,7 +140,7 @@
             }
         }, true);
         </script>
-        <script src="https://assets.emergent.sh/scripts/emergent-main.js"></script>
+        <script defer src="https://assets.emergent.sh/scripts/emergent-main.js"></script>
     </head>
     <body>
         <noscript>You need to enable JavaScript to run this app.</noscript>

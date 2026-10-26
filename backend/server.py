@@ -34,6 +34,7 @@ from typing import List, Optional, Tuple
 from dotenv import load_dotenv
 from fastapi import APIRouter, Depends, FastAPI, File, Form, HTTPException, Response, UploadFile
 from motor.motor_asyncio import AsyncIOMotorClient
+from pymongo.errors import PyMongoError
 from pydantic import BaseModel, EmailStr, Field
 from starlette.middleware.cors import CORSMiddleware
 
@@ -91,8 +92,11 @@ from tarot_data import (
 from llm_service import TAROT_VOICES
 from llm_service import interpret_natal_chart, interpret_spirit_profile
 from llm_service import chat_studio_refine
+from llm_service import chat_subject
+import document_extraction
+from llm_service import chat_documents
 from llm_common import format_personal_context
-from memory_service import get_memory_digest, update_memory_from_exchange
+from memory_service import get_memory_digest, update_memory_from_exchange, maybe_recall_search
 from songwriting_data import all_options as songwriting_options
 from natal_chart import compute_chart as natal_compute_chart, geocode as natal_geocode
 from spiritual_data import (
@@ -162,14 +166,30 @@ async def _user_owns_conv(user_id: str, conv_id: str) -> dict:
 
 
 async def _load_history(conv_id: str) -> List[dict]:
-    """Return chronological [{role, content}] for LLM context."""
-    cur = msgs_col.find({'conversation_id': conv_id}, {'_id': 0}).sort('created_at', 1)
-    history = []
-    async for m in cur:
-        if not m.get('text'):
-            continue
-        history.append({'role': m['role'], 'content': m['text']})
-    return history
+    """Return chronological [{role, content}] for LLM context.
+
+    Projects only the fields actually used (role, text, created_at) so this
+    scan doesn't also pull each message's full `attachments` payload —
+    attachments can carry inline base64 image data and dominate document
+    size, which turns a routine history load into a multi-hundred-MB scan.
+    """
+    cur = msgs_col.find(
+        {'conversation_id': conv_id},
+        {'_id': 0, 'role': 1, 'text': 1, 'created_at': 1},
+    ).sort('created_at', 1)
+    try:
+        history = []
+        async for m in cur:
+            if not m.get('text'):
+                continue
+            history.append({'role': m['role'], 'content': m['text']})
+        return history
+    except PyMongoError:
+        logger.exception('_load_history timed out/failed for conv_id=%s', conv_id)
+        raise HTTPException(
+            503,
+            'This conversation is taking too long to load right now. Please try again in a moment.',
+        )
 
 
 async def _recent_vision_images(conv_id: str, limit: int = 4) -> List[str]:
@@ -878,8 +898,15 @@ async def post_chat(conv_id: str, body: ChatReq, user=Depends(get_current_user))
         if block:
             prompt_text = f"{block}\n\n---\nUser: {body.text}"
     try:
-        memory_digest = (await _load_user_profile(user['id'])).get('memory_digest')
-        reply = await chat_text(conv_id, history, prompt_text, model_key=body.model, memory_digest=memory_digest)
+        user_profile = await _load_user_profile(user['id'])
+        # "Pull up every mention of X" — if this message is a recall request,
+        # ground the reply in an actual search of their message history
+        # instead of letting the model guess from the summarized digest.
+        recall_block = await maybe_recall_search(db, user['id'], body.text, model_key=body.model)
+        if recall_block:
+            user_profile = dict(user_profile)
+            user_profile['memory_digest'] = (user_profile.get('memory_digest') or '') + recall_block
+        reply = await chat_text(conv_id, history, prompt_text, model_key=body.model, user_profile=user_profile)
     except Exception as e:
         logger.exception('chat_text failed')
         raise HTTPException(500, f'LLM error: {e}')
@@ -898,15 +925,15 @@ async def post_vision(
     user=Depends(get_current_user),
 ):
     conv = await _user_owns_conv(user['id'], conv_id)
-    # Merge legacy single + new list; cap at 20.
+    # Merge legacy single + new list; cap at 50.
     files: List[UploadFile] = []
     if image is not None and image.filename:
         files.append(image)
     for f in (images or []):
         if f and f.filename:
             files.append(f)
-    if len(files) > 20:
-        raise HTTPException(400, 'Max 20 images at once')
+    if len(files) > 50:
+        raise HTTPException(400, 'Max 50 images at once')
 
     reused_prior_images = False
     if not files:
@@ -956,7 +983,7 @@ async def post_vision(
         reply = await chat_vision(
             conv_id, history, prompt_text,
             image_b64=None, images_b64=images_b64, model_key=model,
-            memory_digest=(await _load_user_profile(user['id'])).get('memory_digest'),
+            user_profile=await _load_user_profile(user['id']),
         )
     except Exception as e:
         logger.exception('chat_vision failed')
@@ -969,31 +996,90 @@ async def post_vision(
 @api.post('/conversations/{conv_id}/pdf')
 async def post_pdf(
     conv_id: str,
-    pdf: UploadFile = File(...),
+    pdf: Optional[UploadFile] = File(None),                       # legacy single-PDF field — kept for old clients
+    documents: List[UploadFile] = File(default_factory=list),     # new: up to 50 mixed PDF/DOCX/TXT files
+    images: List[UploadFile] = File(default_factory=list),        # images can ride along in the same batch
     text: str = Form(''),
     model: str = Form('gemini-2.5-pro'),
     user=Depends(get_current_user),
 ):
+    """Bulk document + image analysis (the "Documents" room). Accepts up to
+    50 files total across `documents` (PDF/DOCX/TXT) and `images`, extracts
+    text server-side, internally batches large sets (see chat_documents /
+    llm_service.py) so a big upload never blows a context limit or 500s, and
+    skips unreadable files individually instead of failing the whole batch.
+    """
     conv = await _user_owns_conv(user['id'], conv_id)
-    raw = await pdf.read()
-    if len(raw) > 20 * 1024 * 1024:
-        raise HTTPException(400, 'PDF too large (max 20MB)')
+
+    doc_files: List[UploadFile] = list(documents or [])
+    if pdf is not None and pdf.filename:
+        doc_files.append(pdf)
+    img_files = [f for f in (images or []) if f and f.filename]
+    doc_files = [f for f in doc_files if f and f.filename]
+
+    total = len(doc_files) + len(img_files)
+    if total == 0:
+        raise HTTPException(400, 'Attach at least one document or image')
+    if total > 50:
+        raise HTTPException(400, f'Max 50 files at once (you attached {total})')
+
+    extracted_docs: List[dict] = []       # [{'name': str, 'text': str}]
+    failed: List[dict] = []               # [{'name': str, 'error': str}]
+    attachments: List[dict] = []
+
+    for f in doc_files:
+        raw = await f.read()
+        try:
+            doc_text = document_extraction.extract_text(f.filename, f.content_type or '', raw)
+            extracted_docs.append({'name': f.filename, 'text': doc_text})
+            attachments.append({'kind': 'pdf', 'name': f.filename, 'size': len(raw)})
+        except ValueError as e:
+            failed.append({'name': f.filename, 'error': str(e)})
+
+    image_attachments: List[dict] = []
+    images_b64: List[str] = []
+    for f in img_files:
+        raw = await f.read()
+        if len(raw) > 8 * 1024 * 1024:
+            failed.append({'name': f.filename, 'error': f'"{f.filename}" is too large (max 8MB per image)'})
+            continue
+        b64 = base64.b64encode(raw).decode('utf-8')
+        images_b64.append(b64)
+        data_uri = f'data:{f.content_type or "image/png"};base64,{b64}'
+        image_attachments.append({'kind': 'image', 'data_uri': data_uri, 'name': f.filename})
+
+    if not extracted_docs and not images_b64:
+        # Every single file failed — a clear 400 explaining why, never a 500.
+        detail = '; '.join(e['error'] for e in failed[:5]) or 'Could not read any of the attached files'
+        raise HTTPException(400, detail)
+
+    attachments.extend(image_attachments)
+    names_summary = ', '.join(a['name'] for a in attachments[:5]) + (f' (+{len(attachments) - 5} more)' if len(attachments) > 5 else '')
     history = await _load_history(conv_id)
     user_msg = await _save_message(
-        conv_id, 'user', text or f'Summarize {pdf.filename}',
-        attachments=[{'kind': 'pdf', 'name': pdf.filename, 'size': len(raw)}],
-        mode='pdf', model=model,
+        conv_id, 'user', text or f'Analyze {names_summary}',
+        attachments=attachments, mode='pdf', model=model,
+        extra={'failed_files': failed} if failed else None,
     )
     try:
-        memory_digest = (await _load_user_profile(user['id'])).get('memory_digest')
-        reply = await chat_pdf(conv_id, history, text, raw, filename=pdf.filename or 'document.pdf',
-                               model_key=model, memory_digest=memory_digest)
+        user_profile = await _load_user_profile(user['id'])
+        reply = await chat_documents(
+            conv_id, history, text, extracted_docs,
+            images_b64=images_b64 or None, model_key=model, user_profile=user_profile,
+        )
     except Exception as e:
-        logger.exception('chat_pdf failed')
-        raise HTTPException(500, f'PDF error: {e}')
+        logger.exception('chat_documents failed')
+        raise HTTPException(500, f'Document analysis error: {e}')
+    if failed:
+        skipped_note = '\n\n---\n*Couldn\'t read: ' + '; '.join(f"{e['name']} ({e['error']})" for e in failed) + '*'
+        reply = reply + skipped_note
     assistant_msg = await _save_message(conv_id, 'assistant', reply, model=model, mode='pdf')
-    await _autotitle_if_needed(conv, text or pdf.filename or 'PDF analysis')
-    return {'user': _serialize_msg(user_msg), 'assistant': _serialize_msg(assistant_msg)}
+    await _autotitle_if_needed(conv, text or names_summary or 'Document analysis')
+    return {
+        'user': _serialize_msg(user_msg),
+        'assistant': _serialize_msg(assistant_msg),
+        'failed': failed,
+    }
 
 
 @api.post('/conversations/{conv_id}/image')
@@ -1376,7 +1462,7 @@ async def generate_contact_breakdown(contact_id: str, user=Depends(get_current_u
 async def _collect_images(
     legacy_single: Optional[UploadFile],
     plural: List[UploadFile],
-    limit: int = 20,
+    limit: int = 50,
 ) -> tuple[List[str], List[dict]]:
     """Read & normalize an image list from a multipart request.
 
@@ -1425,7 +1511,7 @@ async def post_analyze(
     images: List[UploadFile] = File(default_factory=list),
     user=Depends(get_current_user),
 ):
-    """Analyze a pasted conversation OR up to 20 screenshots of a thread.
+    """Analyze a pasted conversation OR up to 50 screenshots of a thread.
 
     Multipart form so screenshots can ride along. Either ``text`` OR at least
     one image is required.
@@ -1437,8 +1523,8 @@ async def post_analyze(
         raise HTTPException(400, 'Add some text or attach screenshot(s) to analyze')
     if len(text) > 50000:
         raise HTTPException(400, 'Content too long (max ~50k characters)')
-    if images and len(images) > 20:
-        raise HTTPException(400, 'Max 20 screenshots at once')
+    if images and len(images) > 50:
+        raise HTTPException(400, 'Max 50 screenshots at once')
 
     # Parse JSON participants if present
     participants_payload: Optional[List[dict]] = None
@@ -1552,8 +1638,8 @@ async def post_analyze_followup(
     await _user_owns_conv(user['id'], conv_id)
     if not (text and text.strip()) and not images:
         raise HTTPException(400, 'Type a question or attach screenshots')
-    if images and len(images) > 20:
-        raise HTTPException(400, 'Max 20 screenshots at once')
+    if images and len(images) > 50:
+        raise HTTPException(400, 'Max 50 screenshots at once')
 
     image_bytes: List[bytes] = []
     image_attachments: List[dict] = []
@@ -1719,7 +1805,7 @@ async def post_journal(
     user=Depends(get_current_user),
 ):
     conv = await _user_owns_conv(user['id'], conv_id)
-    images_b64, image_attachments = await _collect_images(image, images, limit=20)
+    images_b64, image_attachments = await _collect_images(image, images, limit=50)
     pdf_bytes = None
     pdf_name = None
     if pdf is not None and pdf.filename:
@@ -1774,7 +1860,7 @@ async def post_story(
     user=Depends(get_current_user),
 ):
     conv = await _user_owns_conv(user['id'], conv_id)
-    images_b64, image_attachments = await _collect_images(image, images, limit=20)
+    images_b64, image_attachments = await _collect_images(image, images, limit=50)
     if not text.strip() and not images_b64:
         raise HTTPException(400, 'Add some text or a reference image.')
     history = await _load_history(conv_id)
@@ -1819,7 +1905,7 @@ async def post_ad(
     user=Depends(get_current_user),
 ):
     conv = await _user_owns_conv(user['id'], conv_id)
-    images_b64, image_attachments = await _collect_images(image, images, limit=20)
+    images_b64, image_attachments = await _collect_images(image, images, limit=50)
     if not text.strip() and not brand and not product and not images_b64:
         raise HTTPException(400, 'Tell me a brand, a product, or what kind of ad you want.')
     history = await _load_history(conv_id)
@@ -1864,7 +1950,7 @@ async def post_music_video(
     user=Depends(get_current_user),
 ):
     conv = await _user_owns_conv(user['id'], conv_id)
-    images_b64, image_attachments = await _collect_images(image, images, limit=20)
+    images_b64, image_attachments = await _collect_images(image, images, limit=50)
     if not text.strip() and not song_title and not lyrics and not mood and not images_b64:
         raise HTTPException(400, 'Tell me about the song — title, vibe, lyrics, or a reference.')
     history = await _load_history(conv_id)
@@ -2929,7 +3015,7 @@ async def post_songwriting(conv_id: str, body: SongwritingBody,
     )
 
     try:
-        memory_digest = (await _load_user_profile(user['id'])).get('memory_digest')
+        user_profile = await _load_user_profile(user['id'])
         reply = await chat_songwriting(
             conv_id, history, body.text,
             kind=body.kind,
@@ -2942,7 +3028,7 @@ async def post_songwriting(conv_id: str, body: SongwritingBody,
             transformation_ids=tx_ids or None,
             reference_lyrics=body.reference_lyrics,
             model_key=body.model,
-            memory_digest=memory_digest,
+            user_profile=user_profile,
         )
     except Exception as e:
         logger.exception('chat_songwriting failed')
@@ -3140,6 +3226,59 @@ async def studio_refine(body: StudioRefineBody, user=Depends(get_current_user)):
     }
 
 
+# -------- Subject Chat ("ask about this") --------
+# Reusable, context-aware chat bar embedded at the bottom of subject-specific
+# pages (a Person's profile, a Self-Improvement report). Carries the full
+# growth persona + cross-app Memory Profile (same as every other studio) PLUS
+# a focused block of context about the specific subject being viewed. Thread
+# history is kept client-side (same pattern as Studio Canvas Refine) — no new
+# DB collection needed. Each exchange still feeds back into cross-app memory
+# so insights surfaced here aren't siloed from the rest of the app.
+
+class SubjectChatMessage(BaseModel):
+    role: str  # 'user' | 'assistant'
+    text: str
+
+class SubjectChatBody(BaseModel):
+    subject_type: str            # e.g. 'person' | 'selfimprovement_report'
+    subject_label: str           # e.g. a person's name, or "My Red Flags"
+    subject_context: Optional[str] = None  # free-text context specific to this subject
+    messages: List[SubjectChatMessage] = []
+    user_message: str
+    session_id: Optional[str] = None
+    model: Optional[str] = None
+
+
+@api.post('/subject-chat')
+async def subject_chat(body: SubjectChatBody, user=Depends(get_current_user)):
+    if not body.user_message or not body.user_message.strip():
+        raise HTTPException(400, 'user_message is required')
+    if not body.subject_type or not body.subject_label:
+        raise HTTPException(400, 'subject_type and subject_label are required')
+
+    session_id = body.session_id or f"{user['id']}:subject:{body.subject_type}:{make_id()}"
+    history = [{'role': m.role, 'content': m.text} for m in (body.messages or []) if m.text]
+    try:
+        user_profile = await _load_user_profile(user['id'])
+        reply = await chat_subject(
+            session_id, history, body.user_message,
+            subject_label=body.subject_label, subject_type=body.subject_type,
+            subject_context=(body.subject_context or '')[:8000],
+            model_key=body.model, user_profile=user_profile,
+        )
+    except Exception as e:
+        logger.exception('subject_chat failed')
+        raise HTTPException(500, f'Chat failed: {e}')
+
+    # Feed this exchange into cross-app memory, same as every other studio —
+    # a person-focused chat is exactly the kind of exchange that SHOULD
+    # strengthen connected memory (related_person linkage).
+    asyncio.create_task(update_memory_from_exchange(
+        db, user['id'], body.user_message, reply, mode=f'subject:{body.subject_type}',
+    ))
+    return {'assistant_message': reply}
+
+
 # -------- Mount --------
 app.include_router(api)
 
@@ -3287,6 +3426,32 @@ async def seed_accounts():
     except Exception:
         # Never block boot on seeding — health endpoints must stay alive.
         logger.exception('Account seeding failed (non-fatal)')
+
+
+@app.on_event('startup')
+async def _ensure_message_indexes():
+    # messages.conversation_id had no index, so every history load
+    # (_load_history, used by analyze/vision/chat/studio endpoints) did a
+    # full collection scan sorted by created_at — slow enough on a
+    # non-trivial collection to blow past the driver's query timeout and
+    # surface as a 500 to the user. This index makes that query selective.
+    try:
+        await msgs_col.create_index([('conversation_id', 1), ('created_at', 1)])
+        logger.info('Ensured messages(conversation_id, created_at) index')
+    except Exception:
+        logger.exception('Could not ensure messages index (non-fatal)')
+
+
+@app.on_event('startup')
+async def _ensure_goals_indexes():
+    # Goal-Oriented Memory: goals are read on nearly every chat turn (via
+    # get_memory_digest) and written to after every exchange — index by
+    # (user_id, updated_at) so both paths stay fast as goals accumulate.
+    try:
+        await db.goals.create_index([('user_id', 1), ('updated_at', -1)])
+        logger.info('Ensured goals(user_id, updated_at) index')
+    except Exception:
+        logger.exception('Could not ensure goals index (non-fatal)')
 
 
 @app.on_event('startup')

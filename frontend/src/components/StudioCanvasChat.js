@@ -31,6 +31,7 @@ import { Markdown } from '@/components/Markdown';
 import { SpeechControls } from '@/components/SpeechControls';
 import { QuickShareButton } from '@/components/QuickShareButton';
 import { StudioAPI } from '@/lib/api';
+import { secureGet, secureSet } from '@/lib/secureStorage';
 
 const ROLE_LABEL = { user: 'You', assistant: 'BrightMind' };
 
@@ -60,12 +61,17 @@ export function StudioCanvasChat({
     [kind, storageKey],
   );
 
-  // Load persisted thread once when storageKey changes
+  // Load persisted thread once when storageKey changes. Threads are
+  // encrypted at rest (see lib/secureStorage.js) — this transparently reads
+  // legacy plaintext too, and the very next save (below) re-writes it
+  // encrypted, migrating it silently.
   useEffect(() => {
     if (!storageKey) return;
-    try {
-      const raw = localStorage.getItem(`scc:${storageKey}`);
-      if (raw) {
+    let cancelled = false;
+    (async () => {
+      try {
+        const raw = await secureGet(`scc:${storageKey}`);
+        if (cancelled || !raw) return;
         const parsed = JSON.parse(raw);
         if (Array.isArray(parsed?.messages)) {
           // Back-fill stable ids for any older messages saved before this change
@@ -78,24 +84,23 @@ export function StudioCanvasChat({
           };
           setMessages(parsed.messages.map(m => m.id ? m : { ...m, id: ensureId() }));
         }
+      } catch (err) {
+        if (process.env.NODE_ENV !== 'production') {
+          console.warn(`[canvas-chat] failed to load thread "${storageKey}":`, err);
+        }
       }
-    } catch (err) {
-      if (process.env.NODE_ENV !== 'production') {
-        console.warn(`[canvas-chat] failed to load thread "${storageKey}":`, err);
-      }
-    }
+    })();
+    return () => { cancelled = true; };
   }, [storageKey]);
 
-  // Persist thread when it changes
+  // Persist thread when it changes (encrypted at rest).
   useEffect(() => {
     if (!storageKey) return;
-    try {
-      localStorage.setItem(`scc:${storageKey}`, JSON.stringify({ messages }));
-    } catch (err) {
+    secureSet(`scc:${storageKey}`, JSON.stringify({ messages })).catch((err) => {
       if (process.env.NODE_ENV !== 'production') {
         console.warn(`[canvas-chat] failed to persist thread "${storageKey}":`, err);
       }
-    }
+    });
   }, [messages, storageKey]);
 
   // Keep draft in sync when canvas changes from outside

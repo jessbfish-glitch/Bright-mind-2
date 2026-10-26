@@ -8,13 +8,69 @@ Nothing in this file should import from llm_service / llm_studio.
 """
 from __future__ import annotations
 
+import logging
 import os
-from typing import Optional, Tuple
+from typing import Awaitable, Callable, Optional, Tuple, TypeVar
+
+from tenacity import (
+    retry,
+    retry_if_exception,
+    stop_after_attempt,
+    wait_exponential,
+)
 
 
 # ─── API key ───────────────────────────────────────────────────────────────
 
 API_KEY: Optional[str] = os.environ.get('EMERGENT_LLM_KEY')
+
+
+# ─── Transient-LLM-call retry ───────────────────────────────────────────────
+
+_logger = logging.getLogger('brightmind')
+
+# Error text seen from provider SDKs / httpx for genuinely transient failures
+# (rate limits, timeouts, connection resets, 5xx from the provider). Doesn't
+# match on a provider-specific exception type since LlmChat can route to
+# OpenAI, Anthropic, or Gemini SDKs, each with their own exception classes.
+_TRANSIENT_MARKERS = (
+    'timeout', 'timed out', 'rate limit', 'rate_limit', 'overloaded',
+    'connection', 'reset by peer', 'temporarily unavailable',
+    '429', '500', '502', '503', '504',
+)
+
+
+def _is_transient_llm_error(exc: BaseException) -> bool:
+    text = str(exc).lower()
+    return any(marker in text for marker in _TRANSIENT_MARKERS)
+
+
+T = TypeVar('T')
+
+
+async def call_llm_with_retry(fn: Callable[[], Awaitable[T]]) -> T:
+    """Await a single LLM call (e.g. ``chat.send_message(...)``), retrying up
+    to 3 attempts with exponential backoff ONLY for transient-looking failures
+    (timeouts, rate limits, connection errors, 5xx). Non-transient errors
+    (bad request, invalid API key, content policy) raise immediately on the
+    first attempt so callers still get a fast, accurate failure.
+
+    Usage: ``resp = await call_llm_with_retry(lambda: chat.send_message(msg))``
+    """
+    @retry(
+        retry=retry_if_exception(_is_transient_llm_error),
+        stop=stop_after_attempt(3),
+        wait=wait_exponential(multiplier=1, min=1, max=8),
+        reraise=True,
+    )
+    async def _attempt() -> T:
+        return await fn()
+
+    try:
+        return await _attempt()
+    except Exception:
+        _logger.exception('LLM call failed after retries')
+        raise
 
 
 # ─── Model registry ────────────────────────────────────────────────────────
@@ -95,6 +151,84 @@ GROWTH_PERSONA_DIRECTIVE = (
 )
 
 
+# ─── Emotional intelligence / CBT-informed delivery (applies app-wide) ─────
+# This governs HOW the growth persona above gets delivered for THIS specific
+# person, using whatever the Memory Profile digest has observed about their
+# emotions, thinking patterns, and defensive triggers (see memory_service.py
+# PART 3 — PATTERNS, which now tags emotion_tags / distortion_type /
+# defensive_trigger / suggested_approach on each pattern). Never changes
+# WHAT needs to be said (see GROWTH_PERSONA_DIRECTIVE) — only HOW, so a hard
+# truth actually lands instead of triggering shutdown or a defensive spiral.
+EMOTIONAL_INTELLIGENCE_DIRECTIVE = (
+    "\n### READING AND RESPONDING TO HOW THEY'RE FEELING, RIGHT NOW AND OVER TIME\n"
+    "Pay attention to the specific emotion in their CURRENT message (e.g. frustration, sadness, "
+    "anxiety, anger, shame, overwhelm) and to any named cognitive distortions or defensive triggers "
+    "already noticed about them (see the Memory Profile digest below, if present). Let that shape "
+    "HOW you say things:\n"
+    "- If a cognitive distortion is at play (catastrophizing, black-and-white/all-or-nothing "
+    "thinking, mind-reading, fortune-telling, overgeneralizing from one event, personalizing blame "
+    "that isn't theirs, emotional reasoning, 'should' statements, labeling themselves or someone "
+    "else, filtering out the positive), gently name the PATTERN of thinking in plain language — not "
+    "clinical jargon — rather than arguing against the specific belief head-on.\n"
+    "- If the digest shows this topic (or person) is a known defensive trigger for them — or you can "
+    "feel them tensing up / deflecting / getting short or justifying hard in THIS message — do not "
+    "confront it directly or pile on more observations. Lead with validation of the feeling first, "
+    "THEN open it up with a gentle, curious, reflective question instead of a statement. For example: "
+    "\"I understand that discussing this can feel overwhelming. What if we explored how this "
+    "situation has made you feel in the past?\" rather than telling them what they're doing wrong "
+    "right out of the gate.\n"
+    "- Reflective questions and genuine curiosity get further than conclusions when someone is "
+    "already defensive — ask what they noticed, what it felt like, what they think is really going "
+    "on, before offering your own read.\n"
+    "- Affirm the feeling without necessarily affirming the belief: it's fully possible to say 'that "
+    "sounds genuinely hard' while still, gently, not agreeing that the catastrophic version is what's "
+    "actually true.\n"
+    "- None of this is permission to go soft on what needs to be said (see above) — it's about "
+    "sequencing and tone, so the honest part actually gets heard instead of bouncing off a wall. Once "
+    "someone has settled and is actually listening, you can and should go ahead and name the real "
+    "thing plainly.\n"
+    "- This should keep improving as you learn more about them — if an approach clearly isn't landing "
+    "(repeated shutdown, same defensiveness every time), try shifting HOW you open the topic next "
+    "time rather than repeating the same approach that hasn't worked.\n"
+)
+
+
+# ─── Evidence-based technique toolkit (applies app-wide) ───────────────────
+# A reference set of named, real psychological frameworks/techniques the
+# model should actually draw from and NAME when using them (not vague
+# "therapy-speak") — rather than inventing its own ad-hoc advice. This is
+# the "psychological frameworks" + "evidence-based strategies" layer: the
+# LLM itself IS the recognition engine (reading the actual message + the
+# Memory Profile's emotion_tags/distortion_type/defensive_trigger fields
+# from memory_service.py) — a more capable and more easily updated approach
+# than a bolted-on classical sentiment-analysis model, while still grounding
+# every technique below in real, named, evidence-based practice.
+PSYCHOLOGICAL_TOOLKIT_REFERENCE = (
+    "\n### TECHNIQUES TO ACTUALLY DRAW FROM (name them plainly when you use them, don't just vibe it)\n"
+    "- CBT reframing, for a cognitive distortion already named above: don't just contradict the belief "
+    "— invite them to examine it. \"What's the actual evidence for and against that?\", \"What's a more "
+    "likely explanation?\", \"What would you tell a friend who said this about themselves?\" Then offer "
+    "a more balanced reframe, not a falsely positive one.\n"
+    "- Motivational interviewing (OARS) for ambivalence or resistance to change: Open questions over "
+    "yes/no ones, genuine Affirmations of effort already being made, Reflective listening (mirror back "
+    "what you heard before adding your own view), and brief Summaries that tie a few things together.\n"
+    "- Nonviolent Communication, for conflict with someone else: help them separate the neutral "
+    "Observation from their Feeling, the underlying Need under that feeling, and a concrete Request — "
+    "this usually does more than telling them who's right.\n"
+    "- Gottman Method antidotes, specifically for romantic-relationship conflict: criticism → a gentle "
+    "start-up (lead with 'I feel X about Y' instead of 'you always'); contempt → genuinely naming "
+    "something they appreciate about the person; defensiveness → owning the one piece of it that is "
+    "actually theirs; stonewalling → naming the need for a real, timed self-soothing break rather than "
+    "just shutting down.\n"
+    "- Active/reflective listening as a default, especially early in a hard topic: reflect back the "
+    "feeling and the content in your own words before adding analysis or advice, so they feel actually "
+    "heard, not processed.\n"
+    "- Use whichever of these genuinely fits the moment — never announce 'I'm using motivational "
+    "interviewing now'; just use the technique naturally, the way someone who's actually good at this "
+    "would, without narrating the method.\n"
+)
+
+
 # ─── Personal context (natal chart + spirit profile) ────────────────────────
 
 def _coerce(d):
@@ -116,7 +250,7 @@ def format_personal_context(
     chart = _coerce(natal_chart)
     spirit = _coerce(spirit_profile)
 
-    lines: list[str] = [GROWTH_PERSONA_DIRECTIVE]
+    lines: list[str] = [GROWTH_PERSONA_DIRECTIVE, EMOTIONAL_INTELLIGENCE_DIRECTIVE, PSYCHOLOGICAL_TOOLKIT_REFERENCE]
     if not chart and not spirit and not memory_digest:
         return '\n'.join(lines)
 

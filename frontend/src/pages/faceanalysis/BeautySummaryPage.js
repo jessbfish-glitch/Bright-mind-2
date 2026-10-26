@@ -30,6 +30,7 @@ import { FaceAnalysisAPI } from '@/lib/api';
 import { logSwallowed } from '@/lib/devlog';
 import ToneReferenceChip from '@/components/ToneReferenceChip';
 import { bucketHairTextureReference } from '@/data/faceReferenceImages';
+import { SubjectChat } from '@/components/SubjectChat';
 
 function FocusCard({ text, index, icon: Icon }) {
   return (
@@ -128,6 +129,17 @@ export default function BeautySummaryPage() {
   const photoMarkers = guide?.photo_markers;
   const hasPhotoDiagram = frontPhoto && photoMarkers?.length > 0;
   const hasDiagramMarkers = guide?.diagram_markers && Object.values(guide.diagram_markers).some(Boolean);
+
+  const subjectContext = guide ? [
+    guide.top_makeup_focuses?.length ? `Top makeup focuses: ${guide.top_makeup_focuses.join('; ')}` : null,
+    guide.top_hair_focuses?.length ? `Top hair focuses: ${guide.top_hair_focuses.join('; ')}` : null,
+    guide.practical_ratios?.length
+      ? `Ratios: ${guide.practical_ratios.map((r) => `${r.zone || r.test || ''} — ${r.meaning || r.tip || ''}`).join('; ')}`
+      : null,
+    guide.hairstyle_examples?.length
+      ? `Hairstyle ideas: ${guide.hairstyle_examples.map((h) => h.name).join(', ')}`
+      : null,
+  ].filter(Boolean).join('\n') : '';
 
   return (
     <ThemedStudioShell slug="faceanalysis/makeup" backTo="/studio/faceanalysis" backLabel="Face Analysis" testId="beauty-summary-page">
@@ -328,6 +340,16 @@ export default function BeautySummaryPage() {
           </div>
         )}
       </div>
+      {phase === 'ready' && guide && subjectContext && (
+        <SubjectChat
+          subjectType="beauty_summary"
+          subjectLabel="your Beauty Summary"
+          subjectContext={subjectContext}
+          storageKey="beauty-summary"
+          accent="var(--studio-accent)"
+          testId="beauty-summary-subject-chat"
+        />
+      )}
     </ThemedStudioShell>
   );
 }

@@ -41,6 +41,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Markdown } from '@/components/Markdown';
 import { getTheme } from '@/lib/studio-themes';
 import { GTKYAPI, ContactsAPI } from '@/lib/api';
+import { SubjectChat } from '@/components/SubjectChat';
 
 const UNLINKED = '__none__';
 
@@ -614,6 +615,22 @@ function ProfileWorkspaceView({ theme, profileId }) {
           )}
         </TabsContent>
       </Tabs>
+
+      {profile.generated_at && (
+        <SubjectChat
+          subjectType="gtky_profile"
+          subjectLabel={profile.subject_name}
+          subjectContext={[
+            profile.relationship ? `Relationship to user: ${profile.relationship}` : null,
+            profile.overall_perspective ? `Overall Perspective:\n${profile.overall_perspective}` : null,
+            profile.dont_sugarcoat ? `Don't Sugarcoat It:\n${profile.dont_sugarcoat}` : null,
+            profile.relationship_self_improvement ? `Improve This Relationship:\n${profile.relationship_self_improvement}` : null,
+          ].filter(Boolean).join('\n\n')}
+          storageKey={`gtky-${profileId}`}
+          accent={theme.accent}
+          testId="gtky-subject-chat"
+        />
+      )}
 
       <AlertDialog open={!!deleteConfirmId} onOpenChange={(open) => !open && setDeleteConfirmId(null)}>
         <AlertDialogContent data-testid="gtky-delete-entry-dialog">

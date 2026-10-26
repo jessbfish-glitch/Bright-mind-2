@@ -52,6 +52,7 @@ export default function ChatPage() {
   const [messages, setMessages] = useState([]);
   const [loadingMsgs, setLoadingMsgs] = useState(false);
   const [sending, setSending] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState(null);
   const [mode, setMode] = useState(appSettings?.default_mode || 'chat'); // chat | journal | story | analyze | vision | pdf | image
   const [model, setModel] = useState('gpt-5.1');
   const [imageProvider, setImageProvider] = useState('openai');
@@ -511,7 +512,7 @@ export default function ChatPage() {
         return;
       }
     }
-    if (mode === 'pdf' && !file) { toast.error('Attach a PDF first'); return; }
+    if (mode === 'pdf' && (!file || (Array.isArray(file) && file.length === 0))) { toast.error('Attach at least one document or image'); return; }
     if (mode === 'image' && !text?.trim()) { toast.error('Enter a prompt'); return; }
     if (mode === 'analyze' && !text?.trim() && imgs.length === 0) {
       toast.error('Paste a conversation or attach a screenshot to analyze'); return;
@@ -541,15 +542,19 @@ export default function ChatPage() {
         optimisticAtts.push({ kind: 'image', name: f.name, data_uri: URL.createObjectURL(f) });
       }
       if (file && mode === 'pdf') {
-        optimisticAtts.push({ kind: 'pdf', name: file.name, size: file.size });
+        const docList = Array.isArray(file) ? file : [file];
+        for (const f of docList) {
+          optimisticAtts.push({ kind: f.type?.startsWith('image/') ? 'image' : 'pdf', name: f.name, size: f.size, data_uri: f.type?.startsWith('image/') ? URL.createObjectURL(f) : undefined });
+        }
       }
       if (pdf && mode === 'journal') {
         optimisticAtts.push({ kind: 'pdf', name: pdf.name, size: pdf.size });
       }
+      const pdfFileCount = Array.isArray(file) ? file.length : (file ? 1 : 0);
       const optimistic = {
         id: `tmp-${Date.now()}`,
         role: 'user',
-        text: text || (imgs.length > 0 ? `(${imgs.length} photo${imgs.length > 1 ? 's' : ''})` : (file?.name ? `(${file.name})` : (pdf?.name ? `(${pdf.name})` : ''))),
+        text: text || (imgs.length > 0 ? `(${imgs.length} photo${imgs.length > 1 ? 's' : ''})` : (pdfFileCount > 0 ? `(${pdfFileCount} file${pdfFileCount > 1 ? 's' : ''})` : (pdf?.name ? `(${pdf.name})` : ''))),
         attachments: optimisticAtts,
         mode,
         created_at: new Date().toISOString(),
@@ -563,7 +568,10 @@ export default function ChatPage() {
       } else if (mode === 'vision') {
         res = await ConvAPI.vision(id, imgs, text, model);
       } else if (mode === 'pdf') {
-        res = await ConvAPI.pdf(id, file, text, model);
+        setUploadProgress(0);
+        res = await ConvAPI.pdf(id, file, text, model, (evt) => {
+          if (evt.total) setUploadProgress(Math.round((evt.loaded / evt.total) * 100));
+        });
       } else if (mode === 'image') {
         res = await ConvAPI.imageGen(id, text, imageProvider);
       } else if (mode === 'journal') {
@@ -603,6 +611,9 @@ export default function ChatPage() {
         if (!ids.has(assistant.id)) next.push(assistant);
         return next;
       });
+      if (mode === 'pdf' && res.data?.failed?.length) {
+        toast.error(`Couldn't read ${res.data.failed.length} file${res.data.failed.length > 1 ? 's' : ''} — see the note at the end of the reply`);
+      }
       refreshConvs();
     } catch (e) {
       const msg = e?.response?.data?.detail || e?.message || 'Failed to send';
@@ -610,6 +621,7 @@ export default function ChatPage() {
       setMessages((prev) => prev.filter((m) => !m.optimistic));
     } finally {
       setSending(false);
+      setUploadProgress(null);
     }
   };
 
@@ -749,6 +761,7 @@ export default function ChatPage() {
           storyGenre={storyGenre}
           seed={composerSeed}
           isAnalyzeFollowup={mode === 'analyze' && hasAnalysis}
+          uploadProgress={uploadProgress}
           aboveInput={
             mode === 'story' && cast.length > 0 ? (
               <SceneCastPicker
