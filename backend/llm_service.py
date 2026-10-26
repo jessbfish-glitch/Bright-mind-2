@@ -26,6 +26,7 @@ from llm_common import (
     MODEL_MAP,
     VISION_DEFAULT,
     PDF_DEFAULT,
+    EXTRACTION_DEFAULT,
     DEFAULT_SYSTEM,
     call_llm_with_retry,
     format_personal_context,
@@ -446,7 +447,9 @@ _DOC_CHAR_BUDGET = 24_000      # total extracted-text chars allowed in a single-
 
 
 async def _summarize_document_batch(docs: List[Dict], model_key: Optional[str] = None) -> str:
-    provider, model = _resolve_model(model_key, 'gpt-5.1')
+    # Cost fix: this behind-the-scenes batch summary (never shown to the user
+    # directly — only the final synthesis is) doesn't need flagship reasoning.
+    provider, model = _resolve_model(model_key, EXTRACTION_DEFAULT)
     corpus = '\n\n'.join(f"### {d['name']}\n{d['text']}" for d in docs)
     chat = LlmChat(
         api_key=API_KEY, session_id=f"docbatch-{uuid.uuid4()}",

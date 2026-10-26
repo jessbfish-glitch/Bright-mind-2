@@ -1,4 +1,4 @@
-# BrightMind — Current Phase Plan (Tooltips + Plain-Language Ratios + 7‑Day Routines + Studio Freeze + Reminder Fix + Conversation PDF Documents + Mobile Composer Fix + Analyze Deep‑Dive + Beauty Summary + Shopping Local Personalization + Share App + Personal Library: Explorer View + Deep Face Report Visual/Action Layer + **Analyze↔GTKY People Relationship Insights** + **Self Improvement Theme Polish (Readability + Teal Pop Accent)** + **CROSS‑APP MEMORY (EXTREMELY PERSONAL)** + Face Photo Makeup Placement + **Memory Specifics + Check-ins + People-Mention Auto‑Suggest** + **Growth-Oriented Persona + Connected Memory + Patterns** + **Alive UI Thinking State** + **Targeted Code-Quality Fixes** + **Phase 20: Persona/Memory Coverage Closure (All Surfaces)** + **Phase 21: Subject Chat + My Plans + Bulk Documents (50 files) + Secure Local Cache + SEO/GEO** + **Phase 22: Goal-Oriented Memory** + **Phase 23: Subject Chat Coverage Closure (Report Surfaces)**)
+# BrightMind — Current Phase Plan (Tooltips + Plain-Language Ratios + 7‑Day Routines + Studio Freeze + Reminder Fix + Conversation PDF Documents + Mobile Composer Fix + Analyze Deep‑Dive + Beauty Summary + Shopping Local Personalization + Share App + Personal Library: Explorer View + Deep Face Report Visual/Action Layer + **Analyze↔GTKY People Relationship Insights** + **Self Improvement Theme Polish (Readability + Teal Pop Accent)** + **CROSS‑APP MEMORY (EXTREMELY PERSONAL)** + Face Photo Makeup Placement + **Memory Specifics + Check-ins + People-Mention Auto‑Suggest** + **Growth-Oriented Persona + Connected Memory + Patterns** + **Alive UI Thinking State** + **Targeted Code-Quality Fixes** + **Phase 20: Persona/Memory Coverage Closure (All Surfaces)** + **Phase 21: Subject Chat + My Plans + Bulk Documents (50 files) + Secure Local Cache + SEO/GEO** + **Phase 22: Goal-Oriented Memory** + **Phase 23: Subject Chat Coverage Closure (Report Surfaces)** + **Phase 24: AI Credit Cost Optimization (No UX Reduction)** + **Phase 25: Customizable Memory Retrieval + Interactive Query System**)
 
 ## Objectives
 - Add **Metric Tooltips** in Face Analysis so every test has a quick “what does this mean?” explanation (sourced from catalogue meta).
@@ -73,12 +73,22 @@
   - Goals are surfaced contextually across every studio via the same single memory digest injection point.
   - Transparent UI for the user to view/curate goals as structured cards.
 
+- **NEW (P0, user-directed): AI CREDIT COST OPTIMIZATION (NO UX REDUCTION)**
+  - Keep the same “AI everywhere” product feel.
+  - Eliminate waste: reroute invisible/background calls to cheaper models, compress images, cap prompt bloat.
+  - Add safety net: Universal Key Auto-Recharge + (later) app-level soft caps and alerts.
+
+- **NEW (P1, user-directed): Customizable Data Retrieval + Interactive Query System**
+  - Let users ask in natural language for history (“Show every time I mentioned Jenna in 2025”).
+  - Let users choose scope (all conversations vs. specific themes vs. specific people) and output style (chronological vs. thematic).
+  - Build on the existing Memory Recall/Search feature.
+
 Maintain constraints:
 - **no testing_agent** (credit conservation)
 - screenshot_tool auth unreliability treated as tooling limitation
 - refactors/hooks only opportunistic unless explicitly approved
 
-**Status:** ✅ **DEPLOY-READY: SHIPPED + VERIFIED (manual)** through **Phase 23**.
+**Status:** ✅ **DEPLOY-READY: SHIPPED + VERIFIED (manual)** through **Phase 24**.
 
 Verification notes: manual verification via `curl/python/esbuild` + service logs; screenshot_tool login/auth may be flaky in Preview (confirmed again).
 
@@ -188,12 +198,8 @@ Verification notes: manual verification via `curl/python/esbuild` + service logs
 - **BUG FIX:** `PhotoMakeupDiagram.js` now **runs face-api 68 landmarks** on the actual photo and remaps each pin (brow/eye/cheek/lip/jaw + left/right aware) to real positions.
 - Falls back to LLM-guessed % if detection fails.
 
-#### Remaining (NOT DONE)
-- 🔜 Update **BeautySummaryPage.js** to:
-  - Prefer the photo diagram when available
-  - Show ratio `meaning` plainly
-
-> Note: The above “Remaining” items are now effectively **DONE** (see Phase 23 addendum below). The plan section is retained for history; follow-up is only real-device UX confirmation.
+#### Remaining
+- 🔜 Real-device UX confirmation on mobile camera/pin alignment (tooling limitation: screenshot_tool login can be flaky).
 
 ---
 
@@ -213,185 +219,122 @@ Verification notes: manual verification via `curl/python/esbuild` + service logs
 ---
 
 ## Phase 20 — **Coverage Closure: Ensure the Growth Persona + Memory/Patterns Digest Show Up Everywhere**
-### What was fixed (COMPLETED)
-- **Main Chat / Vision / PDF / Songwriting** paths were bypassing `format_personal_context()`.
-- Fixed in `backend/llm_service.py`:
-  - `chat_text`, `chat_vision`, `chat_pdf` now use `_with_personal()` which calls `format_personal_context()`.
-  - `chat_songwriting` now accepts `user_profile` and appends `format_personal_context()`.
-- Fixed call sites in `backend/server.py` to pass `user_profile`.
-
-### Verification (manual)
-- Verified via live chat tests (`curl`) that Chat now exhibits the direct growth persona tone.
+✅ Completed.
 
 ---
 
 ## Phase 21 — **Subject Chat + Saved Library Fix + My Plans + Secure Local Cache + Bulk Documents + SEO/GEO**
-### 21.1 Subject Chat (“Ask about this” bar) (COMPLETED)
-#### Backend
-- Added `chat_subject()` to `backend/llm_service.py`.
-- Added `POST /api/subject-chat` to `backend/server.py`.
-- Subject chat carries **growth persona + memory digest + subject context**.
-- Each exchange feeds into memory via `update_memory_from_exchange(...)`.
-
-#### Frontend
-- New `frontend/src/components/SubjectChat.js`:
-  - Full-width docked bar (sticky bottom)
-  - Expands into a short thread
-  - Thread persistence per subject key
-
-#### Wired-in rollout (COMPLETED)
-- People contact detail dialog (`ContactsPanel.js`).
-- Self-Improvement sub-pages:
-  - Overview
-  - Red Flags
-  - Career Paths
-  - Better Me
-  - Don’t Sugarcoat
-
-### 21.2 Saved Library Fix across Self-Improvement (COMPLETED)
-- Built shared `frontend/src/components/SavedPlanTools.js`.
-- Added Save buttons to:
-  - Overview
-  - Red Flags
-  - Career Paths
-  - Better Me
-  - Don’t Sugarcoat (plan section)
-- Persistence via MongoDB: `/api/selfimprovement/action-plans`.
-
-### 21.3 ADHD-Friendly Running Plans Log (“My Plans”) (COMPLETED)
-#### Backend
-- Extended action plans with `status`, `due_date`, and `updated_at`.
-- Added `PATCH /api/selfimprovement/action-plans/{id}`.
-
-#### Frontend
-- Added `RunningPlansPage.js`:
-  - Top command bar
-  - Filters: Today / Upcoming / Missed / All
-  - “Do this next” single focus card
-  - Mark done / mark missed / reschedule / delete
-- Added route `/studio/selfimprovement/plans`.
-- Added door tile on `SelfImprovementHome`.
-
-### 21.4 LocalStorage Encryption-in-place (COMPLETED)
-- Added `frontend/src/lib/secureStorage.js`:
-  - AES‑GCM via Web Crypto
-  - Non-extractable key stored in IndexedDB
-- Applied to:
-  - `StudioCanvasChat` thread cache
-  - `SubjectChat` thread cache
-
-### 21.5 Bulk Upload: up to 50 images + mixed documents (COMPLETED)
-#### Backend
-- Raised image caps to **50**.
-- Rebuilt documents flow with mixed file types and batching.
-
-#### Frontend
-- Updated Documents room to send mixed files and show progress.
-
-#### Verification
-- Verified via curl (happy path, partial failure, all fail, >50 cap).
-
-### 21.6 People 500 Errors (DIAGNOSED; no defect found)
-✅ No action.
-
-### 21.7 SEO / GEO Fixes for mymindsbrightai.com (COMPLETED)
 ✅ Completed.
 
 ---
 
 ## Phase 22 — **Goal-Oriented Memory Utilization (P0)**
-### Goal
-- Track the user’s **goals/aspirations**, **progress**, and **obstacles** across all studios with persistent memory and contextual recall.
-- Surface goals in a structured, visual UI (card/grid) rather than as chat-only outputs.
-
-### Implementation
-#### Backend (COMPLETED)
-- `backend/memory_service.py`:
-  - Added `GOAL_STATUSES` and `db.goals` collection usage.
-  - Added `_active_goals()` helper.
-  - Extended `EXTRACTION_SYSTEM` with **PART 4 — GOALS**:
-    - extracts add/progress/obstacle/achieve/abandon ops
-    - ties to `related_person` when applicable
-    - dedupes against existing active goals
-  - `get_memory_digest()` now compiles:
-    - **Active Goals**: title + latest progress + current obstacles
-    - **Achieved Goals**: recent wins
-  - `update_memory_from_exchange()` now:
-    - fetches existing active goals and includes them in the extraction prompt
-    - persists add/progress/obstacle/achieve/abandon ops
-- New REST endpoints:
-  - `GET /api/goals`
-  - `POST /api/goals`
-  - `PATCH /api/goals/{id}`
-  - `POST /api/goals/{id}/progress`
-  - `POST /api/goals/{id}/obstacle`
-  - `DELETE /api/goals/{id}`
-- `backend/server.py`:
-  - Added startup index: `goals(user_id, updated_at)` for fast reads/writes as data grows.
-
-#### Frontend (COMPLETED)
-- `frontend/src/lib/api.js`: added `GoalsAPI`.
-- `frontend/src/pages/GoalsPage.js`: new **card-gallery** UI.
-- `frontend/src/App.js`: new route `/goals`.
-- `frontend/src/components/SettingsDrawer.js`: added Goals link in Settings.
-
-### Verification (manual)
-- Verified via `curl` CRUD.
-- Verified via `python -c` + real LLM extraction (no duplicates; progress attaches correctly).
-- Verified digest rendering directly via `get_memory_digest()`.
-- Verified frontend build: `esbuild` clean.
+✅ Completed.
 
 ---
 
 ## Phase 23 — **Subject Chat Coverage Closure (Report Surfaces)**
+✅ Completed.
+
+---
+
+## Phase 24 — **AI Credit Cost Optimization (No UX Reduction)**
 ### Goal
-- Ensure the docked **SubjectChat** exists anywhere the app produces a **saved/structured report that stays on-page**, so the user can ask follow-up questions without being pushed into a full conversation view.
-- Avoid redundancy in studios that already route to `/c/:id` for the actual AI interaction.
+- Cut AI spend substantially **without reducing how often users can talk to the AI** or the quality of user-facing replies.
+- Primary levers: reroute invisible/background calls to cheaper models, reduce prompt bloat, compress images before vision.
 
-### Implementation (COMPLETED)
-Added SubjectChat to 3 additional report-style pages:
-- `selfimprovement/EncouragementPage.js`
-  - Captures `reportContent` via `onReport` and attaches `SubjectChat` with `storageKey="si-encouragement"`.
-- `faceanalysis/BeautySummaryPage.js`
-  - Builds a compact `subjectContext` string from the already-generated guide (top focuses + ratios + hairstyle names) and attaches `SubjectChat`.
-- `selfimprovement/GettingToKnowYouPage.js`
-  - On synthesized profiles, compiles `subjectContext` from: Overall Perspective / Don’t Sugarcoat / Improve This Relationship.
-  - Uses per-profile storage: `storageKey={\`gtky-${profileId}\`}`.
+### Implementation (COMPLETED + VERIFIED)
+#### Fix #1 — Memory extraction cost (biggest lever)
+- `backend/memory_service.py`
+  - Routed background extraction calls to **Gemini 2.5 Flash** via `EXTRACTION_DEFAULT` (instead of GPT‑5.1).
+  - Added `_is_trivial_exchange()` conservative heuristic to **skip** the extraction LLM call for throwaway acks ("ok", "thanks", etc. + <=4 char messages).
+  - Reduced existing memory resend size: memory facts fetched `250 → 80` (most-recently-updated retained).
+  - Routed `extract_recall_query()` to the same cheap default.
 
-### Not wired (intentional)
-Pages that already route AI output into a full conversation (`/c/:id`) do **not** get SubjectChat, to avoid duplicate chat surfaces:
-- Tarot interpret flow (`InterpretTab.js` creates a tarot conversation and navigates).
-- Songwriting lyrics (`LyricsPage` is an entrypoint to a full conversation experience).
-- Analysis subpages (`AnalysisSubPages.js` immediately creates a project and redirects).
-- Animal Kingdom quick actions (start conversation routes).
-- Financial budget quiz (routes to conversation).
+#### Fix #2 — Vision model routing
+- `backend/llm_common.py`
+  - Switched `VISION_DEFAULT`: `gpt-5.1 → gemini-2.5-flash`.
+  - Keeps explicit user overrides working (`resolve_model(model_key, default)` behavior unchanged).
 
-### Verification
-- Verified frontend build via `esbuild` clean.
-- No `testing_agent` used (credit constraint).
+#### Fix #3 — Image compression before any vision call
+- Added `backend/image_utils.py`:
+  - `compress_image_bytes()` resizes to max **1568px** long edge, JPEG q=82, EXIF-rotation safe.
+  - Gracefully falls back to original bytes if decoding fails.
+- Wired into all image-ingestion points:
+  - `server.py` `_collect_images()` (shared by chat/vision/journal/story)
+  - Vision follow-up handler image path
+  - Documents-room image branch
+  - Analyze + analyze_followup image paths
+  - `getting_to_know_you.py` photo-entry OCR path
+  - Note: stored attachment `data_uri` now reflects compressed JPEG too → smaller DB payload.
+
+#### Fix #6 — Model routing by task complexity
+- `backend/llm_common.py`: introduced `EXTRACTION_DEFAULT = gemini-2.5-flash` for invisible tasks.
+- `backend/llm_service.py`:
+  - `_summarize_document_batch()` (behind-the-scenes) rerouted to `EXTRACTION_DEFAULT`.
+- User-facing outputs intentionally left on their stronger models.
+
+### Verification (manual)
+- Trivial message → **0 DB writes / 0 extraction call** verified.
+- Substantive exchange → facts + goals extracted correctly on the new model verified.
+- Vision call → correct answer (test image) verified on new default.
+- Image compression verified via Python: 4000×3000 PNG → 1568×1176 JPEG (~73% smaller) + graceful fallback.
+- Backend logs clean; frontend unchanged; `esbuild` clean.
+
+### Non-code operational step (USER ACTION)
+- Emergent Universal Key Auto-Recharge setup instructions provided:
+  - **Account Settings → Universal API Key → Key Details**
+  - Configure **threshold + recharge amount** (5-credit min)
+  - Requires **Standard/Pro** plan
+
+---
+
+## Phase 25 — **Customizable Memory Retrieval + Interactive Query System (P1)**
+### Goal
+- Extend recall/search so users can ask about their history in natural language and control:
+  - **Scope**: all conversations vs. specific themes vs. specific people
+  - **Output style**: chronological vs. thematic
+  - **Snippets vs. summaries**: show real excerpts when requested
+
+### Proposed Implementation (NOT STARTED)
+#### Backend
+- Extend the existing memory recall/search system (`memory_service.py` + `/api/memory/search`) with:
+  - Query parser that extracts: requested entity/person, date range, studio modes, themes, and output preference.
+  - Search modes:
+    - conversation excerpts (existing `search_user_messages`)
+    - theme/tag filtering (add light tagging or keyword expansions)
+    - person-linked retrieval (using People/Contacts links when present)
+  - Response formatter:
+    - chronological list with citations
+    - thematic clusters with citations
+- Keep this cheap:
+  - Use `EXTRACTION_DEFAULT` for parsing and clustering steps.
+  - Cache common retrieval summaries per query+time window.
+
+#### Frontend
+- Add a small “Search your history” UI panel (likely in Settings → Memory) with:
+  - Natural language query input
+  - Toggles: chronological/thematic + scope filters
+  - Results in a structured gallery/list with citations and jump-to-conversation links
+
+#### Verification
+- Manual: curl tests + in-browser smoke checks (no testing_agent).
 
 ---
 
 ## Next Actions (execution order)
-✅ Completed and deploy-ready through Phase 23.
+✅ Completed and deploy-ready through Phase 24.
 
 🔜 Next to implement:
-24. **Task 2 (P1): Verify Saved Library in Sub-Categories**
-   - Validate the “Save to Library” UX and persistence across **all Self‑Improvement variants**.
-   - Confirm:
-     - Save button appears where intended
-     - Saved artifact creates/updates DB record
-     - Title/source labeling consistent
-     - Error states are clear (no silent failures)
+26. **Phase 25 (P1): Customizable Memory Retrieval + Interactive Query System**
+   - Backend first (query parsing + retrieval modes + formatting), then UI.
+
+27. **Task 2 (P1): Verify Saved Library in Sub-Categories**
+   - Validate “Save to Library” UX and persistence across **all Self‑Improvement variants**.
    - Manual testing only (`curl` + in-browser checks), no testing_agent.
 
-25. **Optional follow-up (P2): SubjectChat coverage sweep**
-   - Consider adding SubjectChat to:
-     - `TimelinePage.js` (historical snapshots; needs thought on “subjectContext” = selected snapshot)
-     - Skin Studio report-like pages if they keep substantial content on-page (`FaceInsightsPage`, `SkinPlanPage`), only if user wants total coverage.
-
-26. **Weekly Growth Letter** (P2): short weekly note summarizing patterns improving + what to focus on next.
-27. **Protect-the-Vulnerable flag in Patterns** (P2).
+28. **Weekly Growth Letter** (P2): short weekly note summarizing patterns improving + what to focus on next.
+29. **Protect-the-Vulnerable flag in Patterns** (P2).
 
 ⏸️ Paused (per user):
 - Animated/video makeup application tips.
@@ -410,8 +353,10 @@ Pages that already route AI output into a full conversation (`/c/:id`) do **not*
 - ✅ Local cached personal chat threads encrypted at rest.
 - ✅ Bulk uploads: 50 images; Documents room supports 50 mixed PDF/DOCX/TXT/images with batching + progress + clear errors.
 - ✅ SEO: canonical/title/description corrected for mymindsbrightai.com; basic render-blocking mitigations applied.
-- ✅ **Goal-oriented memory**: goals/progress/obstacles persist to MongoDB, show in digest across studios, and editable/visible via Goals UI.
-- 🔜 Saved Library UX is verified across all Self‑Improvement variants.
+- ✅ Goal-oriented memory: goals/progress/obstacles persist to MongoDB, show in digest across studios, and editable/visible via Goals UI.
+- ✅ **AI cost optimization shipped**: background extraction + recall parsing + doc-batch summarization rerouted to Flash; vision default moved to Flash; server-side image compression applied broadly; trivial-message extraction skip added.
+- 🔜 Customizable history retrieval: user-controlled scope + format + conversational query interface.
+- 🔜 Saved Library UX verified across all Self‑Improvement variants.
 
 ---
 

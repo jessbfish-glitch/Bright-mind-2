@@ -39,7 +39,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
 from emergentintegrations.llm.chat import LlmChat, UserMessage
-from llm_common import resolve_model
+from llm_common import resolve_model, EXTRACTION_DEFAULT
 
 logger = logging.getLogger('brightmind.memory')
 
@@ -448,7 +448,7 @@ async def extract_recall_query(user_text: str, model_key: Optional[str] = None) 
     strip if the LLM call fails, so this never blocks the main reply.
     """
     try:
-        provider, model = resolve_model(model_key, 'gpt-5.1')
+        provider, model = resolve_model(model_key, EXTRACTION_DEFAULT)
         chat = LlmChat(
             api_key=API_KEY, session_id=f'recall-{uuid.uuid4()}',
             system_message=(
@@ -541,6 +541,29 @@ async def maybe_recall_search(db, user_id: str, user_text: str, model_key: Optio
 
 
 
+# Cost fix: throwaway acknowledgements never carry anything worth running a
+# full extraction pass for. Skipping these cuts a real fraction of extraction
+# calls app-wide with no loss — deliberately conservative (only exact short
+# acks or near-empty messages skip; anything with real content still runs).
+_TRIVIAL_ACKS = {
+    'ok', 'okay', 'k', 'kk', 'thanks', 'thank you', 'thx', 'ty', 'yes', 'yeah', 'yep', 'yup',
+    'no', 'nope', 'sure', 'got it', 'cool', 'nice', 'lol', 'haha', 'great', 'perfect', 'alright',
+    'sounds good', 'got it thanks', 'ok thanks', 'okay thanks', 'np', 'bye', 'hi', 'hello', 'hey',
+    'good', 'fine', 'noted', 'makes sense', 'understood', '👍', '🙏', '❤️',
+}
+
+
+def _is_trivial_exchange(user_text: str) -> bool:
+    t = (user_text or '').strip().lower().rstrip('!.?~ ')
+    if not t:
+        return True
+    if t in _TRIVIAL_ACKS:
+        return True
+    if len(t) <= 4:
+        return True
+    return False
+
+
 async def update_memory_from_exchange(db, user_id: str, user_text: str, assistant_text: str,
                                        mode: Optional[str] = None,
                                        recent_transcript: Optional[str] = None):
@@ -552,12 +575,12 @@ async def update_memory_from_exchange(db, user_id: str, user_text: str, assistan
     across a few exchanges) aren't lost. Never raises — additive
     personalization layered on top of core chat, never allowed to break or
     slow down the actual conversation."""
-    if not API_KEY or not (user_text or '').strip():
+    if not API_KEY or not (user_text or '').strip() or _is_trivial_exchange(user_text):
         return
     try:
         existing = await db.memory_facts.find(
             {'user_id': user_id}, {'_id': 0, 'id': 1, 'category': 1, 'content': 1},
-        ).sort('updated_at', -1).to_list(length=250)
+        ).sort('updated_at', -1).to_list(length=80)
         existing_block = '\n'.join(
             f"[{f['id']}] ({f.get('category')}) {f.get('content')}" for f in existing
         ) or '(none yet)'
@@ -584,7 +607,7 @@ async def update_memory_from_exchange(db, user_id: str, user_text: str, assistan
         people = await _known_people(db, user_id, limit=100)
         people_block = ', '.join(people) if people else '(none saved yet)'
 
-        provider, model = resolve_model(None, 'gpt-5.1')
+        provider, model = resolve_model(None, EXTRACTION_DEFAULT)
         chat = LlmChat(
             api_key=API_KEY, session_id=f'memory-{user_id}-{_make_id()}',
             system_message=EXTRACTION_SYSTEM,

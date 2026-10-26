@@ -85,8 +85,19 @@ MODEL_MAP: dict[str, Tuple[str, str]] = {
     'gemini-2.5-flash': ('gemini',    'gemini-2.5-flash'),
 }
 
-VISION_DEFAULT = 'gpt-5.1'      # OpenAI supports image content well
+VISION_DEFAULT = 'gemini-2.5-flash'  # cost fix: Gemini Flash is strong at multimodal
+                                      # (used already for the 227-test Face Analysis
+                                      # deep report) at ~1/4 the token cost of GPT-5.1.
+                                      # An explicit per-request model_key still overrides
+                                      # this for anyone who picks a model deliberately.
 PDF_DEFAULT    = 'gemini-2.5-pro'  # File content currently routes through gemini
+
+# Cost fix: behind-the-scenes tasks that the USER NEVER SEES the raw output of —
+# memory extraction, recall-query parsing, document-batch summarization — don't
+# need flagship reasoning quality. Routing these to Flash cuts their cost ~75-80%
+# with no change to anything user-facing (the actual chat reply / report / song /
+# reading keeps using the flagship model as before).
+EXTRACTION_DEFAULT = 'gemini-2.5-flash'
 
 
 def resolve_model(model_key: Optional[str], default: str) -> Tuple[str, str]:

@@ -38,6 +38,7 @@ from pydantic import BaseModel
 from emergentintegrations.llm.chat import LlmChat, UserMessage
 from llm_common import API_KEY
 from llm_service import chat_vision, chat_pdf
+from image_utils import compress_image_bytes
 
 logger = logging.getLogger('brightmind.gtky')
 
@@ -221,6 +222,7 @@ def build_router(get_current_user, db):
                 if len(raw) > MAX_IMAGE_BYTES:
                     raise HTTPException(400, f'Photo too large (max 8MB): {f.filename}')
                 if raw:
+                    raw, _ctype = compress_image_bytes(raw, f.content_type or 'image/png')
                     images_b64.append(base64.b64encode(raw).decode('utf-8'))
             if not images_b64:
                 raise HTTPException(400, 'That photo upload came through empty — try again')

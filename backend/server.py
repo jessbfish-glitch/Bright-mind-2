@@ -96,6 +96,7 @@ from llm_service import chat_subject
 import document_extraction
 from llm_service import chat_documents
 from llm_common import format_personal_context
+from image_utils import compress_image_bytes
 from memory_service import get_memory_digest, update_memory_from_exchange, maybe_recall_search
 from songwriting_data import all_options as songwriting_options
 from natal_chart import compute_chart as natal_compute_chart, geocode as natal_geocode
@@ -958,9 +959,10 @@ async def post_vision(
             raw = await f.read()
             if len(raw) > 8 * 1024 * 1024:
                 raise HTTPException(400, f'Image too large (max 8MB each): {f.filename}')
+            raw, content_type = compress_image_bytes(raw, f.content_type or 'image/png')
             image_bytes.append(raw)
             b64 = base64.b64encode(raw).decode('utf-8')
-            data_uri = f'data:{f.content_type or "image/png"};base64,{b64}'
+            data_uri = f'data:{content_type};base64,{b64}'
             image_attachments.append({'kind': 'image', 'data_uri': data_uri, 'name': f.filename})
         images_b64 = [base64.b64encode(b).decode('utf-8') for b in image_bytes]
 
@@ -1043,9 +1045,10 @@ async def post_pdf(
         if len(raw) > 8 * 1024 * 1024:
             failed.append({'name': f.filename, 'error': f'"{f.filename}" is too large (max 8MB per image)'})
             continue
+        raw, content_type = compress_image_bytes(raw, f.content_type or 'image/png')
         b64 = base64.b64encode(raw).decode('utf-8')
         images_b64.append(b64)
-        data_uri = f'data:{f.content_type or "image/png"};base64,{b64}'
+        data_uri = f'data:{content_type};base64,{b64}'
         image_attachments.append({'kind': 'image', 'data_uri': data_uri, 'name': f.filename})
 
     if not extracted_docs and not images_b64:
@@ -1487,8 +1490,9 @@ async def _collect_images(
             continue
         if len(raw) > 8 * 1024 * 1024:
             raise HTTPException(400, f'Image too large (max 8MB each): {f.filename}')
+        raw, content_type = compress_image_bytes(raw, f.content_type or 'image/png')
         b64 = base64.b64encode(raw).decode('utf-8')
-        data_uri = f'data:{f.content_type or "image/png"};base64,{b64}'
+        data_uri = f'data:{content_type};base64,{b64}'
         images_b64.append(b64)
         attachments.append({'kind': 'image', 'data_uri': data_uri, 'name': f.filename})
     return images_b64, attachments
@@ -1557,9 +1561,10 @@ async def post_analyze(
                 continue
             if len(raw) > 8 * 1024 * 1024:
                 raise HTTPException(400, f'Image too large (max 8MB each): {img.filename}')
+            raw, content_type = compress_image_bytes(raw, img.content_type or 'image/png')
             image_bytes.append(raw)
             b64 = base64.b64encode(raw).decode('utf-8')
-            data_uri = f'data:{img.content_type or "image/png"};base64,{b64}'
+            data_uri = f'data:{content_type};base64,{b64}'
             image_attachments.append({
                 'kind': 'image',
                 'name': img.filename,
@@ -1652,9 +1657,10 @@ async def post_analyze_followup(
                 continue
             if len(raw) > 8 * 1024 * 1024:
                 raise HTTPException(400, f'Image too large (max 8MB each): {img.filename}')
+            raw, content_type = compress_image_bytes(raw, img.content_type or 'image/png')
             image_bytes.append(raw)
             b64 = base64.b64encode(raw).decode('utf-8')
-            data_uri = f'data:{img.content_type or "image/png"};base64,{b64}'
+            data_uri = f'data:{content_type};base64,{b64}'
             image_attachments.append({'kind': 'image', 'name': img.filename, 'data_uri': data_uri})
 
     user_msg = await _save_message(
