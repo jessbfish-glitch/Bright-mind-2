@@ -35,6 +35,7 @@ from dotenv import load_dotenv
 from fastapi import APIRouter, Depends, FastAPI, File, Form, HTTPException, Response, UploadFile
 from motor.motor_asyncio import AsyncIOMotorClient
 from pymongo.errors import PyMongoError
+from pymongo import ReturnDocument
 from pydantic import BaseModel, EmailStr, Field
 from starlette.middleware.cors import CORSMiddleware
 
@@ -126,6 +127,7 @@ db = client[db_name]
 users_col = db.users
 convs_col = db.conversations
 msgs_col = db.messages
+usage_daily_col = db.usage_daily
 templates_col = db.analyze_templates
 settings_col = db.app_settings
 characters_col = db.characters
@@ -315,11 +317,60 @@ async def _detect_people_mentions(user_id: str, texts: List[str], exclude_contac
     return mentions
 
 
+# ─── Usage Safety Net ────────────────────────────────────────────────────────
+# A friendly daily AI-message allowance so no single account (bug, bot, or
+# genuinely runaway usage) can silently drain the shared AI credit pool
+# before paying subscribers arrive. Generous by design — comfortably covers
+# even a "heavy" daily user — this is a backstop, not a throttle on normal
+# use. Admins and explicitly-exempted accounts are never capped.
+DAILY_AI_MESSAGE_ALLOWANCE = int(os.environ.get('DAILY_AI_MESSAGE_ALLOWANCE', '200'))
+
+# Belt-and-suspenders: always exempt, independent of the is_admin flag /
+# ADMIN_EMAILS startup-seeding timing. Case-insensitive.
+SAFETY_NET_EXEMPT_EMAILS = {'jessbefish@gmail.com'}
+
+
+async def _check_daily_allowance(user_id: str) -> None:
+    """Call right before anything that triggers an AI call. Raises a
+    friendly 429 if this user's allowance for today is used up; does
+    nothing (and never blocks) for admins/exempt accounts or if the user
+    can't be resolved — this must never be the reason a real request fails
+    unexpectedly."""
+    try:
+        u = await users_col.find_one({'id': user_id}, {'_id': 0, 'is_admin': 1, 'email': 1})
+        if not u:
+            return
+        email = (u.get('email') or '').strip().lower()
+        if u.get('is_admin') or email in SAFETY_NET_EXEMPT_EMAILS:
+            return
+        today = datetime.now(timezone.utc).strftime('%Y-%m-%d')
+        result = await usage_daily_col.find_one_and_update(
+            {'user_id': user_id, 'date': today},
+            {'$inc': {'count': 1}, '$setOnInsert': {'user_id': user_id, 'date': today}},
+            upsert=True, return_document=ReturnDocument.AFTER,
+        )
+        count = (result or {}).get('count', 1)
+        if count > DAILY_AI_MESSAGE_ALLOWANCE:
+            raise HTTPException(
+                429,
+                f"You've used today's free AI allowance ({DAILY_AI_MESSAGE_ALLOWANCE} messages) — it "
+                "resets at midnight UTC, or upgrade for unlimited access in the meantime.",
+            )
+    except HTTPException:
+        raise
+    except Exception:
+        logger.exception('usage safety net: allowance check failed (allowing request through)')
+
+
 async def _save_message(conv_id: str, role: str, text: str = '',
                         attachments: Optional[List[dict]] = None,
                         model: Optional[str] = None,
                         mode: Optional[str] = None,
                         extra: Optional[dict] = None) -> dict:
+    if role == 'user':
+        conv = await convs_col.find_one({'id': conv_id}, {'_id': 0, 'user_id': 1})
+        if conv and conv.get('user_id'):
+            await _check_daily_allowance(conv['user_id'])
     msg = {
         'id': make_id(),
         'conversation_id': conv_id,
@@ -747,6 +798,22 @@ async def credits_me(user=Depends(get_current_user)):
     if u.get('is_admin'):
         return {'credits': None, 'unlimited': True}
     return {'credits': _credits_balance(u), 'unlimited': False}
+
+
+# -------- Usage Safety Net (friendly daily AI allowance) --------
+@api.get('/usage/today')
+async def usage_today(user=Depends(get_current_user)):
+    u = await users_col.find_one({'id': user['id']}, {'_id': 0, 'is_admin': 1, 'email': 1})
+    email = (u.get('email') or '').strip().lower() if u else ''
+    if u and (u.get('is_admin') or email in SAFETY_NET_EXEMPT_EMAILS):
+        return {'unlimited': True, 'used': 0, 'limit': None, 'remaining': None}
+    today = datetime.now(timezone.utc).strftime('%Y-%m-%d')
+    rec = await usage_daily_col.find_one({'user_id': user['id'], 'date': today}, {'_id': 0, 'count': 1})
+    used = (rec or {}).get('count', 0)
+    return {
+        'unlimited': False, 'used': used, 'limit': DAILY_AI_MESSAGE_ALLOWANCE,
+        'remaining': max(0, DAILY_AI_MESSAGE_ALLOWANCE - used),
+    }
 
 
 @api.post('/credits/spend')
@@ -3458,6 +3525,17 @@ async def _ensure_goals_indexes():
         logger.info('Ensured goals(user_id, updated_at) index')
     except Exception:
         logger.exception('Could not ensure goals index (non-fatal)')
+
+
+@app.on_event('startup')
+async def _ensure_usage_daily_index():
+    # Usage Safety Net: checked on every single user message — unique
+    # (user_id, date) keeps the daily counter lookup/upsert O(1).
+    try:
+        await db.usage_daily.create_index([('user_id', 1), ('date', 1)], unique=True)
+        logger.info('Ensured usage_daily(user_id, date) unique index')
+    except Exception:
+        logger.exception('Could not ensure usage_daily index (non-fatal)')
 
 
 @app.on_event('startup')

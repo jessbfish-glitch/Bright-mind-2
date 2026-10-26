@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { toast } from 'sonner';
 
 export const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 export const API_BASE = `${BACKEND_URL}/api`;
@@ -12,6 +13,8 @@ export const api = axios.create({
   withCredentials: true,
 });
 
+let _allowanceToastShownAt = 0;
+
 api.interceptors.response.use(
   (r) => r,
   (err) => {
@@ -21,6 +24,19 @@ api.interceptors.response.use(
       try { localStorage.removeItem('bm_user'); } catch (e) { console.warn('Could not clear cached user:', e); }
       if (!window.location.pathname.startsWith('/auth')) {
         window.location.href = '/auth';
+      }
+    }
+    if (err?.response?.status === 429) {
+      // Usage Safety Net: friendly, app-wide toast instead of a generic
+      // error — throttle to once per 10s so a burst of blocked requests
+      // doesn't spam multiple toasts at once.
+      const now = Date.now();
+      if (now - _allowanceToastShownAt > 10000) {
+        _allowanceToastShownAt = now;
+        toast.error("You've reached today's free AI allowance", {
+          description: err?.response?.data?.detail || 'It resets at midnight UTC, or upgrade for unlimited access.',
+          duration: 8000,
+        });
       }
     }
     return Promise.reject(err);
@@ -487,6 +503,10 @@ export const GTKYAPI = {
 export const CreditsAPI = {
   me: () => api.get('/credits/me'),
   spend: (amount, reason) => api.post('/credits/spend', { amount, reason }),
+};
+
+export const UsageAPI = {
+  today: () => api.get('/usage/today'),
 };
 
 // ----- Reminders & Schedule Studio -----

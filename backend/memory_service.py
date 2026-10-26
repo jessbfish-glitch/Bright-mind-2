@@ -540,6 +540,231 @@ async def maybe_recall_search(db, user_id: str, user_text: str, model_key: Optio
     return format_recall_results(query, results)
 
 
+# ===================== INTERACTIVE QUERY SYSTEM (customizable retrieval) ====
+# A dedicated, standalone "ask about your history" surface (Settings ->
+# History Search) — distinct from the always-on in-chat recall above. Lets
+# the user explicitly choose WHAT to pull (everything / a specific person /
+# a theme) and HOW to see it (chronological feed / grouped by theme), then
+# asks in plain language and gets both a grounded written answer AND the
+# real source snippets it was built from (never invented).
+
+QUERY_PARSE_SYSTEM = (
+    "Extract search parameters from a request to look back through someone's personal AI chat "
+    "history. Return STRICT JSON only, no markdown, no commentary, in exactly this shape:\n"
+    '{"search_terms": ["term1", "term2"], "person": "Name or null", '
+    '"presentation": "chronological or thematic"}\n\n'
+    "search_terms: 1-5 short keywords/phrases capturing what they want to find (names, places, "
+    "topics, events — NOT filler words like 'show me' or 'every time').\n"
+    "person: a specific person's name if the request is clearly about one person, else null.\n"
+    "presentation: \"chronological\" if they want a time-ordered feed of everything said about it; "
+    "\"thematic\" if they want it grouped/organized by topic or summarized rather than a raw list. "
+    "Default to \"chronological\" if unclear."
+)
+
+
+async def parse_history_query(user_text: str, model_key: Optional[str] = None) -> dict:
+    """Cheap-model parse of a free-form history question into search terms
+    + optional person + presentation preference. Falls back to a plain
+    keyword strip (same approach as extract_recall_query) if the call
+    fails, so the feature degrades gracefully rather than breaking."""
+    fallback_words = [w for w in re.findall(r"[A-Za-z0-9']+", user_text or '') if w.lower() not in _STOPWORDS]
+    fallback = {'search_terms': fallback_words[:5], 'person': None, 'presentation': 'chronological'}
+    try:
+        provider, model = resolve_model(model_key, EXTRACTION_DEFAULT)
+        chat = LlmChat(
+            api_key=API_KEY, session_id=f'historyquery-{uuid.uuid4()}',
+            system_message=QUERY_PARSE_SYSTEM,
+        ).with_model(provider, model)
+        raw = await chat.send_message(UserMessage(text=user_text))
+        cleaned = (raw or '').strip().strip('`')
+        if cleaned.lower().startswith('json'):
+            cleaned = cleaned[4:]
+        data = json.loads(cleaned)
+        terms = [str(t).strip() for t in (data.get('search_terms') or []) if str(t).strip()][:5]
+        person = (data.get('person') or '').strip() or None
+        presentation = data.get('presentation') if data.get('presentation') in ('chronological', 'thematic') else 'chronological'
+        if not terms and not person:
+            return fallback
+        return {'search_terms': terms, 'person': person, 'presentation': presentation}
+    except Exception:
+        logger.warning('history query parse failed, using keyword fallback', exc_info=True)
+        return fallback
+
+
+async def search_user_messages_multi(db, user_id: str, terms: list, limit: int = 30) -> list:
+    """Same as search_user_messages but matches ANY of several terms (OR),
+    so a query like "work stress or my manager" finds mentions of either."""
+    terms = [t.strip() for t in (terms or []) if t and t.strip()]
+    if not terms:
+        return []
+    convs = await db.conversations.find({'user_id': user_id}, {'_id': 0, 'id': 1, 'mode': 1, 'title': 1}).to_list(length=2000)
+    if not convs:
+        return []
+    conv_by_id = {c['id']: c for c in convs}
+    conv_ids = list(conv_by_id.keys())
+    try:
+        pattern = re.compile('|'.join(re.escape(t) for t in terms), re.IGNORECASE)
+    except re.error:
+        return []
+    cur = db.messages.find(
+        {'conversation_id': {'$in': conv_ids}, 'text': {'$regex': pattern}},
+        {'_id': 0, 'conversation_id': 1, 'role': 1, 'text': 1, 'created_at': 1},
+    ).sort('created_at', -1).limit(limit)
+    results = []
+    async for m in cur:
+        conv = conv_by_id.get(m.get('conversation_id'), {})
+        results.append({
+            'type': 'message',
+            'conversation_id': m.get('conversation_id'),
+            'mode': conv.get('mode'),
+            'title': conv.get('title'),
+            'role': m.get('role'),
+            'text': (m.get('text') or '')[:400],
+            'date': m.get('created_at'),
+        })
+    return results
+
+
+async def gather_related_memory(db, user_id: str, terms: list, person: Optional[str], limit_each: int = 12) -> list:
+    """Pulls structured memory (facts/patterns/goals/checkins) matching the
+    search terms or tagged to the given person — richer than raw message
+    excerpts since it surfaces what the AI has already distilled, not just
+    what was literally typed."""
+    terms = [t for t in (terms or []) if t]
+    clauses = []
+    if terms:
+        try:
+            pattern = re.compile('|'.join(re.escape(t) for t in terms), re.IGNORECASE)
+            clauses.append({'content': {'$regex': pattern}})
+        except re.error:
+            pass
+    if person:
+        try:
+            person_pattern = re.compile(re.escape(person), re.IGNORECASE)
+            clauses.append({'related_person': person_pattern})
+        except re.error:
+            pass
+    if not clauses:
+        return []
+    match = {'user_id': user_id, '$or': clauses}
+    out = []
+    try:
+        async for f in db.memory_facts.find(match, {'_id': 0}).sort('updated_at', -1).limit(limit_each):
+            out.append({'type': 'fact', 'text': f.get('content'), 'date': f.get('updated_at'),
+                        'related_person': f.get('related_person'), 'category': f.get('category')})
+        async for p in db.patterns.find(match, {'_id': 0}).sort('updated_at', -1).limit(limit_each):
+            out.append({'type': 'pattern', 'text': p.get('content'), 'date': p.get('updated_at'),
+                        'related_person': p.get('related_person'), 'category': p.get('category')})
+        goal_match = {'user_id': user_id, '$or': ([{'title': clauses[0].get('content')}] if terms else []) + (
+            [{'related_person': clauses[-1].get('related_person')}] if person else [])}
+        if terms:
+            try:
+                pattern = re.compile('|'.join(re.escape(t) for t in terms), re.IGNORECASE)
+                async for g in db.goals.find(
+                    {'user_id': user_id, '$or': [{'title': {'$regex': pattern}}, {'description': {'$regex': pattern}}] + (
+                        [{'related_person': {'$regex': re.compile(re.escape(person), re.IGNORECASE)}}] if person else [])},
+                    {'_id': 0},
+                ).sort('updated_at', -1).limit(limit_each):
+                    out.append({'type': 'goal', 'text': g.get('title'), 'date': g.get('updated_at'),
+                                'related_person': g.get('related_person'), 'category': g.get('status')})
+            except re.error:
+                pass
+        elif person:
+            async for g in db.goals.find(
+                {'user_id': user_id, 'related_person': {'$regex': re.compile(re.escape(person), re.IGNORECASE)}},
+                {'_id': 0},
+            ).sort('updated_at', -1).limit(limit_each):
+                out.append({'type': 'goal', 'text': g.get('title'), 'date': g.get('updated_at'),
+                            'related_person': g.get('related_person'), 'category': g.get('status')})
+    except Exception:
+        logger.exception('history query: structured memory gather failed')
+    return out
+
+
+SYNTHESIS_SYSTEM = (
+    "You are BrightMind's history-search assistant. You've been given real snippets pulled from the "
+    "user's own past conversations and saved memory, in response to a specific question they asked "
+    "about their own history. Write a short (2-5 sentence), warm, direct answer grounded ONLY in the "
+    "snippets provided — cite rough timing (e.g. 'back in March', 'a few times recently') where it "
+    "helps. If the snippets don't actually answer the question, say so plainly rather than guessing or "
+    "inventing anything. Never fabricate a detail that isn't in the snippets."
+)
+
+
+async def synthesize_history_answer(user_text: str, snippets: list, model_key: Optional[str] = None) -> str:
+    if not snippets:
+        return "I looked, but didn't find anything matching that in your history yet."
+    lines = []
+    for s in snippets[:25]:
+        date = (s.get('date') or '')[:10]
+        kind = {'message': 'said', 'fact': 'remembered fact', 'pattern': 'noticed pattern', 'goal': 'goal'}.get(s.get('type'), s.get('type'))
+        lines.append(f"- [{date}] ({kind}) {s.get('text')}")
+    block = '\n'.join(lines)
+    try:
+        provider, model = resolve_model(model_key, EXTRACTION_DEFAULT)
+        chat = LlmChat(
+            api_key=API_KEY, session_id=f'historysynth-{uuid.uuid4()}',
+            system_message=SYNTHESIS_SYSTEM,
+        ).with_model(provider, model)
+        resp = await chat.send_message(UserMessage(
+            text=f"Question: {user_text}\n\nSnippets found:\n{block}\n\nWrite the answer now."
+        ))
+        return (resp or '').strip()
+    except Exception:
+        logger.exception('history query: synthesis failed')
+        return f"Found {len(snippets)} relevant mention(s) below."
+
+
+async def answer_history_query(db, user_id: str, user_text: str,
+                                scope: str = 'all', person: Optional[str] = None,
+                                theme: Optional[str] = None,
+                                presentation: Optional[str] = None,
+                                model_key: Optional[str] = None) -> dict:
+    """Orchestrates the full Interactive Query System flow: parse (only
+    when needed) -> retrieve (messages + structured memory) -> group ->
+    synthesize a grounded written answer. Returns everything the frontend
+    needs to render both the answer and the real source snippets."""
+    user_text = (user_text or '').strip()
+
+    # Skip the parse LLM call entirely when the UI already told us exactly
+    # what to look for (explicit person/theme pick) — cheaper + more precise.
+    if scope == 'person' and person:
+        terms, resolved_person = [], person
+        resolved_presentation = presentation or 'chronological'
+    elif scope == 'theme' and theme:
+        terms, resolved_person = [theme.strip()], None
+        resolved_presentation = presentation or 'thematic'
+    else:
+        parsed = await parse_history_query(user_text, model_key)
+        terms = parsed['search_terms']
+        resolved_person = parsed['person']
+        resolved_presentation = presentation or parsed['presentation']
+
+    message_results = await search_user_messages_multi(db, user_id, (terms or []) + ([resolved_person] if resolved_person else []), limit=30)
+    structured_results = await gather_related_memory(db, user_id, terms, resolved_person, limit_each=12)
+    all_results = message_results + structured_results
+    all_results.sort(key=lambda r: r.get('date') or '', reverse=True)
+
+    answer = await synthesize_history_answer(user_text or (resolved_person or ', '.join(terms)), all_results, model_key)
+
+    out = {
+        'query': user_text,
+        'answer': answer,
+        'presentation': resolved_presentation,
+        'person': resolved_person,
+        'search_terms': terms,
+        'results': all_results,
+        'total_count': len(all_results),
+    }
+    if resolved_presentation == 'thematic':
+        grouped: dict = {}
+        for r in all_results:
+            key = r.get('mode') or r.get('type') or 'other'
+            grouped.setdefault(key, []).append(r)
+        out['grouped'] = grouped
+    return out
+
+
 
 # Cost fix: throwaway acknowledgements never carry anything worth running a
 # full extraction pass for. Skipping these cuts a real fraction of extraction

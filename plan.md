@@ -1,4 +1,4 @@
-# BrightMind — Current Phase Plan (Tooltips + Plain-Language Ratios + 7‑Day Routines + Studio Freeze + Reminder Fix + Conversation PDF Documents + Mobile Composer Fix + Analyze Deep‑Dive + Beauty Summary + Shopping Local Personalization + Share App + Personal Library: Explorer View + Deep Face Report Visual/Action Layer + **Analyze↔GTKY People Relationship Insights** + **Self Improvement Theme Polish (Readability + Teal Pop Accent)** + **CROSS‑APP MEMORY (EXTREMELY PERSONAL)** + Face Photo Makeup Placement + **Memory Specifics + Check-ins + People-Mention Auto‑Suggest** + **Growth-Oriented Persona + Connected Memory + Patterns** + **Alive UI Thinking State** + **Targeted Code-Quality Fixes** + **Phase 20: Persona/Memory Coverage Closure (All Surfaces)** + **Phase 21: Subject Chat + My Plans + Bulk Documents (50 files) + Secure Local Cache + SEO/GEO** + **Phase 22: Goal-Oriented Memory** + **Phase 23: Subject Chat Coverage Closure (Report Surfaces)** + **Phase 24: AI Credit Cost Optimization (No UX Reduction)** + **Phase 25: Customizable Memory Retrieval + Interactive Query System**)
+# BrightMind — Current Phase Plan (Tooltips + Plain-Language Ratios + 7‑Day Routines + Studio Freeze + Reminder Fix + Conversation PDF Documents + Mobile Composer Fix + Analyze Deep‑Dive + Beauty Summary + Shopping Local Personalization + Share App + Personal Library: Explorer View + Deep Face Report Visual/Action Layer + **Analyze↔GTKY People Relationship Insights** + **Self Improvement Theme Polish (Readability + Teal Pop Accent)** + **CROSS‑APP MEMORY (EXTREMELY PERSONAL)** + Face Photo Makeup Placement + **Memory Specifics + Check-ins + People-Mention Auto‑Suggest** + **Growth-Oriented Persona + Connected Memory + Patterns** + **Alive UI Thinking State** + **Targeted Code-Quality Fixes** + **Phase 20: Persona/Memory Coverage Closure (All Surfaces)** + **Phase 21: Subject Chat + My Plans + Bulk Documents (50 files) + Secure Local Cache + SEO/GEO** + **Phase 22: Goal-Oriented Memory** + **Phase 23: Subject Chat Coverage Closure (Report Surfaces)** + **Phase 24: AI Credit Cost Optimization (No UX Reduction)** + **Phase 25: Customizable Memory Retrieval + Interactive Query System** + **Phase 26: Usage Safety Net (Daily Allowance + Admin Exempt)**)
 
 ## Objectives
 - Add **Metric Tooltips** in Face Analysis so every test has a quick “what does this mean?” explanation (sourced from catalogue meta).
@@ -76,19 +76,24 @@
 - **NEW (P0, user-directed): AI CREDIT COST OPTIMIZATION (NO UX REDUCTION)**
   - Keep the same “AI everywhere” product feel.
   - Eliminate waste: reroute invisible/background calls to cheaper models, compress images, cap prompt bloat.
-  - Add safety net: Universal Key Auto-Recharge + (later) app-level soft caps and alerts.
+  - Add safety net: Universal Key Auto-Recharge + app-level soft caps and alerts.
 
 - **NEW (P1, user-directed): Customizable Data Retrieval + Interactive Query System**
   - Let users ask in natural language for history (“Show every time I mentioned Jenna in 2025”).
   - Let users choose scope (all conversations vs. specific themes vs. specific people) and output style (chronological vs. thematic).
   - Build on the existing Memory Recall/Search feature.
 
+- **NEW (P0, user-directed): Usage Safety Net (Daily AI Allowance)**
+  - Prevent a single account from draining the shared AI credit pool.
+  - Friendly UX: clear message + resets daily.
+  - Prioritize admin account exemption for **jessbefish@gmail.com** (explicit user instruction).
+
 Maintain constraints:
 - **no testing_agent** (credit conservation)
 - screenshot_tool auth unreliability treated as tooling limitation
 - refactors/hooks only opportunistic unless explicitly approved
 
-**Status:** ✅ **DEPLOY-READY: SHIPPED + VERIFIED (manual)** through **Phase 24**.
+**Status:** ✅ **DEPLOY-READY: SHIPPED + VERIFIED (manual)** through **Phase 26**.
 
 Verification notes: manual verification via `curl/python/esbuild` + service logs; screenshot_tool login/auth may be flaky in Preview (confirmed again).
 
@@ -279,7 +284,7 @@ Verification notes: manual verification via `curl/python/esbuild` + service logs
 - Substantive exchange → facts + goals extracted correctly on the new model verified.
 - Vision call → correct answer (test image) verified on new default.
 - Image compression verified via Python: 4000×3000 PNG → 1568×1176 JPEG (~73% smaller) + graceful fallback.
-- Backend logs clean; frontend unchanged; `esbuild` clean.
+- Backend logs clean; `esbuild` clean.
 
 ### Non-code operational step (USER ACTION)
 - Emergent Universal Key Auto-Recharge setup instructions provided:
@@ -296,45 +301,82 @@ Verification notes: manual verification via `curl/python/esbuild` + service logs
   - **Output style**: chronological vs. thematic
   - **Snippets vs. summaries**: show real excerpts when requested
 
-### Proposed Implementation (NOT STARTED)
-#### Backend
-- Extend the existing memory recall/search system (`memory_service.py` + `/api/memory/search`) with:
-  - Query parser that extracts: requested entity/person, date range, studio modes, themes, and output preference.
-  - Search modes:
-    - conversation excerpts (existing `search_user_messages`)
-    - theme/tag filtering (add light tagging or keyword expansions)
-    - person-linked retrieval (using People/Contacts links when present)
-  - Response formatter:
-    - chronological list with citations
-    - thematic clusters with citations
-- Keep this cheap:
-  - Use `EXTRACTION_DEFAULT` for parsing and clustering steps.
-  - Cache common retrieval summaries per query+time window.
+### Implementation (IN PROGRESS)
+#### Backend (PARTIALLY DONE)
+✅ Added core orchestration functions to `backend/memory_service.py`:
+- `parse_history_query()` — cheap-model parsing into terms/person/presentation (fallback keyword strip)
+- `search_user_messages_multi()` — multi-term OR search
+- `gather_related_memory()` — pulls facts/patterns/goals/checkins related to terms/person
+- `synthesize_history_answer()` — grounded summary from snippets (cheap model, no inventions)
+- `answer_history_query()` — end-to-end orchestrator returning answer + snippet payload
 
-#### Frontend
-- Add a small “Search your history” UI panel (likely in Settings → Memory) with:
-  - Natural language query input
-  - Toggles: chronological/thematic + scope filters
-  - Results in a structured gallery/list with citations and jump-to-conversation links
+🔜 Still to do (backend):
+- Wire router endpoint: **POST `/api/memory/query`** (body: `{ query, scope, person, theme, presentation }`) that calls `answer_history_query()`.
+- Ensure results include stable IDs/links (conversation_id + created_at already present for message snippets).
+- (Optional) Add lightweight caching for identical queries (future, only if needed).
+
+#### Frontend (NOT STARTED)
+- Add `HistoryQueryAPI` helper in `lib/api.js`.
+- Add a dedicated Settings page (likely `HistorySearchPage.js`) with:
+  - Natural language input
+  - Scope picker (all / person / theme)
+  - Presentation toggle (chronological/thematic)
+  - Results shown as structured cards with citations + jump-to-conversation links
+- Add route + SettingsDrawer link (“Search your history”).
 
 #### Verification
-- Manual: curl tests + in-browser smoke checks (no testing_agent).
+- Manual only:
+  - `curl` test POST `/api/memory/query`
+  - Smoke test UI rendering
+  - No `testing_agent`
+
+---
+
+## Phase 26 — **Usage Safety Net (Daily Allowance + Admin Exempt) (P0)**
+### Goal
+- Prevent the app from going down mid-month from runaway usage by a single user.
+- Friendly daily allowance with clear messaging.
+- Prioritize exemption for the admin account **jessbefish@gmail.com**.
+
+### Implementation (COMPLETED + VERIFIED)
+#### Backend
+- `backend/server.py`
+  - Added `DAILY_AI_MESSAGE_ALLOWANCE=200` per day (env-tunable via `DAILY_AI_MESSAGE_ALLOWANCE`).
+  - Added belt-and-suspenders exemption set `SAFETY_NET_EXEMPT_EMAILS={'jessbefish@gmail.com'}` (independent of is_admin timing).
+  - Added `usage_daily` collection with **unique index** on `(user_id, date)`.
+  - Implemented `_check_daily_allowance(user_id)` using atomic upsert + `$inc`, and raises friendly `HTTPException(429)` once over limit.
+  - Hooked into the single centralized `_save_message()` for `role=='user'` so it runs **before** any LLM call across the main conversation endpoints.
+  - Added **GET `/api/usage/today`** for visibility (`used/limit/remaining/unlimited`).
+- `backend/.env`
+  - Added correctly-spelled `jessbefish@gmail.com` to `ADMIN_EMAILS` allowlist; confirmed DB user has `is_admin=True` after restart.
+
+**Coverage note (known gap):** this central hook protects all conversation-style endpoints that flow through `_save_message()` (chat/vision/pdf/journal/story/analyze/documents/tarot/songwriting/subject-chat). It does **not** automatically cover non-conversation one-off report endpoints like Self-Improvement cached reports, Face Analysis reports, or GTKY entry OCR; those can be added later if desired.
+
+#### Frontend
+- `frontend/src/lib/api.js`
+  - Added `UsageAPI.today()`.
+  - Added a global axios interceptor: on `429`, show a **throttled friendly toast** explaining the daily allowance and reset.
+
+### Verification (manual)
+- Unit-style direct function test:
+  - non-admin blocked exactly on call #201 when limit=200
+  - admin/exempt email succeeded 300 calls with no blocks
+- Live DB check: real `jessbefish@gmail.com` user has `is_admin=True`.
+- Live HTTP check: GET `/api/usage/today` returns `{unlimited:true}` for admin.
+- Backend logs clean; index created at startup; `esbuild` clean; no leftover test data.
 
 ---
 
 ## Next Actions (execution order)
-✅ Completed and deploy-ready through Phase 24.
+✅ Completed and deploy-ready through **Phase 26**.
 
 🔜 Next to implement:
-26. **Phase 25 (P1): Customizable Memory Retrieval + Interactive Query System**
-   - Backend first (query parsing + retrieval modes + formatting), then UI.
-
-27. **Task 2 (P1): Verify Saved Library in Sub-Categories**
+1. **Finish Phase 25 backend wiring:** add `POST /api/memory/query` and test via curl.
+2. **Phase 25 frontend:** build the History Search UI page + Settings link.
+3. **Task 2 (P1): Verify Saved Library in Sub-Categories**
    - Validate “Save to Library” UX and persistence across **all Self‑Improvement variants**.
-   - Manual testing only (`curl` + in-browser checks), no testing_agent.
-
-28. **Weekly Growth Letter** (P2): short weekly note summarizing patterns improving + what to focus on next.
-29. **Protect-the-Vulnerable flag in Patterns** (P2).
+4. **Weekly Growth Letter** (P2): short weekly note summarizing patterns improving + what to focus on next.
+5. **Protect-the-Vulnerable flag in Patterns** (P2).
 
 ⏸️ Paused (per user):
 - Animated/video makeup application tips.
@@ -355,7 +397,8 @@ Verification notes: manual verification via `curl/python/esbuild` + service logs
 - ✅ SEO: canonical/title/description corrected for mymindsbrightai.com; basic render-blocking mitigations applied.
 - ✅ Goal-oriented memory: goals/progress/obstacles persist to MongoDB, show in digest across studios, and editable/visible via Goals UI.
 - ✅ **AI cost optimization shipped**: background extraction + recall parsing + doc-batch summarization rerouted to Flash; vision default moved to Flash; server-side image compression applied broadly; trivial-message extraction skip added.
-- 🔜 Customizable history retrieval: user-controlled scope + format + conversational query interface.
+- ✅ **Usage Safety Net shipped**: daily AI allowance enforced at `_save_message()` (pre-LLM), global toast on 429, admin/exempt priority for jessbefish@gmail.com.
+- 🔜 Customizable history retrieval: user-controlled scope + format + conversational query interface (Phase 25) — backend functions done, endpoint + UI pending.
 - 🔜 Saved Library UX verified across all Self‑Improvement variants.
 
 ---
