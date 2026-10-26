@@ -1051,6 +1051,35 @@ def build_router(get_current_user, db):
         results = await search_user_messages(db, user['id'], q, limit=25)
         return {'query': q, 'results': results, 'count': len(results)}
 
+    class HistoryQueryReq(BaseModel):
+        query: str
+        scope: str = 'all'            # 'all' | 'person' | 'theme'
+        person: Optional[str] = None
+        theme: Optional[str] = None
+        presentation: Optional[str] = None  # 'chronological' | 'thematic' | None (auto)
+
+    @router.post('/api/memory/query')
+    async def query_history(body: HistoryQueryReq, user=Depends(get_current_user)):
+        """Interactive Query System: customizable, conversational retrieval
+        over everything the AI has seen/remembered about this user — the
+        user picks what to look for (everything / a person / a theme) and
+        how to see it (time-ordered feed / grouped by theme), asks in plain
+        language, and gets back both a grounded written answer and the
+        real source snippets it was built from."""
+        query = (body.query or '').strip()
+        if not query and not (body.scope == 'person' and body.person) and not (body.scope == 'theme' and body.theme):
+            raise HTTPException(400, 'Please ask a question or pick a person/theme to look up')
+        if body.scope not in ('all', 'person', 'theme'):
+            raise HTTPException(400, 'Invalid scope')
+        if body.presentation and body.presentation not in ('chronological', 'thematic'):
+            raise HTTPException(400, 'Invalid presentation')
+        result = await answer_history_query(
+            db, user['id'], query,
+            scope=body.scope, person=body.person, theme=body.theme,
+            presentation=body.presentation,
+        )
+        return result
+
     class UpdateFactReq(BaseModel):
         content: str
 

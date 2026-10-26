@@ -1,42 +1,26 @@
 [
   {
-    "content": "PHASE 1: Fix invisible text in inputs/textareas/print (add explicit text-foreground to Input, Textarea, Composer, Select, toggle, calendar, MusicStudio, StudioPromptsAndProjects)",
+    "content": "Pause SEO work (will resume after) - saved in plan.md",
+    "status": "pending"
+  },
+  {
+    "content": "Wire POST /api/memory/query endpoint in memory_service.py build_router",
     "status": "in_progress"
   },
   {
-    "content": "PHASE 1: Verify invisible-text fix via code/esbuild + targeted screenshot",
+    "content": "Add HistoryQueryAPI to frontend lib/api.js",
     "status": "pending"
   },
   {
-    "content": "PHASE 1: Fix People section scroll (dialog/grid overflow) + regenerate button",
+    "content": "Build HistoryQueryPage.js (conversational input + scope/presentation filters + results)",
     "status": "pending"
   },
   {
-    "content": "PHASE 1: Verify People scroll/regenerate fix",
+    "content": "Add route /history + Settings link",
     "status": "pending"
   },
   {
-    "content": "PHASE 2: Investigate memory storage/retrieval - why people/relationships/experiences aren't linked to current conversation context",
-    "status": "pending"
-  },
-  {
-    "content": "PHASE 2: Fix memory linking/retrieval and verify with test conversation",
-    "status": "pending"
-  },
-  {
-    "content": "PHASE 2: Build reusable context-aware chat box component (subject + memory context), add to People detail first then other sub-category pages",
-    "status": "pending"
-  },
-  {
-    "content": "PHASE 2: Verify context-aware chat works end to end",
-    "status": "pending"
-  },
-  {
-    "content": "PHASE 3: Build Plans/Tasks tracking (done/missed/rescheduled log, don't-sugarcoat honesty, daily scheduling, ADHD-friendly one-task-focus) - verify reminders only claimed if actually wired",
-    "status": "pending"
-  },
-  {
-    "content": "PHASE 4: Fix Saved Library per sub-category (Save button, DB persistence, open/edit/delete/search, visible text) - verify persists after reload",
+    "content": "Verify end-to-end via curl + esbuild + live query",
     "status": "pending"
   }
 ]
