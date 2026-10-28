@@ -38,6 +38,7 @@ import {
   Printer, Home, MoreVertical, Cloud, ChevronUp, ChevronDown,
 } from 'lucide-react';
 import { ConversationDocDialog } from '@/components/ConversationDocDialog';
+import { Button } from '@/components/ui/button';
 import {
   DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem,
 } from '@/components/ui/dropdown-menu';
@@ -433,6 +434,7 @@ export default function PersonalLibraryHome() {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search…"
+            aria-label="Search your library"
             className="w-full h-9 rounded-md pl-9 pr-3 text-sm outline-none transition-colors duration-150"
             style={{ background: EXPLORER.panel, color: EXPLORER.textPrimary, border: `1px solid ${EXPLORER.border}` }}
             data-testid="library-explorer-search-input"
@@ -490,10 +492,36 @@ export default function PersonalLibraryHome() {
             <div className="h-12 w-12 rounded-md flex items-center justify-center mb-3" style={{ background: EXPLORER.panel, border: `1px solid ${EXPLORER.border}` }}>
               <Inbox className="h-5 w-5" style={{ color: EXPLORER.textSecondary }} />
             </div>
-            <p className="text-sm font-semibold" style={{ color: EXPLORER.textPrimary }}>This folder is empty</p>
-            <p className="text-xs mt-1 max-w-xs" style={{ color: EXPLORER.textSecondary }}>
-              {items.length === 0 ? 'Everything you save across every studio will show up here.' : 'Nothing matches your current search or folder.'}
-            </p>
+            {explorerFolder === 'pinned' && items.length > 0 ? (
+              <>
+                <p className="text-sm font-semibold" style={{ color: EXPLORER.textPrimary }} data-testid="library-empty-pinned-title">
+                  Nothing pinned yet — pin an item to find it here
+                </p>
+                <Button
+                  size="sm" variant="outline" className="mt-3"
+                  onClick={() => setExplorerFolder('all')}
+                  data-testid="library-empty-clear-filter"
+                >
+                  Clear filter
+                </Button>
+              </>
+            ) : (
+              <>
+                <p className="text-sm font-semibold" style={{ color: EXPLORER.textPrimary }}>This folder is empty</p>
+                <p className="text-xs mt-1 max-w-xs" style={{ color: EXPLORER.textSecondary }}>
+                  {items.length === 0 ? 'Everything you save across every studio will show up here.' : 'Nothing matches your current search or folder.'}
+                </p>
+                {(explorerFolder !== 'all' || query.trim()) && (
+                  <Button
+                    size="sm" variant="outline" className="mt-3"
+                    onClick={() => { setExplorerFolder('all'); setQuery(''); }}
+                    data-testid="library-empty-clear-filter"
+                  >
+                    Clear filter
+                  </Button>
+                )}
+              </>
+            )}
           </div>
         )}
 

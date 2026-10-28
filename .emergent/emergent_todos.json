@@ -1,34 +1,46 @@
 [
   {
-    "content": "27.1: Crisis contacts -> tel:/https: links (RedFlags + NoSugarcoat)",
+    "content": "27.7 GTKY delete overflow+undo",
     "status": "completed"
   },
   {
-    "content": "27.2: Fix broken copy-link button on Overview + aria-label",
+    "content": "35 Free vs paid copy line",
     "status": "completed"
   },
   {
-    "content": "27.3: Label 9 unlabeled fields",
+    "content": "31.B remaining 3 input labels",
     "status": "completed"
   },
   {
-    "content": "27.4: Convert fake divs to real buttons (GTKY cards, Better Me chips, Plans icon buttons)",
+    "content": "31.A faceanalysis tabs wiring",
     "status": "completed"
   },
   {
-    "content": "27.5: Fix My Plans bucketing (parseDue/bucketFor/dueLabel)",
-    "status": "in_progress"
+    "content": "33 Library empty state",
+    "status": "completed"
   },
   {
-    "content": "27.6: Self-Improvement scoped design token pass",
-    "status": "pending"
+    "content": "30 Landing page studio reorg",
+    "status": "completed"
   },
   {
-    "content": "27.7: GTKY delete -> overflow menu + confirm + undo",
-    "status": "pending"
+    "content": "28 Route titles/meta + 404",
+    "status": "completed"
   },
   {
-    "content": "Test all 7 fixes (esbuild + screenshots + manual flows)",
-    "status": "pending"
+    "content": "34 Continue-where-left-off strip",
+    "status": "completed"
+  },
+  {
+    "content": "29 Footer + legal pages",
+    "status": "completed"
+  },
+  {
+    "content": "32 Global token pass - SKIPPED (too large/risky for remaining credits)",
+    "status": "cancelled"
+  },
+  {
+    "content": "Workshop studio - SKIPPED (needs explicit go-ahead, very large)",
+    "status": "cancelled"
   }
 ]

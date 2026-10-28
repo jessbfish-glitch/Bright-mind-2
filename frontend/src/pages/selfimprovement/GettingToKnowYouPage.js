@@ -15,6 +15,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import {
   Plus, Loader2, Trash2, Sparkles, StickyNote, MessageSquareText, Image as ImageIcon,
+  MoreVertical,
   FileText, Users, Clock, BookOpen, Pencil, ChevronDown, ChevronUp, X,
   Link2, Eye, AlertTriangle, HeartHandshake,
 } from 'lucide-react';
@@ -38,6 +39,7 @@ import {
   AlertDialogDescription, AlertDialogFooter, AlertDialogAction, AlertDialogCancel,
 } from '@/components/ui/alert-dialog';
 import { Skeleton } from '@/components/ui/skeleton';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Markdown } from '@/components/Markdown';
 import { getTheme } from '@/lib/studio-themes';
 import { GTKYAPI, ContactsAPI } from '@/lib/api';
@@ -257,16 +259,28 @@ function EntryCard({ entry, theme, onDelete }) {
             </div>
           </div>
         </div>
-        <button
-          type="button"
-          onClick={() => onDelete(entry.id)}
-          className="p-1.5 rounded-md hover:opacity-70 shrink-0"
-          style={{ color: theme.muted }}
-          data-testid={`gtky-entry-delete-${entry.id}`}
-          aria-label="Delete entry"
-        >
-          <Trash2 className="h-3.5 w-3.5" />
-        </button>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <button
+              type="button"
+              className="p-1.5 rounded-md hover:opacity-70 shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              style={{ color: theme.muted }}
+              data-testid={`gtky-entry-menu-${entry.id}`}
+              aria-label="More actions for this entry"
+            >
+              <MoreVertical className="h-3.5 w-3.5" />
+            </button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuItem
+              onClick={() => onDelete(entry.id)}
+              className="text-destructive focus:text-destructive"
+              data-testid={`gtky-entry-delete-${entry.id}`}
+            >
+              <Trash2 className="h-3.5 w-3.5 mr-2" /> Delete this entry
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
       </div>
       <p className="text-sm mt-2 whitespace-pre-wrap" style={{ color: theme.muted }}>
         {isLong && !expanded ? text.slice(0, 220) + '…' : text}
@@ -392,15 +406,35 @@ function ProfileWorkspaceView({ theme, profileId }) {
     }
   };
 
-  const deleteEntry = async (entryId) => {
-    try {
-      await GTKYAPI.removeEntry(profileId, entryId);
-      setProfile((p) => ({ ...p, entries: (p.entries || []).filter((e) => e.id !== entryId) }));
-    } catch {
-      toast.error('Could not delete that entry');
-    } finally {
-      setDeleteConfirmId(null);
-    }
+  // Optimistic delete with an 8s undo window — the row disappears right
+  // away, but the actual API call is delayed so "Undo" can restore it
+  // without ever hitting the server.
+  const deleteEntry = (entryId) => {
+    const entry = (profile?.entries || []).find((e) => e.id === entryId);
+    setDeleteConfirmId(null);
+    if (!entry) return;
+    setProfile((p) => ({ ...p, entries: (p.entries || []).filter((e) => e.id !== entryId) }));
+    let undone = false;
+    const timer = setTimeout(async () => {
+      if (undone) return;
+      try { await GTKYAPI.removeEntry(profileId, entryId); }
+      catch { toast.error('Could not delete that entry'); }
+    }, 8000);
+    toast.success(`Deleted "${entry.label || KIND_LABEL[entry.kind] || 'entry'}"`, {
+      duration: 8000,
+      action: {
+        label: 'Undo',
+        onClick: () => {
+          undone = true;
+          clearTimeout(timer);
+          setProfile((p) => {
+            const entries = [...(p.entries || []), entry]
+              .sort((a, b) => (a.created_at || '').localeCompare(b.created_at || ''));
+            return { ...p, entries };
+          });
+        },
+      },
+    });
   };
 
   const synthesize = async () => {
@@ -647,12 +681,15 @@ function ProfileWorkspaceView({ theme, profileId }) {
       <AlertDialog open={!!deleteConfirmId} onOpenChange={(open) => !open && setDeleteConfirmId(null)}>
         <AlertDialogContent data-testid="gtky-delete-entry-dialog">
           <AlertDialogHeader>
-            <AlertDialogTitle>Remove this source?</AlertDialogTitle>
-            <AlertDialogDescription>This can't be undone. Your timeline/memoir won't update until you regenerate.</AlertDialogDescription>
+            <AlertDialogTitle>
+              Delete "{(profile?.entries || []).find((e) => e.id === deleteConfirmId)?.label
+                || KIND_LABEL[(profile?.entries || []).find((e) => e.id === deleteConfirmId)?.kind] || 'this entry'}"?
+            </AlertDialogTitle>
+            <AlertDialogDescription>This cannot be undone once the undo window closes. Your timeline/memoir won't update until you regenerate.</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel data-testid="gtky-delete-entry-cancel">Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={() => deleteEntry(deleteConfirmId)} data-testid="gtky-delete-entry-confirm">Remove</AlertDialogAction>
+            <AlertDialogAction onClick={() => deleteEntry(deleteConfirmId)} data-testid="gtky-delete-entry-confirm">Delete</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

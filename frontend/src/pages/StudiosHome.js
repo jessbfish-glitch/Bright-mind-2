@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { Sparkles, ArrowUpRight, History, ChevronRight } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useAppSettings } from '@/contexts/AppSettingsContext';
-import { ConvAPI } from '@/lib/api';
+import { ConvAPI, BookBuilderAPI, CheckinsAPI } from '@/lib/api';
 import { STUDIOS } from '@/lib/studios';
 import { Button } from '@/components/ui/button';
 import Sidebar from '@/components/Sidebar';
@@ -29,14 +29,28 @@ export default function StudiosHome() {
   const { settings } = useAppSettings();
   const nav = useNavigate();
   const [convs, setConvs] = useState([]);
+  const [bookProjects, setBookProjects] = useState([]);
+  const [latestCheckin, setLatestCheckin] = useState(null);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
 
-  // Mount-only conversation list fetch.  ConvAPI is a stable module import,
-  // setConvs is a stable setState ref; nothing belongs in the deps array.
+  // Mount-only fetches for the "continue where you left off" strip — all
+  // three use endpoints that already exist elsewhere in the app.
   useEffect(() => {
     ConvAPI.list().then(({ data }) => setConvs(data || [])).catch(() => {});
+    BookBuilderAPI.list().then(({ data }) => setBookProjects(data || [])).catch(() => {});
+    CheckinsAPI.list().then(({ data }) => setLatestCheckin((data || [])[0] || null)).catch(() => {});
   }, []);
+
+  const recentConvs = useMemo(
+    () => [...convs].sort((a, b) => (b.updated_at || '').localeCompare(a.updated_at || '')).slice(0, 3),
+    [convs]
+  );
+  const lastBookProject = useMemo(
+    () => [...bookProjects].sort((a, b) => (b.updated_at || '').localeCompare(a.updated_at || ''))[0] || null,
+    [bookProjects]
+  );
+  const hasContinueItems = recentConvs.length > 0 || lastBookProject || latestCheckin;
 
   const stats = useMemo(() => {
     const map = {};
@@ -132,6 +146,55 @@ export default function StudiosHome() {
               {totalProjects} project{totalProjects === 1 ? '' : 's'} across all studios.
             </div>
           </section>
+
+          {/* Continue where you left off */}
+          {hasContinueItems && (
+            <section className="max-w-6xl mx-auto px-5 sm:px-8 pb-6" data-testid="continue-strip">
+              <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-2.5">Continue where you left off</h2>
+              <div className="flex gap-3 overflow-x-auto pb-1 bm-scroll">
+                {recentConvs.map((c) => (
+                  <button
+                    key={c.id}
+                    onClick={() => nav(`/c/${c.id}`)}
+                    className="shrink-0 w-56 text-left rounded-2xl border border-border bg-card p-3.5 hover:border-[hsl(var(--gold))]/50 hover:-translate-y-[1px] transition-all"
+                    data-testid={`continue-conv-${c.id}`}
+                  >
+                    <div className="flex items-center gap-1.5 text-[10px] uppercase tracking-wider text-muted-foreground mb-1">
+                      <History className="h-3 w-3" /> Conversation
+                    </div>
+                    <div className="text-sm font-medium truncate">{c.title || 'Untitled conversation'}</div>
+                    <div className="text-[11px] text-muted-foreground mt-1">{formatRel(c.updated_at)}</div>
+                  </button>
+                ))}
+                {lastBookProject && (
+                  <button
+                    onClick={() => nav(`/studio/writing/book-builder/${lastBookProject.id}`)}
+                    className="shrink-0 w-56 text-left rounded-2xl border border-border bg-card p-3.5 hover:border-[hsl(var(--gold))]/50 hover:-translate-y-[1px] transition-all"
+                    data-testid="continue-book-project"
+                  >
+                    <div className="flex items-center gap-1.5 text-[10px] uppercase tracking-wider text-muted-foreground mb-1">
+                      <History className="h-3 w-3" /> Book project
+                    </div>
+                    <div className="text-sm font-medium truncate">{lastBookProject.title || 'Untitled book'}</div>
+                    <div className="text-[11px] text-muted-foreground mt-1">{formatRel(lastBookProject.updated_at)}</div>
+                  </button>
+                )}
+                {latestCheckin && (
+                  <button
+                    onClick={() => nav('/checkins')}
+                    className="shrink-0 w-56 text-left rounded-2xl border border-border bg-card p-3.5 hover:border-[hsl(var(--gold))]/50 hover:-translate-y-[1px] transition-all"
+                    data-testid="continue-checkin"
+                  >
+                    <div className="flex items-center gap-1.5 text-[10px] uppercase tracking-wider text-muted-foreground mb-1">
+                      <History className="h-3 w-3" /> Latest check-in
+                    </div>
+                    <div className="text-sm font-medium truncate">{latestCheckin.content || 'Check-in'}</div>
+                    <div className="text-[11px] text-muted-foreground mt-1">{formatRel(latestCheckin.created_at)}</div>
+                  </button>
+                )}
+              </div>
+            </section>
+          )}
 
           {/* Studio cards */}
           <section className="max-w-6xl mx-auto px-5 sm:px-8 pb-12 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4" data-testid="studios-grid">

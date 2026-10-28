@@ -13,6 +13,7 @@ import { ArrowLeft, Wand2, MessageCircle, Paperclip, Share2, FileDown, Mic, Imag
 import { STUDIOS } from '@/lib/studios';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
+import { PublicFooter } from '@/components/PublicFooter';
 
 // Plain-language "who is this for" line per model. Kept to one short
 // sentence each on purpose — no comparisons, no jargon.
@@ -180,6 +181,7 @@ export default function HelpPage() {
           Anything you make can be saved as a PDF or shared with a link — look for those buttons at the top of any page.
         </section>
       </main>
+      <PublicFooter />
     </div>
   );
 }

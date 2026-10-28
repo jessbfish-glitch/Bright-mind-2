@@ -14,7 +14,7 @@
  *      visual score bar for "measured" tests).
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import {
   ScanFace, Camera, Upload, ShieldCheck, Sparkles, Loader2, RefreshCw,
@@ -194,6 +194,14 @@ function TestHelpPopover({ description }) {
 export default function FaceAnalysisHome() {
   // step: 'loading' | 'consent' | 'capture' | 'analyzing' | 'results'
   const [step, setStep] = useState('loading');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const FACE_TABS = ['overview', 'details', 'howto', 'examples'];
+  const activeTab = FACE_TABS.includes(searchParams.get('tab')) ? searchParams.get('tab') : 'overview';
+  const setActiveTab = (v) => {
+    const next = new URLSearchParams(searchParams);
+    next.set('tab', v);
+    setSearchParams(next, { replace: true });
+  };
   const [consentAge, setConsentAge] = useState(false);
   const [consentPurpose, setConsentPurpose] = useState(false);
   const [catalogueMeta, setCatalogueMeta] = useState(null);
@@ -565,7 +573,7 @@ export default function FaceAnalysisHome() {
               <QuickShareButton title="My Deep Face Report" content={shareMarkdown} source="face_analysis" testId="face-share" />
             </div>
 
-            <Tabs defaultValue="overview" className="w-full" data-testid="face-results-tabs">
+            <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full" data-testid="face-results-tabs">
               <TabsList className="grid w-full grid-cols-2 sm:grid-cols-4 h-auto">
                 <TabsTrigger value="overview" data-testid="face-tab-overview">Overview</TabsTrigger>
                 <TabsTrigger value="details" data-testid="face-tab-details">Details</TabsTrigger>

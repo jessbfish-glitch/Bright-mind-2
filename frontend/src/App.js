@@ -1,4 +1,5 @@
 import { BrowserRouter, Route, Routes, Navigate, useLocation } from 'react-router-dom';
+import { useEffect } from 'react';
 import { Toaster } from '@/components/ui/sonner';
 import { AuthProvider, useAuth } from '@/contexts/AuthContext';
 import { PrefsProvider } from '@/contexts/PrefsContext';
@@ -24,6 +25,9 @@ import CheckInsPage from '@/pages/CheckInsPage';
 import PatternsPage from '@/pages/PatternsPage';
 import GoalsPage from '@/pages/GoalsPage';
 import HistoryQueryPage from '@/pages/HistoryQueryPage';
+import NotFoundPage from '@/pages/NotFoundPage';
+import { PrivacyPage, TermsPage } from '@/pages/LegalPages';
+import DeleteAccountPage from '@/pages/DeleteAccountPage';
 
 // Tarot Studio — themed landing + 5 themed sub-pages
 import TarotHome from '@/pages/tarot/TarotHome';
@@ -144,6 +148,46 @@ const RedirectIfAuthed = ({ children }) => {
   return children;
 };
 
+// Per-route <title> + meta description for the pages that matter most for
+// sharing/SEO: home, auth, paywall, and each of the 12 studio roots. Any
+// other path keeps the last-set title rather than forcing a generic one.
+const ROUTE_META = {
+  '/': { title: 'BrightMind — All-in-one AI, Uniquely You', desc: 'Chat, write, analyze, and plan across twelve themed AI studios in one calm workspace.' },
+  '/auth': { title: 'Sign in — BrightMind', desc: 'Sign in or create a free account. Free for 3 days, then $10/month for every studio.' },
+  '/paywall': { title: 'Start your trial — BrightMind', desc: 'Start your 3-day free trial to unlock every BrightMind studio.' },
+  '/studio/tarot': { title: 'Tarot Studio — BrightMind', desc: 'Tarot readings, star charts, and spirit quizzes.' },
+  '/studio/songwriting': { title: 'Songwriting Studio — BrightMind', desc: 'Write lyrics, sketch music ideas, and build video treatments.' },
+  '/studio/writing': { title: 'Writing Studio — BrightMind', desc: 'Journals, fiction, memoirs, articles, poetry, and full books.' },
+  '/studio/analysis': { title: 'Analysis Studio — BrightMind', desc: 'Decode conversations, images, and documents.' },
+  '/studio/animalkingdom': { title: 'Animal Kingdom Studio — BrightMind', desc: 'Pet care guidance and wildlife facts.' },
+  '/studio/shopping': { title: 'Shopping Studio — BrightMind', desc: 'Compare products and decode labels before you buy.' },
+  '/studio/selfimprovement': { title: 'Self-Improvement Studio — BrightMind', desc: 'Track growth patterns, red flags, and action plans.' },
+  '/studio/schedule': { title: 'Schedule Studio — BrightMind', desc: 'Reminders, events, and alarms in one place.' },
+  '/studio/financial': { title: 'Financial Studio — BrightMind', desc: 'Break down bills and build a budget.' },
+  '/studio/faceanalysis': { title: 'Face Analysis Studio — BrightMind', desc: 'A detailed report generated from your own photo.' },
+  '/studio/skinstudio': { title: 'Skin Studio — BrightMind', desc: 'Track and personalize a skincare routine over time.' },
+  '/studio/library': { title: 'Library — BrightMind', desc: 'Everything you\u2019ve saved across every studio, in one gallery.' },
+  '/privacy': { title: 'Privacy Policy — BrightMind', desc: 'How BrightMind handles your data.' },
+  '/terms': { title: 'Terms of Service — BrightMind', desc: 'The terms that cover using BrightMind.' },
+};
+
+function RouteMeta() {
+  const location = useLocation();
+  useEffect(() => {
+    const meta = ROUTE_META[location.pathname];
+    if (!meta) return;
+    document.title = meta.title;
+    let tag = document.querySelector('meta[name="description"]');
+    if (!tag) {
+      tag = document.createElement('meta');
+      tag.setAttribute('name', 'description');
+      document.head.appendChild(tag);
+    }
+    tag.setAttribute('content', meta.desc);
+  }, [location.pathname]);
+  return null;
+}
+
 function App() {
   return (
     <AppSettingsProvider>
@@ -152,10 +196,14 @@ function App() {
           <SubscriptionProvider>
           <BrowserRouter>
             <SparkleCaret />
+            <RouteMeta />
             <Routes>
               <Route path="/share/:token" element={<SharedView />} />
               <Route path="/note/:token" element={<SharedSnapshotView />} />
               <Route path="/help" element={<HelpPage />} />
+              <Route path="/privacy" element={<PrivacyPage />} />
+              <Route path="/terms" element={<TermsPage />} />
+              <Route path="/delete-account" element={<RequireAuth><DeleteAccountPage /></RequireAuth>} />
               <Route path="/admin" element={<AdminPage />} />
               <Route path="/auth" element={<RedirectIfAuthed><AuthPage /></RedirectIfAuthed>} />
               <Route path="/forgot-password" element={<ForgotPasswordPage />} />
@@ -260,7 +308,7 @@ function App() {
 
               <Route path="/studio/:key" element={<RequirePro><StudioPage /></RequirePro>} />
               <Route path="/c/:convId" element={<RequirePro><ChatPage /></RequirePro>} />
-              <Route path="*" element={<Navigate to="/" replace />} />
+              <Route path="*" element={<NotFoundPage />} />
             </Routes>
             <ScheduleAlarmWatcher />
             <InstallPromptBanner />

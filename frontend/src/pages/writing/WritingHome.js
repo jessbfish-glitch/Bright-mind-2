@@ -184,6 +184,7 @@ function ContinueWritingSection({ theme }) {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search your journals, stories, and books…"
+            aria-label="Search your writing"
             className="pl-9"
             data-testid="writing-continue-search"
           />

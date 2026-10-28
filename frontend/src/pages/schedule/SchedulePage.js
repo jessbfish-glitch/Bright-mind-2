@@ -240,6 +240,7 @@ export default function SchedulePage() {
               onChange={(e) => setQuickText(e.target.value)}
               onKeyDown={(e) => { if (e.key === 'Enter' && !adding) handleQuickAdd(); }}
               placeholder='Add a reminder or event… e.g. "Dentist tomorrow 3pm"'
+              aria-label="Add a reminder or event"
               className="text-base h-11"
               data-testid="schedule-quickadd-input"
             />
