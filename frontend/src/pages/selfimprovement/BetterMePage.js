@@ -7,7 +7,7 @@ import ThemedStudioShell from '@/components/ThemedStudioShell';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Badge } from '@/components/ui/badge';
+import { badgeVariants } from '@/components/ui/badge';
 import { Loader2, Wrench, RotateCcw, Sparkles } from 'lucide-react';
 import { toast } from 'sonner';
 import { Markdown } from '@/components/Markdown';
@@ -74,7 +74,9 @@ export default function BetterMePage() {
             ))}
           </div>
           <div className="flex gap-2">
+            <label htmlFor="si-better-custom-input" className="sr-only">Or type any role — big sibling, roommate, coach</label>
             <Input
+              id="si-better-custom-input"
               placeholder="Or type any role — big sibling, roommate, coach…"
               value={customRole}
               onChange={(e) => setCustomRole(e.target.value)}
@@ -85,6 +87,7 @@ export default function BetterMePage() {
             <Button
               onClick={() => generate(customRole)}
               disabled={loading || !customRole.trim()}
+              aria-label="Generate role guide"
               data-testid="si-better-custom-submit"
             >
               {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
@@ -95,15 +98,17 @@ export default function BetterMePage() {
               <div className="text-[11px] uppercase tracking-wider text-muted-foreground mb-1.5">Previously generated</div>
               <div className="flex flex-wrap gap-1.5">
                 {history.map((h) => (
-                  <Badge
+                  <button
                     key={h.role}
-                    variant="outline"
-                    className="cursor-pointer hover:opacity-80"
+                    type="button"
+                    className={`${badgeVariants({ variant: 'outline' })} cursor-pointer hover:opacity-80`}
                     onClick={() => !loading && generate(h.role)}
+                    disabled={loading}
+                    aria-label={`Regenerate role guide for ${h.role}`}
                     data-testid={`si-better-history-${h.role.toLowerCase().replace(/\s+/g, '-')}`}
                   >
                     {h.role}
-                  </Badge>
+                  </button>
                 ))}
               </div>
             </div>

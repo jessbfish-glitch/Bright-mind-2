@@ -24,19 +24,22 @@ import { Input } from '@/components/ui/input';
 import { Markdown } from '@/components/Markdown';
 import { Skeleton } from '@/components/ui/skeleton';
 import { SelfImprovementAPI } from '@/lib/api';
+import { bucketFor, dueLabel } from '@/lib/plans-buckets';
 
 const SOURCE_LABEL = {
   si_overview: 'Overview', si_redflags: 'Red Flags', si_career: 'Career Paths',
   si_better: 'Better Me', no_sugarcoat: "Don't Sugarcoat It",
 };
 
-function todayStr() {
-  return new Date().toISOString().slice(0, 10);
-}
-
+// Thin wrapper kept for the visual StatusBadge only — date-based auto-missed
+// detection is delegated entirely to bucketFor() (the single source of
+// truth also used for tab counts/filtering), so this label can never
+// disagree with which tab a plan actually shows up in.
 function effectiveStatus(plan) {
-  if (plan.status === 'done' || plan.status === 'rescheduled') return plan.status;
-  if (plan.due_date && plan.due_date < todayStr()) return 'missed';
+  const bucket = bucketFor(plan);
+  if (bucket === 'done') return 'done';
+  if (bucket === 'missed') return 'missed';
+  if (plan.status === 'rescheduled') return 'rescheduled';
   return 'open';
 }
 
@@ -61,10 +64,11 @@ function StatusBadge({ status }) {
   );
 }
 
-function PlanRow({ plan, onMarkDone, onMarkMissed, onReschedule, onDelete, busy }) {
-  const [open, setOpen] = useState(false);
+function PlanRow({ plan, onMarkDone, onMarkMissed, onReschedule, onDelete, busy, showScheduleThis = false }) {
+  const [open, setOpen] = useState(showScheduleThis);
   const [reschedDate, setReschedDate] = useState(plan.due_date || '');
   const status = effectiveStatus(plan);
+  const isUnscheduled = bucketFor(plan) === 'unscheduled';
 
   return (
     <div className="rounded-xl border border-border bg-card/60" data-testid={`plan-row-${plan.id}`}>
@@ -79,26 +83,32 @@ function PlanRow({ plan, onMarkDone, onMarkMissed, onReschedule, onDelete, busy 
           <span className="truncate text-sm font-medium">{plan.title}</span>
         </button>
         <span className="text-[10px] text-muted-foreground shrink-0">{SOURCE_LABEL[plan.source] || plan.source}</span>
-        {plan.due_date && (
+        {!isUnscheduled && (
           <span className="text-[10px] text-muted-foreground shrink-0 flex items-center gap-1">
-            <CalendarClock className="h-3 w-3" /> {plan.due_date}
+            <CalendarClock className="h-3 w-3" /> {dueLabel(plan)}
           </span>
         )}
         <StatusBadge status={status} />
+        {isUnscheduled && (
+          <Button size="sm" variant="outline" className="h-7 text-xs gap-1" disabled={busy}
+                  onClick={() => setOpen(true)} data-testid={`plan-schedule-this-${plan.id}`}>
+            <CalendarClock className="h-3 w-3" /> Schedule this
+          </Button>
+        )}
         <div className="flex items-center gap-1 shrink-0">
           {status !== 'done' && (
-            <Button size="icon" variant="ghost" className="h-7 w-7" title="Mark done" disabled={busy}
+            <Button size="icon" variant="ghost" className="h-7 w-7" title="Mark done" aria-label="Mark done" disabled={busy}
                     onClick={() => onMarkDone(plan)} data-testid={`plan-done-${plan.id}`}>
               <CheckCircle2 className="h-3.5 w-3.5" />
             </Button>
           )}
           {status !== 'missed' && status !== 'done' && (
-            <Button size="icon" variant="ghost" className="h-7 w-7" title="Mark missed" disabled={busy}
+            <Button size="icon" variant="ghost" className="h-7 w-7" title="Mark missed" aria-label="Mark missed" disabled={busy}
                     onClick={() => onMarkMissed(plan)} data-testid={`plan-missed-${plan.id}`}>
               <AlertTriangle className="h-3.5 w-3.5" />
             </Button>
           )}
-          <Button size="icon" variant="ghost" className="h-7 w-7 text-destructive" title="Delete" disabled={busy}
+          <Button size="icon" variant="ghost" className="h-7 w-7 text-destructive" title="Delete" aria-label="Delete plan" disabled={busy}
                   onClick={() => onDelete(plan)} data-testid={`plan-delete-${plan.id}`}>
             <Trash2 className="h-3.5 w-3.5" />
           </Button>
@@ -108,8 +118,11 @@ function PlanRow({ plan, onMarkDone, onMarkMissed, onReschedule, onDelete, busy 
         <div className="px-3 pb-3 border-t border-border/60 pt-2.5 space-y-3">
           <div className="text-sm max-h-40 overflow-y-auto"><Markdown content={plan.content} /></div>
           <div className="flex items-center gap-2 flex-wrap">
+            <label htmlFor={`plan-reschedule-date-${plan.id}`} className="sr-only">Reschedule to date</label>
             <Input
+              id={`plan-reschedule-date-${plan.id}`}
               type="date" value={reschedDate} onChange={(e) => setReschedDate(e.target.value)}
+              aria-label="Reschedule to date"
               className="h-8 w-auto text-xs" data-testid={`plan-reschedule-date-${plan.id}`}
             />
             <Button size="sm" variant="outline" className="h-8 gap-1.5" disabled={busy || !reschedDate}
@@ -139,40 +152,48 @@ export default function RunningPlansPage() {
 
   const counts = useMemo(() => {
     if (!plans) return { today: 0, upcoming: 0, missed: 0, all: 0 };
-    const t = todayStr();
-    let today = 0, upcoming = 0, missed = 0;
+    let today = 0, upcoming = 0, missed = 0, done = 0, unscheduled = 0;
     for (const p of plans) {
-      const s = effectiveStatus(p);
-      if (s === 'missed') missed += 1;
-      else if (s === 'open' && p.due_date === t) today += 1;
-      else if (s === 'open' && p.due_date && p.due_date > t) upcoming += 1;
+      const b = bucketFor(p);
+      if (b === 'missed') missed += 1;
+      else if (b === 'today') today += 1;
+      else if (b === 'upcoming') upcoming += 1;
+      else if (b === 'unscheduled') unscheduled += 1;
+      else if (b === 'done') done += 1;
     }
-    return { today, upcoming, missed, all: plans.length };
+    // Dev-only sanity check: every plan must land in exactly one bucket.
+    // Unscheduled plans are intentionally folded into the "Today" count
+    // (they render there, under "No date set") — see the Today tab below.
+    if (process.env.NODE_ENV !== 'production') {
+      const sum = today + upcoming + missed + done + unscheduled;
+      if (sum !== plans.length) {
+        // eslint-disable-next-line no-console
+        console.error(`My Plans bucket mismatch: buckets sum to ${sum} but there are ${plans.length} plans`, plans);
+      }
+    }
+    return { today: today + unscheduled, upcoming, missed, all: plans.length };
   }, [plans]);
+
+  // Today tab = plans actually due today + undated plans (rendered under a
+  // separate "No date set" heading so they're never confused with each other).
+  const todayDated = useMemo(() => (plans || []).filter((p) => bucketFor(p) === 'today'), [plans]);
+  const unscheduled = useMemo(() => (plans || []).filter((p) => bucketFor(p) === 'unscheduled'), [plans]);
+  const upcomingList = useMemo(() => (plans || []).filter((p) => bucketFor(p) === 'upcoming'), [plans]);
+  const missedList = useMemo(() => (plans || []).filter((p) => bucketFor(p) === 'missed'), [plans]);
 
   const nextUp = useMemo(() => {
     if (!plans) return null;
-    const t = todayStr();
-    const open = plans.filter((p) => effectiveStatus(p) === 'open' || effectiveStatus(p) === 'missed');
-    if (open.length === 0) return null;
-    const dated = open.filter((p) => p.due_date).sort((a, b) => a.due_date.localeCompare(b.due_date));
-    const overdueOrToday = dated.filter((p) => p.due_date <= t);
-    if (overdueOrToday.length > 0) return overdueOrToday[0];
-    const undated = open.filter((p) => !p.due_date).sort((a, b) => (a.created_at || '').localeCompare(b.created_at || ''));
-    if (undated.length > 0) return undated[0];
-    return dated[0] || null;
-  }, [plans]);
-
-  const filtered = useMemo(() => {
-    if (!plans) return [];
-    const t = todayStr();
-    switch (filter) {
-      case 'today': return plans.filter((p) => effectiveStatus(p) === 'open' && p.due_date === t);
-      case 'upcoming': return plans.filter((p) => effectiveStatus(p) === 'open' && p.due_date && p.due_date > t);
-      case 'missed': return plans.filter((p) => effectiveStatus(p) === 'missed');
-      default: return plans;
+    // Priority: overdue/due-today first (earliest due date wins), then the
+    // oldest undated plan — upcoming (not-yet-due) plans are deliberately
+    // left out of "Do this next" since there's nothing to act on yet.
+    const urgent = plans.filter((p) => ['missed', 'today'].includes(bucketFor(p)));
+    if (urgent.length > 0) {
+      return urgent.sort((a, b) => (a.due_date || '').localeCompare(b.due_date || ''))[0];
     }
-  }, [plans, filter]);
+    const undated = plans.filter((p) => bucketFor(p) === 'unscheduled')
+      .sort((a, b) => (a.created_at || '').localeCompare(b.created_at || ''));
+    return undated[0] || null;
+  }, [plans]);
 
   const act = async (plan, fn) => {
     setBusyId(plan.id);
@@ -236,7 +257,8 @@ export default function RunningPlansPage() {
             </div>
             <p className="font-display text-base sm:text-lg font-semibold mb-1">{nextUp.title}</p>
             <p className="text-xs opacity-60 mb-3">
-              {SOURCE_LABEL[nextUp.source] || nextUp.source}{nextUp.due_date ? ` · due ${nextUp.due_date}` : ' · no date set'}
+              {SOURCE_LABEL[nextUp.source] || nextUp.source}
+              {bucketFor(nextUp) === 'unscheduled' ? ' · no date set' : ` · due ${dueLabel(nextUp)}`}
             </p>
             <div className="flex items-center gap-2 flex-wrap">
               <Button size="sm" className="gap-1.5" style={{ backgroundColor: '#caa14a', color: '#1a1408' }}
@@ -255,18 +277,59 @@ export default function RunningPlansPage() {
           </div>
         )}
 
-        {/* Flat, scannable list */}
+        {/* Flat, scannable list — Today also surfaces undated plans under a
+            "No date set" heading so nothing saved is ever invisible. */}
         <div className="space-y-2" data-testid="my-plans-list">
           {plans === null && [0, 1, 2].map((i) => <Skeleton key={i} className="h-12 w-full rounded-xl" />)}
-          {plans !== null && filtered.length === 0 && (
-            <p className="text-sm opacity-50 text-center py-10" data-testid="my-plans-list-empty">Nothing here.</p>
+
+          {plans !== null && filter === 'today' && (
+            todayDated.length === 0 && unscheduled.length === 0 ? (
+              <p className="text-sm opacity-50 text-center py-10" data-testid="my-plans-list-empty">Nothing here.</p>
+            ) : (
+              <>
+                {todayDated.map((p) => (
+                  <PlanRow key={p.id} plan={p} busy={busyId === p.id}
+                           onMarkDone={markDone} onMarkMissed={markMissed} onReschedule={reschedule} onDelete={remove} />
+                ))}
+                {unscheduled.length > 0 && (
+                  <>
+                    <div className="text-[11px] uppercase tracking-wider opacity-50 pt-3 pb-1" data-testid="my-plans-unscheduled-heading">No date set</div>
+                    {unscheduled.map((p) => (
+                      <PlanRow key={p.id} plan={p} busy={busyId === p.id} showScheduleThis
+                               onMarkDone={markDone} onMarkMissed={markMissed} onReschedule={reschedule} onDelete={remove} />
+                    ))}
+                  </>
+                )}
+              </>
+            )
           )}
-          {filtered.map((p) => (
-            <PlanRow
-              key={p.id} plan={p} busy={busyId === p.id}
-              onMarkDone={markDone} onMarkMissed={markMissed} onReschedule={reschedule} onDelete={remove}
-            />
-          ))}
+
+          {plans !== null && filter === 'upcoming' && (
+            upcomingList.length === 0 ? (
+              <p className="text-sm opacity-50 text-center py-10" data-testid="my-plans-list-empty">Nothing here.</p>
+            ) : upcomingList.map((p) => (
+              <PlanRow key={p.id} plan={p} busy={busyId === p.id}
+                       onMarkDone={markDone} onMarkMissed={markMissed} onReschedule={reschedule} onDelete={remove} />
+            ))
+          )}
+
+          {plans !== null && filter === 'missed' && (
+            missedList.length === 0 ? (
+              <p className="text-sm opacity-50 text-center py-10" data-testid="my-plans-list-empty">Nothing here.</p>
+            ) : missedList.map((p) => (
+              <PlanRow key={p.id} plan={p} busy={busyId === p.id}
+                       onMarkDone={markDone} onMarkMissed={markMissed} onReschedule={reschedule} onDelete={remove} />
+            ))
+          )}
+
+          {plans !== null && filter === 'all' && (
+            plans.length === 0 ? (
+              <p className="text-sm opacity-50 text-center py-10" data-testid="my-plans-list-empty">Nothing here.</p>
+            ) : plans.map((p) => (
+              <PlanRow key={p.id} plan={p} busy={busyId === p.id}
+                       onMarkDone={markDone} onMarkMissed={markMissed} onReschedule={reschedule} onDelete={remove} />
+            ))
+          )}
         </div>
       </div>
     </div>

@@ -1,26 +1,34 @@
 [
   {
-    "content": "Pause SEO work (will resume after) - saved in plan.md",
-    "status": "pending"
+    "content": "27.1: Crisis contacts -> tel:/https: links (RedFlags + NoSugarcoat)",
+    "status": "completed"
   },
   {
-    "content": "Wire POST /api/memory/query endpoint in memory_service.py build_router",
+    "content": "27.2: Fix broken copy-link button on Overview + aria-label",
+    "status": "completed"
+  },
+  {
+    "content": "27.3: Label 9 unlabeled fields",
+    "status": "completed"
+  },
+  {
+    "content": "27.4: Convert fake divs to real buttons (GTKY cards, Better Me chips, Plans icon buttons)",
+    "status": "completed"
+  },
+  {
+    "content": "27.5: Fix My Plans bucketing (parseDue/bucketFor/dueLabel)",
     "status": "in_progress"
   },
   {
-    "content": "Add HistoryQueryAPI to frontend lib/api.js",
+    "content": "27.6: Self-Improvement scoped design token pass",
     "status": "pending"
   },
   {
-    "content": "Build HistoryQueryPage.js (conversational input + scope/presentation filters + results)",
+    "content": "27.7: GTKY delete -> overflow menu + confirm + undo",
     "status": "pending"
   },
   {
-    "content": "Add route /history + Settings link",
-    "status": "pending"
-  },
-  {
-    "content": "Verify end-to-end via curl + esbuild + live query",
+    "content": "Test all 7 fixes (esbuild + screenshots + manual flows)",
     "status": "pending"
   }
 ]

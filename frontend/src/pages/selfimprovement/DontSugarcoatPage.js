@@ -35,7 +35,9 @@ function ContentNoticeBanner() {
       <AlertDescription style={{ color: 'var(--studio-muted)' }}>
         This room skips the cushioning on purpose — it names patterns plainly so you can actually act on them.
         It is <strong>not</strong> a crisis resource. If you're in danger or thinking about harming yourself,
-        please stop and reach out for real help right now — call or text <strong>988</strong> (US) or your local emergency line.
+        please stop and reach out for real help right now — call or text{' '}
+        <a href="tel:988" className="underline font-semibold" data-testid="no-sugarcoat-crisis-tel" style={{ color: 'inherit' }}>988</a>{' '}
+        (US) or your local emergency line.
       </AlertDescription>
     </Alert>
   );

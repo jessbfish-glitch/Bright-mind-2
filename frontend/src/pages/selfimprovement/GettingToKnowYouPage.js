@@ -155,45 +155,51 @@ function ProfileListView({ theme }) {
         </div>
       )}
 
-      {profiles !== null && profiles.length > 0 && (
-        <div className="mt-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4" data-testid="gtky-profile-list">
-          {profiles.map((p) => (
-            <Card
-              key={p.id}
-              data-testid={`gtky-profile-card-${p.id}`}
-              className="p-5 cursor-pointer transition-shadow hover:shadow-lg magical-card"
-              style={{ background: theme.mode === 'dark' ? '#1c1310' : '#fff', borderColor: theme.border }}
-              onClick={() => nav(`/studio/selfimprovement/gtky/${p.id}`)}
-            >
-              <div className="flex items-center gap-3 mb-2">
-                <div className="h-9 w-9 rounded-full flex items-center justify-center" style={{ background: `${theme.accent}20`, color: theme.accent }}>
-                  <Users className="h-4 w-4" />
-                </div>
-                <div>
-                  <div className="font-display font-bold text-base" style={{ color: theme.text }}>{p.subject_name}</div>
-                  {p.relationship && <div className="text-xs" style={{ color: theme.muted }}>{p.relationship}</div>}
-                </div>
-              </div>
-              <div className="flex items-center gap-2 mt-3 flex-wrap">
-                <Badge variant="outline" style={{ borderColor: theme.border, color: theme.muted }}>
-                  {p.entries_count} source{p.entries_count === 1 ? '' : 's'}
-                </Badge>
-                {p.has_synthesis && (
-                  <Badge style={{ background: `${theme.accent2}25`, color: theme.accent2, border: 'none' }}>
-                    <Sparkles className="h-3 w-3 mr-1" /> Synthesized
-                  </Badge>
-                )}
-                {p.contact_name && (
-                  <Badge variant="outline" style={{ borderColor: theme.border, color: theme.muted }} data-testid={`gtky-profile-linked-badge-${p.id}`}>
-                    <Link2 className="h-3 w-3 mr-1" /> {p.contact_name}
-                  </Badge>
-                )}
-              </div>
-              <div className="text-[11px] mt-3" style={{ color: theme.muted }}>Updated {timeAgo(p.updated_at)}</div>
-            </Card>
-          ))}
-        </div>
-      )}
+          {profiles !== null && profiles.length > 0 && (
+            <div className="mt-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4" data-testid="gtky-profile-list">
+              {profiles.map((p) => (
+                <Card
+                  key={p.id}
+                  data-testid={`gtky-profile-card-${p.id}`}
+                  className="p-5 transition-shadow hover:shadow-lg magical-card"
+                  style={{ background: theme.mode === 'dark' ? '#1c1310' : '#fff', borderColor: theme.border }}
+                >
+                  <button
+                    type="button"
+                    className="text-left w-full cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 rounded-lg"
+                    onClick={() => nav(`/studio/selfimprovement/gtky/${p.id}`)}
+                    aria-label={`Open ${p.subject_name}'s profile`}
+                  >
+                    <div className="flex items-center gap-3 mb-2">
+                      <div className="h-9 w-9 rounded-full flex items-center justify-center" style={{ background: `${theme.accent}20`, color: theme.accent }}>
+                        <Users className="h-4 w-4" />
+                      </div>
+                      <div>
+                        <div className="font-display font-bold text-base" style={{ color: theme.text }}>{p.subject_name}</div>
+                        {p.relationship && <div className="text-xs" style={{ color: theme.muted }}>{p.relationship}</div>}
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2 mt-3 flex-wrap">
+                      <Badge variant="outline" style={{ borderColor: theme.border, color: theme.muted }}>
+                        {p.entries_count} source{p.entries_count === 1 ? '' : 's'}
+                      </Badge>
+                      {p.has_synthesis && (
+                        <Badge style={{ background: `${theme.accent2}25`, color: theme.accent2, border: 'none' }}>
+                          <Sparkles className="h-3 w-3 mr-1" /> Synthesized
+                        </Badge>
+                      )}
+                      {p.contact_name && (
+                        <Badge variant="outline" style={{ borderColor: theme.border, color: theme.muted }} data-testid={`gtky-profile-linked-badge-${p.id}`}>
+                          <Link2 className="h-3 w-3 mr-1" /> {p.contact_name}
+                        </Badge>
+                      )}
+                    </div>
+                    <div className="text-[11px] mt-3" style={{ color: theme.muted }}>Updated {timeAgo(p.updated_at)}</div>
+                  </button>
+                </Card>
+              ))}
+            </div>
+          )}
 
       <Dialog open={showNew} onOpenChange={setShowNew}>
         <DialogContent data-testid="gtky-new-person-dialog">
@@ -477,26 +483,32 @@ function ProfileWorkspaceView({ theme, profileId }) {
           <Card className="p-4" style={{ background: theme.mode === 'dark' ? '#1c1310' : '#fff', borderColor: theme.border }}>
             <div className="text-sm font-medium mb-2.5" style={{ color: theme.text }}>Add what you know</div>
             <div className="flex flex-wrap gap-2 mb-3">
-              <input ref={photoInputRef} type="file" accept="image/*" multiple hidden onChange={handlePhotoUpload} data-testid="gtky-photo-input" />
+              <input ref={photoInputRef} type="file" accept="image/*" multiple hidden onChange={handlePhotoUpload} aria-label="Upload photos of this person" data-testid="gtky-photo-input" />
               <Button variant="outline" size="sm" disabled={uploadingPhoto} onClick={() => photoInputRef.current?.click()} data-testid="gtky-add-photo-btn">
                 {uploadingPhoto ? <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" /> : <ImageIcon className="h-3.5 w-3.5 mr-1.5" />}
                 Add Photo(s)
               </Button>
-              <input ref={pdfInputRef} type="file" accept="application/pdf" hidden onChange={handlePdfUpload} data-testid="gtky-pdf-input" />
+              <input ref={pdfInputRef} type="file" accept="application/pdf" hidden onChange={handlePdfUpload} aria-label="Upload a PDF document about this person" data-testid="gtky-pdf-input" />
               <Button variant="outline" size="sm" disabled={uploadingPdf} onClick={() => pdfInputRef.current?.click()} data-testid="gtky-add-pdf-btn">
                 {uploadingPdf ? <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" /> : <FileText className="h-3.5 w-3.5 mr-1.5" />}
                 Add Document (PDF)
               </Button>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-[140px_1fr] gap-2">
+              <label htmlFor="gtky-note-label-input" className="sr-only">Label (optional)</label>
               <Input
+                id="gtky-note-label-input"
                 placeholder="Label (optional)"
+                aria-label="Label (optional)"
                 value={noteLabel}
                 onChange={(e) => setNoteLabel(e.target.value)}
                 data-testid="gtky-note-label-input"
               />
+              <label htmlFor="gtky-note-text-input" className="sr-only">Note, memory, or pasted conversation</label>
               <Textarea
+                id="gtky-note-text-input"
                 placeholder="Paste a note, memory, or an old chat/text conversation…"
+                aria-label="Note, memory, or pasted conversation"
                 value={noteText}
                 onChange={(e) => setNoteText(e.target.value)}
                 rows={3}

@@ -93,9 +93,11 @@ export default function Sidebar({
         <div className="relative">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
           <Input
+            type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search conversations…"
+            aria-label="Search conversations"
             className="pl-8 pr-8 h-9 rounded-xl text-sm"
             data-testid="conversation-search-input"
           />

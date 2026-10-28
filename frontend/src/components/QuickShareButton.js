@@ -46,13 +46,52 @@ export function QuickShareButton({ title, content, source, testId = 'quick-share
     }
   };
 
+  const [copying, setCopying] = useState(false);
+
+  // navigator.clipboard.writeText() can reject silently in a handful of
+  // real-world cases (document not focused, Clipboard-Write permission
+  // blocked, insecure context, older browsers) — when that happens we fall
+  // back to a hidden textarea + execCommand('copy') instead of giving up.
+  const legacyCopy = (text) => {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    ta.style.pointerEvents = 'none';
+    document.body.appendChild(ta);
+    ta.focus();
+    ta.select();
+    let ok = false;
+    try { ok = document.execCommand('copy'); } catch { ok = false; }
+    document.body.removeChild(ta);
+    return ok;
+  };
+
   const copy = async () => {
+    if (copying) return;
+    setCopying(true);
     try {
-      await navigator.clipboard.writeText(url);
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(url);
+      } else if (!legacyCopy(url)) {
+        throw new Error('clipboard API unavailable and execCommand fallback failed');
+      }
       setCopied(true);
       toast.success('Link copied');
       setTimeout(() => setCopied(false), 1400);
-    } catch { toast.error('Could not copy'); }
+    } catch (e) {
+      // eslint-disable-next-line no-console
+      console.error('QuickShareButton copy failed:', e);
+      if (!legacyCopy(url)) {
+        toast.error('Could not copy');
+      } else {
+        setCopied(true);
+        toast.success('Link copied');
+        setTimeout(() => setCopied(false), 1400);
+      }
+    } finally {
+      setCopying(false);
+    }
   };
 
   return (
@@ -86,8 +125,16 @@ export function QuickShareButton({ title, content, source, testId = 'quick-share
                   onFocus={(e) => e.target.select()}
                   data-testid={`${testId}-link-input`}
                 />
-                <Button onClick={copy} variant="outline" size="icon" className="h-9 w-9 shrink-0" data-testid={`${testId}-copy-button`}>
-                  {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+                <Button
+                  onClick={copy}
+                  variant="outline"
+                  size="icon"
+                  className="h-9 w-9 shrink-0"
+                  disabled={copying}
+                  aria-label="Copy public link"
+                  data-testid={`${testId}-copy-button`}
+                >
+                  {copying ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
                 </Button>
               </div>
               <p className="text-[11px] text-muted-foreground">

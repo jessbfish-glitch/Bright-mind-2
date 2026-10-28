@@ -236,8 +236,11 @@ export default function ContactsPanel({ theme: t }) {
             <DialogTitle>Add a person</DialogTitle>
           </DialogHeader>
           <div className="space-y-3">
+            <label htmlFor="contacts-add-name-input" className="sr-only">First name</label>
             <Input
+              id="contacts-add-name-input"
               placeholder="First name"
+              aria-label="First name"
               value={newName}
               onChange={(e) => setNewName(e.target.value)}
               data-testid="contacts-add-name-input"
@@ -248,8 +251,11 @@ export default function ContactsPanel({ theme: t }) {
                 {REL_TYPES.map((r) => <SelectItem key={r} value={r}>{r}</SelectItem>)}
               </SelectContent>
             </Select>
+            <label htmlFor="contacts-add-notes-input" className="sr-only">Notes (optional)</label>
             <Textarea
+              id="contacts-add-notes-input"
               placeholder="Notes (optional) — how you know them, anything worth remembering"
+              aria-label="Notes (optional)"
               value={newNotes}
               onChange={(e) => setNewNotes(e.target.value)}
               rows={3}
