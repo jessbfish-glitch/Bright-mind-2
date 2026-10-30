@@ -4,12 +4,49 @@
  * loading, "not enough data yet", and rendered markdown + regenerate.
  */
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Loader2, RotateCcw, Sparkles } from 'lucide-react';
+import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover';
+import { Loader2, RotateCcw, Sparkles, Quote } from 'lucide-react';
 import { toast } from 'sonner';
 import { Markdown } from '@/components/Markdown';
 import { QuickShareButton } from '@/components/QuickShareButton';
+
+const MODE_LABEL = {
+  chat: 'Chat', analysis: 'Analysis', writing: 'Writing', selfimprovement: 'Self-Improvement',
+  tarot: 'Tarot', songwriting: 'Songwriting', financial: 'Financial', shopping: 'Shopping',
+};
+
+function WhyThisButton({ sources, testId }) {
+  if (!sources || sources.length === 0) return null;
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <Button size="sm" variant="ghost" className="gap-1.5 text-xs h-7 px-2" data-testid={`${testId}-why-this`}>
+          <Quote className="h-3 w-3" /> Why this?
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent className="w-80 max-h-96 overflow-y-auto" align="start" data-testid={`${testId}-why-this-panel`}>
+        <p className="text-xs text-muted-foreground mb-2.5">A sample of your own entries this was based on:</p>
+        <div className="space-y-3">
+          {sources.map((s, i) => (
+            <div key={i} className="border-l-2 pl-2.5" style={{ borderColor: 'var(--studio-accent)' }} data-testid={`${testId}-why-this-source-${i}`}>
+              <p className="text-[13px] italic leading-snug">"{s.excerpt}"</p>
+              <div className="flex items-center gap-1.5 mt-1 text-[11px] text-muted-foreground">
+                <span>{MODE_LABEL[s.mode] || s.mode || 'Chat'}</span>
+                {s.created_at && <span>&middot; {new Date(s.created_at).toLocaleDateString()}</span>}
+                {s.conversation_id && (
+                  <Link to={`/c/${s.conversation_id}`} className="underline hover:text-foreground ml-auto">Open</Link>
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
+      </PopoverContent>
+    </Popover>
+  );
+}
 
 export function SelfImprovementReportCard({
   icon: Icon,
@@ -104,11 +141,14 @@ export function SelfImprovementReportCard({
         {!loading && !error && report && !report.insufficient_data && (
           <div data-testid={`${testId}-content`}>
             <Markdown content={report.content} />
-            {report.generated_at && (
-              <p className="text-[11px] text-muted-foreground mt-4 uppercase tracking-wider">
-                Generated {new Date(report.generated_at).toLocaleString()}
-              </p>
-            )}
+            <div className="flex items-center gap-2 mt-4 flex-wrap">
+              {report.generated_at && (
+                <p className="text-[11px] text-muted-foreground uppercase tracking-wider">
+                  Generated {new Date(report.generated_at).toLocaleString()}
+                </p>
+              )}
+              <WhyThisButton sources={report.sources} testId={testId} />
+            </div>
           </div>
         )}
       </CardContent>

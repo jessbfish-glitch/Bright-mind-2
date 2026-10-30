@@ -67,6 +67,7 @@ async def _gather_corpus(db, user_id: str) -> dict:
     lines: List[str] = []
     mode_counts: dict = {}
     total_chars = 0
+    sample_sources: List[dict] = []
     for m in msgs:
         txt = (m.get('text') or '').strip()
         if not txt:
@@ -80,12 +81,20 @@ async def _gather_corpus(db, user_id: str) -> dict:
         lines.append(line)
         total_chars += len(line)
         mode_counts[mode] = mode_counts.get(mode, 0) + 1
+        if len(sample_sources) < 5:
+            sample_sources.append({
+                'conversation_id': m.get('conversation_id'),
+                'created_at': m.get('created_at'),
+                'mode': mode,
+                'excerpt': txt if len(txt) <= 220 else txt[:220] + '…',
+            })
 
     return {
         'text': '\n\n'.join(lines),
         'message_count': len(lines),
         'conversation_count': len(conv_ids),
         'modes': mode_counts,
+        'sample_sources': sample_sources,
     }
 
 
@@ -358,6 +367,7 @@ def build_router(get_current_user, db):
             'id': str(uuid.uuid4()), 'user_id': user['id'], 'kind': 'overview',
             'content': content, 'generated_at': _now_iso(),
             'message_count_used': corpus['message_count'],
+            'sources': corpus.get('sample_sources', []),
         }
         await col.update_one(
             {'user_id': user['id'], 'kind': 'overview'}, {'$set': doc}, upsert=True,
