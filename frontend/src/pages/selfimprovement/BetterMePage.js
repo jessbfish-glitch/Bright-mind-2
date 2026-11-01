@@ -16,6 +16,7 @@ import { SelfImprovementAPI } from '@/lib/api';
 import { BETTER_ROLE_PRESETS } from '@/lib/selfimprovement-data';
 import { SavedPlanTools } from '@/components/SavedPlanTools';
 import { SubjectChat } from '@/components/SubjectChat';
+import { WhyThisButton } from './SelfImprovementReportCard';
 
 export default function BetterMePage() {
   const [role, setRole] = useState('');
@@ -149,11 +150,14 @@ export default function BetterMePage() {
             {report && (
               <div data-testid="si-better-content">
                 <Markdown content={report.content} />
-                {report.generated_at && (
-                  <p className="text-[11px] text-muted-foreground mt-4 uppercase tracking-wider">
-                    Generated {new Date(report.generated_at).toLocaleString()}
-                  </p>
-                )}
+                <div className="flex items-center gap-2 mt-4 flex-wrap">
+                  {report.generated_at && (
+                    <p className="text-[11px] text-muted-foreground uppercase tracking-wider">
+                      Generated {new Date(report.generated_at).toLocaleString()}
+                    </p>
+                  )}
+                  <WhyThisButton sources={report.sources} testId="si-better" />
+                </div>
               </div>
             )}
           </CardContent>

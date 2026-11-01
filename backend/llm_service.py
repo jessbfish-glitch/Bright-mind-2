@@ -304,7 +304,16 @@ def _build_chat(session_id: str, model_key: str, history: List[Dict],
     return chat
 
 
-def _with_personal(system_message: str, user_profile: Optional[Dict] = None) -> str:
+# Studio modes where the full ~1,838-token growth/CBT persona framework is
+# mostly unused overhead — these get the short honesty rule instead (cost
+# fix; see format_personal_context(full=...) in llm_common).
+LIGHT_PERSONA_MODES = {
+    'shopping', 'financial', 'animalkingdom', 'skinstudio', 'schedule',
+    'tarot', 'songwriting', 'ad', 'music_video', 'imagine',
+}
+
+
+def _with_personal(system_message: str, user_profile: Optional[Dict] = None, mode: Optional[str] = None) -> str:
     """Builds the final system prompt for a plain chat turn: base system
     message + the shared growth persona + natal/spirit/Memory Profile
     context — the SAME `format_personal_context()` every other studio
@@ -317,10 +326,16 @@ def _with_personal(system_message: str, user_profile: Optional[Dict] = None) -> 
     connected-memory context that every other studio already had (Self
     Improvement, Analyze, Studio refine). Routing through
     `format_personal_context()` here closes that gap.
+
+    `mode` (cost fix): studios in LIGHT_PERSONA_MODES get the short honesty
+    rule instead of the full framework — same personal/memory context,
+    far fewer fixed tokens per call, no change for Chat/Self-Improvement/
+    Analysis/Writing.
     """
     profile = user_profile or {}
     personal = format_personal_context(
         profile.get('natal_chart'), profile.get('spirit_profile'), profile.get('memory_digest'),
+        full=(mode not in LIGHT_PERSONA_MODES),
     )
     return f"{system_message}\n\n{personal}" if personal else system_message
 
@@ -328,17 +343,18 @@ def _with_personal(system_message: str, user_profile: Optional[Dict] = None) -> 
 async def chat_text(session_id: str, history: List[Dict], user_text: str,
                     model_key: Optional[str] = None,
                     images_b64: Optional[List[str]] = None,
-                    user_profile: Optional[Dict] = None) -> str:
+                    user_profile: Optional[Dict] = None,
+                    mode: Optional[str] = None) -> str:
     """Plain chat. If images are attached, transparently switch to a
     vision-capable provider and pass the images along."""
     if images_b64:
         return await chat_vision(
             session_id, history, user_text,
             image_b64=None, images_b64=images_b64, model_key=model_key,
-            user_profile=user_profile,
+            user_profile=user_profile, mode=mode,
         )
     chat = _build_chat(session_id, model_key or 'gpt-5.1', history,
-                        system_message=_with_personal(DEFAULT_SYSTEM, user_profile))
+                        system_message=_with_personal(DEFAULT_SYSTEM, user_profile, mode))
     resp = await chat.send_message(UserMessage(text=user_text))
     return resp
 
@@ -347,7 +363,8 @@ async def chat_vision(session_id: str, history: List[Dict], user_text: str,
                       image_b64: Optional[str] = None,
                       model_key: Optional[str] = None,
                       images_b64: Optional[List[str]] = None,
-                      user_profile: Optional[Dict] = None) -> str:
+                      user_profile: Optional[Dict] = None,
+                      mode: Optional[str] = None) -> str:
     provider, model = _resolve_model(model_key, VISION_DEFAULT)
     # Force a vision-capable provider if user picked one without vision via files
     if provider == 'anthropic':
@@ -355,7 +372,7 @@ async def chat_vision(session_id: str, history: List[Dict], user_text: str,
     chat = LlmChat(
         api_key=API_KEY,
         session_id=session_id,
-        system_message=_with_personal(DEFAULT_SYSTEM, user_profile),
+        system_message=_with_personal(DEFAULT_SYSTEM, user_profile, mode),
     ).with_model(provider, model)
     for msg in history:
         if msg.get('role') in ('user', 'assistant') and msg.get('content'):
@@ -379,7 +396,8 @@ async def chat_vision(session_id: str, history: List[Dict], user_text: str,
 async def chat_pdf(session_id: str, history: List[Dict], user_text: str,
                    pdf_bytes: bytes, filename: str = 'document.pdf',
                    model_key: Optional[str] = None,
-                   user_profile: Optional[Dict] = None) -> str:
+                   user_profile: Optional[Dict] = None,
+                   mode: Optional[str] = None) -> str:
     # emergent lib supports files only via gemini
     provider, model = MODEL_MAP[PDF_DEFAULT]
     # Ephemeral temp file — written and deleted within one request.
@@ -394,7 +412,7 @@ async def chat_pdf(session_id: str, history: List[Dict], user_text: str,
         chat = LlmChat(
             api_key=API_KEY,
             session_id=session_id,
-            system_message=_with_personal(DEFAULT_SYSTEM, user_profile),
+            system_message=_with_personal(DEFAULT_SYSTEM, user_profile, mode),
         ).with_model(provider, model)
         for msg in history:
             if msg.get('role') in ('user', 'assistant') and msg.get('content'):

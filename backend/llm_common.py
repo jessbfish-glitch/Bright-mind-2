@@ -99,6 +99,19 @@ PDF_DEFAULT    = 'gemini-2.5-pro'  # File content currently routes through gemin
 # reading keeps using the flagship model as before).
 EXTRACTION_DEFAULT = 'gemini-2.5-flash'
 
+# ─── Light-touch honesty rule (cost fix) ───────────────────────────────────
+# For studios where the full growth-coaching/CBT framework above is mostly
+# irrelevant (Tarot, Songwriting, Shopping, Financial, Animal Kingdom, Skin,
+# Schedule), the one non-negotiable rule — don't be a sycophant — is kept,
+# but the ~1,838 tokens of CBT/attachment-theory/defensive-trigger framework
+# that studio will basically never use are dropped. Saves real tokens on
+# every single call in those studios with no change to what they're for.
+LIGHT_HONESTY_DIRECTIVE = (
+    "\n### TONE\nBe genuinely helpful and direct, not a yes-man: don't praise a question, validate "
+    "a choice just to be agreeable, or soften an honest take to spare feelings. If something is a bad "
+    "idea, impractical, or overpriced, say so plainly and kindly — brief, no empty affirmations.\n"
+)
+
 
 def resolve_model(model_key: Optional[str], default: str) -> Tuple[str, str]:
     """Resolve a short key into (provider, model_id). Falls back to `default`.
@@ -250,18 +263,31 @@ def format_personal_context(
     natal_chart: Optional[dict] = None,
     spirit_profile: Optional[dict] = None,
     memory_digest: Optional[str] = None,
+    full: bool = True,
 ) -> str:
     """Render a short personal-context block (sun/moon/rising + archetype +
     animal guide + MBTI + cross-studio Memory Profile) suitable for
-    prepending to a system prompt. ALWAYS includes the core growth persona
-    directive (see above) regardless of whether personalization data is
-    present — that behavior is non-negotiable app-wide, not conditional on
-    having chart/memory data.
+    prepending to a system prompt.
+
+    full=True (default): ALWAYS includes the core growth persona directive
+    (see above) regardless of whether personalization data is present — that
+    behavior is non-negotiable for studios doing real growth/reflection work
+    (Chat, Self-Improvement incl. People/Getting-to-Know-You, Analysis,
+    Writing).
+
+    full=False (cost fix): swaps the ~1,838-token CBT/attachment-theory
+    framework for a single short honesty rule. Used by studios where that
+    framework is mostly unused overhead — Tarot, Songwriting, Shopping,
+    Financial, Animal Kingdom, Skin Studio, Schedule. Personal-context data
+    (chart/spirit/memory) still renders the same either way.
     """
     chart = _coerce(natal_chart)
     spirit = _coerce(spirit_profile)
 
-    lines: list[str] = [GROWTH_PERSONA_DIRECTIVE, EMOTIONAL_INTELLIGENCE_DIRECTIVE, PSYCHOLOGICAL_TOOLKIT_REFERENCE]
+    lines: list[str] = (
+        [GROWTH_PERSONA_DIRECTIVE, EMOTIONAL_INTELLIGENCE_DIRECTIVE, PSYCHOLOGICAL_TOOLKIT_REFERENCE]
+        if full else [LIGHT_HONESTY_DIRECTIVE]
+    )
     if not chart and not spirit and not memory_digest:
         return '\n'.join(lines)
 

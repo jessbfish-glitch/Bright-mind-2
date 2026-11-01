@@ -391,11 +391,21 @@ def build_router(get_current_user, db):
             raise HTTPException(500, 'Could not build the timeline/memoir \u2014 try again')
 
         now = _now_iso()
+        source_sample = [
+            {
+                'conversation_id': None,
+                'created_at': e.get('created_at'),
+                'mode': KIND_LABEL.get(e.get('kind'), 'Note'),
+                'excerpt': (e.get('label') or e.get('source_name') or KIND_LABEL.get(e.get('kind'), 'Note'))
+                    + ': ' + ((e.get('extracted_text') or '')[:200] + ('…' if len(e.get('extracted_text') or '') > 200 else '')),
+            }
+            for e in entries[-5:]
+        ]
         update_fields = {
             'timeline_markdown': timeline_md, 'memoir_markdown': memoir_md,
             'overall_perspective': overall_perspective, 'dont_sugarcoat': dont_sugarcoat,
             'relationship_self_improvement': relationship_self_improvement,
-            'generated_at': now, 'updated_at': now,
+            'generated_at': now, 'updated_at': now, 'sources': source_sample,
         }
         await profiles_col.update_one({'id': profile_id}, {'$set': update_fields})
         return {**update_fields}

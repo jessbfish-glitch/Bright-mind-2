@@ -57,9 +57,9 @@ export const AuthAPI = {
 
 export const PictureBookAPI = {
   listForConv: (conversationId) => api.get('/picture-books', { params: { conversation_id: conversationId } }),
-  create: (conversationId, provider = 'openai') =>
+  create: (conversationId, provider = 'gemini') =>
     api.post('/picture-books', { conversation_id: conversationId, provider }),
-  append: (conversationId, bookId, provider = 'openai') =>
+  append: (conversationId, bookId, provider = 'gemini') =>
     api.post('/picture-books', { conversation_id: conversationId, append: true, book_id: bookId, provider }),
   get: (bookId) => api.get(`/picture-books/${bookId}`),
   remove: (bookId) => api.delete(`/picture-books/${bookId}`),
@@ -76,11 +76,11 @@ export const BookBuilderAPI = {
   updateSection: (id, sectionId, body) => api.patch(`/book-projects/${id}/sections/${sectionId}`, body),
   removeSection: (id, sectionId) => api.delete(`/book-projects/${id}/sections/${sectionId}`),
   reorderSections: (id, order) => api.post(`/book-projects/${id}/sections/reorder`, { order }),
-  illustrateSection: (id, sectionId, provider = 'openai') =>
+  illustrateSection: (id, sectionId, provider = 'gemini') =>
     api.post(`/book-projects/${id}/sections/${sectionId}/illustrate`, { provider }),
   suggestOrder: (id) => api.post(`/book-projects/${id}/suggest-order`, {}),
   writeTransitions: (id) => api.post(`/book-projects/${id}/write-transitions`, {}),
-  generateBook: (id, provider = 'openai') => api.post(`/book-projects/${id}/generate-book`, { provider }, { timeout: 120000 }),
+  generateBook: (id, provider = 'gemini') => api.post(`/book-projects/${id}/generate-book`, { provider }, { timeout: 120000 }),
 };
 
 export const ContactsAPI = {
@@ -477,6 +477,8 @@ export const SelfImprovementAPI = {
   better:        (role, force = false) => api.post('/selfimprovement/better', { role, force }),
   betterHistory: () => api.get('/selfimprovement/better/history'),
   career:        (force = false) => api.post('/selfimprovement/career', { force }),
+  careerItems:   () => api.get('/selfimprovement/career/items'),
+  careerItemUpdate: (itemId, done) => api.patch(`/selfimprovement/career/items/${itemId}`, { done }),
   timeline:      () => api.get('/selfimprovement/timeline'),
   noSugarcoat:   (force = false) => api.post('/selfimprovement/no-sugarcoat', { force }),
   saveActionPlan:   (content, title, source, due_date) => api.post('/selfimprovement/action-plans', { content, title, source, due_date }),

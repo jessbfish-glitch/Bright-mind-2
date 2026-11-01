@@ -1,24 +1,30 @@
-# BrightMind AI
+# BrightMind
 
-> BrightMind is a personal AI suite that bundles chat, journaling, story and memoir writing, tarot, astrology, songwriting, ad and music-video brainstorming, image generation, PDF Q&A, and visual analysis behind a single, friendly interface. Built for creators, journalers, ADHD brains, and anyone who wants a "ChatGPT replacement" that is more personal, more themed, and more useful day-to-day.
+> BrightMind is a personal AI suite that bundles chat, journaling, story and memoir writing, tarot, astrology, songwriting, ad and music-video brainstorming, image generation, PDF Q&A, and visual analysis behind a single, friendly interface. Built for creators, journalers, ADHD brains, and anyone who wants a ChatGPT replacement that is more personal, more themed, and more useful day-to-day.
 
-## About
+Canonical domain: https://mymindsbrightai.com
+Pricing: free 3-day trial, then USD 10/month for all studios. Cancel any time before the trial ends and you are not charged.
 
-- [Homepage](https://mybrightmindai.com/): Overview of every studio inside BrightMind, with a quick path into Chat, Writing, Analyze, Imagine, Tarot, and Songwriting.
-- [Sign in / Sign up](https://mybrightmindai.com/auth): Create a BrightMind account or log in to access the studios and your saved projects.
+## Pages
+
+- [Homepage](https://mymindsbrightai.com/): Overview of every studio inside BrightMind, with a quick path into Chat, Writing, Analyze, Imagine, Tarot and Songwriting.
+- [Sign in / Sign up](https://mymindsbrightai.com/auth): Create a BrightMind account or log in to access the studios and your saved projects.
 
 ## Studios
 
-- [Chat Studio](https://mybrightmindai.com/): General-purpose multi-turn AI chat powered by frontier text models, with persistent project history.
-- [Writing Studio — Journal](https://mybrightmindai.com/): Reflective journaling with voice dictation, attachments, and AI-guided prompts.
-- [Writing Studio — Story & Memoir](https://mybrightmindai.com/): Longform fiction and memoir writing with character sheets, relationship maps, and scene continuity tools.
-- [Analyze Studio](https://mybrightmindai.com/): Conversation, image (Vision OCR), and document analysis for psychology, communication, and relationship insights.
-- [Imagine Studio](https://mybrightmindai.com/): Text-to-image generation for moodboards, illustrations, and creative inspiration.
-- [Ad Studio](https://mybrightmindai.com/): Structured ad and campaign copy generator built around briefs and target audiences.
-- [Music Video Studio](https://mybrightmindai.com/): Music-video treatments, timed shot lists, and visual prompt packs.
-- [Tarot Studio](https://mybrightmindai.com/studio/tarot): Learn the 78-card deck, pull spreads, and receive deep, personalized interpretations alongside a natal star chart and spirit-archetype quiz.
-- [Songwriting Studio](https://mybrightmindai.com/studio/songwriting): Poetry and lyric writing assistant with form templates, rhyme tools, and revision chat.
+Studios are features inside the app rather than separate public pages, so they are described here rather than linked. Each one opens from the homepage after sign-in.
 
-## Optional
+- **Chat Studio** — general-purpose multi-turn AI chat with persistent project history.
+- **Writing Studio (Journal)** — reflective journaling with voice dictation, attachments and AI-guided prompts.
+- **Writing Studio (Story & Memoir)** — longform fiction and memoir writing with character sheets, relationship maps and scene continuity tools.
+- **Analyze Studio** — conversation, image (Vision OCR) and document analysis for psychology, communication and relationship insights.
+- **Imagine Studio** — text-to-image generation for moodboards, illustrations and creative inspiration.
+- **Ad Studio** — structured ad and campaign copy generated from a brief and target audience.
+- **Music Video Studio** — music-video treatments, timed shot lists and visual prompt packs.
+- **Tarot Studio** — the 78-card deck, spreads, personalized interpretations, a natal star chart and a spirit-archetype quiz.
+- **Songwriting Studio** — poetry and lyric writing with form templates, rhyme tools and revision chat.
 
-- [Privacy](https://mybrightmindai.com/): All chats and creative work belong to the user; auth uses secure httpOnly cookies and content is scoped per account.
+## Notes
+
+- All chats and creative work belong to the user; authentication uses secure httpOnly cookies and content is scoped per account.
+- Free 3-day trial, then USD 10/month for every studio.

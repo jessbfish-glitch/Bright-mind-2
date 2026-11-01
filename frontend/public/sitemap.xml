@@ -1,13 +1,17 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+
+  <!-- The only page with unique content today. Change <lastmod> to the date
+       you actually change the page (YYYY-MM-DD) — do not bump it without an edit. -->
   <url>
-    <loc>https://mybrightmindai.com/</loc>
+    <loc>https://mymindsbrightai.com/</loc>
+    <lastmod>2026-10-31</lastmod>
     <changefreq>weekly</changefreq>
     <priority>1.0</priority>
   </url>
-  <url>
-    <loc>https://mybrightmindai.com/auth</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.6</priority>
-  </url>
+
+  <!-- /auth is intentionally NOT listed: it currently serves the homepage
+       document with a canonical pointing at "/", so listing it would submit a
+       duplicate. Add it back only when it has its own title and a self-canonical. -->
+
 </urlset>

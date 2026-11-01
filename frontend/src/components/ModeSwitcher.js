@@ -200,7 +200,7 @@ export default function ModeSwitcher({
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="openai">OpenAI gpt-image-1</SelectItem>
+                  <SelectItem value="openai" disabled data-testid="image-provider-openai-option">OpenAI gpt-image-1 (down)</SelectItem>
                   <SelectItem value="gemini">Gemini Nano Banana</SelectItem>
                 </SelectContent>
               </Select>
@@ -247,7 +247,7 @@ export default function ModeSwitcher({
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="openai">OpenAI gpt-image-1</SelectItem>
+                <SelectItem value="openai" disabled data-testid="image-provider-openai-option-mobile">OpenAI gpt-image-1 (down)</SelectItem>
                 <SelectItem value="gemini">Gemini Nano Banana</SelectItem>
               </SelectContent>
             </Select>

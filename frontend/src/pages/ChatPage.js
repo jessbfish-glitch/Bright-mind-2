@@ -55,7 +55,7 @@ export default function ChatPage() {
   const [uploadProgress, setUploadProgress] = useState(null);
   const [mode, setMode] = useState(appSettings?.default_mode || 'chat'); // chat | journal | story | analyze | vision | pdf | image
   const [model, setModel] = useState('gpt-5.1');
-  const [imageProvider, setImageProvider] = useState('openai');
+  const [imageProvider, setImageProvider] = useState('gemini'); // gpt-image-1 currently down via the LLM proxy (400) — default to the working provider
   const [storyGenre, setStoryGenre] = useState('fiction'); // 'fiction' | 'memoir'
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);

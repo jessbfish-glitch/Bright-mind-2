@@ -41,6 +41,7 @@ import {
 import { Skeleton } from '@/components/ui/skeleton';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Markdown } from '@/components/Markdown';
+import { WhyThisButton } from './SelfImprovementReportCard';
 import { getTheme } from '@/lib/studio-themes';
 import { GTKYAPI, ContactsAPI } from '@/lib/api';
 import { SubjectChat } from '@/components/SubjectChat';
@@ -596,9 +597,12 @@ function ProfileWorkspaceView({ theme, profileId }) {
 
         <TabsContent value="synthesis" className="mt-4">
           <div className="flex items-center justify-between flex-wrap gap-2 mb-4">
-            <p className="text-sm" style={{ color: theme.muted }}>
-              {profile.generated_at ? `Last generated ${timeAgo(profile.generated_at)}` : 'Not generated yet.'}
-            </p>
+            <div className="flex items-center gap-2 flex-wrap">
+              <p className="text-sm" style={{ color: theme.muted }}>
+                {profile.generated_at ? `Last generated ${timeAgo(profile.generated_at)}` : 'Not generated yet.'}
+              </p>
+              <WhyThisButton sources={profile.sources} testId="gtky-synthesis" />
+            </div>
             <Button onClick={synthesize} disabled={synthesizing || entries.length === 0} data-testid="gtky-synthesize-btn" style={{ background: theme.accent, color: '#160f0d' }}>
               {synthesizing ? <Loader2 className="h-4 w-4 mr-1.5 animate-spin" /> : <Sparkles className="h-4 w-4 mr-1.5" />}
               {profile.generated_at ? 'Regenerate' : 'Generate Insights'}

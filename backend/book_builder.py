@@ -249,7 +249,7 @@ def _build_illustration_helpers(images_col, projects_col, picture_books_col):
                     {'$set': {'pages.$.status': 'failed', 'updated_at': _now_iso()}},
                 )
 
-    def _kick_off_illustration(project_id: str, section_id: str, style_hint: str, provider: str = 'openai', prompt_override: Optional[str] = None):
+    def _kick_off_illustration(project_id: str, section_id: str, style_hint: str, provider: str = 'gemini', prompt_override: Optional[str] = None):
         task = asyncio.create_task(_illustrate_section_bg(project_id, section_id, style_hint, provider, prompt_override))
         _BG_TASKS.add(task)
         task.add_done_callback(_BG_TASKS.discard)
@@ -471,7 +471,7 @@ def _build_sections_router(get_current_user, projects_col, picture_books_col, co
         return {'sections': final}
 
     class IllustrateReq(BaseModel):
-        provider: str = 'openai'
+        provider: str = 'gemini'  # gpt-image-1 unavailable via LLM proxy (400) — default to the working provider
         prompt: Optional[str] = None  # user-supplied custom prompt — skips AI auto-derivation when set
 
     @router.post('/api/book-projects/{project_id}/sections/{section_id}/illustrate')
@@ -601,7 +601,7 @@ def _build_finalize_router(get_current_user, projects_col, picture_books_col,
     router = APIRouter()
 
     class GenerateBookReq(BaseModel):
-        provider: str = 'openai'
+        provider: str = 'gemini'  # gpt-image-1 unavailable via LLM proxy (400) — default to the working provider
 
     @router.post('/api/book-projects/{project_id}/generate-book')
     async def generate_book(project_id: str, body: GenerateBookReq, user=Depends(get_current_user)):

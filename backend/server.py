@@ -168,24 +168,33 @@ async def _user_owns_conv(user_id: str, conv_id: str) -> dict:
     return conv
 
 
-async def _load_history(conv_id: str) -> List[dict]:
+async def _load_history(conv_id: str, limit: int = 50) -> List[dict]:
     """Return chronological [{role, content}] for LLM context.
 
     Projects only the fields actually used (role, text, created_at) so this
     scan doesn't also pull each message's full `attachments` payload —
     attachments can carry inline base64 image data and dominate document
     size, which turns a routine history load into a multi-hundred-MB scan.
+
+    Cost fix: only the most recent `limit` messages are sent to the LLM.
+    Without this, a long-running thread re-sends EVERY message ever sent in
+    it on every single new turn — cost grows unbounded with thread length.
+    Cross-session memory (the separate Memory Profile digest) is unaffected;
+    this only trims how far back the raw thread itself is re-read each time.
+    The full thread is still stored and still shown in the UI — only what's
+    sent to the model is capped.
     """
     cur = msgs_col.find(
         {'conversation_id': conv_id},
         {'_id': 0, 'role': 1, 'text': 1, 'created_at': 1},
-    ).sort('created_at', 1)
+    ).sort('created_at', -1).limit(limit)
     try:
         history = []
         async for m in cur:
             if not m.get('text'):
                 continue
             history.append({'role': m['role'], 'content': m['text']})
+        history.reverse()
         return history
     except PyMongoError:
         logger.exception('_load_history timed out/failed for conv_id=%s', conv_id)
@@ -576,14 +585,14 @@ class ChatReq(BaseModel):
 
 class ImageGenReq(BaseModel):
     prompt: str
-    provider: str = 'openai'
+    provider: str = 'gemini'  # gpt-image-1 is currently unavailable via the LLM proxy (400: model does not exist) — default to the known-working provider until OpenAI image gen is restored
 
 
 class PictureBookCreateReq(BaseModel):
     conversation_id: str
     book_id: Optional[str] = None   # append target, when append=True
     append: bool = False
-    provider: str = 'openai'  # 'openai' | 'gemini'
+    provider: str = 'gemini'  # 'openai' | 'gemini' — see ImageGenReq note above
 
 
 class AnalyzeParticipant(BaseModel):

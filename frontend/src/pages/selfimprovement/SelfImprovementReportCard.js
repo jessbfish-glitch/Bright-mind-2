@@ -18,7 +18,7 @@ const MODE_LABEL = {
   tarot: 'Tarot', songwriting: 'Songwriting', financial: 'Financial', shopping: 'Shopping',
 };
 
-function WhyThisButton({ sources, testId }) {
+export function WhyThisButton({ sources, testId }) {
   if (!sources || sources.length === 0) return null;
   return (
     <Popover>

@@ -1,5 +1,8 @@
-# robots.txt — BrightMind AI
-# https://mybrightmindai.com
+# robots.txt — BrightMind (https://mymindsbrightai.com)
+# Last updated: 2026-10-31
+#
+# Public marketing pages are open to everyone, including AI answer engines.
+# Private app surfaces (API, admin, per-account share links) are excluded.
 
 User-agent: *
 Allow: /
@@ -9,29 +12,84 @@ Disallow: /admin/
 Disallow: /c/
 Disallow: /share/
 
-# Allow major AI/LLM crawlers to read public marketing content
+# AI answer engines — explicitly welcomed (these feed citations in ChatGPT,
+# Perplexity, Claude and Copilot; blocking them makes the site invisible).
 User-agent: GPTBot
 Allow: /
 Disallow: /api/
 Disallow: /admin
+Disallow: /admin/
 Disallow: /c/
+Disallow: /share/
+
+User-agent: OAI-SearchBot
+Allow: /
+Disallow: /api/
+Disallow: /admin
+Disallow: /admin/
+Disallow: /c/
+Disallow: /share/
+
+User-agent: ChatGPT-User
+Allow: /
+Disallow: /api/
+Disallow: /admin
+Disallow: /admin/
+Disallow: /c/
+Disallow: /share/
 
 User-agent: ClaudeBot
 Allow: /
 Disallow: /api/
 Disallow: /admin
+Disallow: /admin/
 Disallow: /c/
+Disallow: /share/
 
-User-agent: Google-Extended
+User-agent: Claude-SearchBot
 Allow: /
 Disallow: /api/
 Disallow: /admin
+Disallow: /admin/
 Disallow: /c/
+Disallow: /share/
+
+User-agent: Claude-User
+Allow: /
+Disallow: /api/
+Disallow: /admin
+Disallow: /admin/
+Disallow: /c/
+Disallow: /share/
 
 User-agent: PerplexityBot
 Allow: /
 Disallow: /api/
 Disallow: /admin
+Disallow: /admin/
 Disallow: /c/
+Disallow: /share/
 
-Sitemap: https://mybrightmindai.com/sitemap.xml
+User-agent: Perplexity-User
+Allow: /
+Disallow: /api/
+Disallow: /admin
+Disallow: /admin/
+Disallow: /c/
+Disallow: /share/
+
+User-agent: DuckAssistBot
+Allow: /
+Disallow: /api/
+Disallow: /admin
+Disallow: /admin/
+Disallow: /c/
+Disallow: /share/
+
+# Training crawlers — permitted (a deliberate choice, not an oversight).
+User-agent: Google-Extended
+Allow: /
+
+# Sitemap MUST be on the live domain. A sitemap declared on a domain that
+# does not resolve submits zero URLs.
+Sitemap: https://mymindsbrightai.com/sitemap.xml

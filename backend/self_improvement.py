@@ -18,6 +18,7 @@ Everything is cached per user in `self_improvement` collection so the LLM is
 only called on first view / explicit regenerate, keeping cost predictable.
 """
 import logging
+import re
 import uuid
 from datetime import datetime, timezone
 from typing import List, Optional
@@ -318,7 +319,53 @@ def build_router(get_current_user, db):
     col = db.self_improvement
     snapshots_col = db.self_improvement_snapshots
     action_plans_col = db.self_improvement_action_plans
+    career_items_col = db.career_action_items
     MAX_SAVED_ACTION_PLANS = 50
+
+    STEP_RE = re.compile(r'^\s*(?:[-*]|\d+[.)])\s+(.*\S)\s*$', re.MULTILINE)
+
+    async def _sync_career_items(user_id: str, content: str):
+        """Parse list-item lines out of the generated plan and reconcile them
+        against saved checklist items: a step whose text is unchanged keeps
+        its done state; steps that disappeared are removed; brand-new steps
+        are inserted unchecked. Regenerating a plan never silently resets
+        progress on steps that are still there."""
+        raw_steps = STEP_RE.findall(content or '')
+        # de-dupe while preserving order, skip trivial/very short lines
+        seen = set()
+        steps = []
+        for s in raw_steps:
+            s = s.strip().rstrip(':')
+            if len(s) < 4 or s in seen:
+                continue
+            seen.add(s)
+            steps.append(s)
+
+        existing = await career_items_col.find({'user_id': user_id}, {'_id': 0}).to_list(length=200)
+        existing_by_text = {e['text']: e for e in existing}
+        now = _now_iso()
+        keep_texts = set(steps)
+
+        final = []
+        for i, text in enumerate(steps):
+            prev = existing_by_text.get(text)
+            if prev:
+                prev['order'] = i
+                await career_items_col.update_one({'id': prev['id']}, {'$set': {'order': i}})
+                final.append(prev)
+            else:
+                item = {
+                    'id': str(uuid.uuid4()), 'user_id': user_id, 'text': text,
+                    'done': False, 'done_at': None, 'order': i, 'created_at': now,
+                }
+                await career_items_col.insert_one(dict(item))
+                final.append(item)
+
+        stale_ids = [e['id'] for e in existing if e['text'] not in keep_texts]
+        if stale_ids:
+            await career_items_col.delete_many({'id': {'$in': stale_ids}})
+
+        return sorted(final, key=lambda x: x['order'])
 
     @router.get('/api/selfimprovement/status')
     async def status(user=Depends(get_current_user)):
@@ -405,6 +452,7 @@ def build_router(get_current_user, db):
             'id': str(uuid.uuid4()), 'user_id': user['id'], 'kind': 'redflags',
             'content': content, 'generated_at': _now_iso(),
             'message_count_used': corpus['message_count'],
+            'sources': corpus.get('sample_sources', []),
         }
         await col.update_one(
             {'user_id': user['id'], 'kind': 'redflags'}, {'$set': doc}, upsert=True,
@@ -476,6 +524,7 @@ def build_router(get_current_user, db):
             'id': str(uuid.uuid4()), 'user_id': user['id'], 'kind': 'better',
             'role': role, 'role_key': role_key, 'content': content,
             'generated_at': _now_iso(), 'message_count_used': corpus['message_count'],
+            'sources': corpus.get('sample_sources', []),
         }
         await col.update_one(
             {'user_id': user['id'], 'kind': 'better', 'role_key': role_key},
@@ -497,6 +546,7 @@ def build_router(get_current_user, db):
         if not body.force:
             existing = await col.find_one({'user_id': user['id'], 'kind': 'career'}, {'_id': 0})
             if existing:
+                existing['checklist'] = await _sync_career_items(user['id'], existing.get('content') or '')
                 return existing
         corpus = await _gather_corpus(db, user['id'])
         profile = await _load_profile(db, user['id'])
@@ -513,11 +563,32 @@ def build_router(get_current_user, db):
             'id': str(uuid.uuid4()), 'user_id': user['id'], 'kind': 'career',
             'content': content, 'generated_at': _now_iso(),
             'message_count_used': corpus['message_count'],
+            'sources': corpus.get('sample_sources', []),
         }
         await col.update_one(
             {'user_id': user['id'], 'kind': 'career'}, {'$set': doc}, upsert=True,
         )
         doc.pop('_id', None)
+        doc['checklist'] = await _sync_career_items(user['id'], content)
+        return doc
+
+    @router.get('/api/selfimprovement/career/items')
+    async def career_items(user=Depends(get_current_user)):
+        items = await career_items_col.find({'user_id': user['id']}, {'_id': 0}).sort('order', 1).to_list(length=200)
+        return {'items': items}
+
+    class CareerItemUpdate(BaseModel):
+        done: bool
+
+    @router.patch('/api/selfimprovement/career/items/{item_id}')
+    async def update_career_item(item_id: str, body: CareerItemUpdate, user=Depends(get_current_user)):
+        res = await career_items_col.update_one(
+            {'id': item_id, 'user_id': user['id']},
+            {'$set': {'done': body.done, 'done_at': _now_iso() if body.done else None}},
+        )
+        if res.matched_count == 0:
+            raise HTTPException(404, 'Checklist item not found')
+        doc = await career_items_col.find_one({'id': item_id, 'user_id': user['id']}, {'_id': 0})
         return doc
 
     @router.get('/api/selfimprovement/timeline')
@@ -557,6 +628,7 @@ def build_router(get_current_user, db):
             'id': str(uuid.uuid4()), 'user_id': user['id'], 'kind': 'no_sugarcoat',
             'content': content, 'generated_at': _now_iso(),
             'message_count_used': corpus['message_count'],
+            'sources': corpus.get('sample_sources', []),
         }
         await col.update_one(
             {'user_id': user['id'], 'kind': 'no_sugarcoat'}, {'$set': doc}, upsert=True,
