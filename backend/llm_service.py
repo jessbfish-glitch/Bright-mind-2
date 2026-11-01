@@ -1036,6 +1036,7 @@ async def chat_ad(session_id: str, history: List[Dict], user_text: str,
         (user_profile or {}).get('natal_chart'),
         (user_profile or {}).get('spirit_profile'),
         (user_profile or {}).get('memory_digest'),
+        full=False,  # Ad Studio: cost fix — short honesty rule, not the full growth/CBT framework
     )
     chat = LlmChat(
         api_key=API_KEY,
@@ -1163,6 +1164,7 @@ async def chat_music_video(session_id: str, history: List[Dict], user_text: str,
         (user_profile or {}).get('natal_chart'),
         (user_profile or {}).get('spirit_profile'),
         (user_profile or {}).get('memory_digest'),
+        full=False,  # Music Video Studio: cost fix — short honesty rule, not the full framework
     )
     chat = LlmChat(
         api_key=API_KEY,
@@ -1316,6 +1318,7 @@ async def chat_tarot(session_id: str, history: List[Dict], user_text: str,
         (user_profile or {}).get('natal_chart'),
         (user_profile or {}).get('spirit_profile'),
         (user_profile or {}).get('memory_digest'),
+        full=False,  # Tarot Studio: cost fix — short honesty rule, not the full framework
     )
     # In tarot we replace the default usage instruction with a tarot-specific
     # one that explicitly permits resonance with the chart/archetype.
@@ -1502,6 +1505,7 @@ async def chat_songwriting(session_id: str, history: List[Dict], user_text: str,
         (user_profile or {}).get('natal_chart'),
         (user_profile or {}).get('spirit_profile'),
         (user_profile or {}).get('memory_digest'),
+        full=False,  # Songwriting Studio: cost fix — short honesty rule, not the full framework
     )
     chat = LlmChat(
         api_key=API_KEY,

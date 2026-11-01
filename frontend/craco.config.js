@@ -3,6 +3,8 @@ const path = require("path");
 const fs = require("fs");
 require("dotenv").config();
 
+const { renderMarketingPath, renderSitemap } = require("./seo/pages.js");
+
 // Check if we're in development/preview mode (not production build)
 // Craco sets NODE_ENV=development for start, NODE_ENV=production for build
 const isDevServer = process.env.NODE_ENV !== "production";
@@ -98,6 +100,30 @@ function spaRouteGuardMiddleware(req, res, next) {
       pathname.startsWith("/__webpack")
     ) {
       return next();
+    }
+
+    // sitemap.xml is generated from the same route table that drives the
+    // marketing pages below, so a page can never exist without being
+    // listed. Takes priority over the static public/sitemap.xml file.
+    if (pathname === "/sitemap.xml") {
+      res.statusCode = 200;
+      res.setHeader("Content-Type", "application/xml; charset=utf-8");
+      res.end(renderSitemap());
+      return;
+    }
+
+    // Server-rendered (pre-JS) marketing pages: pricing/faq/studios/compare.
+    // Each is a complete standalone HTML document — no React bundle — so
+    // AI crawlers that don't execute JavaScript (GPTBot, PerplexityBot,
+    // ClaudeBot) see the real title/meta/canonical/H1/body/JSON-LD in the
+    // raw response. robots.txt and llms.txt are intentionally untouched —
+    // they fall through to the dot-rule/static pipeline below unchanged.
+    const marketing = renderMarketingPath(pathname);
+    if (marketing) {
+      res.statusCode = 200;
+      res.setHeader("Content-Type", marketing.contentType);
+      res.end(marketing.html);
+      return;
     }
 
     if (isKnownSpaRoute(pathname)) {

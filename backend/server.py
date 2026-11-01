@@ -983,7 +983,10 @@ async def post_chat(conv_id: str, body: ChatReq, user=Depends(get_current_user))
         if recall_block:
             user_profile = dict(user_profile)
             user_profile['memory_digest'] = (user_profile.get('memory_digest') or '') + recall_block
-        reply = await chat_text(conv_id, history, prompt_text, model_key=body.model, user_profile=user_profile)
+        reply = await chat_text(
+            conv_id, history, prompt_text, model_key=body.model, user_profile=user_profile,
+            mode=conv.get('mode'),
+        )
     except Exception as e:
         logger.exception('chat_text failed')
         raise HTTPException(500, f'LLM error: {e}')
@@ -1062,6 +1065,7 @@ async def post_vision(
             conv_id, history, prompt_text,
             image_b64=None, images_b64=images_b64, model_key=model,
             user_profile=await _load_user_profile(user['id']),
+            mode=conv.get('mode'),
         )
     except Exception as e:
         logger.exception('chat_vision failed')
@@ -3268,6 +3272,16 @@ class StudioRefineBody(BaseModel):
     session_id: Optional[str] = None  # stable per-canvas session id (optional)
 
 
+# Refine `kind`s whose studio is in llm_service.LIGHT_PERSONA_MODES (Tarot,
+# Songwriting, Ad, Music Video) — cost fix: short honesty rule instead of the
+# full ~1,838-token growth/CBT framework. Everything else (journal, story,
+# analyze, chat, book_section) keeps the full framework, unchanged.
+LIGHT_REFINE_KINDS = {
+    'star_chart', 'spirit_quiz', 'tarot_pull', 'tarot_interpret',
+    'song_poetry', 'song_lyrics', 'ad', 'music_video',
+}
+
+
 @api.post('/studio/refine')
 async def studio_refine(body: StudioRefineBody, user=Depends(get_current_user)):
     """Refine any studio canvas via back-and-forth chat.
@@ -3289,6 +3303,7 @@ async def studio_refine(body: StudioRefineBody, user=Depends(get_current_user)):
         profile = await _load_user_profile(user['id'])
         personal = format_personal_context(
             profile.get('natal_chart'), profile.get('spirit_profile'), profile.get('memory_digest'),
+            full=(body.kind not in LIGHT_REFINE_KINDS),
         )
         assistant_message, updated_canvas = await chat_studio_refine(
             session_id=session_id,

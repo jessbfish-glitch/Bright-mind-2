@@ -1,46 +1,46 @@
 [
   {
-    "content": "27.7 GTKY delete overflow+undo",
+    "content": "Cost optimization wiring (mode threading for light studios)",
     "status": "completed"
   },
   {
-    "content": "35 Free vs paid copy line",
+    "content": "Extend SPA guard to serve raw static HTML for marketing routes",
     "status": "completed"
   },
   {
-    "content": "31.B remaining 3 input labels",
+    "content": "Build /pricing static SSR page with exact copy + schema",
     "status": "completed"
   },
   {
-    "content": "31.A faceanalysis tabs wiring",
+    "content": "Build /faq static SSR page with exact copy + schema",
     "status": "completed"
   },
   {
-    "content": "33 Library empty state",
+    "content": "Build /studios index + 9 child studio pages with exact copy + schema",
     "status": "completed"
   },
   {
-    "content": "30 Landing page studio reorg",
+    "content": "Build /compare page + replace Organization JSON-LD on homepage",
     "status": "completed"
   },
   {
-    "content": "28 Route titles/meta + 404",
+    "content": "Update homepage studios bullet section to H3 links",
     "status": "completed"
   },
   {
-    "content": "34 Continue-where-left-off strip",
+    "content": "Generate sitemap.xml dynamically from route table",
     "status": "completed"
   },
   {
-    "content": "29 Footer + legal pages",
+    "content": "Verify: GPTBot curl checks, 404 check, sitemap count, robots.txt/llms.txt untouched, unique titles, valid JSON-LD, app routes unaffected",
     "status": "completed"
   },
   {
-    "content": "32 Global token pass - SKIPPED (too large/risky for remaining credits)",
-    "status": "cancelled"
+    "content": "Workshop Studio build (backend + frontend)",
+    "status": "pending"
   },
   {
-    "content": "Workshop studio - SKIPPED (needs explicit go-ahead, very large)",
-    "status": "cancelled"
+    "content": "Design token pass (exact hex/pixel mapping replacement)",
+    "status": "pending"
   }
 ]
