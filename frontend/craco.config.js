@@ -1,10 +1,127 @@
 // craco.config.js
 const path = require("path");
+const fs = require("fs");
 require("dotenv").config();
 
 // Check if we're in development/preview mode (not production build)
 // Craco sets NODE_ENV=development for start, NODE_ENV=production for build
 const isDevServer = process.env.NODE_ENV !== "production";
+
+// ---------------------------------------------------------------------------
+// SPA route guard — fixes the "soft 404" SEO issue where every unknown path
+// (e.g. /blog, /pricing, /zzz-not-real) was answering HTTP 200 with the
+// homepage document via the default historyApiFallback behaviour.
+//
+// Only the app's real client-side routes should be rewritten to the SPA
+// shell (200). Anything else gets a real HTTP 404 with a dedicated page.
+// ---------------------------------------------------------------------------
+
+// Exact client-side routes with no URL parameters (keep in sync with the
+// <Route> list in src/App.js).
+const SPA_EXACT_ROUTES = [
+  "/",
+  "/admin",
+  "/auth",
+  "/billing",
+  "/checkins",
+  "/delete-account",
+  "/forgot-password",
+  "/goals",
+  "/help",
+  "/history",
+  "/memory",
+  "/patterns",
+  "/payment/cancel",
+  "/payment/success",
+  "/paywall",
+  "/privacy",
+  "/reset-password",
+  "/terms",
+];
+
+// Routes with a dynamic :param segment — must match any value.
+const SPA_PARAM_ROUTE_PATTERNS = [
+  /^\/c\/[^/]+$/, // /c/:convId
+  /^\/note\/[^/]+$/, // /note/:token
+  /^\/share\/[^/]+$/, // /share/:token
+];
+
+function isKnownSpaRoute(pathname) {
+  let p = pathname;
+  if (p.length > 1 && p.endsWith("/")) p = p.slice(0, -1);
+  if (p === "") p = "/";
+
+  // /studio/:key is a catch-all — every /studio/* path (including nested
+  // dynamic segments like /studio/writing/book-builder/:projectId) loads
+  // the app.
+  if (p === "/studio" || p.startsWith("/studio/")) return true;
+
+  if (SPA_EXACT_ROUTES.includes(p)) return true;
+
+  return SPA_PARAM_ROUTE_PATTERNS.some((re) => re.test(p));
+}
+
+let cachedNotFoundHtml = null;
+function getNotFoundHtml() {
+  if (cachedNotFoundHtml === null) {
+    try {
+      cachedNotFoundHtml = fs.readFileSync(
+        path.resolve(__dirname, "public", "404.html"),
+        "utf8"
+      );
+    } catch (err) {
+      cachedNotFoundHtml =
+        '<!doctype html><html><head><meta charset="utf-8"><title>Page not found — BrightMind</title>' +
+        '<meta name="robots" content="noindex, follow"></head><body>' +
+        '<h1>Page not found</h1><p><a href="/">Back to BrightMind</a></p></body></html>';
+    }
+  }
+  return cachedNotFoundHtml;
+}
+
+function spaRouteGuardMiddleware(req, res, next) {
+  try {
+    if (req.method !== "GET" && req.method !== "HEAD") return next();
+
+    let pathname;
+    try {
+      pathname = new URL(req.url, "http://localhost").pathname;
+    } catch (err) {
+      return next();
+    }
+
+    // Never touch API calls or webpack-dev-server's own internal endpoints.
+    if (
+      pathname.startsWith("/api/") ||
+      pathname.startsWith("/sockjs-node") ||
+      pathname.startsWith("/ws") ||
+      pathname.startsWith("/__webpack")
+    ) {
+      return next();
+    }
+
+    if (isKnownSpaRoute(pathname)) {
+      // Rewrite to the SPA shell, same effect as historyApiFallback, so
+      // React Router renders the real page with a 200.
+      req.url = "/";
+      return next();
+    }
+
+    // Paths with a file extension on the last segment (robots.txt, main.js,
+    // favicon.ico, static/css/..., etc.) are real asset requests — let the
+    // normal static/webpack middleware pipeline handle them unchanged.
+    const lastSegment = pathname.split("/").pop() || "";
+    if (lastSegment.includes(".")) return next();
+
+    // Anything else is an unknown app-like path: a real 404, not the
+    // homepage document.
+    res.statusCode = 404;
+    res.setHeader("Content-Type", "text/html; charset=utf-8");
+    res.end(getNotFoundHtml());
+  } catch (err) {
+    return next();
+  }
+}
 
 // Environment variable overrides
 const config = {
@@ -77,6 +194,26 @@ webpackConfig.devServer = (devServerConfig) => {
       return middlewares;
     };
   }
+
+  // SPA route guard: real HTTP 404 for unknown paths instead of the
+  // default historyApiFallback 200-for-everything behaviour.
+  //
+  // NOTE: this is registered via `onBeforeSetupMiddleware` (legacy, but
+  // still invoked by webpack-dev-server) rather than `setupMiddlewares`,
+  // because @emergentbase/visual-edits/craco wraps this same devServer
+  // function afterwards and wholesale REPLACES `setupMiddlewares` with its
+  // own (for the /ping and /edit-file dev-tool routes), which would
+  // silently discard a guard registered that way. Registering directly on
+  // devServer.app here runs before webpack's own dev middleware, static
+  // file serving, and historyApiFallback are attached, so it sees (and can
+  // short-circuit) every request first.
+  const originalOnBeforeSetupMiddleware = devServerConfig.onBeforeSetupMiddleware;
+  devServerConfig.onBeforeSetupMiddleware = (devServer) => {
+    if (typeof originalOnBeforeSetupMiddleware === "function") {
+      originalOnBeforeSetupMiddleware(devServer);
+    }
+    devServer.app.use(spaRouteGuardMiddleware);
+  };
 
   return devServerConfig;
 };
