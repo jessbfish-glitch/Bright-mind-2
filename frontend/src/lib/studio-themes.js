@@ -549,6 +549,25 @@ export const STUDIO_THEMES = {
     grain: 0.06,
   },
 
+  // ── Workshop ──────────────────────────────────────────────────────────
+  'workshop': {
+    label: 'Workshop Studio',
+    subtitle: 'Build plans · Cut lists · Safety checklists for DIY & woodworking.',
+    mode: 'light',
+    accent:    '#b45309',       // sawdust amber
+    accent2:   '#44403c',       // toolbox charcoal
+    surface:   '#fdf6ec',
+    text:      '#2b1c0f',
+    muted:     '#8a7259',
+    border:    '#e8d9c0',
+    bg:
+      'radial-gradient(900px 600px at 15% -10%, #fde8c855 0%, transparent 60%), ' +
+      'radial-gradient(700px 500px at 100% 105%, #44403c20 0%, transparent 60%), ' +
+      '#fdf6ec',
+    hero: { kind: 'craft', glyph: '⚒', label: 'Workshop' },
+    grain: 0.05,
+  },
+
   // ─── Self Improvement Studio ──────────────────────────────────────────
   // A "mirror" world: warm, human, honest. Unexpected accent pairing —
   // terracotta/copper (warmth, groundedness) against sage (growth, calm) —
@@ -1105,6 +1124,7 @@ export function studioKeyForSlug(slug) {
   if (slug === 'chat') return 'chat';
   if (slug === 'imagine') return 'imagine';
   if (slug === 'ad') return 'ad';
+  if (slug === 'workshop') return 'workshop';
   return null;
 }
 

@@ -309,7 +309,7 @@ def _build_chat(session_id: str, model_key: str, history: List[Dict],
 # fix; see format_personal_context(full=...) in llm_common).
 LIGHT_PERSONA_MODES = {
     'shopping', 'financial', 'animalkingdom', 'skinstudio', 'schedule',
-    'tarot', 'songwriting', 'ad', 'music_video', 'imagine',
+    'tarot', 'songwriting', 'ad', 'music_video', 'imagine', 'workshop',
 }
 
 

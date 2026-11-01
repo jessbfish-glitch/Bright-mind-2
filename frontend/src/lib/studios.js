@@ -10,7 +10,7 @@ import {
   MessageSquare, Feather, Megaphone, HeartHandshake, Sparkles,
   BookOpen, Eye, FileText, Image as ImageIcon, ScrollText, Moon, Music,
   PawPrint, ShoppingBag, Compass, CalendarClock, Newspaper, Wallet, ScanFace,
-  Library, Droplet,
+  Library, Droplet, Hammer,
 } from 'lucide-react';
 
 const CHAT_PROMPTS = [
@@ -191,6 +191,24 @@ const IMAGINE_PROMPTS = [
   'A children’s book cover for a story about a brave squirrel.',
   'A surreal floating island with a single lighthouse, soft pastel sky.',
   'A line drawing of a hand reaching toward a paper crane, ink on cream paper.',
+];
+
+const WORKSHOP_PROMPTS = [
+  'A floating wall shelf, 24" wide, for a small apartment living room.',
+  'A simple plant stand that holds 3 pots at different heights, for a sunny corner.',
+  'A raised garden bed, 4ft x 8ft, cedar, for vegetables.',
+  'A kids\u2019 step stool, sturdy enough for a 5-year-old to reach the sink.',
+  'A corner bookshelf with 4 shelves, using only a circular saw and a drill.',
+  'A simple outdoor bench, 5ft, for a porch, no power tools besides a drill.',
+  'A pegboard tool organizer wall panel for a one-car garage.',
+  'A cat scratching post plus small platform, carpeted, for a 10lb cat.',
+  'A rolling kitchen cart with a butcher-block top and a bottom shelf.',
+  'A simple A-frame sawhorse pair for a home workshop.',
+  'A wall-mounted coat rack with 6 hooks and a shelf above.',
+  'A compost bin, 3ft cube, slatted sides for airflow.',
+  'A dog crate cover / side table combo for a medium-sized crate.',
+  'A small desk, 36" wide, for a kid\u2019s bedroom, beginner-friendly joinery only.',
+  'A folding picnic table for 4, stores flat against a garage wall.',
 ];
 
 /* Studios definition.
@@ -485,6 +503,25 @@ export const STUDIOS = [
       { key: 'skinstudio', label: 'Skin Studio', mode: 'chat', genre: null, icon: Droplet, prompts: [] },
     ],
     customRoute: '/studio/skinstudio',
+  },
+  {
+    key: 'workshop',
+    label: 'Workshop Studio',
+    tagline: 'Build plans · Cut lists · Safety first',
+    description: 'Describe a DIY or woodworking project and get a guided build plan — materials, a cut list, build steps, and a safety checklist.',
+    bullets: [
+      'Turn any project idea into a full materials + cut list',
+      'Step-by-step build order with a simple layout diagram',
+      'A safety checklist tailored to the tools your project needs',
+    ],
+    icon: Hammer,
+    accentVar: 'pop-lime',
+    shimmer: false,
+    convModes: ['chat'],
+    subModes: [
+      { key: 'workshop', label: 'Workshop', mode: 'chat', genre: null, icon: Hammer, prompts: WORKSHOP_PROMPTS },
+    ],
+    customRoute: '/studio/workshop',
   },
 ];
 export const STUDIO_BY_KEY = Object.fromEntries(STUDIOS.map((s) => [s.key, s]));

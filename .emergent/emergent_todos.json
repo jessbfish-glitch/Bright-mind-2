@@ -1,46 +1,18 @@
 [
   {
-    "content": "Cost optimization wiring (mode threading for light studios)",
+    "content": "Workshop Studio build + verification",
     "status": "completed"
   },
   {
-    "content": "Extend SPA guard to serve raw static HTML for marketing routes",
+    "content": "Design token pass: audit + safe mechanical fix",
     "status": "completed"
   },
   {
-    "content": "Build /pricing static SSR page with exact copy + schema",
+    "content": "Wikidata Entity: research policy + draft item + guidance",
     "status": "completed"
   },
   {
-    "content": "Build /faq static SSR page with exact copy + schema",
+    "content": "Third-Party Mentions: research real directories + draft pitch kit",
     "status": "completed"
-  },
-  {
-    "content": "Build /studios index + 9 child studio pages with exact copy + schema",
-    "status": "completed"
-  },
-  {
-    "content": "Build /compare page + replace Organization JSON-LD on homepage",
-    "status": "completed"
-  },
-  {
-    "content": "Update homepage studios bullet section to H3 links",
-    "status": "completed"
-  },
-  {
-    "content": "Generate sitemap.xml dynamically from route table",
-    "status": "completed"
-  },
-  {
-    "content": "Verify: GPTBot curl checks, 404 check, sitemap count, robots.txt/llms.txt untouched, unique titles, valid JSON-LD, app routes unaffected",
-    "status": "completed"
-  },
-  {
-    "content": "Workshop Studio build (backend + frontend)",
-    "status": "pending"
-  },
-  {
-    "content": "Design token pass (exact hex/pixel mapping replacement)",
-    "status": "pending"
   }
 ]

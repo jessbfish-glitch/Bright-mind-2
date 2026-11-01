@@ -95,6 +95,9 @@ import RunningPlansPage from '@/pages/selfimprovement/RunningPlansPage';
 import SchedulePage from '@/pages/schedule/SchedulePage';
 import ScheduleAlarmWatcher from '@/components/ScheduleAlarmWatcher';
 
+// Workshop Studio — single themed page (guided DIY / woodworking build plans)
+import WorkshopHome from '@/pages/workshop/WorkshopHome';
+
 // Financial Studio — themed landing + 3 sub-pages
 import FinancialHome from '@/pages/financial/FinancialHome';
 import BillBreakdownPage from '@/pages/financial/BillBreakdownPage';
@@ -163,6 +166,7 @@ const ROUTE_META = {
   '/studio/shopping': { title: 'Shopping Studio — BrightMind', desc: 'Compare products and decode labels before you buy.' },
   '/studio/selfimprovement': { title: 'Self-Improvement Studio — BrightMind', desc: 'Track growth patterns, red flags, and action plans.' },
   '/studio/schedule': { title: 'Schedule Studio — BrightMind', desc: 'Reminders, events, and alarms in one place.' },
+  '/studio/workshop': { title: 'Workshop Studio — BrightMind', desc: 'Guided DIY build plans, cut lists, and safety checklists.' },
   '/studio/financial': { title: 'Financial Studio — BrightMind', desc: 'Break down bills and build a budget.' },
   '/studio/faceanalysis': { title: 'Face Analysis Studio — BrightMind', desc: 'A detailed report generated from your own photo.' },
   '/studio/skinstudio': { title: 'Skin Studio — BrightMind', desc: 'Track and personalize a skincare routine over time.' },
@@ -284,6 +288,9 @@ function App() {
 
               {/* Reminders & Schedule Studio: single themed page */}
               <Route path="/studio/schedule" element={<RequirePro><SchedulePage /></RequirePro>} />
+
+              {/* Workshop Studio: single themed page */}
+              <Route path="/studio/workshop" element={<RequirePro><WorkshopHome /></RequirePro>} />
 
               {/* Financial Studio: landing + themed sub-pages */}
               <Route path="/studio/financial"           element={<RequirePro><FinancialHome /></RequirePro>} />
