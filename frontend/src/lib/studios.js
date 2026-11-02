@@ -517,9 +517,9 @@ export const STUDIOS = [
     icon: Hammer,
     accentVar: 'pop-lime',
     shimmer: false,
-    convModes: ['chat'],
+    convModes: ['workshop'],
     subModes: [
-      { key: 'workshop', label: 'Workshop', mode: 'chat', genre: null, icon: Hammer, prompts: WORKSHOP_PROMPTS },
+      { key: 'workshop', label: 'Workshop', mode: 'workshop', genre: null, icon: Hammer, prompts: WORKSHOP_PROMPTS },
     ],
     customRoute: '/studio/workshop',
   },
