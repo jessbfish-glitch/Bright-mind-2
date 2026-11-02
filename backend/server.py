@@ -97,6 +97,7 @@ from llm_service import chat_subject
 import document_extraction
 from llm_service import chat_documents
 from llm_common import format_personal_context
+from mood_engine import classify_mood
 from image_utils import compress_image_bytes
 from memory_service import get_memory_digest, update_memory_from_exchange, maybe_recall_search
 from songwriting_data import all_options as songwriting_options
@@ -399,6 +400,15 @@ async def _save_message(conv_id: str, role: str, text: str = '',
     )
     if role == 'assistant' and (text or '').strip():
         asyncio.create_task(_update_memory_from_conv(conv_id, text, mode))
+        # "Living AI Hub" Mood Engine — free, synchronous, no extra LLM call
+        # (see mood_engine.py). Attached to every assistant message across
+        # every studio endpoint since they all funnel through here.
+        try:
+            mood, intensity = classify_mood(text)
+            msg['mood'] = mood
+            msg['mood_intensity'] = intensity
+        except Exception:
+            logger.exception('mood-engine: classification failed')
         # Synchronous (cheap, no LLM) so the chip can appear immediately in
         # the response the frontend already receives for this turn.
         try:
@@ -481,6 +491,7 @@ def _serialize_msg(m: dict) -> dict:
         'songwriting_kind', 'songwriting_params',
         'tarot_spread_id', 'tarot_cards', 'tarot_voice',
         'scene_cast_ids', 'people_mentions',
+        'mood', 'mood_intensity',
     ):
         if key in m:
             out[key] = m[key]
@@ -1045,7 +1056,7 @@ async def post_vision(
             image_attachments.append({'kind': 'image', 'data_uri': data_uri, 'name': f.filename})
         images_b64 = [base64.b64encode(b).decode('utf-8') for b in image_bytes]
 
-    history = await _load_history(conv_id)
+    history = await _load_history(conv_id, limit=20)  # cost: lighter studio, shallow context is enough
     display_text = text or ('(images)' if len(files) > 1 else ('(image)' if files else '(continuing on the same image)'))
     user_msg = await _save_message(
         conv_id, 'user', display_text,
@@ -1138,7 +1149,7 @@ async def post_pdf(
 
     attachments.extend(image_attachments)
     names_summary = ', '.join(a['name'] for a in attachments[:5]) + (f' (+{len(attachments) - 5} more)' if len(attachments) > 5 else '')
-    history = await _load_history(conv_id)
+    history = await _load_history(conv_id, limit=20)  # cost: lighter studio, shallow context is enough
     user_msg = await _save_message(
         conv_id, 'user', text or f'Analyze {names_summary}',
         attachments=attachments, mode='pdf', model=model,
@@ -1904,7 +1915,7 @@ async def post_journal(
     attachments = list(image_attachments)
     if pdf_bytes and pdf_name:
         attachments.append({'kind': 'pdf', 'name': pdf_name, 'size': len(pdf_bytes)})
-    history = await _load_history(conv_id)
+    history = await _load_history(conv_id, limit=16)  # cost: lighter studio, shallow context is enough
     display_text = text
     if not display_text.strip():
         if images_b64:
@@ -1994,7 +2005,7 @@ async def post_ad(
     images_b64, image_attachments = await _collect_images(image, images, limit=50)
     if not text.strip() and not brand and not product and not images_b64:
         raise HTTPException(400, 'Tell me a brand, a product, or what kind of ad you want.')
-    history = await _load_history(conv_id)
+    history = await _load_history(conv_id, limit=10)  # cost: lighter studio, shallow context is enough
     user_msg = await _save_message(
         conv_id, 'user', text or '(creative brief)',
         attachments=image_attachments, mode='ad', model=model,
@@ -2039,7 +2050,7 @@ async def post_music_video(
     images_b64, image_attachments = await _collect_images(image, images, limit=50)
     if not text.strip() and not song_title and not lyrics and not mood and not images_b64:
         raise HTTPException(400, 'Tell me about the song — title, vibe, lyrics, or a reference.')
-    history = await _load_history(conv_id)
+    history = await _load_history(conv_id, limit=12)  # cost: lighter studio, shallow context is enough
     user_msg = await _save_message(
         conv_id, 'user', text or '(music video brief)',
         attachments=image_attachments, mode='music_video', model=model,
@@ -2895,7 +2906,7 @@ async def post_tarot(conv_id: str, body: TarotReadBody, user=Depends(get_current
             mode='tarot', model=body.model,
             extra={'tarot_voice': body.voice},
         )
-        history = await _load_history(conv_id)
+        history = await _load_history(conv_id, limit=10)  # cost: short self-contained tarot spreads
         try:
             user_profile = await _load_user_profile(user['id'])
             reply = await chat_tarot(
@@ -2984,7 +2995,7 @@ async def post_tarot(conv_id: str, body: TarotReadBody, user=Depends(get_current
             'tarot_voice': voice,
         },
     )
-    history = await _load_history(conv_id)
+    history = await _load_history(conv_id, limit=10)  # cost: lighter studio, shallow context is enough
     try:
         user_profile = await _load_user_profile(user['id'])
         reply = await chat_tarot(
@@ -3053,7 +3064,7 @@ async def post_songwriting(conv_id: str, body: SongwritingBody,
     if body.kind not in ('poetry', 'lyrics'):
         raise HTTPException(400, 'kind must be poetry or lyrics')
 
-    history = await _load_history(conv_id)
+    history = await _load_history(conv_id, limit=20)  # cost: lighter studio, shallow context is enough
 
     # Save user turn — include a display summary of the params so the user
     # can see what they asked for when they scroll back through history.

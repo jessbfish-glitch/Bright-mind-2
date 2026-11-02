@@ -29,6 +29,7 @@ import { ConvAPI } from '@/lib/api';
 import MagicalBackground from '@/components/MagicalBackground';
 import ShareAppButton from '@/components/ShareAppButton';
 import WhatIRememberRail from '@/components/WhatIRememberRail';
+import { MoodChip } from '@/components/MoodChip';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 
 function formatLibDate(iso) {
@@ -267,6 +268,7 @@ export function ThemedStudioShell({
         </Link>
 
         <div className="ml-auto flex items-center gap-2">
+          <MoodChip className="hidden sm:inline-flex" />
           <ShareAppButton
             variant="outline"
             size="sm"

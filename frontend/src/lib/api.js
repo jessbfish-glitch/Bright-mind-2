@@ -1,5 +1,6 @@
 import axios from 'axios';
 import { toast } from 'sonner';
+import { moodStore } from '@/lib/moodEngine';
 
 export const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 export const API_BASE = `${BACKEND_URL}/api`;
@@ -14,6 +15,24 @@ export const api = axios.create({
 });
 
 let _allowanceToastShownAt = 0;
+
+// "Living AI Hub" Mood Engine — every studio endpoint that returns a
+// freshly-saved assistant message funnels through _save_message on the
+// backend, which attaches `mood` + `mood_intensity`. Catching it here in
+// one place means every studio automatically feeds the mood engine
+// without each page having to remember to report it.
+api.interceptors.response.use(
+  (r) => {
+    try {
+      const assistant = r?.data?.assistant;
+      if (assistant && assistant.mood) {
+        moodStore.reportMood(assistant.mood, assistant.mood_intensity);
+      }
+    } catch (e) { /* never let mood tracking break a real response */ }
+    return r;
+  },
+  (err) => Promise.reject(err)
+);
 
 api.interceptors.response.use(
   (r) => r,

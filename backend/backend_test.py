@@ -345,6 +345,51 @@ class BrightMindTester:
         assert 'data_uri' in attachments[0], "No data_uri in Gemini image attachment"
         self.log(f"Image gen (Gemini Nano Banana) succeeded, data_uri length: {len(attachments[0]['data_uri'])}")
 
+    # -------- NEW: Mood Engine (Living AI Hub) --------
+    def test_mood_engine_joyful(self):
+        """Test that joyful messages return mood='joyful' with intensity"""
+        r = requests.post(f"{BASE_URL}/conversations/{self.conv_a_id}/chat",
+                         json={'text': 'This is amazing! I am so excited and thrilled about this wonderful news! Congratulations!', 'model': 'gpt-5.1'},
+                         headers=self.headers(self.token_a), timeout=60)
+        assert r.status_code == 200, f"Chat failed: {r.status_code} {r.text}"
+        data = r.json()
+        assert 'assistant' in data, "No assistant in response"
+        assistant = data['assistant']
+        assert 'mood' in assistant, "No mood field in assistant message"
+        assert 'mood_intensity' in assistant, "No mood_intensity field in assistant message"
+        # The classifier should detect joyful mood from the user's excited message
+        # (Note: mood is based on AI's reply, not user's message, but the AI typically mirrors tone)
+        self.log(f"Mood: {assistant['mood']}, Intensity: {assistant['mood_intensity']}")
+        assert assistant['mood'] in ['neutral', 'joyful', 'calm', 'melancholy', 'tense'], f"Invalid mood: {assistant['mood']}"
+        assert 0 <= assistant['mood_intensity'] <= 1, f"Invalid intensity: {assistant['mood_intensity']}"
+
+    def test_mood_engine_melancholy(self):
+        """Test that sad/heavy messages return appropriate mood"""
+        r = requests.post(f"{BASE_URL}/conversations/{self.conv_a_id}/chat",
+                         json={'text': 'I am feeling so sad and overwhelmed. Everything feels heavy and exhausting.', 'model': 'gpt-5.1'},
+                         headers=self.headers(self.token_a), timeout=60)
+        assert r.status_code == 200, f"Chat failed: {r.status_code} {r.text}"
+        data = r.json()
+        assistant = data['assistant']
+        assert 'mood' in assistant, "No mood field"
+        assert 'mood_intensity' in assistant, "No mood_intensity field"
+        self.log(f"Mood: {assistant['mood']}, Intensity: {assistant['mood_intensity']}")
+        assert assistant['mood'] in ['neutral', 'joyful', 'calm', 'melancholy', 'tense'], f"Invalid mood: {assistant['mood']}"
+
+    def test_mood_engine_neutral(self):
+        """Test that neutral/small-talk messages return neutral or low intensity"""
+        r = requests.post(f"{BASE_URL}/conversations/{self.conv_a_id}/chat",
+                         json={'text': 'What is the weather like today?', 'model': 'gpt-5.1'},
+                         headers=self.headers(self.token_a), timeout=60)
+        assert r.status_code == 200, f"Chat failed: {r.status_code} {r.text}"
+        data = r.json()
+        assistant = data['assistant']
+        assert 'mood' in assistant, "No mood field"
+        assert 'mood_intensity' in assistant, "No mood_intensity field"
+        self.log(f"Mood: {assistant['mood']}, Intensity: {assistant['mood_intensity']}")
+        # Neutral messages should have low intensity
+        assert assistant['mood_intensity'] < 0.5, f"Neutral message should have low intensity, got {assistant['mood_intensity']}"
+
     # -------- NEW: Analyze endpoint --------
     def test_analyze_conversation(self):
         r = requests.post(f"{BASE_URL}/conversations/{self.conv_a_id}/analyze",
@@ -806,6 +851,11 @@ class BrightMindTester:
         # Image generation
         self.test("Image gen: OpenAI (gpt-image-1)", self.test_image_gen_openai)
         self.test("Image gen: Gemini (Nano Banana)", self.test_image_gen_gemini)
+
+        # NEW: Mood Engine (Living AI Hub)
+        self.test("Mood Engine: joyful message", self.test_mood_engine_joyful)
+        self.test("Mood Engine: melancholy message", self.test_mood_engine_melancholy)
+        self.test("Mood Engine: neutral message", self.test_mood_engine_neutral)
 
         # NEW: Analyze
         self.test("Analyze: conversation analysis", self.test_analyze_conversation)

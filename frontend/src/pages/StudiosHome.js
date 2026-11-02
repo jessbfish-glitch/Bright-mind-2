@@ -12,6 +12,7 @@ import { Sheet, SheetContent } from '@/components/ui/sheet';
 import { Menu, LogOut } from 'lucide-react';
 import WelcomeModal from '@/components/WelcomeModal';
 import SettingsDrawer from '@/components/SettingsDrawer';
+import { MoodChip } from '@/components/MoodChip';
 
 function formatRel(iso) {
   if (!iso) return '—';
@@ -123,6 +124,7 @@ export default function StudiosHome() {
             </div>
           </div>
           <div className="ml-auto flex items-center gap-2">
+            <MoodChip className="hidden sm:inline-flex" />
             <Button variant="ghost" size="sm" onClick={logout} className="text-xs text-muted-foreground hover:text-foreground gap-1" data-testid="studios-logout-button">
               <LogOut className="h-3.5 w-3.5" /> Logout
             </Button>

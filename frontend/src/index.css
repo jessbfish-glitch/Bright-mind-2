@@ -120,6 +120,53 @@
 }
 
 /* ---------------------------------------------------------------------
+   "Living AI Hub" Mood Engine — base (neutral) values for the extra
+   mood-reactive tokens. The mood engine (see src/lib/moodEngine.js)
+   overwrites these as inline custom properties on <html>, continuously
+   blended between "neutral" and the detected mood by intensity, so these
+   are really just the resting/first-paint state before any reply arrives.
+   ------------------------------------------------------------------- */
+:root {
+    --bm-surface-2: 36 30% 96%;
+    --bm-shadow: 222 20% 10%;
+    --bm-glow: 45 92% 60%;
+    --bm-accent: 45 92% 60%;
+    --bm-accent-2: 185 45% 40%;
+    --bm-chat-user: 43 70% 92%;
+    --bm-chat-ai: 0 0% 100%;
+    --bm-chat-border: 35 18% 88%;
+}
+.dark {
+    --bm-surface-2: 225 16% 11%;
+    --bm-shadow: 225 30% 2%;
+    --bm-glow: 45 100% 70%;
+    --bm-accent: 45 100% 70%;
+    --bm-accent-2: 185 55% 48%;
+    --bm-chat-user: 45 35% 16%;
+    --bm-chat-ai: 225 18% 10%;
+    --bm-chat-border: 225 14% 18%;
+}
+
+/* Mood shifts are a slow cross-fade, never an instant cut — applied only
+   to the specific properties that actually carry color (never `all`). */
+html {
+    transition: background-color 3200ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+body,
+.bm-living-card,
+.bm-mood-surface {
+    transition: background-color 3200ms cubic-bezier(0.2, 0.7, 0.2, 1),
+                border-color 3200ms cubic-bezier(0.2, 0.7, 0.2, 1),
+                color 3200ms cubic-bezier(0.2, 0.7, 0.2, 1),
+                box-shadow 3200ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+@media (prefers-reduced-motion: reduce) {
+    html, body, .bm-living-card, .bm-mood-surface {
+        transition-duration: 0ms;
+    }
+}
+
+/* ---------------------------------------------------------------------
    "Living AI Hub" motion system — reuses BrightMind's existing per-studio
    HSL accent tokens (no new colors introduced); just adds a shared, cheap
    vocabulary of motion (breathing, spring hover, gloss sparkle) that any

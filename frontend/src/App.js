@@ -3,6 +3,7 @@ import { useEffect } from 'react';
 import { Toaster } from '@/components/ui/sonner';
 import { AuthProvider, useAuth } from '@/contexts/AuthContext';
 import { PrefsProvider } from '@/contexts/PrefsContext';
+import { MoodProvider } from '@/contexts/MoodContext';
 import { AppSettingsProvider, useAppSettings } from '@/contexts/AppSettingsContext';
 import { SubscriptionProvider, useSubscription } from '@/contexts/SubscriptionContext';
 import { UnderConstructionBanner } from '@/components/UnderConstructionBanner';
@@ -199,6 +200,7 @@ function App() {
   return (
     <AppSettingsProvider>
       <PrefsProvider>
+        <MoodProvider>
         <AuthProvider>
           <SubscriptionProvider>
           <BrowserRouter>
@@ -329,6 +331,7 @@ function App() {
           </BrowserRouter>
           </SubscriptionProvider>
         </AuthProvider>
+        </MoodProvider>
       </PrefsProvider>
     </AppSettingsProvider>
   );

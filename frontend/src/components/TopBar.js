@@ -14,6 +14,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sh
 import TagsEditor from '@/components/TagsEditor';
 import ContactLinkBar from '@/components/ContactLinkBar';
 import WhatIRememberRail from '@/components/WhatIRememberRail';
+import { MoodChip } from '@/components/MoodChip';
 import { ConvAPI } from '@/lib/api';
 
 const MODE_LABEL = {
@@ -135,6 +136,8 @@ export default function TopBar({
             ))}
           </SelectContent>
         </Select>
+
+        <MoodChip className="hidden sm:inline-flex" />
 
         <Button
           variant="ghost" size="icon"
