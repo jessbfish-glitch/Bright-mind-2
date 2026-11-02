@@ -47,8 +47,11 @@ import uuid as _uuid
 from datetime import datetime, timezone
 from typing import Callable, List, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Response
+import io
+
+from fastapi import APIRouter, Depends, HTTPException, Response, UploadFile, File
 from pydantic import BaseModel
+from PIL import Image
 
 from emergentintegrations.llm.chat import LlmChat, UserMessage
 from llm_service import generate_image_openai, generate_image_gemini
@@ -85,6 +88,7 @@ def _new_section(source_type: str, source_conversation_id: Optional[str], title:
         'illustration_prompt': None,
         'image_data_uri': None,
         'image_url': None,
+        'image_source': 'none',  # none | ai | upload — drives the small badge on the page
         'created_at': _now_iso(),
         'updated_at': _now_iso(),
     }
@@ -164,14 +168,77 @@ def _build_image_router(images_col) -> APIRouter:
 
     @router.get('/api/book-images/{image_id}')
     async def get_book_image(image_id: str):
-        doc = await images_col.find_one({'id': image_id}, {'_id': 0, 'data': 1})
+        doc = await images_col.find_one({'id': image_id}, {'_id': 0, 'data': 1, 'content_type': 1})
         if not doc or not doc.get('data'):
             raise HTTPException(404, 'Image not found')
         try:
             raw = base64.b64decode(doc['data'])
         except Exception:
             raise HTTPException(404, 'Image not found')
-        return Response(content=raw, media_type='image/png', headers={'Cache-Control': 'public, max-age=31536000, immutable'})
+        # AI-generated images are always PNG (legacy docs have no content_type);
+        # user uploads are normalized to JPEG in _build_photos_router below.
+        media_type = doc.get('content_type') or 'image/png'
+        return Response(content=raw, media_type=media_type, headers={'Cache-Control': 'public, max-age=31536000, immutable'})
+
+    return router
+
+
+# ------------------------------------------------------- User photo uploads --
+
+_MAX_PHOTO_DIM = 1600          # longest edge, px — keeps base64 docs small & pages snappy
+_MAX_UPLOAD_BYTES = 12 * 1024 * 1024  # 12MB per file, pre-compression
+_MAX_PHOTOS_PER_UPLOAD = 12
+
+
+def _build_photos_router(get_current_user, projects_col, images_col) -> APIRouter:
+    """The 'Photos' tray — lets a user upload their OWN photos (as opposed
+    to AI-illustrating a page) and reuse them across any page in the book.
+    Uploaded images are downscaled + re-encoded as JPEG server-side (via
+    Pillow, already a dependency) so a project full of full-resolution phone
+    photos never risks hitting Mongo's 16MB document cap, same rationale as
+    the existing AI-image pipeline above."""
+    router = APIRouter()
+
+    @router.post('/api/book-projects/{project_id}/photos')
+    async def upload_photos(project_id: str, files: List[UploadFile] = File(...), user=Depends(get_current_user)):
+        proj = await _get_owned(projects_col, project_id, user['id'])
+        tray = list(proj.get('photo_tray') or [])
+        added = []
+        for f in files[:_MAX_PHOTOS_PER_UPLOAD]:
+            try:
+                raw = await f.read()
+                if not raw or len(raw) > _MAX_UPLOAD_BYTES:
+                    continue
+                img = Image.open(io.BytesIO(raw))
+                img = img.convert('RGB')
+                img.thumbnail((_MAX_PHOTO_DIM, _MAX_PHOTO_DIM))
+                buf = io.BytesIO()
+                img.save(buf, format='JPEG', quality=87)
+                b64 = base64.b64encode(buf.getvalue()).decode()
+            except Exception:
+                continue  # unreadable/unsupported file (e.g. HEIC) — skip, don't fail the whole batch
+            image_id = _make_id()
+            now = _now_iso()
+            await images_col.insert_one({
+                'id': image_id, 'data': b64, 'content_type': 'image/jpeg',
+                'source': 'upload', 'owner_user_id': user['id'], 'created_at': now,
+            })
+            entry = {'id': image_id, 'url': f'/api/book-images/{image_id}', 'filename': f.filename or '', 'created_at': now}
+            tray.append(entry)
+            added.append(entry)
+
+        if not added:
+            raise HTTPException(400, "Couldn't read any of those files — try JPG, PNG, or WEBP under 12MB")
+
+        await projects_col.update_one({'id': project_id}, {'$set': {'photo_tray': tray, 'updated_at': _now_iso()}})
+        return {'photo_tray': tray, 'added': added}
+
+    @router.delete('/api/book-projects/{project_id}/photos/{photo_id}')
+    async def remove_photo(project_id: str, photo_id: str, user=Depends(get_current_user)):
+        proj = await _get_owned(projects_col, project_id, user['id'])
+        tray = [p for p in (proj.get('photo_tray') or []) if p['id'] != photo_id]
+        await projects_col.update_one({'id': project_id}, {'$set': {'photo_tray': tray, 'updated_at': _now_iso()}})
+        return {'photo_tray': tray}
 
     return router
 
@@ -217,6 +284,7 @@ def _build_illustration_helpers(images_col, projects_col, picture_books_col):
                     'sections.$.image_data_uri': None,
                     'sections.$.image_url': image_url,
                     'sections.$.illustration_status': status,
+                    'sections.$.image_source': 'ai' if image_url else 'none',
                     'updated_at': _now_iso(),
                 }},
             )
@@ -332,7 +400,7 @@ def _build_project_crud_router(get_current_user, projects_col, convs_col, msgs_c
         doc = {
             'id': _make_id(), 'user_id': user['id'], 'title': (body.title or 'Untitled Book').strip()[:120],
             'style_hint': DEFAULT_STYLE, 'auto_illustrate': True, 'sections': [],
-            'cover_section_id': None,
+            'cover_section_id': None, 'photo_tray': [],
             'linked_picture_book_id': None, 'created_at': now, 'updated_at': now,
         }
         await projects_col.insert_one(dict(doc))
@@ -344,6 +412,7 @@ def _build_project_crud_router(get_current_user, projects_col, convs_col, msgs_c
         doc = await _get_owned(projects_col, project_id, user['id'])
         doc.pop('_id', None)
         doc['sections'] = sorted(doc.get('sections', []), key=lambda s: s.get('order', 0))
+        doc.setdefault('photo_tray', [])
         return doc
 
     class UpdateProjectReq(BaseModel):
@@ -425,6 +494,8 @@ def _build_sections_router(get_current_user, projects_col, picture_books_col, co
         text: Optional[str] = None
         title: Optional[str] = None
         layout: Optional[str] = None
+        image_url: Optional[str] = None
+        image_source: Optional[str] = None  # 'upload' when set alongside image_url from the Photos tray
 
     @router.patch('/api/book-projects/{project_id}/sections/{section_id}')
     async def update_section(project_id: str, section_id: str, body: UpdateSectionReq, user=Depends(get_current_user)):
@@ -439,6 +510,12 @@ def _build_sections_router(get_current_user, projects_col, picture_books_col, co
             if body.layout not in ('image-top', 'image-left', 'image-bottom', 'full-bleed', 'text-only'):
                 raise HTTPException(400, 'Unknown layout')
             patch['sections.$.layout'] = body.layout
+        if body.image_url is not None:
+            if body.image_url and not body.image_url.startswith('/api/book-images/'):
+                raise HTTPException(400, 'Invalid image reference')
+            patch['sections.$.image_url'] = body.image_url or None
+            patch['sections.$.illustration_status'] = 'ready' if body.image_url else 'none'
+            patch['sections.$.image_source'] = body.image_source or ('upload' if body.image_url else 'none')
         if not patch:
             raise HTTPException(400, 'Nothing to update')
         patch['sections.$.updated_at'] = _now_iso()
@@ -686,6 +763,7 @@ def build_router(get_current_user, db) -> APIRouter:
 
     router = APIRouter()
     router.include_router(_build_image_router(images_col))
+    router.include_router(_build_photos_router(get_current_user, projects_col, images_col))
     router.include_router(_build_project_crud_router(get_current_user, projects_col, convs_col, msgs_col))
     router.include_router(_build_sections_router(
         get_current_user, projects_col, picture_books_col, convs_col, msgs_col, kick_off_illustration,

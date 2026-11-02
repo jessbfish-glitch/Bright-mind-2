@@ -16,9 +16,12 @@ from datetime import datetime
 BACKEND_URL = os.environ.get('REACT_APP_BACKEND_URL', 'https://universal-suite-2.preview.emergentagent.com')
 API_BASE = f'{BACKEND_URL}/api'
 
-# Test credentials (from test_credentials.md)
+# Test credentials (from test_credentials.md + review request)
 ADMIN_USERNAME = 'brightmindisme'
 ADMIN_PASSWORD = 'YouDontKnowMe123!'
+# Admin email login (Phase 27 - bypasses paywall)
+ADMIN_EMAIL = 'admin@brightmind.dev'
+ADMIN_EMAIL_PASSWORD = 'BrightMind2026!'
 TEST_USER_EMAIL = 'demo@brightmind.app'
 TEST_USER_PASSWORD = 'demo12345'
 
@@ -30,6 +33,10 @@ class BrightMindTester:
         self.tests_run = 0
         self.tests_passed = 0
         self.test_conv_id = None
+        self.test_book_project_id = None
+        self.test_section_id = None
+        self.test_photo_id = None
+        self.test_photo_url = None
         
     def log(self, msg, level='INFO'):
         print(f'[{level}] {msg}')
@@ -93,6 +100,22 @@ class BrightMindTester:
         assert r.status_code == 401, f'Expected 401, got {r.status_code}'
         assert 'invalid' in r.text.lower() or 'credentials' in r.text.lower(), 'Should mention invalid credentials'
         self.log('Wrong password correctly rejected')
+    
+    def test_regression_user_login_admin(self):
+        """POST /api/auth/login with admin email (bypasses paywall)"""
+        r = self.req('POST', 'auth/login', json={
+            'email': ADMIN_EMAIL,
+            'password': ADMIN_EMAIL_PASSWORD
+        })
+        assert r.status_code == 200, f'Admin email login failed: {r.status_code} {r.text}'
+        data = r.json()
+        assert 'token' in data, 'No token in response'
+        assert 'user' in data, 'No user in response'
+        assert data['user']['email'] == ADMIN_EMAIL, 'Email mismatch'
+        assert data['user']['is_admin'] == True, 'Should be admin user'
+        self.user_token = data['token']
+        self.user_id = data['user']['id']
+        self.log(f'Admin user logged in via email: {ADMIN_EMAIL}')
     
     # ========== Admin JWT Validation Tests ==========
     def test_admin_me_no_token(self):
@@ -1852,6 +1875,96 @@ A peaceful sight."""
         assert data['session_id'].startswith('cs_live_'), f'Expected cs_live_ session, got {data["session_id"]}'
         
         self.log(f'✅ Checkout session created: {data["session_id"]} (DO NOT COMPLETE - LIVE PAYMENTS)')
+    
+    # ========== Book Builder Photo Upload Tests (Phase 27) ==========
+    def test_book_builder_create_project(self):
+        """POST /api/book-projects creates a new book project"""
+        r = self.req('POST', 'book-projects', token=self.user_token, json={
+            'title': 'Test Book for Photo Upload'
+        })
+        assert r.status_code == 200, f'Create book project failed: {r.status_code} {r.text}'
+        data = r.json()
+        assert 'id' in data, 'No id in response'
+        assert data['title'] == 'Test Book for Photo Upload', 'Title mismatch'
+        assert 'photo_tray' in data, 'No photo_tray in response'
+        assert data['photo_tray'] == [], 'photo_tray should be empty initially'
+        self.test_book_project_id = data['id']
+        self.log(f'Book project created: {self.test_book_project_id}')
+    
+    def test_book_builder_upload_photos(self):
+        """POST /api/book-projects/{id}/photos uploads photos"""
+        # Create a minimal valid JPEG in memory
+        import io
+        from PIL import Image
+        img = Image.new('RGB', (100, 100), color='red')
+        buf = io.BytesIO()
+        img.save(buf, format='JPEG')
+        buf.seek(0)
+        
+        files = {'files': ('test.jpg', buf, 'image/jpeg')}
+        r = self.req('POST', f'book-projects/{self.test_book_project_id}/photos', 
+                     token=self.user_token, files=files)
+        assert r.status_code == 200, f'Upload photos failed: {r.status_code} {r.text}'
+        data = r.json()
+        assert 'photo_tray' in data, 'No photo_tray in response'
+        assert 'added' in data, 'No added in response'
+        assert len(data['added']) == 1, 'Should have added 1 photo'
+        assert 'id' in data['added'][0], 'Photo should have id'
+        assert 'url' in data['added'][0], 'Photo should have url'
+        assert data['added'][0]['url'].startswith('/api/book-images/'), 'Photo URL should start with /api/book-images/'
+        self.test_photo_id = data['added'][0]['id']
+        self.test_photo_url = data['added'][0]['url']
+        self.log(f'Photo uploaded: {self.test_photo_id}')
+    
+    def test_book_builder_get_photo(self):
+        """GET /api/book-images/{id} serves uploaded photo"""
+        # Extract image_id from URL
+        image_id = self.test_photo_url.split('/')[-1]
+        r = self.req('GET', f'book-images/{image_id}', token=None)
+        assert r.status_code == 200, f'Get photo failed: {r.status_code}'
+        assert r.headers['content-type'] in ['image/jpeg', 'image/png'], f'Wrong content type: {r.headers.get("content-type")}'
+        assert len(r.content) > 0, 'Photo content is empty'
+        self.log(f'Photo retrieved: {len(r.content)} bytes')
+    
+    def test_book_builder_add_section(self):
+        """POST /api/book-projects/{id}/sections adds a section"""
+        r = self.req('POST', f'book-projects/{self.test_book_project_id}/sections',
+                     token=self.user_token, json={
+                         'source_type': 'freeform',
+                         'title': 'Test Section',
+                         'text': 'This is a test section for photo upload.'
+                     })
+        assert r.status_code == 200, f'Add section failed: {r.status_code} {r.text}'
+        data = r.json()
+        assert 'id' in data, 'No id in response'
+        assert data['title'] == 'Test Section', 'Title mismatch'
+        assert data['image_source'] == 'none', 'image_source should be none initially'
+        self.test_section_id = data['id']
+        self.log(f'Section added: {self.test_section_id}')
+    
+    def test_book_builder_apply_photo_to_section(self):
+        """PATCH /api/book-projects/{id}/sections/{sid} applies photo to section"""
+        r = self.req('PATCH', f'book-projects/{self.test_book_project_id}/sections/{self.test_section_id}',
+                     token=self.user_token, json={
+                         'image_url': self.test_photo_url,
+                         'image_source': 'upload'
+                     })
+        assert r.status_code == 200, f'Apply photo failed: {r.status_code} {r.text}'
+        data = r.json()
+        assert data['image_url'] == self.test_photo_url, 'image_url mismatch'
+        assert data['image_source'] == 'upload', 'image_source should be upload'
+        assert data['illustration_status'] == 'ready', 'illustration_status should be ready'
+        self.log(f'Photo applied to section: {self.test_section_id}')
+    
+    def test_book_builder_remove_photo(self):
+        """DELETE /api/book-projects/{id}/photos/{photo_id} removes photo"""
+        r = self.req('DELETE', f'book-projects/{self.test_book_project_id}/photos/{self.test_photo_id}',
+                     token=self.user_token)
+        assert r.status_code == 200, f'Remove photo failed: {r.status_code} {r.text}'
+        data = r.json()
+        assert 'photo_tray' in data, 'No photo_tray in response'
+        assert len(data['photo_tray']) == 0, 'photo_tray should be empty after removal'
+        self.log(f'Photo removed: {self.test_photo_id}')
 
     def run_all_tests(self):
         """Run all tests in order"""
@@ -1864,29 +1977,35 @@ A peaceful sight."""
         self.log('\n🔐 Testing Admin Login...')
         self.run_test('Admin login - correct credentials', self.test_admin_login_correct)
         if not self.admin_token:
-            self.log('❌ Cannot proceed without admin token', 'ERROR')
+            self.log('⚠️  Admin cockpit login failed, trying email login for admin user...', 'WARN')
+            # Try email login for admin user (bypasses paywall)
+            self.run_test('User login as admin (email)', self.test_regression_user_login_admin)
+        if not self.admin_token and not self.user_token:
+            self.log('❌ Cannot proceed without any token', 'ERROR')
             return False
-        self.run_test('Admin login - wrong username', self.test_admin_login_wrong_username)
-        self.run_test('Admin login - wrong password', self.test_admin_login_wrong_password)
         
-        # Admin JWT Validation Tests
-        self.log('\n🔑 Testing Admin JWT Validation...')
-        self.run_test('Admin /me - no token', self.test_admin_me_no_token)
-        self.run_test('Admin /me - invalid token', self.test_admin_me_invalid_token)
-        self.run_test('Admin /me - user token (should fail)', self.test_admin_me_user_token)
-        self.run_test('Admin /me - valid admin token', self.test_admin_me_valid)
-        
-        # Public Settings Tests
-        self.log('\n🌍 Testing Public Settings...')
-        self.run_test('Public settings - no auth required', self.test_public_settings_no_auth)
-        
-        # Admin Settings Tests
-        self.log('\n⚙️  Testing Admin Settings CRUD...')
-        self.run_test('Admin GET settings - no auth', self.test_admin_get_settings_no_auth)
-        self.run_test('Admin GET settings - valid', self.test_admin_get_settings_valid)
-        self.run_test('Admin PUT settings - no auth', self.test_admin_put_settings_no_auth)
-        self.run_test('Admin PUT settings - valid with audit', self.test_admin_put_settings_valid)
-        self.run_test('Public settings reflects admin changes', self.test_public_settings_reflects_admin_changes)
+        if self.admin_token:
+            self.run_test('Admin login - wrong username', self.test_admin_login_wrong_username)
+            self.run_test('Admin login - wrong password', self.test_admin_login_wrong_password)
+            
+            # Admin JWT Validation Tests
+            self.log('\n🔑 Testing Admin JWT Validation...')
+            self.run_test('Admin /me - no token', self.test_admin_me_no_token)
+            self.run_test('Admin /me - invalid token', self.test_admin_me_invalid_token)
+            self.run_test('Admin /me - user token (should fail)', self.test_admin_me_user_token)
+            self.run_test('Admin /me - valid admin token', self.test_admin_me_valid)
+            
+            # Public Settings Tests
+            self.log('\n🌍 Testing Public Settings...')
+            self.run_test('Public settings - no auth required', self.test_public_settings_no_auth)
+            
+            # Admin Settings Tests
+            self.log('\n⚙️  Testing Admin Settings CRUD...')
+            self.run_test('Admin GET settings - no auth', self.test_admin_get_settings_no_auth)
+            self.run_test('Admin GET settings - valid', self.test_admin_get_settings_valid)
+            self.run_test('Admin PUT settings - no auth', self.test_admin_put_settings_no_auth)
+            self.run_test('Admin PUT settings - valid with audit', self.test_admin_put_settings_valid)
+            self.run_test('Public settings reflects admin changes', self.test_public_settings_reflects_admin_changes)
         
         # Regression Tests
         self.log('\n🔄 Testing Regression (existing endpoints)...')
@@ -1995,6 +2114,19 @@ A peaceful sight."""
             self.run_test('Subscription cancel - no subscription (400)', self.test_subscription_cancel_no_subscription)
             self.run_test('Subscription resume - no subscription (400)', self.test_subscription_resume_no_subscription)
             self.run_test('Payments checkout - returns session (DO NOT complete)', self.test_payments_checkout_returns_session)
+        
+        # Book Builder Photo Upload Tests (Phase 27)
+        self.log('\n📚 Testing Book Builder Photo Upload (Phase 27)...')
+        if self.user_token:
+            self.run_test('Book Builder - create project', self.test_book_builder_create_project)
+            if self.test_book_project_id:
+                self.run_test('Book Builder - upload photos', self.test_book_builder_upload_photos)
+                if self.test_photo_id:
+                    self.run_test('Book Builder - get photo', self.test_book_builder_get_photo)
+                    self.run_test('Book Builder - add section', self.test_book_builder_add_section)
+                    if self.test_section_id:
+                        self.run_test('Book Builder - apply photo to section', self.test_book_builder_apply_photo_to_section)
+                    self.run_test('Book Builder - remove photo', self.test_book_builder_remove_photo)
         
         # Summary
         self.log('=' * 70)

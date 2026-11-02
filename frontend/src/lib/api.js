@@ -100,6 +100,12 @@ export const BookBuilderAPI = {
   suggestOrder: (id) => api.post(`/book-projects/${id}/suggest-order`, {}),
   writeTransitions: (id) => api.post(`/book-projects/${id}/write-transitions`, {}),
   generateBook: (id, provider = 'gemini') => api.post(`/book-projects/${id}/generate-book`, { provider }, { timeout: 120000 }),
+  uploadPhotos: (id, files) => {
+    const form = new FormData();
+    Array.from(files).forEach((f) => form.append('files', f));
+    return api.post(`/book-projects/${id}/photos`, form, { headers: { 'Content-Type': 'multipart/form-data' } });
+  },
+  removePhoto: (id, photoId) => api.delete(`/book-projects/${id}/photos/${photoId}`),
 };
 
 export const ContactsAPI = {

@@ -18,6 +18,7 @@ import {
   Plus, GripVertical, Loader2, Trash2, Sparkles, Wand2, ArrowUpDown,
   Link2, BookOpen, Feather, ScrollText, Newspaper, PenLine, Image as ImageIcon,
   Check, ChevronLeft, ChevronRight, Star, PanelTop, PanelBottom, Columns2, AlignLeft, RectangleHorizontal,
+  Upload, Images,
 } from 'lucide-react';
 import {
   DndContext, closestCenter, PointerSensor, KeyboardSensor, useSensor, useSensors,
@@ -43,16 +44,15 @@ import {
   AlertDialogDescription, AlertDialogFooter, AlertDialogAction, AlertDialogCancel,
 } from '@/components/ui/alert-dialog';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { getTheme } from '@/lib/studio-themes';
 import { BookBuilderAPI, StudioAPI, BACKEND_URL } from '@/lib/api';
+import { resolveImageSrc } from '@/lib/bookBuilderUtils';
+import { PhotosTray } from '@/components/book-builder/PhotosTray';
+import { BookSpreadCanvas } from '@/components/book-builder/BookSpreadCanvas';
+import { SavedStatusPill } from '@/components/book-builder/SavedStatusPill';
 
 const THEME_SLUG = 'journal';
-
-const resolveImageSrc = (obj) => {
-  if (!obj) return '';
-  if (obj.image_url) return obj.image_url.startsWith('http') ? obj.image_url : `${BACKEND_URL}${obj.image_url}`;
-  return obj.image_data_uri || '';
-};
 
 const SOURCE_ICON = {
   journal: BookOpen, fiction: Feather, memoir: ScrollText, article: Newspaper,
@@ -238,15 +238,18 @@ function PageThumb({ section, index, isActive, isCover, theme, onSelect }) {
 function PageCanvas({
   section, theme, pageNumber, totalPages, isCover,
   onEdit, onDelete, onIllustrate, onRewrite, onSetCover, onSetLayout, onPrev, onNext,
+  onUploadImage, uploadingImage,
 }) {
   const [title, setTitle] = useState(section.title || '');
   const [text, setText] = useState(section.text || '');
   const [dirty, setDirty] = useState(false);
+  const fileInputRef = useRef(null);
   const Icon = SOURCE_ICON[section.source_type] || PenLine;
   const layout = section.layout || 'image-top';
   const img = resolveImageSrc(section);
   const generating = section.illustration_status === 'generating';
   const failed = section.illustration_status === 'failed';
+  const imageSourceLabel = section.image_source === 'upload' ? 'Your photo' : section.image_source === 'ai' ? 'AI illustrated' : null;
 
   useEffect(() => {
     setTitle(section.title || ''); setText(section.text || ''); setDirty(false);
@@ -254,32 +257,78 @@ function PageCanvas({
 
   const save = () => { if (dirty) { onEdit(section.id, { title, text }); setDirty(false); } };
 
+  const handleFileChange = (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (file) onUploadImage(section.id, file);
+  };
+
   const ImageBlock = ({ className }) => (
     <div
-      className={`relative shrink-0 overflow-hidden ${className}`}
+      className={`relative shrink-0 overflow-hidden group/img ${className}`}
       style={{ background: theme.mode === 'dark' ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.03)' }}
       data-testid={`book-page-image-${section.id}`}
     >
+      <input
+        ref={fileInputRef} type="file" accept="image/jpeg,image/png,image/webp" hidden
+        onChange={handleFileChange} aria-label="Upload a photo for this page"
+        data-testid={`book-page-upload-input-${section.id}`}
+      />
       {img ? (
-        <img src={img} alt="" className="w-full h-full object-cover" />
+        <>
+          <img src={img} alt="" className="w-full h-full object-cover" />
+          {imageSourceLabel && (
+            <span
+              className="absolute top-1.5 left-1.5 text-[9px] font-medium px-1.5 py-0.5 rounded-full"
+              style={{ background: 'rgba(0,0,0,0.55)', color: '#fff' }}
+              data-testid={`book-page-image-source-${section.id}`}
+            >
+              {imageSourceLabel}
+            </span>
+          )}
+          <div
+            className="absolute inset-0 flex items-end justify-center pb-2 opacity-0 group-hover/img:opacity-100 focus-within:opacity-100 transition-opacity duration-150"
+            style={{ background: 'linear-gradient(to top, rgba(0,0,0,0.5), transparent 55%)' }}
+          >
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              className="text-[10px] font-medium px-2.5 py-1 rounded-full bg-white/95 text-black hover:bg-white transition-colors duration-150"
+              data-testid={`book-page-replace-upload-${section.id}`}
+            >
+              Replace with your photo
+            </button>
+          </div>
+        </>
       ) : (
-        <button
-          onClick={() => onIllustrate(section.id)}
-          disabled={generating}
-          className="w-full h-full flex flex-col items-center justify-center gap-1.5 text-xs text-center px-3"
-          style={{ color: theme.muted }}
-          data-testid={`book-page-illustrate-empty-${section.id}`}
-        >
+        <div className="w-full h-full flex flex-col items-center justify-center gap-2.5 text-xs text-center px-3" style={{ color: theme.muted }}>
           {generating ? (
             <><Loader2 className="h-5 w-5 animate-spin" /> Illustrating…</>
-          ) : failed ? (
-            <><ImageIcon className="h-5 w-5 text-destructive" /> Failed — tap to retry</>
           ) : (
-            <><ImageIcon className="h-5 w-5" /> Tap to illustrate this page</>
+            <>
+              {failed && <span className="text-destructive text-[11px]">Illustration failed — try again</span>}
+              <ImageIcon className="h-5 w-5" />
+              <div className="flex items-center gap-1.5">
+                <Button
+                  type="button" size="sm" variant="outline" className="h-7 text-[11px] gap-1 px-2.5"
+                  onClick={() => fileInputRef.current?.click()}
+                  data-testid={`book-page-upload-empty-${section.id}`}
+                >
+                  <Upload className="h-3 w-3" /> Upload a photo
+                </Button>
+                <Button
+                  type="button" size="sm" variant="outline" className="h-7 text-[11px] gap-1 px-2.5"
+                  onClick={() => onIllustrate(section.id)} disabled={generating}
+                  data-testid={`book-page-illustrate-empty-${section.id}`}
+                >
+                  <Sparkles className="h-3 w-3" /> AI illustrate
+                </Button>
+              </div>
+            </>
           )}
-        </button>
+        </div>
       )}
-      {img && generating && (
+      {(generating || uploadingImage) && (
         <div className="absolute inset-0 flex items-center justify-center" style={{ background: 'rgba(0,0,0,0.35)' }}>
           <Loader2 className="h-5 w-5 animate-spin text-white" />
         </div>
@@ -468,7 +517,32 @@ function EditorView({ projectId, theme }) {
   const [deleteId, setDeleteId] = useState(null);
   const [viewerOpen, setViewerOpen] = useState(false);
   const [activeId, setActiveId] = useState(null);
+  const [trayOpen, setTrayOpen] = useState(false);
+  const [uploadingPhotos, setUploadingPhotos] = useState(false);
+  const [uploadingImageFor, setUploadingImageFor] = useState(null);
+  const [saveStatus, setSaveStatus] = useState('idle'); // idle | saving | saved | error
+  const [lastFailedSave, setLastFailedSave] = useState(null); // () => Promise, for Retry
   const pollRef = useRef(null);
+  const savedResetRef = useRef(null);
+
+  // Visible autosave feedback — wraps any mutating call so the title bar
+  // always reflects Saving… / Saved / Save failed (design_guidelines.md).
+  const withSaveStatus = useCallback((promise, retryFn) => {
+    setSaveStatus('saving');
+    if (savedResetRef.current) { clearTimeout(savedResetRef.current); savedResetRef.current = null; }
+    promise.then(() => {
+      setSaveStatus('saved');
+      setLastFailedSave(null);
+      savedResetRef.current = setTimeout(() => setSaveStatus('idle'), 2200);
+    }).catch((err) => {
+      setSaveStatus('error');
+      setLastFailedSave(() => retryFn);
+      throw err;
+    });
+    return promise;
+  }, []);
+
+  const retrySave = () => { if (lastFailedSave) lastFailedSave(); };
 
   const load = useCallback(() => {
     return BookBuilderAPI.get(projectId).then(({ data }) => {
@@ -510,12 +584,18 @@ function EditorView({ projectId, theme }) {
 
   const saveTitle = () => {
     if (titleDraft.trim() && titleDraft !== project.title) {
-      BookBuilderAPI.update(projectId, { title: titleDraft.trim() }).catch(() => {});
+      withSaveStatus(
+        BookBuilderAPI.update(projectId, { title: titleDraft.trim() }),
+        saveTitle,
+      ).catch(() => {});
     }
   };
   const saveStyle = () => {
     if (styleDraft !== project.style_hint) {
-      BookBuilderAPI.update(projectId, { style_hint: styleDraft }).catch(() => {});
+      withSaveStatus(
+        BookBuilderAPI.update(projectId, { style_hint: styleDraft }),
+        saveStyle,
+      ).catch(() => {});
     }
   };
   const toggleAuto = (v) => {
@@ -559,7 +639,10 @@ function EditorView({ projectId, theme }) {
   };
 
   const editSection = (id, patch) => {
-    BookBuilderAPI.updateSection(projectId, id, patch).catch(() => toast.error('Could not save your edit'));
+    withSaveStatus(
+      BookBuilderAPI.updateSection(projectId, id, patch),
+      () => editSection(id, patch),
+    ).catch(() => toast.error('Could not save your edit'));
     setProject((p) => ({ ...p, sections: p.sections.map((s) => (s.id === id ? { ...s, ...patch } : s)) }));
   };
 
@@ -585,7 +668,10 @@ function EditorView({ projectId, theme }) {
   // triggers a new illustration call, so it's free to tap around freely.
   const setLayout = (id, layout) => {
     setProject((p) => ({ ...p, sections: p.sections.map((s) => (s.id === id ? { ...s, layout } : s)) }));
-    BookBuilderAPI.updateSection(projectId, id, { layout }).catch(() => toast.error('Could not save that layout'));
+    withSaveStatus(
+      BookBuilderAPI.updateSection(projectId, id, { layout }),
+      () => setLayout(id, layout),
+    ).catch(() => toast.error('Could not save that layout'));
   };
 
   const handleDragEnd = (event) => {
@@ -597,6 +683,52 @@ function EditorView({ projectId, theme }) {
     const reordered = arrayMove(sections, oldIndex, newIndex);
     setProject((p) => ({ ...p, sections: reordered }));
     BookBuilderAPI.reorderSections(projectId, reordered.map((s) => s.id)).catch(() => toast.error('Could not save the new order'));
+  };
+
+  // -------------------------------------------------- Photos tray --
+  const photoTray = project?.photo_tray || [];
+
+  const uploadPhotos = async (fileList) => {
+    setUploadingPhotos(true);
+    try {
+      const { data } = await BookBuilderAPI.uploadPhotos(projectId, fileList);
+      setProject((p) => ({ ...p, photo_tray: data.photo_tray }));
+      toast.success(data.added.length > 1 ? `Added ${data.added.length} photos` : 'Photo added');
+    } catch (err) {
+      toast.error(err?.response?.data?.detail || "Couldn't upload those photos — try JPG, PNG, or WEBP");
+    } finally {
+      setUploadingPhotos(false);
+    }
+  };
+
+  const removePhoto = async (photoId) => {
+    setProject((p) => ({ ...p, photo_tray: (p.photo_tray || []).filter((ph) => ph.id !== photoId) }));
+    try {
+      await BookBuilderAPI.removePhoto(projectId, photoId);
+    } catch {
+      toast.error('Could not remove that photo');
+      load().catch(() => {});
+    }
+  };
+
+  const applyPhotoToActive = (photo) => {
+    if (!activeId) return;
+    editSection(activeId, { image_url: photo.url, image_source: 'upload' });
+    toast.success('Photo placed on this page');
+  };
+
+  const uploadAndApplyToPage = async (sectionId, file) => {
+    setUploadingImageFor(sectionId);
+    try {
+      const { data } = await BookBuilderAPI.uploadPhotos(projectId, [file]);
+      setProject((p) => ({ ...p, photo_tray: data.photo_tray }));
+      const added = data.added?.[0];
+      if (added) editSection(sectionId, { image_url: added.url, image_source: 'upload' });
+    } catch (err) {
+      toast.error(err?.response?.data?.detail || "Couldn't upload that photo — try JPG, PNG, or WEBP");
+    } finally {
+      setUploadingImageFor(null);
+    }
   };
 
   const suggestOrder = async () => {
@@ -678,13 +810,16 @@ function EditorView({ projectId, theme }) {
   return (
     <div className="mt-4" data-testid="book-builder-editor">
       <div className="flex flex-col sm:flex-row sm:items-center gap-3 justify-between mb-5">
-        <Input
-          value={titleDraft}
-          onChange={(e) => setTitleDraft(e.target.value)}
-          onBlur={saveTitle}
-          className="text-xl font-display font-bold border-none shadow-none px-0 h-auto max-w-md"
-          data-testid="book-builder-title-input"
-        />
+        <div className="flex items-center gap-2.5 min-w-0">
+          <Input
+            value={titleDraft}
+            onChange={(e) => setTitleDraft(e.target.value)}
+            onBlur={saveTitle}
+            className="text-xl font-display font-bold border-none shadow-none px-0 h-auto max-w-md"
+            data-testid="book-builder-title-input"
+          />
+          <SavedStatusPill status={saveStatus} theme={theme} onRetry={retrySave} />
+        </div>
         <div className="flex items-center gap-2 shrink-0">
           <span className="text-xs text-muted-foreground">Auto-illustrate</span>
           <Switch checked={!!project.auto_illustrate} onCheckedChange={toggleAuto} data-testid="book-builder-auto-illustrate-toggle" />
@@ -712,6 +847,15 @@ function EditorView({ projectId, theme }) {
         </Button>
         <Button size="sm" variant="outline" className="gap-1.5" onClick={writeTransitions} disabled={!!busy} data-testid="book-builder-transitions-btn">
           {busy === 'transitions' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Link2 className="h-3.5 w-3.5" />} Write transitions
+        </Button>
+        <Button
+          size="sm" variant="outline" className="gap-1.5 relative" onClick={() => setTrayOpen(true)}
+          data-testid="book-builder-photos-tray-btn"
+        >
+          <Images className="h-3.5 w-3.5" /> Photos
+          {photoTray.length > 0 && (
+            <Badge variant="secondary" className="h-4 min-w-4 px-1 text-[9px] ml-0.5">{photoTray.length}</Badge>
+          )}
         </Button>
         <div className="ml-auto flex items-center gap-2">
           {project.linked_picture_book_id && (
@@ -757,24 +901,28 @@ function EditorView({ projectId, theme }) {
                 ))}
               </div>
 
-              {/* Active page canvas */}
+              {/* Active page canvas — wrapped in the open-book spread illusion */}
               {activeSection && (
-                <PageCanvas
-                  key={activeSection.id}
-                  section={activeSection}
-                  theme={theme}
-                  pageNumber={activeIndex + 1}
-                  totalPages={sections.length}
-                  isCover={project.cover_section_id === activeSection.id}
-                  onEdit={editSection}
-                  onDelete={setDeleteId}
-                  onIllustrate={illustrateSection}
-                  onRewrite={openRewrite}
-                  onSetCover={setCover}
-                  onSetLayout={setLayout}
-                  onPrev={() => setActiveId(sections[Math.max(0, activeIndex - 1)].id)}
-                  onNext={() => setActiveId(sections[Math.min(sections.length - 1, activeIndex + 1)].id)}
-                />
+                <BookSpreadCanvas theme={theme} facingSection={sections[activeIndex + 1] || null}>
+                  <PageCanvas
+                    key={activeSection.id}
+                    section={activeSection}
+                    theme={theme}
+                    pageNumber={activeIndex + 1}
+                    totalPages={sections.length}
+                    isCover={project.cover_section_id === activeSection.id}
+                    onEdit={editSection}
+                    onDelete={setDeleteId}
+                    onIllustrate={illustrateSection}
+                    onRewrite={openRewrite}
+                    onSetCover={setCover}
+                    onSetLayout={setLayout}
+                    onUploadImage={uploadAndApplyToPage}
+                    uploadingImage={uploadingImageFor === activeSection.id}
+                    onPrev={() => setActiveId(sections[Math.max(0, activeIndex - 1)].id)}
+                    onNext={() => setActiveId(sections[Math.min(sections.length - 1, activeIndex + 1)].id)}
+                  />
+                </BookSpreadCanvas>
               )}
             </div>
           </SortableContext>
@@ -874,6 +1022,24 @@ function EditorView({ projectId, theme }) {
       </AlertDialog>
 
       <PictureBookViewer bookId={project.linked_picture_book_id} open={viewerOpen} onOpenChange={setViewerOpen} />
+
+      {/* Photos tray — Shutterfly-style reusable bin of the user's own uploads */}
+      <Sheet open={trayOpen} onOpenChange={setTrayOpen}>
+        <SheetContent side="right" className="w-full sm:max-w-sm flex flex-col" data-testid="book-builder-photos-sheet">
+          <SheetHeader className="mb-1">
+            <SheetTitle>Photos</SheetTitle>
+          </SheetHeader>
+          <PhotosTray
+            theme={theme}
+            photos={photoTray}
+            uploading={uploadingPhotos}
+            onUploadFiles={uploadPhotos}
+            onApply={applyPhotoToActive}
+            onRemove={removePhoto}
+            activeHasImage={!!resolveImageSrc(activeSection)}
+          />
+        </SheetContent>
+      </Sheet>
     </div>
   );
 }
