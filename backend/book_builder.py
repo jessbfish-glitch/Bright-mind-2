@@ -123,7 +123,7 @@ async def _derive_illustration_prompt(text: str, style_hint: str, title: str = '
         api_key=os.environ.get('EMERGENT_LLM_KEY', ''),
         session_id=f'bookbuilder-illus-{_make_id()}',
         system_message=sys_msg,
-    ).with_model('openai', 'gpt-5.1')
+    ).with_model('gemini', 'gemini-2.5-flash')
     reply = await chat.send_message(UserMessage(text=snippet))
     return (reply or '').strip().strip('"')
 
@@ -540,7 +540,7 @@ def _build_ai_assist_router(get_current_user, projects_col) -> APIRouter:
             api_key=os.environ.get('EMERGENT_LLM_KEY', ''),
             session_id=f'bookbuilder-order-{project_id}',
             system_message=sys_msg,
-        ).with_model('openai', 'gpt-5.1')
+        ).with_model('gemini', 'gemini-2.5-flash')
         reply = await chat.send_message(UserMessage(text=listing))
         try:
             data = json.loads(_strip_json_fence(reply))
@@ -578,7 +578,7 @@ def _build_ai_assist_router(get_current_user, projects_col) -> APIRouter:
                 api_key=os.environ.get('EMERGENT_LLM_KEY', ''),
                 session_id=f'bookbuilder-transition-{project_id}-{i}-{_make_id()}',
                 system_message=sys_msg,
-            ).with_model('openai', 'gpt-5.1')
+            ).with_model('gemini', 'gemini-2.5-flash')
             prompt = (
                 f"END of the previous section:\n{(a.get('text') or '')[-800:]}\n\n"
                 f"START of the next section:\n{(b.get('text') or '')[:800]}\n\n"

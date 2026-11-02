@@ -2,15 +2,17 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   User as UserIcon, FileText, Download, Sparkles, Wand2,
-  Pencil, Check, X, Replace, Copy, Edit3, UserPlus, ArrowUpRight, Loader2,
+  Pencil, Check, X, Replace, Copy, Edit3, UserPlus, ArrowUpRight, Loader2, Boxes as BoxesIcon,
 } from 'lucide-react';
 import { Markdown } from '@/components/Markdown';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { toast } from 'sonner';
 import { MessagesAPI, ConvAPI } from '@/lib/api';
 import { parseSuggestions, suggestionsForMode } from '@/lib/suggestions';
 import SuggestionChips from '@/components/SuggestionChips';
+import Workshop3DParts, { parseCutList } from '@/components/Workshop3DParts';
 
 // PersonMentionChip — surfaces when a studio's reply mentions a name that
 // matches an existing Contact (detected server-side, no extra LLM call).
@@ -106,6 +108,11 @@ export function MessageBubble({
       : []),
     [cleanText, msg.mode, isAssistant]
   );
+  const cutListParts = useMemo(
+    () => (isAssistant ? parseCutList(cleanText) : []),
+    [cleanText, isAssistant]
+  );
+  const [view3dOpen, setView3dOpen] = useState(false);
   const [busyIdx, setBusyIdx] = useState(null);
 
   // Inline edit state
@@ -288,6 +295,18 @@ export function MessageBubble({
               <Markdown content={cleanText} />
             )}
 
+            {/* "View in 3D" — appears whenever this reply contains a cut-list
+                table (Workshop build plans), parsed client-side, no new AI call */}
+            {isAssistant && !editing && cutListParts.length > 0 && (
+              <Button
+                size="sm" variant="outline" className="mt-2 h-7 gap-1.5 text-xs"
+                onClick={() => setView3dOpen(true)}
+                data-testid="message-view-in-3d-btn"
+              >
+                <BoxesIcon className="h-3.5 w-3.5" /> View cut list in 3D
+              </Button>
+            )}
+
             {/* Selection toolbar (for assistant bubbles only, when something is selected and we have a conv) */}
             {isAssistant && !editing && selectionTool && (
               <div
@@ -373,6 +392,18 @@ export function MessageBubble({
           </div>
         )}
       </div>
+
+      <Dialog open={view3dOpen} onOpenChange={setView3dOpen}>
+        <DialogContent className="max-w-2xl w-[95vw]" data-testid="view-in-3d-dialog">
+          <DialogHeader>
+            <DialogTitle className="font-display">Cut list, in 3D</DialogTitle>
+          </DialogHeader>
+          <p className="text-xs text-muted-foreground -mt-2 mb-1">
+            Drag to rotate, scroll to zoom. Uncheck a piece to hide it and try a variation.
+          </p>
+          {view3dOpen && <Workshop3DParts parts={cutListParts} />}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

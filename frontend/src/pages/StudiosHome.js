@@ -209,7 +209,7 @@ export default function StudiosHome() {
                 <button
                   key={s.key}
                   onClick={() => nav(`/studio/${s.key}`)}
-                  className={`group relative text-left rounded-3xl border-2 ${accentBorder} bg-card p-5 sm:p-6 transition-all hover:-translate-y-[2px] hover:shadow-xl overflow-hidden`}
+                  className={`group relative text-left rounded-3xl border-2 ${accentBorder} bg-card p-5 sm:p-6 transition-all hover:-translate-y-[3px] hover:shadow-xl overflow-hidden bm-living-card bm-gloss-sparkle`}
                   data-testid={`studio-card-${s.key}`}
                 >
                   <div className="flex items-start justify-between gap-3 mb-3">

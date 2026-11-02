@@ -119,10 +119,54 @@
     }
 }
 
+/* ---------------------------------------------------------------------
+   "Living AI Hub" motion system — reuses BrightMind's existing per-studio
+   HSL accent tokens (no new colors introduced); just adds a shared, cheap
+   vocabulary of motion (breathing, spring hover, gloss sparkle) that any
+   card/surface can opt into via these utility classes.
+   ------------------------------------------------------------------- */
+:root {
+    --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+    --bm-shimmer: linear-gradient(115deg, transparent 30%, hsl(var(--foreground) / 0.14) 50%, transparent 70%);
+}
+
+@keyframes bm-breathe {
+    0%, 100% { transform: scale(1); }
+    50% { transform: scale(1.006); }
+}
+@keyframes bm-sparkle-sweep {
+    0% { background-position: -140% 0; }
+    100% { background-position: 140% 0; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .bm-living-card { animation: bm-breathe 7s ease-in-out infinite; }
+}
+.bm-living-card {
+    transition: transform 0.5s var(--spring), box-shadow 0.4s ease, border-color 0.3s ease;
+}
+.bm-living-card:hover { animation-play-state: paused; }
+
+/* Gloss & sparkle — a light glint that sweeps on hover, ::after so it never
+   interferes with click targets or existing content. */
+.bm-gloss-sparkle { position: relative; isolation: isolate; }
+.bm-gloss-sparkle::after {
+    content: '';
+    position: absolute; inset: 0;
+    background: var(--bm-shimmer);
+    background-size: 250% 100%;
+    background-position: -140% 0;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.25s ease;
+    z-index: 1;
+}
+.bm-gloss-sparkle:hover::after { opacity: 1; animation: bm-sparkle-sweep 1.1s ease-out; }
+
+
 /* highlight.js theme — gold keywords on transparent bg, palette-aligned */
 .hljs { background: transparent !important; color: hsl(var(--foreground)) !important; }
-.hljs-comment, .hljs-quote { color: hsl(var(--muted-foreground)); font-style: italic; }
-.hljs-keyword, .hljs-selector-tag, .hljs-tag { color: hsl(var(--gold-bright)); }
+.hljs-comment, .hljs-quote { color: hsl(var(--muted-foreground)); font-style: italic; }.hljs-keyword, .hljs-selector-tag, .hljs-tag { color: hsl(var(--gold-bright)); }
 .hljs-string, .hljs-doctag { color: hsl(var(--pop-lime)); }
 .hljs-number, .hljs-literal { color: hsl(var(--pop-red)); }
 .hljs-title, .hljs-section, .hljs-name { color: hsl(var(--foreground)); font-weight: 600; }
