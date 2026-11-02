@@ -1220,7 +1220,7 @@ async def _plan_book_pages(story_text: str, style_hint: str) -> List[dict]:
         api_key=os.environ.get('EMERGENT_LLM_KEY', ''),
         session_id=f'bookplan-{make_id()}',
         system_message=sys_msg,
-    ).with_model('openai', 'gpt-5.1')
+    ).with_model('gemini', 'gemini-2.5-flash')
     reply = await chat.send_message(UserMessage(text=story_text[:14000]))
     raw = (reply or '').strip()
     if raw.startswith('```'):
@@ -1486,7 +1486,7 @@ async def suggest_contacts(body: ContactSuggestReq, user=Depends(get_current_use
         api_key=os.environ.get('EMERGENT_LLM_KEY', ''),
         session_id=f'suggest-{make_id()}',
         system_message=sys_msg,
-    ).with_model('openai', 'gpt-5.1')
+    ).with_model('gemini', 'gemini-2.5-flash')
     names = []
     try:
         reply = await chat.send_message(UserMessage(text=text))
@@ -1529,7 +1529,7 @@ async def generate_contact_breakdown(contact_id: str, user=Depends(get_current_u
         api_key=os.environ.get('EMERGENT_LLM_KEY', ''),
         session_id=f'breakdown-{make_id()}',
         system_message=sys_msg,
-    ).with_model('openai', 'gpt-5.1')
+    ).with_model('gemini', 'gemini-2.5-flash')
     try:
         reply = await chat.send_message(UserMessage(text=corpus))
     except Exception as e:
@@ -2364,7 +2364,7 @@ async def extract_cast_from_draft(conv_id: str, user=Depends(get_current_user)):
         api_key=os.environ.get('EMERGENT_LLM_KEY', ''),
         session_id=f'extract-{conv_id}',
         system_message=sys_msg,
-    ).with_model('openai', 'gpt-5.1')
+    ).with_model('gemini', 'gemini-2.5-flash')
     try:
         reply = await chat.send_message(UserMessage(text=transcript))
     except Exception as e:

@@ -96,32 +96,55 @@ export default function PictureBookViewer({ bookId, open, onOpenChange }) {
                   transition={{ duration: 0.22 }}
                   className="flex flex-col items-center gap-4 w-full"
                 >
-                  <div className="relative w-full max-w-md aspect-square rounded-xl overflow-hidden border border-border bg-card flex items-center justify-center shadow-sm">
-                    {page.status === 'ready' && resolvePageImg(page) ? (
-                      <img
-                        src={resolvePageImg(page)}
-                        alt=""
-                        className="w-full h-full object-cover"
-                        data-testid="picture-book-page-image"
-                      />
-                    ) : page.status === 'failed' ? (
-                      <div className="flex flex-col items-center gap-2 text-muted-foreground p-6 text-center text-sm">
-                        <BookOpen className="h-6 w-6" />
-                        Couldn&apos;t illustrate this page
+                  {page.layout === 'full-bleed' ? (
+                    <div className="relative w-full max-w-md aspect-[3/4] rounded-xl overflow-hidden border border-border bg-card shadow-sm">
+                      {page.status === 'ready' && resolvePageImg(page) ? (
+                        <img src={resolvePageImg(page)} alt="" className="w-full h-full object-cover" data-testid="picture-book-page-image" />
+                      ) : (
+                        <div className="w-full h-full flex items-center justify-center text-muted-foreground">
+                          {page.status === 'failed' ? <BookOpen className="h-6 w-6" /> : <Loader2 className="h-5 w-5 animate-spin" />}
+                        </div>
+                      )}
+                      <div className="absolute inset-x-0 bottom-0 p-4 pt-10" style={{ background: 'linear-gradient(to top, rgba(0,0,0,0.78) 0%, rgba(0,0,0,0.4) 60%, transparent 100%)' }}>
+                        {page.title && <p className="text-white font-display font-semibold mb-0.5">{page.title}</p>}
+                        <p className="text-white/90 text-xs sm:text-sm leading-relaxed line-clamp-4" data-testid="picture-book-page-text">{page.text}</p>
                       </div>
-                    ) : (
-                      <div className="flex flex-col items-center gap-2 text-muted-foreground">
-                        <Loader2 className="h-5 w-5 animate-spin" />
-                        <span className="text-xs">Illustrating…</span>
-                      </div>
-                    )}
-                  </div>
-                  <p
-                    className="text-center text-sm sm:text-base leading-relaxed max-w-md font-serif"
-                    data-testid="picture-book-page-text"
-                  >
-                    {page.text}
-                  </p>
+                    </div>
+                  ) : (
+                    <>
+                      {page.layout !== 'text-only' && (
+                        <div className="relative w-full max-w-md aspect-square rounded-xl overflow-hidden border border-border bg-card flex items-center justify-center shadow-sm">
+                          {page.status === 'ready' && resolvePageImg(page) ? (
+                            <img
+                              src={resolvePageImg(page)}
+                              alt=""
+                              className="w-full h-full object-cover"
+                              data-testid="picture-book-page-image"
+                            />
+                          ) : page.status === 'failed' ? (
+                            <div className="flex flex-col items-center gap-2 text-muted-foreground p-6 text-center text-sm">
+                              <BookOpen className="h-6 w-6" />
+                              Couldn&apos;t illustrate this page
+                            </div>
+                          ) : (
+                            <div className="flex flex-col items-center gap-2 text-muted-foreground">
+                              <Loader2 className="h-5 w-5 animate-spin" />
+                              <span className="text-xs">Illustrating…</span>
+                            </div>
+                          )}
+                        </div>
+                      )}
+                      {page.title && (
+                        <p className="font-display font-semibold text-center -mb-1">{page.title}</p>
+                      )}
+                      <p
+                        className="text-center text-sm sm:text-base leading-relaxed max-w-md font-serif"
+                        data-testid="picture-book-page-text"
+                      >
+                        {page.text}
+                      </p>
+                    </>
+                  )}
                 </motion.div>
               )}
             </AnimatePresence>
@@ -162,18 +185,44 @@ export default function PictureBookViewer({ bookId, open, onOpenChange }) {
       </Dialog>
 
       {/* Printable version — portaled to <body> (sibling of #root) so print
-          CSS can hide the whole app and show only this, cleanly. */}
+          CSS can hide the whole app and show only this, cleanly. Each page
+          mirrors the layout chosen in the Book Builder editor (image-top /
+          image-left / image-bottom / full-bleed / text-only) instead of a
+          generic one-size-fits-all page. */}
       {createPortal(
         <div className="bm-picture-book-print-root">
-          <div className="bm-book-print-page">
-            <div className="bm-book-print-title">{book?.title || 'Picture Book'}</div>
+          <div className="bm-book-print-page bm-book-print-cover">
+            <div className="bm-book-print-cover-rule" />
+            <div className="bm-book-print-title">{book?.title || 'My Book'}</div>
+            <div className="bm-book-print-cover-sub">A BrightMind Book</div>
+            <div className="bm-book-print-cover-rule" />
           </div>
-          {pages.map((p) => (
-            <div key={p.id} className="bm-book-print-page">
-              {resolvePageImg(p) && <img src={resolvePageImg(p)} alt="" />}
-              <p>{p.text}</p>
-            </div>
-          ))}
+          {pages.map((p) => {
+            const layout = p.layout || 'image-top';
+            const img = resolvePageImg(p);
+            return (
+              <div key={p.id} className="bm-book-print-page" data-layout={layout}>
+                {layout === 'full-bleed' && img ? (
+                  <>
+                    <img className="bm-book-print-bg" src={img} alt="" />
+                    <div className="bm-book-print-caption">
+                      {p.title && <h3>{p.title}</h3>}
+                      <p>{p.text}</p>
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    {p.title && <h3 className="bm-book-print-page-title">{p.title}</h3>}
+                    <div className="bm-book-print-body">
+                      {layout !== 'text-only' && img && <img className="bm-book-print-img" src={img} alt="" />}
+                      <p className="bm-book-print-text">{p.text}</p>
+                    </div>
+                  </>
+                )}
+                <span className="bm-book-print-pagenum" />
+              </div>
+            );
+          })}
         </div>,
         document.body,
       )}

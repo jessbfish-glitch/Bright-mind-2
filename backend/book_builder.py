@@ -80,6 +80,7 @@ def _new_section(source_type: str, source_conversation_id: Optional[str], title:
         'source_conversation_id': source_conversation_id,
         'title': title or '',
         'text': text or '',
+        'layout': 'image-top',  # image-top | image-left | image-bottom | full-bleed | text-only
         'illustration_status': 'none',  # none | generating | ready | failed
         'illustration_prompt': None,
         'image_data_uri': None,
@@ -423,6 +424,7 @@ def _build_sections_router(get_current_user, projects_col, picture_books_col, co
     class UpdateSectionReq(BaseModel):
         text: Optional[str] = None
         title: Optional[str] = None
+        layout: Optional[str] = None
 
     @router.patch('/api/book-projects/{project_id}/sections/{section_id}')
     async def update_section(project_id: str, section_id: str, body: UpdateSectionReq, user=Depends(get_current_user)):
@@ -433,6 +435,10 @@ def _build_sections_router(get_current_user, projects_col, picture_books_col, co
             patch['sections.$.text'] = body.text
         if body.title is not None:
             patch['sections.$.title'] = body.title
+        if body.layout is not None:
+            if body.layout not in ('image-top', 'image-left', 'image-bottom', 'full-bleed', 'text-only'):
+                raise HTTPException(400, 'Unknown layout')
+            patch['sections.$.layout'] = body.layout
         if not patch:
             raise HTTPException(400, 'Nothing to update')
         patch['sections.$.updated_at'] = _now_iso()
@@ -614,7 +620,9 @@ def _build_finalize_router(get_current_user, projects_col, picture_books_col,
 
         pages = [{
             'id': s['id'],
+            'title': s.get('title', ''),
             'text': s.get('text', ''),
+            'layout': s.get('layout') or 'image-top',
             'illustration_prompt': s.get('illustration_prompt') or '',
             'image_data_uri': None,
             'image_url': s.get('image_url') or s.get('image_data_uri'),

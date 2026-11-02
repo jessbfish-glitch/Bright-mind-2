@@ -42,7 +42,7 @@ const DOORS = [
     override: { label: 'Poetry', subtitle: 'Write poetry by form and style — sonnets, free verse, haiku, and more.' } },
   { slug: 'journal', to: '/studio/writing/book-builder', Icon: Library,
     override: { label: 'Book Builder', subtitle: 'Combine journal entries, chapters, and articles into one illustrated book.' } },
-  { slug: 'selfimprovement/gtky', to: '/studio/selfimprovement/gtky', Icon: Users,
+  { slug: 'selfimprovement/gtky', to: '/people/gtky', Icon: Users,
     override: { label: 'Getting to Know You', subtitle: 'Compile documents, photos, and past chats about someone into a timeline and memoir.' } },
 ];
 

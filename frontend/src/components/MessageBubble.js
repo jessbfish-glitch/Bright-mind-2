@@ -46,7 +46,7 @@ function PersonMentionChip({ mention, conversationId }) {
       <span className="font-medium">{mention.name}</span>
       <button
         type="button"
-        onClick={() => nav(`/studio/selfimprovement/people?contact=${mention.contact_id}`)}
+        onClick={() => nav(`/people?contact=${mention.contact_id}`)}
         className="ml-1 inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 hover:bg-background/80 hover:text-foreground"
         title={`View ${mention.name}'s profile`}
         data-testid={`person-mention-view-${mention.contact_id}`}

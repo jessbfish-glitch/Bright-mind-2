@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { Menu, Eye, EyeOff, MoreVertical, Download, FileDown, Printer, Link2, FileText, LayoutGrid, BookOpen } from 'lucide-react';
+import { Menu, Eye, EyeOff, MoreVertical, Download, FileDown, Printer, Link2, FileText, LayoutGrid, BookOpen, BrainCircuit } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
@@ -10,8 +10,10 @@ import {
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator,
 } from '@/components/ui/dropdown-menu';
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import TagsEditor from '@/components/TagsEditor';
 import ContactLinkBar from '@/components/ContactLinkBar';
+import WhatIRememberRail from '@/components/WhatIRememberRail';
 import { ConvAPI } from '@/lib/api';
 
 const MODE_LABEL = {
@@ -44,6 +46,7 @@ export default function TopBar({
 }) {
   const [editing, setEditing] = useState(false);
   const [title, setTitle] = useState(conv?.title || '');
+  const [rememberOpen, setRememberOpen] = useState(false);
   useEffect(() => { setTitle(conv?.title || ''); }, [conv?.id, conv?.title]);
 
   const commit = () => {
@@ -135,6 +138,16 @@ export default function TopBar({
 
         <Button
           variant="ghost" size="icon"
+          onClick={() => setRememberOpen(true)}
+          aria-label="What I remember about you"
+          title="What I remember about you"
+          data-testid="topbar-remember-button"
+        >
+          <BrainCircuit className="h-4 w-4" />
+        </Button>
+
+        <Button
+          variant="ghost" size="icon"
           onClick={onToggleFocus}
           aria-label={focusMode ? 'Exit focus mode' : 'Enter focus mode'}
           title={focusMode ? 'Exit focus mode' : 'Enter focus mode'}
@@ -219,6 +232,17 @@ export default function TopBar({
           )}
         </div>
       )}
+
+      <Sheet open={rememberOpen} onOpenChange={setRememberOpen}>
+        <SheetContent side="right" className="w-full sm:max-w-md flex flex-col" data-testid="topbar-remember-sheet">
+          <SheetHeader>
+            <SheetTitle className="font-display text-2xl">What I remember</SheetTitle>
+          </SheetHeader>
+          <div className="flex-1 min-h-0 mt-4">
+            <WhatIRememberRail onNavigate={() => setRememberOpen(false)} />
+          </div>
+        </SheetContent>
+      </Sheet>
     </div>
   );
 }

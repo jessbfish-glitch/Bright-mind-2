@@ -51,6 +51,13 @@
         --t5: 0 0% 18%;     --t5-fg: 0 0% 8%;      /* charcoal */
         --t6: 43 78% 50%;   --t6-fg: 40 72% 26%;   /* (alias of gold, kept for rotation) */
         --t7: 78 55% 36%;   --t7-fg: 80 60% 18%;   /* (alias of lime) */
+
+        /* "What I Remember" rail — reuses the existing on-palette tones so it
+           never introduces a new color; just a couple of layout tokens so the
+           rail's width/elevation stay consistent wherever it's mounted. */
+        --rail-width: 24rem;
+        --rail-accent: var(--pop-teal);
+        --rail-z: 250;
     }
 
     .dark {
@@ -96,6 +103,10 @@
         --t5: 0 0% 80%;     --t5-fg: 0 0% 96%;
         --t6: 45 92% 60%;   --t6-fg: 45 85% 82%;
         --t7: 78 50% 50%;   --t7-fg: 78 60% 84%;
+
+        --rail-width: 24rem;
+        --rail-accent: var(--pop-teal);
+        --rail-z: 250;
     }
 }
 

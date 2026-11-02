@@ -120,7 +120,7 @@ function ProfileListView({ theme }) {
       setShowNew(false);
       setNewName('');
       setNewRelationship('');
-      nav(`/studio/selfimprovement/gtky/${data.id}`);
+      nav(`/people/gtky/${data.id}`);
     } catch (e) {
       toast.error(e?.response?.data?.detail || 'Could not start a new profile');
     } finally {
@@ -129,7 +129,19 @@ function ProfileListView({ theme }) {
   };
 
   return (
-    <ThemedStudioShell slug={THEME_SLUG} backTo="/studio/selfimprovement" backLabel="Self Improvement" testId="gtky-home">
+    <ThemedStudioShell
+      slug={THEME_SLUG} backTo="/people" backLabel="People" testId="gtky-home"
+      subnav={(
+        <Button
+          variant="outline" size="sm"
+          className="h-7 rounded-full px-3 text-[11px] uppercase tracking-[0.18em] gap-1.5"
+          onClick={() => nav('/people')}
+          data-testid="gtky-switch-to-people"
+        >
+          <Users className="h-3.5 w-3.5" /> Contacts
+        </Button>
+      )}
+    >
       <div className="mt-4 flex items-center justify-between flex-wrap gap-3">
         <div>
           <h2 className="font-display text-2xl font-bold" style={{ color: theme.text }}>People you're getting to know</h2>
@@ -170,7 +182,7 @@ function ProfileListView({ theme }) {
                   <button
                     type="button"
                     className="text-left w-full cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 rounded-lg"
-                    onClick={() => nav(`/studio/selfimprovement/gtky/${p.id}`)}
+                    onClick={() => nav(`/people/gtky/${p.id}`)}
                     aria-label={`Open ${p.subject_name}'s profile`}
                   >
                     <div className="flex items-center gap-3 mb-2">
@@ -329,7 +341,7 @@ function ProfileWorkspaceView({ theme, profileId }) {
       .then(({ data }) => setProfile(data))
       .catch(() => {
         toast.error('Could not load this profile');
-        nav('/studio/selfimprovement/gtky');
+        nav('/people/gtky');
       })
       .finally(() => setLoading(false));
   }, [profileId, nav]);
@@ -478,7 +490,7 @@ function ProfileWorkspaceView({ theme, profileId }) {
 
   if (loading || !profile) {
     return (
-      <ThemedStudioShell slug={THEME_SLUG} backTo="/studio/selfimprovement/gtky" backLabel="Getting to Know You" testId="gtky-workspace-loading">
+      <ThemedStudioShell slug={THEME_SLUG} backTo="/people/gtky" backLabel="Getting to Know You" testId="gtky-workspace-loading">
         <div className="mt-6 space-y-3">
           <Skeleton className="h-8 w-64" />
           <Skeleton className="h-40 rounded-2xl" />
@@ -490,7 +502,7 @@ function ProfileWorkspaceView({ theme, profileId }) {
   const entries = profile.entries || [];
 
   return (
-    <ThemedStudioShell slug={THEME_SLUG} backTo="/studio/selfimprovement/gtky" backLabel="Getting to Know You" testId="gtky-workspace">
+    <ThemedStudioShell slug={THEME_SLUG} backTo="/people/gtky" backLabel="Getting to Know You" testId="gtky-workspace">
       <div className="mt-4 flex items-start justify-between flex-wrap gap-3">
         <div>
           <div className="flex items-center gap-2 flex-wrap">

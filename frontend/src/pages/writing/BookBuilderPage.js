@@ -17,7 +17,7 @@ import { toast } from 'sonner';
 import {
   Plus, GripVertical, Loader2, Trash2, Sparkles, Wand2, ArrowUpDown,
   Link2, BookOpen, Feather, ScrollText, Newspaper, PenLine, Image as ImageIcon,
-  Check, ChevronDown, ChevronUp, Star,
+  Check, ChevronLeft, ChevronRight, Star, PanelTop, PanelBottom, Columns2, AlignLeft, RectangleHorizontal,
 } from 'lucide-react';
 import {
   DndContext, closestCenter, PointerSensor, KeyboardSensor, useSensor, useSensors,
@@ -35,7 +35,6 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Switch } from '@/components/ui/switch';
 import { Badge } from '@/components/ui/badge';
-import { Card } from '@/components/ui/card';
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter,
 } from '@/components/ui/dialog';
@@ -168,118 +167,284 @@ function ProjectListView({ theme }) {
 
 // -------------------------------------------------------------- Section card --
 
-function SectionCard({
-  section, theme, onEdit, onDelete, onIllustrate, onRewrite, isCover, onSetCover,
-}) {
+// ------------------------------------------------------------- Page layouts --
+// Preset page compositions — cheap to render (CSS only, no extra AI calls),
+// swapping between them never triggers new illustration generation.
+const LAYOUTS = [
+  { key: 'image-top', label: 'Image top', Icon: PanelTop },
+  { key: 'image-left', label: 'Side by side', Icon: Columns2 },
+  { key: 'image-bottom', label: 'Image bottom', Icon: PanelBottom },
+  { key: 'full-bleed', label: 'Full image', Icon: RectangleHorizontal },
+  { key: 'text-only', label: 'Text only', Icon: AlignLeft },
+];
+
+// ------------------------------------------------------------- Page thumb --
+
+function PageThumb({ section, index, isActive, isCover, theme, onSelect }) {
   const {
     attributes, listeners, setNodeRef, transform, transition, isDragging,
   } = useSortable({ id: section.id });
   const style = { transform: CSS.Transform.toString(transform), transition, opacity: isDragging ? 0.5 : 1 };
+  const img = resolveImageSrc(section);
 
-  const [expanded, setExpanded] = useState(false);
+  return (
+    <div ref={setNodeRef} style={style} className="relative shrink-0 group" data-testid={`book-page-thumb-${section.id}`}>
+      <button
+        onClick={onSelect}
+        className="block w-16 sm:w-20 aspect-[3/4] rounded-lg overflow-hidden border-2 relative"
+        style={{ borderColor: isActive ? theme.accent : theme.border }}
+        data-testid={`book-page-thumb-select-${section.id}`}
+      >
+        {img ? (
+          <img src={img} alt="" className="w-full h-full object-cover" />
+        ) : (
+          <div className="w-full h-full flex items-center justify-center" style={{ background: theme.mode === 'dark' ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.03)' }}>
+            {section.illustration_status === 'generating'
+              ? <Loader2 className="h-3.5 w-3.5 animate-spin" style={{ color: theme.muted }} />
+              : <ImageIcon className="h-3.5 w-3.5" style={{ color: theme.muted }} />}
+          </div>
+        )}
+        <span
+          className="absolute bottom-0 inset-x-0 text-[9px] font-medium text-center py-0.5 truncate px-1"
+          style={{ background: 'rgba(0,0,0,0.55)', color: '#fff' }}
+        >
+          Page {index + 1}
+        </span>
+        {isCover && (
+          <span className="absolute top-0.5 right-0.5 h-4 w-4 rounded-full flex items-center justify-center" style={{ background: theme.accent }}>
+            <Star className="h-2.5 w-2.5" style={{ color: '#fff' }} fill="#fff" />
+          </span>
+        )}
+      </button>
+      <button
+        {...attributes} {...listeners}
+        className="absolute -top-1.5 -left-1.5 h-4 w-4 rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 focus-visible:opacity-100 cursor-grab active:cursor-grabbing bg-background border"
+        style={{ borderColor: theme.border }}
+        aria-label="Drag to reorder this page"
+        data-testid={`book-page-drag-${section.id}`}
+      >
+        <GripVertical className="h-2.5 w-2.5" style={{ color: theme.muted }} />
+      </button>
+    </div>
+  );
+}
+
+// ------------------------------------------------------------ Page canvas --
+// The big, visual "page" editor for whichever section is active — composed
+// per its chosen preset layout. No freeform drag/resize (by design, keeps
+// this fast, cheap, and reliable on phones); the AI-illustrated image and
+// editable title/text just get arranged differently per layout.
+
+function PageCanvas({
+  section, theme, pageNumber, totalPages, isCover,
+  onEdit, onDelete, onIllustrate, onRewrite, onSetCover, onSetLayout, onPrev, onNext,
+}) {
   const [title, setTitle] = useState(section.title || '');
   const [text, setText] = useState(section.text || '');
   const [dirty, setDirty] = useState(false);
   const Icon = SOURCE_ICON[section.source_type] || PenLine;
+  const layout = section.layout || 'image-top';
+  const img = resolveImageSrc(section);
+  const generating = section.illustration_status === 'generating';
+  const failed = section.illustration_status === 'failed';
 
-  useEffect(() => { setTitle(section.title || ''); setText(section.text || ''); setDirty(false); }, [section.id, section.updated_at, section.title, section.text]);
+  useEffect(() => {
+    setTitle(section.title || ''); setText(section.text || ''); setDirty(false);
+  }, [section.id, section.updated_at, section.title, section.text]);
 
   const save = () => { if (dirty) { onEdit(section.id, { title, text }); setDirty(false); } };
 
-  return (
-    <div ref={setNodeRef} style={style} data-testid={`book-section-${section.id}`}>
-      <Card className="p-4" style={{ borderColor: theme.border }}>
-        <div className="flex items-start gap-3">
-          <button
-            {...attributes} {...listeners}
-            className="mt-1 cursor-grab active:cursor-grabbing text-muted-foreground hover:text-foreground shrink-0"
-            aria-label="Drag to reorder"
-            data-testid={`book-section-drag-${section.id}`}
-          >
-            <GripVertical className="h-4 w-4" />
-          </button>
-
-          <div className="flex-1 min-w-0">
-            <div className="flex items-center gap-2 mb-1.5 flex-wrap">
-              <Badge variant="secondary" className="gap-1 text-[10px] uppercase tracking-wide" style={{ color: theme.accent2 }}>
-                <Icon className="h-3 w-3" /> {SOURCE_LABEL[section.source_type] || 'Section'}
-              </Badge>
-              <Input
-                value={title}
-                onChange={(e) => { setTitle(e.target.value); setDirty(true); }}
-                onBlur={save}
-                placeholder="Untitled section"
-                className="h-7 text-sm font-medium border-none shadow-none px-1 flex-1 min-w-[120px]"
-                data-testid={`book-section-title-${section.id}`}
-              />
-              <button
-                onClick={() => setExpanded((v) => !v)}
-                className="text-muted-foreground hover:text-foreground p-1"
-                data-testid={`book-section-toggle-${section.id}`}
-              >
-                {expanded ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
-              </button>
-            </div>
-
-            {expanded ? (
-              <Textarea
-                value={text}
-                onChange={(e) => { setText(e.target.value); setDirty(true); }}
-                onBlur={save}
-                rows={6}
-                className="text-sm resize-y"
-                data-testid={`book-section-text-${section.id}`}
-              />
-            ) : (
-              <p className="text-sm text-muted-foreground line-clamp-2">{text || 'Empty section.'}</p>
-            )}
-
-            <div className="flex items-center gap-2 mt-3 flex-wrap">
-              <Button size="sm" variant="outline" className="h-8 gap-1.5 text-xs" onClick={() => onRewrite(section)} data-testid={`book-section-rewrite-${section.id}`}>
-                <Wand2 className="h-3.5 w-3.5" /> Rewrite with AI
-              </Button>
-              <Button
-                size="sm" variant="outline" className="h-8 gap-1.5 text-xs"
-                onClick={() => onIllustrate(section.id)}
-                disabled={section.illustration_status === 'generating'}
-                data-testid={`book-section-illustrate-${section.id}`}
-              >
-                {section.illustration_status === 'generating'
-                  ? <><Loader2 className="h-3.5 w-3.5 animate-spin" /> Illustrating…</>
-                  : section.illustration_status === 'failed'
-                  ? <><ImageIcon className="h-3.5 w-3.5 text-destructive" /> Failed — tap to retry</>
-                  : <><ImageIcon className="h-3.5 w-3.5" /> {resolveImageSrc(section) ? 'Re-illustrate' : 'Illustrate this section'}</>}
-              </Button>
-              <Button size="sm" variant="ghost" className="h-8 gap-1.5 text-xs text-destructive hover:text-destructive ml-auto" onClick={() => onDelete(section.id)} data-testid={`book-section-delete-${section.id}`}>
-                <Trash2 className="h-3.5 w-3.5" /> Remove
-              </Button>
-            </div>
-          </div>
-
-          <div className="shrink-0 w-16 h-16 rounded-lg overflow-hidden border relative flex items-center justify-center bg-muted" style={{ borderColor: section.illustration_status === 'failed' ? 'hsl(var(--destructive))' : theme.border }} data-testid={`book-section-thumb-${section.id}`}>
-            {resolveImageSrc(section) && (
-              <button
-                onClick={() => onSetCover(isCover ? null : section.id)}
-                title={isCover ? 'Cover image' : 'Set as cover'}
-                data-testid={`book-section-cover-${section.id}`}
-                className="absolute top-0.5 right-0.5 z-10 h-5 w-5 rounded-full flex items-center justify-center"
-                style={{ background: isCover ? theme.accent : 'rgba(0,0,0,0.45)' }}
-              >
-                <Star className="h-3 w-3" style={{ color: isCover ? '#fff' : 'rgba(255,255,255,0.85)' }} fill={isCover ? '#fff' : 'none'} />
-              </button>
-            )}
-            {section.illustration_status === 'generating' ? (
-              <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
-            ) : resolveImageSrc(section) ? (
-              <img src={resolveImageSrc(section)} alt="" className="w-full h-full object-cover" />
-            ) : section.illustration_status === 'failed' ? (
-              <ImageIcon className="h-4 w-4 text-destructive" />
-            ) : (
-              <ImageIcon className="h-4 w-4 text-muted-foreground/50" />
-            )}
-          </div>
+  const ImageBlock = ({ className }) => (
+    <div
+      className={`relative shrink-0 overflow-hidden ${className}`}
+      style={{ background: theme.mode === 'dark' ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.03)' }}
+      data-testid={`book-page-image-${section.id}`}
+    >
+      {img ? (
+        <img src={img} alt="" className="w-full h-full object-cover" />
+      ) : (
+        <button
+          onClick={() => onIllustrate(section.id)}
+          disabled={generating}
+          className="w-full h-full flex flex-col items-center justify-center gap-1.5 text-xs text-center px-3"
+          style={{ color: theme.muted }}
+          data-testid={`book-page-illustrate-empty-${section.id}`}
+        >
+          {generating ? (
+            <><Loader2 className="h-5 w-5 animate-spin" /> Illustrating…</>
+          ) : failed ? (
+            <><ImageIcon className="h-5 w-5 text-destructive" /> Failed — tap to retry</>
+          ) : (
+            <><ImageIcon className="h-5 w-5" /> Tap to illustrate this page</>
+          )}
+        </button>
+      )}
+      {img && generating && (
+        <div className="absolute inset-0 flex items-center justify-center" style={{ background: 'rgba(0,0,0,0.35)' }}>
+          <Loader2 className="h-5 w-5 animate-spin text-white" />
         </div>
-      </Card>
+      )}
+    </div>
+  );
+
+  const titleField = (
+    <Input
+      value={title}
+      onChange={(e) => { setTitle(e.target.value); setDirty(true); }}
+      onBlur={save}
+      placeholder="Untitled page"
+      className="h-9 font-display text-lg font-semibold border-none shadow-none px-0 bg-transparent"
+      style={{ color: layout === 'full-bleed' ? '#fff' : theme.text }}
+      data-testid={`book-section-title-${section.id}`}
+    />
+  );
+  const textField = (growClass) => (
+    <Textarea
+      value={text}
+      onChange={(e) => { setText(e.target.value); setDirty(true); }}
+      onBlur={save}
+      placeholder="Write this page\u2026"
+      className={`text-sm resize-none border-none shadow-none px-0 bg-transparent focus-visible:ring-0 ${growClass}`}
+      style={{ color: layout === 'full-bleed' ? 'rgba(255,255,255,0.9)' : theme.text }}
+      data-testid={`book-section-text-${section.id}`}
+    />
+  );
+
+  let body;
+  if (layout === 'image-left') {
+    body = (
+      <div className="flex flex-col sm:flex-row gap-4 flex-1 min-h-0">
+        <ImageBlock className="rounded-xl w-full sm:w-[42%] h-40 sm:h-auto" />
+        <div className="flex-1 min-w-0 flex flex-col">
+          {titleField}
+          {textField('flex-1 min-h-[160px] mt-1')}
+        </div>
+      </div>
+    );
+  } else if (layout === 'image-bottom') {
+    body = (
+      <div className="flex flex-col flex-1 min-h-0 gap-3">
+        <div className="flex flex-col min-h-[120px]">
+          {titleField}
+          {textField('flex-1 mt-1')}
+        </div>
+        <ImageBlock className="rounded-xl w-full h-44 sm:h-52" />
+      </div>
+    );
+  } else if (layout === 'full-bleed') {
+    body = (
+      <div className="relative flex-1 min-h-[360px] rounded-xl overflow-hidden">
+        <ImageBlock className="absolute inset-0 w-full h-full" />
+        <div
+          className="absolute inset-x-0 bottom-0 p-4 pt-10"
+          style={{ background: 'linear-gradient(to top, rgba(0,0,0,0.78) 0%, rgba(0,0,0,0.45) 55%, transparent 100%)' }}
+        >
+          {titleField}
+          {textField('mt-1 max-h-28 overflow-y-auto')}
+        </div>
+      </div>
+    );
+  } else if (layout === 'text-only') {
+    body = (
+      <div className="flex-1 min-h-[280px] flex flex-col max-w-2xl mx-auto w-full pt-4">
+        <Input
+          value={title}
+          onChange={(e) => { setTitle(e.target.value); setDirty(true); }}
+          onBlur={save}
+          placeholder="Untitled page"
+          className="h-10 font-display text-2xl font-semibold border-none shadow-none px-0 bg-transparent text-center"
+          style={{ color: theme.text }}
+          data-testid={`book-section-title-${section.id}`}
+        />
+        {textField('flex-1 min-h-[220px] mt-2 text-center')}
+      </div>
+    );
+  } else {
+    // image-top (default)
+    body = (
+      <div className="flex flex-col flex-1 min-h-0 gap-3">
+        <ImageBlock className="rounded-xl w-full h-52 sm:h-64" />
+        <div className="flex flex-col flex-1 min-h-[140px]">
+          {titleField}
+          {textField('flex-1 mt-1')}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div
+      className="rounded-2xl border flex flex-col p-4 sm:p-6 flex-1 min-w-0"
+      style={{ borderColor: theme.border, background: theme.mode === 'dark' ? 'rgba(255,255,255,0.02)' : '#fff', boxShadow: '0 8px 30px rgba(0,0,0,0.08)' }}
+      data-testid={`book-page-canvas-${section.id}`}
+    >
+      {/* Canvas header: nav + page count + source badge */}
+      <div className="flex items-center justify-between mb-3 gap-2 flex-wrap">
+        <div className="flex items-center gap-1.5">
+          <Button size="icon" variant="ghost" className="h-7 w-7" onClick={onPrev} disabled={pageNumber <= 1} data-testid="book-page-prev-btn" aria-label="Previous page">
+            <ChevronLeft className="h-4 w-4" />
+          </Button>
+          <span className="text-xs tabular-nums" style={{ color: theme.muted }}>Page {pageNumber} of {totalPages}</span>
+          <Button size="icon" variant="ghost" className="h-7 w-7" onClick={onNext} disabled={pageNumber >= totalPages} data-testid="book-page-next-btn" aria-label="Next page">
+            <ChevronRight className="h-4 w-4" />
+          </Button>
+        </div>
+        <Badge variant="secondary" className="gap-1 text-[10px] uppercase tracking-wide" style={{ color: theme.accent2 }}>
+          <Icon className="h-3 w-3" /> {SOURCE_LABEL[section.source_type] || 'Section'}
+        </Badge>
+      </div>
+
+      {/* Layout picker */}
+      <div className="flex items-center gap-1.5 mb-4 flex-wrap" data-testid={`book-page-layout-picker-${section.id}`}>
+        {LAYOUTS.map((l) => (
+          <button
+            key={l.key}
+            onClick={() => onSetLayout(section.id, l.key)}
+            title={l.label}
+            aria-pressed={layout === l.key}
+            className="h-7 w-7 rounded-md flex items-center justify-center border transition-colors"
+            style={{
+              borderColor: layout === l.key ? theme.accent : theme.border,
+              background: layout === l.key ? `${theme.accent}1f` : 'transparent',
+              color: layout === l.key ? theme.accent : theme.muted,
+            }}
+            data-testid={`book-page-layout-${l.key}-${section.id}`}
+          >
+            <l.Icon className="h-3.5 w-3.5" />
+          </button>
+        ))}
+      </div>
+
+      {body}
+
+      {/* Action row */}
+      <div className="flex items-center gap-2 mt-4 pt-3 border-t flex-wrap" style={{ borderColor: theme.border }}>
+        <Button size="sm" variant="outline" className="h-8 gap-1.5 text-xs" onClick={() => onRewrite(section)} data-testid={`book-section-rewrite-${section.id}`}>
+          <Wand2 className="h-3.5 w-3.5" /> Rewrite with AI
+        </Button>
+        {img && (
+          <Button
+            size="sm" variant="outline" className="h-8 gap-1.5 text-xs"
+            onClick={() => onIllustrate(section.id)}
+            disabled={generating}
+            data-testid={`book-section-illustrate-${section.id}`}
+          >
+            {generating ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <ImageIcon className="h-3.5 w-3.5" />}
+            Re-illustrate
+          </Button>
+        )}
+        <Button
+          size="sm" variant="outline" className="h-8 gap-1.5 text-xs"
+          onClick={() => onSetCover(isCover ? null : section.id)}
+          data-testid={`book-section-cover-${section.id}`}
+        >
+          <Star className="h-3.5 w-3.5" fill={isCover ? theme.accent : 'none'} style={{ color: isCover ? theme.accent : undefined }} />
+          {isCover ? 'Cover page' : 'Set as cover'}
+        </Button>
+        <Button size="sm" variant="ghost" className="h-8 gap-1.5 text-xs text-destructive hover:text-destructive ml-auto" onClick={() => onDelete(section.id)} data-testid={`book-section-delete-${section.id}`}>
+          <Trash2 className="h-3.5 w-3.5" /> Remove page
+        </Button>
+      </div>
     </div>
   );
 }
@@ -302,6 +467,7 @@ function EditorView({ projectId, theme }) {
   const [rewriteBusy, setRewriteBusy] = useState(false);
   const [deleteId, setDeleteId] = useState(null);
   const [viewerOpen, setViewerOpen] = useState(false);
+  const [activeId, setActiveId] = useState(null);
   const pollRef = useRef(null);
 
   const load = useCallback(() => {
@@ -314,6 +480,16 @@ function EditorView({ projectId, theme }) {
   }, [projectId]);
 
   useEffect(() => { load().catch(() => toast.error('Could not load this book')); }, [load]);
+
+  // Keep `activeId` pointing at a real section — default to the first page
+  // on load, and fall back sensibly if the active one gets removed.
+  useEffect(() => {
+    const sections = project?.sections || [];
+    if (sections.length === 0) { setActiveId(null); return; }
+    if (!activeId || !sections.some((s) => s.id === activeId)) {
+      setActiveId(sections[0].id);
+    }
+  }, [project, activeId]);
 
   // Poll while any section is still illustrating.
   useEffect(() => {
@@ -360,6 +536,7 @@ function EditorView({ projectId, theme }) {
         title: src.title,
       });
       setProject((p) => ({ ...p, sections: [...(p.sections || []), data] }));
+      setActiveId(data.id);
       toast.success(`Added "${src.title}"`);
     } catch {
       toast.error('Could not add that piece');
@@ -373,6 +550,7 @@ function EditorView({ projectId, theme }) {
         source_type: 'freeform', title: freeformTitle.trim() || 'New section', text: freeformText.trim(),
       });
       setProject((p) => ({ ...p, sections: [...(p.sections || []), data] }));
+      setActiveId(data.id);
       setFreeformOpen(false); setFreeformTitle(''); setFreeformText('');
       toast.success('Section added');
     } catch {
@@ -401,6 +579,13 @@ function EditorView({ projectId, theme }) {
   const illustrateSection = (id) => {
     setProject((p) => ({ ...p, sections: p.sections.map((s) => (s.id === id ? { ...s, illustration_status: 'generating' } : s)) }));
     BookBuilderAPI.illustrateSection(projectId, id).catch(() => toast.error('Could not start illustrating'));
+  };
+
+  // Swapping a page's layout is a pure presentation change — it never
+  // triggers a new illustration call, so it's free to tap around freely.
+  const setLayout = (id, layout) => {
+    setProject((p) => ({ ...p, sections: p.sections.map((s) => (s.id === id ? { ...s, layout } : s)) }));
+    BookBuilderAPI.updateSection(projectId, id, { layout }).catch(() => toast.error('Could not save that layout'));
   };
 
   const handleDragEnd = (event) => {
@@ -487,6 +672,8 @@ function EditorView({ projectId, theme }) {
   }
 
   const sections = project.sections || [];
+  const activeIndex = Math.max(0, sections.findIndex((s) => s.id === activeId));
+  const activeSection = sections[activeIndex] || null;
 
   return (
     <div className="mt-4" data-testid="book-builder-editor">
@@ -551,20 +738,44 @@ function EditorView({ projectId, theme }) {
       ) : (
         <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
           <SortableContext items={sections.map((s) => s.id)} strategy={verticalListSortingStrategy}>
-            <div className="space-y-3">
-              {sections.map((s) => (
-                <SectionCard
-                  key={s.id}
-                  section={s}
+            <div className="flex flex-col lg:flex-row gap-4" data-testid="book-builder-spread">
+              {/* Page thumbnail filmstrip — horizontal scroll on mobile, vertical rail on desktop */}
+              <div
+                className="flex lg:flex-col gap-2.5 overflow-x-auto lg:overflow-y-auto lg:max-h-[70vh] lg:w-24 shrink-0 pb-2 lg:pb-0 lg:pr-1"
+                data-testid="book-builder-filmstrip"
+              >
+                {sections.map((s, i) => (
+                  <PageThumb
+                    key={s.id}
+                    section={s}
+                    index={i}
+                    theme={theme}
+                    isActive={s.id === activeId}
+                    isCover={project.cover_section_id === s.id}
+                    onSelect={() => setActiveId(s.id)}
+                  />
+                ))}
+              </div>
+
+              {/* Active page canvas */}
+              {activeSection && (
+                <PageCanvas
+                  key={activeSection.id}
+                  section={activeSection}
                   theme={theme}
+                  pageNumber={activeIndex + 1}
+                  totalPages={sections.length}
+                  isCover={project.cover_section_id === activeSection.id}
                   onEdit={editSection}
                   onDelete={setDeleteId}
                   onIllustrate={illustrateSection}
                   onRewrite={openRewrite}
-                  isCover={project.cover_section_id === s.id}
                   onSetCover={setCover}
+                  onSetLayout={setLayout}
+                  onPrev={() => setActiveId(sections[Math.max(0, activeIndex - 1)].id)}
+                  onNext={() => setActiveId(sections[Math.min(sections.length - 1, activeIndex + 1)].id)}
                 />
-              ))}
+              )}
             </div>
           </SortableContext>
         </DndContext>

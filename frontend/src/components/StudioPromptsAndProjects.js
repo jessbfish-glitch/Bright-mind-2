@@ -14,11 +14,12 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
-import { Search, Plus, Clock, ArrowUpRight, Send, X, Check } from 'lucide-react';
+import { Search, Plus, Clock, ArrowUpRight, Send, X, Check, Sparkles } from 'lucide-react';
 import { ConvAPI } from '@/lib/api';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
+import { useRemembered } from '@/lib/useRemembered';
 
 function formatRel(iso) {
   if (!iso) return '—';
@@ -88,6 +89,22 @@ export default function StudioPromptsAndProjects({ studio, subMode, theme }) {
     const q = query.toLowerCase();
     return list.filter((p) => p.toLowerCase().includes(q));
   }, [subMode, query]);
+
+  // One personalized prompt, built from memory seeds, prepended to the
+  // static grid — so returning to any studio doesn't feel totally blank
+  // once there's history anywhere in the app. Only shown while not
+  // searching, and only one at a time to avoid crowding the static ideas.
+  const { seeds } = useRemembered();
+  const personalizedPrompt = useMemo(() => {
+    if (!seeds) return null;
+    if (seeds.person) return `Something about ${seeds.person} I want to think through:`;
+    if (seeds.activeGoal) return `An update on this goal: "${seeds.activeGoal.title}" —`;
+    if (seeds.activePattern) return `Thinking about this pattern again: "${seeds.activePattern.content}"`;
+    return null;
+  }, [seeds]);
+  const displayPrompts = query.trim()
+    ? filteredPrompts
+    : (personalizedPrompt ? [personalizedPrompt, ...(subMode?.prompts || [])] : (subMode?.prompts || []));
 
   // When the sub-mode locks a single conversation mode (e.g. journal -> 'journal',
   // fiction -> 'story' with genre 'fiction'), filter projects accordingly.
@@ -318,8 +335,9 @@ export default function StudioPromptsAndProjects({ studio, subMode, theme }) {
             className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"
             data-testid={`studio-prompts-grid-${subMode?.key}`}
           >
-            {(query.trim() ? filteredPrompts : subMode.prompts).map((p) => {
+            {(query.trim() ? filteredPrompts : displayPrompts).map((p) => {
               const isSelected = selected.has(p);
+              const isPersonalized = !query.trim() && p === personalizedPrompt;
               return (
                 <button
                   key={p}
@@ -340,7 +358,17 @@ export default function StudioPromptsAndProjects({ studio, subMode, theme }) {
                   aria-pressed={isSelected}
                 >
                   <div className="flex items-start justify-between gap-2">
-                    <span className="text-sm leading-snug font-medium flex-1">{p}</span>
+                    <span className="text-sm leading-snug font-medium flex-1">
+                      {isPersonalized && (
+                        <span
+                          className="inline-flex items-center gap-1 mr-1.5 align-middle text-[9px] font-semibold tracking-wide uppercase rounded-full px-1.5 py-0.5"
+                          style={{ background: `${theme?.accent}22`, color: theme?.accent }}
+                        >
+                          <Sparkles className="h-2.5 w-2.5" /> For you
+                        </span>
+                      )}
+                      {p}
+                    </span>
                     {isSelected ? (
                       <span
                         className="inline-flex items-center justify-center rounded-full h-4 w-4 shrink-0 mt-0.5"

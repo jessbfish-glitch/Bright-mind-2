@@ -22,12 +22,13 @@ import { useState } from 'react';
 import { motion } from 'framer-motion';
 import { Link, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
-import { ArrowLeft, Library as LibraryIcon, FileDown, Trash2, Printer, Gift } from 'lucide-react';
+import { ArrowLeft, Library as LibraryIcon, FileDown, Trash2, Printer, Gift, BrainCircuit } from 'lucide-react';
 import { getTheme, studioKeyForSlug, hexToHslTriple } from '@/lib/studio-themes';
 import { STUDIO_BY_KEY } from '@/lib/studios';
 import { ConvAPI } from '@/lib/api';
 import MagicalBackground from '@/components/MagicalBackground';
 import ShareAppButton from '@/components/ShareAppButton';
+import WhatIRememberRail from '@/components/WhatIRememberRail';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 
 function formatLibDate(iso) {
@@ -77,6 +78,7 @@ export function ThemedStudioShell({
   const [libraryOpen, setLibraryOpen] = useState(false);
   const [libraryLoading, setLibraryLoading] = useState(false);
   const [libraryConvs, setLibraryConvs] = useState([]);
+  const [rememberOpen, setRememberOpen] = useState(false);
 
   const openLibrary = async () => {
     setLibraryOpen(true);
@@ -285,6 +287,16 @@ export function ThemedStudioShell({
                 <Printer className="h-3.5 w-3.5" />
                 <span className="hidden sm:inline">PDF</span>
               </button>
+              <button
+                onClick={() => setRememberOpen(true)}
+                className="inline-flex items-center gap-1.5 rounded-full px-3 h-7 text-[11px] uppercase tracking-[0.18em] border transition-opacity hover:opacity-100 opacity-80"
+                style={{ color: t.accent, borderColor: `${t.accent}44`, background: `${t.accent}12` }}
+                data-testid="themed-remember-button"
+                title="What I remember about you"
+              >
+                <BrainCircuit className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">Remember</span>
+              </button>
               {studioMeta && !hideLibraryButton && (
                 <button
                   onClick={openLibrary}
@@ -360,6 +372,18 @@ export function ThemedStudioShell({
           </div>
           <div className="p-3 border-t border-border text-[11px] text-muted-foreground">
             Open any item to view or edit it, then use “Print / Save as PDF” from the ⋮ menu to export.
+          </div>
+        </SheetContent>
+      </Sheet>
+
+      {/* "What I Remember" rail — global memory summary, available from every studio */}
+      <Sheet open={rememberOpen} onOpenChange={setRememberOpen}>
+        <SheetContent side="right" className="w-full sm:max-w-md flex flex-col" data-testid="themed-remember-sheet">
+          <SheetHeader>
+            <SheetTitle className="font-display text-2xl">What I remember</SheetTitle>
+          </SheetHeader>
+          <div className="flex-1 min-h-0 mt-4">
+            <WhatIRememberRail onNavigate={() => setRememberOpen(false)} />
           </div>
         </SheetContent>
       </Sheet>

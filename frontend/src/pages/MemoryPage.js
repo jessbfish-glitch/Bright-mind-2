@@ -39,7 +39,7 @@ const CATEGORY_META = {
   other:         { label: 'Other',                  icon: MoreHorizontal },
 };
 
-export default function MemoryPage() {
+export default function MemoryPage({ embedded = false }) {
   const [facts, setFacts] = useState(null);
   const [loading, setLoading] = useState(true);
   const [addOpen, setAddOpen] = useState(false);
@@ -133,24 +133,27 @@ export default function MemoryPage() {
     }
   };
 
-  return (
-    <div className="min-h-screen bg-background text-foreground bm-hero-glow">
-      <div className="max-w-2xl mx-auto px-5 py-8" data-testid="memory-page">
-        <Link to="/" className="text-xs text-muted-foreground hover:text-foreground inline-flex items-center gap-1 mb-6"
-              data-testid="memory-back-link">
-          <ArrowLeft className="h-3 w-3" /> Back to studios
-        </Link>
+  const inner = (
+    <>
+        {!embedded && (
+          <>
+            <Link to="/" className="text-xs text-muted-foreground hover:text-foreground inline-flex items-center gap-1 mb-6"
+                  data-testid="memory-back-link">
+              <ArrowLeft className="h-3 w-3" /> Back to studios
+            </Link>
 
-        <div className="flex items-center gap-2 mb-1">
-          <BrainCircuit className="h-5 w-5 text-[hsl(var(--gold-dark))] dark:text-[hsl(var(--gold-bright))]" />
-          <span className="text-xs tracking-[0.18em] uppercase text-muted-foreground">Settings</span>
-        </div>
-        <h1 className="font-display text-3xl font-semibold mb-1">Your Memory</h1>
-        <p className="text-sm text-muted-foreground mb-6 max-w-lg">
-          Everything the AI has learned about you across every studio — chat, Analyze, Self Improvement,
-          Tarot, and more — so it never has to ask twice and can give you more personal answers. It
-          updates automatically as you talk. You're always in control: edit or remove anything below.
-        </p>
+            <div className="flex items-center gap-2 mb-1">
+              <BrainCircuit className="h-5 w-5 text-[hsl(var(--gold-dark))] dark:text-[hsl(var(--gold-bright))]" />
+              <span className="text-xs tracking-[0.18em] uppercase text-muted-foreground">Settings</span>
+            </div>
+            <h1 className="font-display text-3xl font-semibold mb-1">Your Memory</h1>
+            <p className="text-sm text-muted-foreground mb-6 max-w-lg">
+              Everything the AI has learned about you across every studio — chat, Analyze, Self Improvement,
+              Tarot, and more — so it never has to ask twice and can give you more personal answers. It
+              updates automatically as you talk. You're always in control: edit or remove anything below.
+            </p>
+          </>
+        )}
 
         <div className="flex items-center gap-2 mb-5">
           <Dialog open={addOpen} onOpenChange={setAddOpen}>
@@ -291,6 +294,14 @@ export default function MemoryPage() {
             })}
           </div>
         )}
+    </>
+  );
+
+  if (embedded) return inner;
+  return (
+    <div className="min-h-screen bg-background text-foreground bm-hero-glow">
+      <div className="max-w-2xl mx-auto px-5 py-8" data-testid="memory-page">
+        {inner}
       </div>
     </div>
   );

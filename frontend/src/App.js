@@ -1,4 +1,4 @@
-import { BrowserRouter, Route, Routes, Navigate, useLocation } from 'react-router-dom';
+import { BrowserRouter, Route, Routes, Navigate, useLocation, useParams } from 'react-router-dom';
 import { useEffect } from 'react';
 import { Toaster } from '@/components/ui/sonner';
 import { AuthProvider, useAuth } from '@/contexts/AuthContext';
@@ -20,10 +20,7 @@ import PaywallPage from '@/pages/PaywallPage';
 import PaymentSuccessPage from '@/pages/PaymentSuccessPage';
 import PaymentCancelPage from '@/pages/PaymentCancelPage';
 import BillingPage from '@/pages/BillingPage';
-import MemoryPage from '@/pages/MemoryPage';
-import CheckInsPage from '@/pages/CheckInsPage';
-import PatternsPage from '@/pages/PatternsPage';
-import GoalsPage from '@/pages/GoalsPage';
+import MemoryManagerPage from '@/pages/MemoryManagerPage';
 import HistoryQueryPage from '@/pages/HistoryQueryPage';
 import NotFoundPage from '@/pages/NotFoundPage';
 import { PrivacyPage, TermsPage } from '@/pages/LegalPages';
@@ -145,6 +142,12 @@ const RequirePro = ({ children }) => {
   return children;
 };
 
+// Old deep link: /studio/selfimprovement/gtky/:profileId → /people/gtky/:profileId
+const GtkyProfileRedirect = () => {
+  const { profileId } = useParams();
+  return <Navigate to={`/people/gtky/${profileId}`} replace />;
+};
+
 const RedirectIfAuthed = ({ children }) => {
   const { user } = useAuth();
   if (user) return <Navigate to="/" replace />;
@@ -216,10 +219,13 @@ function App() {
               {/* Paywall + Stripe return pages — auth-required but sub-free. */}
               <Route path="/paywall" element={<RequireAuth><PaywallPage /></RequireAuth>} />
               <Route path="/billing" element={<RequireAuth><BillingPage /></RequireAuth>} />
-              <Route path="/memory" element={<RequireAuth><MemoryPage /></RequireAuth>} />
-              <Route path="/checkins" element={<RequireAuth><CheckInsPage /></RequireAuth>} />
-              <Route path="/patterns" element={<RequireAuth><PatternsPage /></RequireAuth>} />
-              <Route path="/goals" element={<RequireAuth><GoalsPage /></RequireAuth>} />
+              <Route path="/memory" element={<RequireAuth><MemoryManagerPage /></RequireAuth>} />
+              <Route path="/checkins" element={<Navigate to="/memory?tab=checkins" replace />} />
+              <Route path="/patterns" element={<Navigate to="/memory?tab=patterns" replace />} />
+              <Route path="/goals" element={<Navigate to="/memory?tab=goals" replace />} />
+              <Route path="/people" element={<RequirePro><SelfImprovementPeoplePage /></RequirePro>} />
+              <Route path="/people/gtky" element={<RequirePro><GettingToKnowYouPage /></RequirePro>} />
+              <Route path="/people/gtky/:profileId" element={<RequirePro><GettingToKnowYouPage /></RequirePro>} />
               <Route path="/history" element={<RequireAuth><HistoryQueryPage /></RequireAuth>} />
               <Route path="/payment/success" element={<RequireAuth><PaymentSuccessPage /></RequireAuth>} />
               <Route path="/payment/cancel"  element={<RequireAuth><PaymentCancelPage /></RequireAuth>} />
@@ -258,7 +264,7 @@ function App() {
               <Route path="/studio/analysis/conversations" element={<RequirePro><AnalysisConversationsPage /></RequirePro>} />
               <Route path="/studio/analysis/images"        element={<RequirePro><AnalysisImagesPage /></RequirePro>} />
               <Route path="/studio/analysis/documents"     element={<RequirePro><AnalysisDocumentsPage /></RequirePro>} />
-              <Route path="/studio/analysis/people"        element={<Navigate to="/studio/selfimprovement/people" replace />} />
+              <Route path="/studio/analysis/people"        element={<Navigate to="/people" replace />} />
               <Route path="/studio/analysis/live"          element={<RequirePro><LiveConversationPage /></RequirePro>} />
 
               {/* Animal Kingdom Studio: landing + themed sub-pages */}
@@ -280,9 +286,9 @@ function App() {
               <Route path="/studio/selfimprovement/resources"    element={<RequirePro><ResourcesPage /></RequirePro>} />
               <Route path="/studio/selfimprovement/timeline"     element={<RequirePro><TimelinePage /></RequirePro>} />
               <Route path="/studio/selfimprovement/career"       element={<RequirePro><CareerPathsPage /></RequirePro>} />
-              <Route path="/studio/selfimprovement/gtky"         element={<RequirePro><GettingToKnowYouPage /></RequirePro>} />
-              <Route path="/studio/selfimprovement/gtky/:profileId" element={<RequirePro><GettingToKnowYouPage /></RequirePro>} />
-              <Route path="/studio/selfimprovement/people"       element={<RequirePro><SelfImprovementPeoplePage /></RequirePro>} />
+              <Route path="/studio/selfimprovement/gtky"         element={<Navigate to="/people/gtky" replace />} />
+              <Route path="/studio/selfimprovement/gtky/:profileId" element={<GtkyProfileRedirect />} />
+              <Route path="/studio/selfimprovement/people"       element={<Navigate to="/people" replace />} />
               <Route path="/studio/selfimprovement/no-sugarcoat" element={<RequirePro><DontSugarcoatPage /></RequirePro>} />
               <Route path="/studio/selfimprovement/plans"        element={<RequirePro><RunningPlansPage /></RequirePro>} />
 

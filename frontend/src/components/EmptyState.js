@@ -1,10 +1,12 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import {
   Sparkles, MessageSquare, Image as ImageIcon, FileText, HeartHandshake, BookOpen, Feather,
-  Megaphone, Film, CalendarCheck, X, ArrowRight,
+  Megaphone, Film, CalendarCheck, X, ArrowRight, Target, Brain, Users,
 } from 'lucide-react';
 import { Card } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
 import { CheckinsAPI } from '@/lib/api';
+import { useRemembered } from '@/lib/useRemembered';
 
 const SUGGESTIONS = [
   {
@@ -82,22 +84,62 @@ const SUGGESTIONS = [
 ];
 
 export default function EmptyState({ onPick, userName }) {
-  const [checkins, setCheckins] = useState([]);
-
-  useEffect(() => {
-    CheckinsAPI.list()
-      .then(({ data }) => setCheckins((data.checkins || []).filter((c) => c.status === 'open').slice(0, 2)))
-      .catch(() => {});
-  }, []);
+  const { checkins: allCheckins, seeds, loading: memoryLoading } = useRemembered();
+  const [dismissed, setDismissed] = useState([]);
+  const checkins = (allCheckins || [])
+    .filter((c) => c.status === 'open' && !dismissed.includes(c.id))
+    .slice(0, 2);
 
   const dismissCheckin = async (id) => {
-    setCheckins((prev) => prev.filter((c) => c.id !== id));
+    setDismissed((prev) => [...prev, id]);
     try { await CheckinsAPI.setStatus(id, 'dismissed'); } catch { /* local removal still stands */ }
   };
 
   const askAboutCheckin = (c) => {
     onPick({ mode: 'chat', text: `Can we pick back up on this: ${c.content}` });
   };
+
+  // Personalized starters built from what the app remembers — a seeded
+  // "continue" prompt so a brand-new chat doesn't feel like a totally blank
+  // slate once there's history anywhere in the app. Falls back to nothing
+  // (just the static grid below) if there's no memory yet.
+  const personalized = [];
+  if (!memoryLoading && seeds) {
+    if (seeds.activeGoal) {
+      personalized.push({
+        title: `Continue: ${seeds.activeGoal.title}`,
+        desc: 'Pick up on a goal you\u2019re already tracking.',
+        icon: <Target className="h-4 w-4" />,
+        color: 'border-l-[hsl(var(--pop-teal))]',
+        mode: 'chat',
+        text: `Let's continue working on this goal: "${seeds.activeGoal.title}". What's the next concrete step?`,
+        personalized: true,
+      });
+    }
+    if (seeds.activePattern) {
+      personalized.push({
+        title: 'Talk through a pattern it noticed',
+        desc: seeds.activePattern.content,
+        icon: <Brain className="h-4 w-4" />,
+        color: 'border-l-[hsl(var(--gold))]',
+        mode: 'chat',
+        text: `About this pattern you noticed: "${seeds.activePattern.content}" — can we talk through it?`,
+        personalized: true,
+      });
+    }
+    if (seeds.person && personalized.length < 2) {
+      personalized.push({
+        title: `Catch up on ${seeds.person}`,
+        desc: 'Keep building the picture of someone you\u2019ve talked about.',
+        icon: <Users className="h-4 w-4" />,
+        color: 'border-l-[hsl(var(--pop-red))]',
+        mode: 'chat',
+        text: `I want to talk about ${seeds.person} again — here's what's new:`,
+        personalized: true,
+      });
+    }
+  }
+  const starters = [...personalized.slice(0, 2), ...SUGGESTIONS];
 
   return (
     <div className="min-h-full flex flex-col items-center justify-center px-4 py-10">
@@ -149,19 +191,24 @@ export default function EmptyState({ onPick, userName }) {
       </div>
 
       <div className="w-full max-w-3xl grid grid-cols-1 sm:grid-cols-2 gap-3 mt-6" data-testid="empty-state-prompt-grid">
-        {SUGGESTIONS.map((s) => (
+        {starters.map((s) => (
           <Card
             key={s.title}
             onClick={() => onPick(s)}
             className={`group cursor-pointer rounded-2xl border border-border bg-card p-4 hover:shadow-md hover:-translate-y-[1px] transition-[box-shadow,transform] duration-200 border-l-4 ${s.color}`}
-            data-testid="prompt-suggestion-card"
+            data-testid={s.personalized ? 'prompt-suggestion-card-personalized' : 'prompt-suggestion-card'}
           >
             <div className="flex items-start gap-3">
               <div className="h-9 w-9 rounded-xl bg-secondary border border-border flex items-center justify-center text-foreground shrink-0">
                 {s.icon}
               </div>
               <div className="min-w-0">
-                <div className="font-medium">{s.title}</div>
+                <div className="font-medium flex items-center gap-1.5">
+                  {s.title}
+                  {s.personalized && (
+                    <Badge variant="outline" className="text-[9px] h-4 px-1.5 font-normal tracking-wide uppercase">For you</Badge>
+                  )}
+                </div>
                 <div className="text-sm text-muted-foreground line-clamp-2">{s.desc}</div>
               </div>
             </div>

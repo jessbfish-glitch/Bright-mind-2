@@ -1,11 +1,11 @@
 /**
  * SelfImprovementHome — landing page for the Self Improvement & Relationships
- * studio. Eleven "rooms": Overview, Red Flags, Don't Sugarcoat It, Daily
- * Encouragement, Better Me, Career Paths, Growth Timeline, Getting to Know
- * You, People, My Plans, Resources.
+ * studio. Getting to Know You and People now live at the top-level /people
+ * destination (reachable from every studio via the "Remember" rail), so
+ * this keeps a single door through for convenience but no longer owns them.
  */
 import { useNavigate } from 'react-router-dom';
-import { Compass, Flag, Sunrise, Wrench, Library, Briefcase, TrendingUp, Users, Target, Contact, ListChecks } from 'lucide-react';
+import { Compass, Flag, Sunrise, Wrench, Library, Briefcase, TrendingUp, Users, Target, ListChecks } from 'lucide-react';
 import { motion } from 'framer-motion';
 import ThemedStudioShell from '@/components/ThemedStudioShell';
 import { STUDIO_THEMES } from '@/lib/studio-themes';
@@ -18,10 +18,9 @@ const DOORS = [
   { slug: 'selfimprovement/better',        to: '/studio/selfimprovement/better',        Icon: Wrench },
   { slug: 'selfimprovement/career',        to: '/studio/selfimprovement/career',        Icon: Briefcase },
   { slug: 'selfimprovement/timeline',      to: '/studio/selfimprovement/timeline',      Icon: TrendingUp },
-  { slug: 'selfimprovement/gtky',          to: '/studio/selfimprovement/gtky',          Icon: Users },
-  { slug: 'selfimprovement/people',        to: '/studio/selfimprovement/people',        Icon: Contact },
   { slug: 'selfimprovement/plans',         to: '/studio/selfimprovement/plans',         Icon: ListChecks },
   { slug: 'selfimprovement/resources',     to: '/studio/selfimprovement/resources',     Icon: Library },
+  { slug: 'selfimprovement/people',        to: '/people', Icon: Users },
 ];
 
 export default function SelfImprovementHome() {
@@ -69,7 +68,7 @@ export default function SelfImprovementHome() {
       </div>
       <div className="mt-10 text-xs uppercase tracking-[0.22em]" style={{ color: STUDIO_THEMES['selfimprovement'].muted }}>
         <Compass className="inline h-3 w-3 mr-1.5" />
-        Ten rooms, one mirror.
+        {DOORS.length} rooms, one mirror.
       </div>
     </ThemedStudioShell>
   );

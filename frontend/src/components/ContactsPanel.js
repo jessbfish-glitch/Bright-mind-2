@@ -69,7 +69,7 @@ export default function ContactsPanel({ theme: t }) {
 
   // Deep-link support: a "View {Name}" chip elsewhere in the app (e.g. a
   // chat mention suggestion) can open this person directly via
-  // /studio/selfimprovement/people?contact=<id>.
+  // /people?contact=<id>.
   useEffect(() => {
     const cid = searchParams.get('contact');
     if (!cid) return;

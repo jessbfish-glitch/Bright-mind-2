@@ -154,7 +154,7 @@ function GoalCard({ g, onAddProgress, onStatus, onDelete, busy }) {
   );
 }
 
-export default function GoalsPage() {
+export default function GoalsPage({ embedded = false }) {
   const [items, setItems] = useState(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(null);
@@ -228,23 +228,26 @@ export default function GoalsPage() {
   const achieved = useMemo(() => (items || []).filter((g) => g.status === 'achieved'), [items]);
   const abandoned = useMemo(() => (items || []).filter((g) => g.status === 'abandoned'), [items]);
 
-  return (
-    <div className="min-h-screen bg-background text-foreground bm-hero-glow">
-      <div className="max-w-4xl mx-auto px-5 py-8" data-testid="goals-page">
-        <Link to="/" className="text-xs text-muted-foreground hover:text-foreground inline-flex items-center gap-1 mb-6" data-testid="goals-back-link">
-          <ArrowLeft className="h-3 w-3" /> Back to studios
-        </Link>
+  const inner = (
+    <>
+        {!embedded && (
+          <>
+            <Link to="/" className="text-xs text-muted-foreground hover:text-foreground inline-flex items-center gap-1 mb-6" data-testid="goals-back-link">
+              <ArrowLeft className="h-3 w-3" /> Back to studios
+            </Link>
 
-        <div className="flex items-center gap-2 mb-1">
-          <Target className="h-5 w-5 text-[hsl(var(--gold-dark))] dark:text-[hsl(var(--gold-bright))]" />
-          <span className="text-xs tracking-[0.18em] uppercase text-muted-foreground">Settings</span>
-        </div>
-        <h1 className="font-display text-3xl font-semibold mb-1">Goals</h1>
-        <p className="text-sm text-muted-foreground mb-6 max-w-xl">
-          Everything you've said you're working toward, compiled from every conversation across the app —
-          with what's getting in the way and the real progress you've made. Log an update anytime, or add
-          a goal yourself.
-        </p>
+            <div className="flex items-center gap-2 mb-1">
+              <Target className="h-5 w-5 text-[hsl(var(--gold-dark))] dark:text-[hsl(var(--gold-bright))]" />
+              <span className="text-xs tracking-[0.18em] uppercase text-muted-foreground">Settings</span>
+            </div>
+            <h1 className="font-display text-3xl font-semibold mb-1">Goals</h1>
+            <p className="text-sm text-muted-foreground mb-6 max-w-xl">
+              Everything you've said you're working toward, compiled from every conversation across the app —
+              with what's getting in the way and the real progress you've made. Log an update anytime, or add
+              a goal yourself.
+            </p>
+          </>
+        )}
 
         <div className="flex items-center gap-2 mb-8 max-w-md">
           <Input
@@ -334,6 +337,14 @@ export default function GoalsPage() {
             </div>
           </div>
         )}
+    </>
+  );
+
+  if (embedded) return inner;
+  return (
+    <div className="min-h-screen bg-background text-foreground bm-hero-glow">
+      <div className="max-w-4xl mx-auto px-5 py-8" data-testid="goals-page">
+        {inner}
       </div>
     </div>
   );

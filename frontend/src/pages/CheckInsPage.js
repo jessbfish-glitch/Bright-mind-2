@@ -14,7 +14,7 @@ import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ArrowLeft, CalendarCheck, Check, X, Sparkles, RotateCcw } from 'lucide-react';
 
-export default function CheckInsPage() {
+export default function CheckInsPage({ embedded = false }) {
   const [items, setItems] = useState(null);
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState(null);
@@ -45,26 +45,29 @@ export default function CheckInsPage() {
   const open = (items || []).filter((c) => c.status === 'open');
   const resolved = (items || []).filter((c) => c.status !== 'open');
 
-  return (
-    <div className="min-h-screen bg-background text-foreground bm-hero-glow">
-      <div className="max-w-2xl mx-auto px-5 py-8" data-testid="checkins-page">
-        <Link
-          to="/" className="text-xs text-muted-foreground hover:text-foreground inline-flex items-center gap-1 mb-6"
-          data-testid="checkins-back-link"
-        >
-          <ArrowLeft className="h-3 w-3" /> Back to studios
-        </Link>
+  const inner = (
+    <>
+        {!embedded && (
+          <>
+            <Link
+              to="/" className="text-xs text-muted-foreground hover:text-foreground inline-flex items-center gap-1 mb-6"
+              data-testid="checkins-back-link"
+            >
+              <ArrowLeft className="h-3 w-3" /> Back to studios
+            </Link>
 
-        <div className="flex items-center gap-2 mb-1">
-          <CalendarCheck className="h-5 w-5 text-[hsl(var(--gold-dark))] dark:text-[hsl(var(--gold-bright))]" />
-          <span className="text-xs tracking-[0.18em] uppercase text-muted-foreground">Settings</span>
-        </div>
-        <h1 className="font-display text-3xl font-semibold mb-1">Check-ins</h1>
-        <p className="text-sm text-muted-foreground mb-6 max-w-lg">
-          Things it noticed are worth following up on — an upcoming event, a goal in progress, something
-          left unresolved. It may bring these up naturally in conversation when relevant; manage them here
-          anytime.
-        </p>
+            <div className="flex items-center gap-2 mb-1">
+              <CalendarCheck className="h-5 w-5 text-[hsl(var(--gold-dark))] dark:text-[hsl(var(--gold-bright))]" />
+              <span className="text-xs tracking-[0.18em] uppercase text-muted-foreground">Settings</span>
+            </div>
+            <h1 className="font-display text-3xl font-semibold mb-1">Check-ins</h1>
+            <p className="text-sm text-muted-foreground mb-6 max-w-lg">
+              Things it noticed are worth following up on — an upcoming event, a goal in progress, something
+              left unresolved. It may bring these up naturally in conversation when relevant; manage them here
+              anytime.
+            </p>
+          </>
+        )}
 
         {loading && (
           <div className="space-y-3" data-testid="checkins-loading">
@@ -128,6 +131,14 @@ export default function CheckInsPage() {
             </div>
           </div>
         )}
+    </>
+  );
+
+  if (embedded) return inner;
+  return (
+    <div className="min-h-screen bg-background text-foreground bm-hero-glow">
+      <div className="max-w-2xl mx-auto px-5 py-8" data-testid="checkins-page">
+        {inner}
       </div>
     </div>
   );

@@ -1,4 +1,4 @@
-import { Moon, Sun, LogOut, Eye, Type, CreditCard, KeyRound, Loader2, MapPin, BrainCircuit, CalendarCheck, Brain, Target, Search } from 'lucide-react';
+import { Moon, Sun, LogOut, Eye, Type, CreditCard, KeyRound, Loader2, MapPin, BrainCircuit, CalendarCheck, Brain, Target, Search, Users } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
@@ -159,7 +159,7 @@ export default function SettingsDrawer({ open, onOpenChange, onLogout }) {
               asChild variant="outline" className="w-full gap-2 rounded-xl mb-2"
               data-testid="view-checkins-button"
             >
-              <Link to="/checkins" onClick={() => onOpenChange?.(false)}>
+              <Link to="/memory?tab=checkins" onClick={() => onOpenChange?.(false)}>
                 <CalendarCheck className="h-4 w-4" /> Check-ins
               </Link>
             </Button>
@@ -167,7 +167,7 @@ export default function SettingsDrawer({ open, onOpenChange, onLogout }) {
               asChild variant="outline" className="w-full gap-2 rounded-xl mb-2"
               data-testid="view-patterns-button"
             >
-              <Link to="/patterns" onClick={() => onOpenChange?.(false)}>
+              <Link to="/memory?tab=patterns" onClick={() => onOpenChange?.(false)}>
                 <Brain className="h-4 w-4" /> Patterns
               </Link>
             </Button>
@@ -175,8 +175,16 @@ export default function SettingsDrawer({ open, onOpenChange, onLogout }) {
               asChild variant="outline" className="w-full gap-2 rounded-xl mb-2"
               data-testid="view-goals-button"
             >
-              <Link to="/goals" onClick={() => onOpenChange?.(false)}>
+              <Link to="/memory?tab=goals" onClick={() => onOpenChange?.(false)}>
                 <Target className="h-4 w-4" /> Goals
+              </Link>
+            </Button>
+            <Button
+              asChild variant="outline" className="w-full gap-2 rounded-xl mb-2"
+              data-testid="view-people-button"
+            >
+              <Link to="/people" onClick={() => onOpenChange?.(false)}>
+                <Users className="h-4 w-4" /> People
               </Link>
             </Button>
             <Button
