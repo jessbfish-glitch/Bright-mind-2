@@ -14,12 +14,9 @@ export const MoodProvider = ({ children }) => {
       ? window.matchMedia('(prefers-reduced-motion: reduce)').matches
       : false;
   });
-  let theme = 'light';
-  try {
-    // PrefsProvider always wraps MoodProvider in App.js; this is defensive
-    // only so MoodProvider never hard-crashes if render order ever changes.
-    theme = usePrefs().theme;
-  } catch (e) { /* no-op */ }
+  // PrefsProvider always wraps MoodProvider in App.js. The hook must be called
+  // unconditionally (rules-of-hooks) — a try/catch around it fails the CI build.
+  const { theme } = usePrefs();
 
   useEffect(() => {
     moodStore.setReducedMotion(reducedMotion);

@@ -238,11 +238,12 @@ function PageThumb({ section, index, isActive, isCover, theme, onSelect }) {
 function PageCanvas({
   section, theme, pageNumber, totalPages, isCover,
   onEdit, onDelete, onIllustrate, onRewrite, onSetCover, onSetLayout, onPrev, onNext,
-  onUploadImage, uploadingImage,
+  onUploadImage, uploadingImage, onDropPhoto,
 }) {
   const [title, setTitle] = useState(section.title || '');
   const [text, setText] = useState(section.text || '');
   const [dirty, setDirty] = useState(false);
+  const [dragOver, setDragOver] = useState(false);
   const fileInputRef = useRef(null);
   const Icon = SOURCE_ICON[section.source_type] || PenLine;
   const layout = section.layout || 'image-top';
@@ -257,6 +258,24 @@ function PageCanvas({
 
   const save = () => { if (dirty) { onEdit(section.id, { title, text }); setDirty(false); } };
 
+  const handleDragOver = (e) => {
+    if (!e.dataTransfer.types.includes('application/x-bm-book-photo')) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'copy';
+    setDragOver(true);
+  };
+  const handleDragLeave = () => setDragOver(false);
+  const handleDrop = (e) => {
+    const raw = e.dataTransfer.getData('application/x-bm-book-photo');
+    if (!raw) return;
+    e.preventDefault();
+    setDragOver(false);
+    try {
+      const photo = JSON.parse(raw);
+      onDropPhoto?.(photo);
+    } catch { /* ignore malformed payload */ }
+  };
+
   const handleFileChange = (e) => {
     const file = e.target.files?.[0];
     e.target.value = '';
@@ -265,8 +284,14 @@ function PageCanvas({
 
   const ImageBlock = ({ className }) => (
     <div
-      className={`relative shrink-0 overflow-hidden group/img ${className}`}
-      style={{ background: theme.mode === 'dark' ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.03)' }}
+      className={`relative shrink-0 overflow-hidden group/img transition-shadow duration-150 ${className}`}
+      style={{
+        background: theme.mode === 'dark' ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.03)',
+        boxShadow: dragOver ? `inset 0 0 0 3px ${theme.accent}` : 'none',
+      }}
+      onDragOver={handleDragOver}
+      onDragLeave={handleDragLeave}
+      onDrop={handleDrop}
       data-testid={`book-page-image-${section.id}`}
     >
       <input
@@ -274,6 +299,15 @@ function PageCanvas({
         onChange={handleFileChange} aria-label="Upload a photo for this page"
         data-testid={`book-page-upload-input-${section.id}`}
       />
+      {dragOver && (
+        <div
+          className="absolute inset-0 z-10 flex items-center justify-center text-xs font-medium pointer-events-none"
+          style={{ background: `${theme.accent}26`, color: theme.text }}
+          data-testid={`book-page-drop-target-${section.id}`}
+        >
+          Drop photo here
+        </div>
+      )}
       {img ? (
         <>
           <img src={img} alt="" className="w-full h-full object-cover" />
@@ -520,6 +554,7 @@ function EditorView({ projectId, theme }) {
   const [trayOpen, setTrayOpen] = useState(false);
   const [uploadingPhotos, setUploadingPhotos] = useState(false);
   const [uploadingImageFor, setUploadingImageFor] = useState(null);
+  const [pendingPhoto, setPendingPhoto] = useState(null);
   const [saveStatus, setSaveStatus] = useState('idle'); // idle | saving | saved | error
   const [lastFailedSave, setLastFailedSave] = useState(null); // () => Promise, for Retry
   const pollRef = useRef(null);
@@ -711,10 +746,21 @@ function EditorView({ projectId, theme }) {
     }
   };
 
-  const applyPhotoToActive = (photo) => {
+  const requestApplyPhoto = (photo) => {
+    if (!activeId || !project) return;
+    const section = (project.sections || []).find((s) => s.id === activeId);
+    if (section && resolveImageSrc(section)) {
+      setPendingPhoto(photo);
+    } else {
+      applyPhotoNow(photo);
+    }
+  };
+
+  const applyPhotoNow = (photo) => {
     if (!activeId) return;
     editSection(activeId, { image_url: photo.url, image_source: 'upload' });
     toast.success('Photo placed on this page');
+    setPendingPhoto(null);
   };
 
   const uploadAndApplyToPage = async (sectionId, file) => {
@@ -919,6 +965,7 @@ function EditorView({ projectId, theme }) {
                     onSetLayout={setLayout}
                     onUploadImage={uploadAndApplyToPage}
                     uploadingImage={uploadingImageFor === activeSection.id}
+                    onDropPhoto={requestApplyPhoto}
                     onPrev={() => setActiveId(sections[Math.max(0, activeIndex - 1)].id)}
                     onNext={() => setActiveId(sections[Math.min(sections.length - 1, activeIndex + 1)].id)}
                   />
@@ -1021,6 +1068,22 @@ function EditorView({ projectId, theme }) {
         </AlertDialogContent>
       </AlertDialog>
 
+      {/* Replace-confirm — shared by both click-to-apply (tray) and drag-onto-page */}
+      <AlertDialog open={!!pendingPhoto} onOpenChange={(v) => !v && setPendingPhoto(null)}>
+        <AlertDialogContent data-testid="photos-tray-replace-confirm-dialog">
+          <AlertDialogHeader>
+            <AlertDialogTitle>Replace current image?</AlertDialogTitle>
+            <AlertDialogDescription>This page already has an image — placing this photo will replace it.</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={() => applyPhotoNow(pendingPhoto)} data-testid="photos-tray-replace-confirm-button">
+              Replace
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
       <PictureBookViewer bookId={project.linked_picture_book_id} open={viewerOpen} onOpenChange={setViewerOpen} />
 
       {/* Photos tray — Shutterfly-style reusable bin of the user's own uploads */}
@@ -1034,9 +1097,8 @@ function EditorView({ projectId, theme }) {
             photos={photoTray}
             uploading={uploadingPhotos}
             onUploadFiles={uploadPhotos}
-            onApply={applyPhotoToActive}
+            onApply={requestApplyPhoto}
             onRemove={removePhoto}
-            activeHasImage={!!resolveImageSrc(activeSection)}
           />
         </SheetContent>
       </Sheet>

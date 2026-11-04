@@ -18,6 +18,30 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Button } from '@/components/ui/button';
 import { Eye, EyeOff } from 'lucide-react';
 
+// Woodworking dimension strings are almost never plain decimals — boards
+// are written as fractions ("3/4\""), mixed numbers ("1-1/2\" x 3\" x 8'"),
+// or a mix of both alongside whole feet/inches ("3/4 x 2 x 36"). A naive
+// \d+(\.\d+)? scan reads "3/4" as the two separate numbers 3 and 4, which
+// silently produced wrong-shaped boxes. This walks the string once and
+// resolves whole numbers, mixed fractions ("1 1/2", "1-1/2"), simple
+// fractions ("3/4"), and decimals ("0.75") into real numeric inches.
+function parseDimensionNumbers(dimStr) {
+  if (!dimStr) return [];
+  const re = /(\d+)[\s-]+(\d+)\/(\d+)|(\d+)\/(\d+)|(\d+(?:\.\d+)?)/g;
+  const nums = [];
+  let m;
+  while ((m = re.exec(dimStr)) !== null) {
+    if (m[1] !== undefined && m[2] !== undefined && m[3] !== undefined && Number(m[3]) !== 0) {
+      nums.push(Number(m[1]) + Number(m[2]) / Number(m[3])); // mixed, e.g. "1 1/2" / "1-1/2"
+    } else if (m[4] !== undefined && m[5] !== undefined && Number(m[5]) !== 0) {
+      nums.push(Number(m[4]) / Number(m[5])); // simple fraction, e.g. "3/4"
+    } else if (m[6] !== undefined) {
+      nums.push(Number(m[6])); // whole number or decimal
+    }
+  }
+  return nums.filter((n) => n > 0);
+}
+
 // Parses a markdown "Part | Qty | Dimensions | Material | Notes" table
 // (the exact shape the Workshop build-plan prompt already asks for) into
 // simple part records. Returns [] if no such table is found — caller
@@ -49,7 +73,7 @@ export function parseCutList(text) {
     const qty = qtyIdx > -1 ? (parseInt(cells[qtyIdx], 10) || 1) : 1;
     const dimStr = cells[dimIdx] || '';
     const material = matIdx > -1 ? (cells[matIdx] || '') : '';
-    const nums = (dimStr.match(/\d+(\.\d+)?/g) || []).map(Number).filter((n) => n > 0);
+    const nums = parseDimensionNumbers(dimStr);
     const [w = 12, h = 6, d = 0.75] = nums;
     rows.push({ id: `part-${i}`, part, qty, material, dimStr: dimStr || `${w}" x ${h}" x ${d}"`, w, h, d });
   }

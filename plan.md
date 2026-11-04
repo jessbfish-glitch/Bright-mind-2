@@ -4,12 +4,20 @@
 - **COMPLETED:** Ship the Mood Engine end-to-end across the entire app (hub, chat, all studios) with *human-like nuance*: subtle drift on small changes, strong shifts only on emotionally intense moments, and smooth return to neutral.
 - **COMPLETED:** Preserve the existing per-studio art direction (studio-themes “worlds”) while allowing mood-reactive *ambient* tokens and the Mood Chip to remain active everywhere.
 - **COMPLETED:** Workshop 3D Cut-List Blocks: upgrade the 3D parts scene into a mini‑CAD-like view with **in-scene labels** + hover highlight + show/hide all convenience, while keeping existing orbit + toggles.
+- **COMPLETED:** Workshop 3D parsing quality: improve cut-list dimension parsing to correctly handle **fractions and mixed fractions** (e.g., `3/4"`, `1-1/2"`, `1 1/2"`) so 3D blocks match real board sizes.
 - **COMPLETED:** Book Builder redesign toward a **Shutterfly-style page-flow editor** including:
   - open-book spread illusion (ghost facing page + gutter)
   - visible autosave state (Saving… / Saved / Error+Retry)
   - **user photo uploads** (Photos tray + apply/replace)
   - printing/saving books remains supported via existing PictureBookViewer print-to-PDF
-- **COMPLETED (within scope of this turn):** Verification and stability checks for the above, using backend test suite + compile checks + code review (frontend automation limited by known tooling/test-selector issues).
+- **COMPLETED:** Book Builder usability polish: **drag photos from the tray directly onto the page** image area (drag-and-drop with shared replace-confirm flow).
+- **COMPLETED (new, cross-app behavioral objective):** Embed a “light in the dark” *truth-first* assistant stance in the **core growth persona** used by growth/reflection studios (Chat/Self-Improvement/Analysis/Writing):
+  - honest over comfortable; no sycophancy
+  - protect the vulnerable
+  - explicitly name taking advantage of others
+  - explicitly name inconsistencies / admissions of lying instead of letting them pass
+
+---
 
 ## 2) Implementation Steps
 
@@ -90,7 +98,7 @@
 **What existed before this turn:**
 - OrbitControls + per-board on/off toggles were already implemented and already wired into `MessageBubble.js` via a “View cut list in 3D” button (triggered when an assistant message contains a cut-list table).
 
-**This turn’s delivery (DONE):**
+**Delivery (DONE):**
 1) Add missing “labeled” requirement **(DONE)**
 - Implemented **in-scene floating labels** for each board using `@react-three/drei` `<Html>` (billboard style)
 - Label includes **part name + dimensions** and is rendered above each block.
@@ -99,19 +107,24 @@
 - Hover highlight: emissive glow + legend row hover sync.
 - Convenience: **Show all / Hide all** toggle.
 
-3) Reliability / cost **(DONE)**
-- Parsing remains client-side (no extra AI call).
-- `Workshop3DParts.jsx` rewritten but preserves same exported API shape; esbuild clean.
+3) Smarter cut-list parsing (fractions) **(DONE)**
+- Replaced naive decimal-only regex with `parseDimensionNumbers()`:
+  - Handles simple fractions (`3/4`), mixed fractions (`1 1/2`, `1-1/2`), decimals (`0.75`), whole numbers.
+  - Prevents the prior failure mode where `3/4` became two numbers `3` and `4`.
 
-**Verification status (COMPLETED within scope):**
-- Build verified by esbuild.
-- Visual/E2E automation was limited by gated-page screenshot/auth flakiness; relied on code review + known integration points already in `MessageBubble.js`.
+4) Reliability / cost **(DONE)**
+- Parsing remains client-side (no extra AI call).
+- `Workshop3DParts.jsx` preserves public exports; esbuild clean.
+
+**Verification status:**
+- Fraction parser verified via direct Node tests on real dimension formats.
+- Visual/E2E automation remains limited by gated-page tooling flakiness; relied on code review + known integration points already in `MessageBubble.js`.
 
 **Phase 3 user stories: (COMPLETED)**
 1. Orbit around boards in 3D. *(pre-existing)*
 2. Each board is labeled with name + dimensions. *(delivered)*
 3. Toggle boards on/off to isolate cuts. *(pre-existing)*
-4. 3D view matches cut list table (best-effort parse). *(delivered; further parsing polish optional)*
+4. 3D view matches cut list table (best-effort parse; improved for fractions). *(delivered)*
 5. Scene loads reliably and stays performant.
 
 ---
@@ -139,9 +152,9 @@ Files: `/app/backend/book_builder.py`
 - `/api/book-images/{image_id}` now respects stored `content_type` (backward compatible; AI images default to `image/png`).
 
 3) Apply uploaded photo to a page (existing PATCH endpoint extended)
-- `UpdateSectionReq` now supports `image_url` + `image_source`.
+- `UpdateSectionReq` supports `image_url` + `image_source`.
 - Server validates `image_url` must be `/api/book-images/...`.
-- Sections now carry `image_source`: `none | ai | upload`.
+- Sections carry `image_source`: `none | ai | upload`.
 
 4) AI illustration tagging
 - `_illustrate_section_bg` sets `image_source = 'ai'` when an AI image is created.
@@ -149,19 +162,19 @@ Files: `/app/backend/book_builder.py`
 
 **Backend verification (DONE):**
 - Verified via curl: upload → serve (correct content-type) → apply to section → remove from tray (all 200 OK).
-- Testing agent ran a dedicated backend suite (iteration_27.json): **100% pass (6/6)**.
+- Testing agent backend suite (iteration_27.json): **100% pass (6/6)**.
 
 #### C) Frontend implementation (editor UX) **(DONE; verified by compilation + code review)**
 Files:
-- **NEW:** `frontend/src/components/book-builder/PhotosTray.js`
-- **NEW:** `frontend/src/components/book-builder/SavedStatusPill.js`
-- **NEW:** `frontend/src/components/book-builder/BookSpreadCanvas.js`
-- **NEW:** `frontend/src/lib/bookBuilderUtils.js` (`resolveImageSrc`) shared utility
-- **UPDATED:** `frontend/src/pages/writing/BookBuilderPage.js`
+- `frontend/src/components/book-builder/PhotosTray.js`
+- `frontend/src/components/book-builder/SavedStatusPill.js`
+- `frontend/src/components/book-builder/BookSpreadCanvas.js`
+- `frontend/src/lib/bookBuilderUtils.js` (`resolveImageSrc`)
+- `frontend/src/pages/writing/BookBuilderPage.js`
 
 Key UX changes:
 1) Shutterfly-like spread feel
-- Wraps the active `PageCanvas` in `BookSpreadCanvas`:
+- Active `PageCanvas` wrapped in `BookSpreadCanvas`:
   - desk/stage surface
   - binding gutter shadow
   - decorative “ghost next page” panel
@@ -170,49 +183,81 @@ Key UX changes:
 2) Visible autosave indicator
 - Added `SavedStatusPill` next to book title:
   - Saving… / Saved / Save failed · Retry
-- Mutating calls now pass through `withSaveStatus()` wrapper:
+- Mutating calls routed through `withSaveStatus()`:
   - `editSection`, `setLayout`, `saveTitle`, `saveStyle`
 
 3) User photo uploads + apply/replace
-- Added “Photos” toolbar button with count badge
-- Opens a right-side `Sheet` containing `PhotosTray`:
+- “Photos” toolbar button with count badge
+- Right-side `Sheet` tray:
   - upload photos
-  - click thumbnail to apply to active page
-  - replace-confirm dialog if page already has an image
   - remove photo from tray
 
-4) Page image slot improvements
+4) Drag photos onto the page (NEW; DONE)
+- Tray thumbnails are draggable (HTML5 DnD payload type `application/x-bm-book-photo`).
+- `PageCanvas` image area is a drop target:
+  - drag-over highlight ring (theme.accent)
+  - “Drop photo here” overlay
+  - drop handler parses payload and triggers apply.
+- Shared replace-confirm dialog is now owned by `BookBuilderPage` (covers both click-to-apply and drag-to-apply).
+
+5) Page image slot improvements
 - Empty image slot offers BOTH:
   - Upload a photo
   - AI illustrate
 - If page has an image: hover affordance “Replace with your photo”
 - On-page badge shows `Your photo` / `AI illustrated` when applicable
 
-5) Printing / saving books
-- **Printing-to-PDF remains via existing PictureBookViewer** (no server PDF changes)
+6) Printing / saving books
+- Printing-to-PDF remains via existing PictureBookViewer (no server PDF changes)
 - Generate/Update book flow remains the same (`/generate-book`) and continues to feed the existing flip-through viewer + print CSS.
 
-**Frontend verification (COMPLETED within scope):**
-- App bundles cleanly via esbuild (0 errors) after all edits.
-- Testing agent’s frontend E2E run was blocked by a selector mismatch in its login automation (it used generic `input[type=email]` rather than stable `data-testid=auth-email-input`).
-- Code review confirms AuthPage behavior is intentional (`type="text"` in login mode supports aliases/usernames).
-- Known project issue: screenshot/auth tool flakiness on gated pages (recurrence noted in project history) — stopped chasing tool failures.
+**Frontend verification:**
+- App bundles cleanly via esbuild (0 errors).
+- Frontend E2E automation remains limited by test login selector mismatch and known gated screenshot/auth flakiness.
+
+---
+
+### Phase 5 — “Truth-First” Growth Persona (Behavioral Core) **(COMPLETED)**
+**Goal:** Make BrightMind behave like “the light in the dark”: kind but honest, never catering, protects the vulnerable, and names exploitation/lying directly.
+
+1) Identify correct prompt layer (already present) **(DONE)**
+- Found existing `GROWTH_PERSONA_DIRECTIVE` in `/app/backend/llm_common.py` already covering:
+  - no sycophancy
+  - naming patterns plainly
+  - protect the vulnerable
+  - warm delivery + growth orientation
+
+2) Extend directive for explicit user requirements **(DONE)**
+- Added two new bullets to `GROWTH_PERSONA_DIRECTIVE`:
+  - Explicitly call out **taking advantage of someone** (money/time/trust/body/vulnerability without real consent/fairness).
+  - Explicitly call out **inconsistencies / admissions of lying** (within-message contradictions, contradictions vs Memory Profile, or an explicit admission of deception), and ask about it openly.
+
+3) Scope boundary preserved **(DONE)**
+- Deliberately did **NOT** change `LIGHT_HONESTY_DIRECTIVE` (used by Tarot/Shopping/Songwriting/etc.) to avoid moralizing in lightweight utility studios.
+
+4) Live behavior verification **(DONE)**
+- Verified via real chat call (curl) that the assistant names “taking advantage” plainly and constructively.
 
 ---
 
 ## 3) Next Actions (Immediate)
-1) **Optional: Manual UI spot-check (recommended)**
-   - Workshop: trigger a cut-list response → open 3D viewer → confirm labels + toggles + show/hide-all.
-   - Book Builder: open photos tray → upload → apply/replace → confirm autosave pill transitions.
-   - Verify PDF download button still triggers print mode.
+1) **Manual UI spot-check (recommended; now that DnD is added)**
+   - Book Builder:
+     - Upload photos → drag a photo onto a page → confirm replace dialog works when a page already has an image.
+   - Workshop:
+     - Trigger a cut-list response → open 3D viewer → confirm fraction dimensions display correctly in labels.
 
 2) **Tooling/testability polish (optional; not required for user functionality)**
-   - Update automation scripts to use stable `data-testid` selectors on Auth page instead of type selectors.
+   - Update automation scripts to use stable `data-testid` selectors on Auth page.
 
 3) **Polish backlog (nice-to-haves)**
-   - Workshop: improve cut-list parsing robustness (fractions like `1/2`, `3/4`, and formats like `1x2x8`).
-   - Book Builder: drag-from-Photos-tray onto page image slot (currently click-to-apply).
-   - Living Hub: Mood intensity mini-bar in Mood Chip + optional mood history glimpse.
+   - Book Builder:
+     - Allow dropping onto specific image region for split layouts (image-left) with a stronger hit target.
+     - Add a subtle “snap” animation on successful drop.
+   - Workshop:
+     - Extend parsing to handle feet/inches formats like `8'` or `8 ft` converting to inches.
+   - Living Hub:
+     - Mood intensity mini-bar in Mood Chip + optional mood history glimpse.
 
 ## 4) Success Criteria
 - **(MET)** Mood classification attaches to every assistant message with no extra API calls.
@@ -220,5 +265,8 @@ Key UX changes:
 - **(MET)** App-wide rollout: MoodChip visible and mood palette reacts across hub/chat/studios.
 - **(MET)** Studio-specific art direction preserved (studio-themes untouched); Mood Engine provides ambient cohesion.
 - **(MET)** Workshop 3D cut list feels mini‑CAD: orbit + per-board toggles + **in-scene labels** + hover highlight + show/hide all.
+- **(MET)** Workshop 3D parsing correctly handles `1/2`, `3/4`, `1-1/2`, `1 1/2`, decimals, and whole numbers.
 - **(MET; verified by curl + backend tests)** Book Builder supports user photo uploads and applying them to pages; images served with correct content-type.
-- **(MET within scope)** Frontend compiles cleanly; no new blocking regressions observed. (A single unrelated, pre-existing memory-extraction JSON parsing error persists in logs, outside this turn’s scope.)
+- **(MET)** Book Builder supports drag-and-drop photos from tray onto page image area with shared replace-confirm.
+- **(MET; verified live)** Growth persona explicitly calls out taking advantage and inconsistencies/lying while staying constructive and kind.
+- **(MET within scope)** Frontend compiles cleanly; no new blocking regressions observed. (A single unrelated, pre-existing memory-extraction JSON parsing error persists in logs, outside this scope.)

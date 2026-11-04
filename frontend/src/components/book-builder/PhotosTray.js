@@ -1,23 +1,20 @@
-import { useRef, useState } from 'react';
+import { useRef } from 'react';
 import { Upload, X, ImagePlus, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
-import {
-  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
-  AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
-} from '@/components/ui/alert-dialog';
 import { resolveImageSrc } from '@/lib/bookBuilderUtils';
 
 /**
  * "Photos" tray — the Shutterfly-style reusable bin of the user's OWN
- * uploaded photos (as opposed to AI-illustrated pages). Click a thumbnail
- * to place it on the currently active page; if that page already has an
- * image, a confirm step runs first so nothing is silently overwritten.
+ * uploaded photos (as opposed to AI-illustrated pages). Click OR drag a
+ * thumbnail to place it on the currently active page. Replace-confirm
+ * (when the active page already has an image) is decided by the PARENT
+ * (BookBuilderPage) so the exact same confirm flow covers both click-to-
+ * apply here AND drag-onto-canvas in BookSpreadCanvas/PageCanvas.
  * See design_guidelines.md -> photos_tray_spec_new.
  */
-export function PhotosTray({ theme, photos, uploading, onUploadFiles, onApply, onRemove, activeHasImage }) {
+export function PhotosTray({ theme, photos, uploading, onUploadFiles, onApply, onRemove }) {
   const fileInputRef = useRef(null);
-  const [pendingPhoto, setPendingPhoto] = useState(null);
 
   const openPicker = () => fileInputRef.current?.click();
 
@@ -26,14 +23,9 @@ export function PhotosTray({ theme, photos, uploading, onUploadFiles, onApply, o
     onUploadFiles(fileList);
   };
 
-  const handleThumbClick = (photo) => {
-    if (activeHasImage) { setPendingPhoto(photo); return; }
-    onApply(photo);
-  };
-
-  const confirmReplace = () => {
-    if (pendingPhoto) onApply(pendingPhoto);
-    setPendingPhoto(null);
+  const handleDragStart = (e, photo) => {
+    e.dataTransfer.setData('application/x-bm-book-photo', JSON.stringify(photo));
+    e.dataTransfer.effectAllowed = 'copy';
   };
 
   const mutedBg = theme.mode === 'dark' ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.02)';
@@ -43,7 +35,7 @@ export function PhotosTray({ theme, photos, uploading, onUploadFiles, onApply, o
       <div className="flex items-start justify-between gap-2 px-1 pb-3">
         <div className="min-w-0">
           <p className="text-sm font-semibold" style={{ color: theme.text }}>Photos</p>
-          <p className="text-[11px] leading-snug" style={{ color: theme.muted }}>Your own photos — click to place on this page</p>
+          <p className="text-[11px] leading-snug" style={{ color: theme.muted }}>Your own photos — click or drag onto the page</p>
         </div>
         <Button
           size="sm" variant="outline" className="h-8 gap-1.5 text-xs shrink-0"
@@ -102,13 +94,15 @@ export function PhotosTray({ theme, photos, uploading, onUploadFiles, onApply, o
             >
               <button
                 type="button"
-                onClick={() => handleThumbClick(p)}
-                className="w-full h-full block focus-visible:outline-none focus-visible:ring-2"
+                draggable
+                onDragStart={(e) => handleDragStart(e, p)}
+                onClick={() => onApply(p)}
+                className="w-full h-full block cursor-grab active:cursor-grabbing focus-visible:outline-none focus-visible:ring-2"
                 style={{ '--tw-ring-color': theme.accent }}
-                title="Click to place on this page"
+                title="Click or drag onto the page"
                 data-testid="photos-tray-thumbnail"
               >
-                <img src={resolveImageSrc(p)} alt="" className="w-full h-full object-cover" />
+                <img src={resolveImageSrc(p)} alt="" className="w-full h-full object-cover pointer-events-none" draggable={false} />
               </button>
               <button
                 type="button"
@@ -126,26 +120,9 @@ export function PhotosTray({ theme, photos, uploading, onUploadFiles, onApply, o
 
       {photos.length > 0 && (
         <p className="text-[10px] px-1 pt-2" style={{ color: theme.muted }}>
-          Tip: click a photo to place it on the current page.
+          Tip: click a photo, or drag it straight onto the page.
         </p>
       )}
-
-      <AlertDialog open={!!pendingPhoto} onOpenChange={(v) => !v && setPendingPhoto(null)}>
-        <AlertDialogContent data-testid="photos-tray-replace-confirm-dialog">
-          <AlertDialogHeader>
-            <AlertDialogTitle>Replace current image?</AlertDialogTitle>
-            <AlertDialogDescription>
-              This page already has an image — placing this photo will replace it.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={confirmReplace} data-testid="photos-tray-replace-confirm-button">
-              Replace
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
     </div>
   );
 }
