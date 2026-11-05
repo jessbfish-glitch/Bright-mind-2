@@ -245,10 +245,48 @@ webpackConfig.devServer = (devServerConfig) => {
 };
 
 // Wrap with visual edits (automatically adds babel plugin, dev server, and overlay in dev mode)
+//
+// The visual-edits babel plugin stamps metadata attributes (x-line-number,
+// x-file-name, x-component, ...) onto EVERY JSX element at compile time —
+// including react-three-fiber's lowercase "host" elements (<mesh>, <group>,
+// <icosahedronGeometry>, ...). R3F's reconciler treats unknown dashed prop
+// names as nested object paths (e.g. "x-line-number" -> obj.x["line-number"])
+// and throws trying to apply them to a three.js object, which crashes any
+// page that mounts an R3F <Canvas> (the Workshop 3D cut-list view, the
+// floating 3D Liquid Chrome companion). There's no file-exclude option on
+// the plugin itself, so we wrap it: delegate to the real plugin for every
+// file except the known R3F-only component files, which it now skips
+// entirely (they get zero visual-edit metadata, which is fine — they are
+// not meant to be visually click-edited anyway).
+function makeFilteredVisualEditsPlugin(realPluginFactory, shouldSkip) {
+  return function filteredVisualEditsPlugin(api, options) {
+    const real = realPluginFactory(api, options);
+    const wrapped = { ...real, visitor: {} };
+    for (const key of Object.keys(real.visitor || {})) {
+      const orig = real.visitor[key];
+      wrapped.visitor[key] = function (path, state) {
+        const filename = (state.filename || (state.file && state.file.opts && state.file.opts.filename) || "").replace(/\\/g, "/");
+        if (shouldSkip(filename)) return;
+        return orig.call(this, path, state);
+      };
+    }
+    return wrapped;
+  };
+}
+const R3F_FILE_EXCLUDE_RE = /[\\/]components[\\/]companion[\\/]|Workshop3DParts\.jsx$/;
+
 if (isDevServer) {
   try {
     const { withVisualEdits } = require("@emergentbase/visual-edits/craco");
+    const rawVisualEditsBabelPlugin = require("@emergentbase/visual-edits/babel-plugin").default;
     webpackConfig = withVisualEdits(webpackConfig);
+    if (webpackConfig.babel && Array.isArray(webpackConfig.babel.plugins)) {
+      webpackConfig.babel.plugins = webpackConfig.babel.plugins.map((plugin) =>
+        plugin === rawVisualEditsBabelPlugin
+          ? makeFilteredVisualEditsPlugin(rawVisualEditsBabelPlugin, (filename) => R3F_FILE_EXCLUDE_RE.test(filename))
+          : plugin
+      );
+    }
   } catch (err) {
     if (err.code === 'MODULE_NOT_FOUND' && err.message.includes('@emergentbase/visual-edits/craco')) {
       console.warn(

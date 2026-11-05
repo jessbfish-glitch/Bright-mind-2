@@ -339,10 +339,12 @@ export const CheckinsAPI = {
   remove: (id) => api.delete(`/checkins/${id}`),
 };
 
+// Patterns are the AI's own honest, observed read on recurring behavior —
+// deliberately READ-ONLY here. No setStatus/remove: letting a user edit or
+// delete a pattern would let them curate their own narrative back to the
+// AI, defeating the point of having it. See memory_service.py for why.
 export const PatternsAPI = {
   list: () => api.get('/patterns'),
-  setStatus: (id, status) => api.patch(`/patterns/${id}`, { status }),
-  remove: (id) => api.delete(`/patterns/${id}`),
 };
 
 export const GoalsAPI = {
@@ -410,6 +412,13 @@ export const AudioAPI = {
       onUploadProgress: onProgress,
     });
   },
+};
+
+// Voice Mode (3D Companion Presence Layer) — real AI voice-out via OpenAI
+// TTS (tts-1). Pairs with AudioAPI.transcribe above for voice-in.
+export const VoiceAPI = {
+  speak: (text, voice) =>
+    api.post('/voice/speak', { text, voice }, { responseType: 'blob', timeout: 60000 }),
 };
 
 // ----- Saved Voice Memos (auto-backup of every dictation transcript) -----

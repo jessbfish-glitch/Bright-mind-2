@@ -21,6 +21,7 @@ const MODELS = [
   { key: 'gpt-5.1', label: 'GPT-5.1', tag: 'Start here', best: 'A great all-round helper for everyday chats and questions.' },
   { key: 'gpt-5.2', label: 'GPT-5.2', tag: 'Extra thoughtful', best: 'Takes a bit more time to give you deeper, more careful answers.' },
   { key: 'claude-sonnet-4-5', label: 'Claude Sonnet 4.5', tag: 'Best for writing', best: 'Gentle and thoughtful — great for stories, journaling, and feelings.' },
+  { key: 'claude-opus-5-5', label: 'Claude Opus 5.5', tag: 'Deepest thinking', best: 'Use this for long, hard problems that need real reasoning.' },
   { key: 'gemini-2.5-pro', label: 'Gemini 2.5 Pro', tag: 'Best with photos', best: 'Use this one when you upload photos or documents.' },
   { key: 'gemini-2.5-flash', label: 'Gemini 2.5 Flash', tag: 'Fastest', best: 'Quick, simple answers when you just need something fast.' },
 ];

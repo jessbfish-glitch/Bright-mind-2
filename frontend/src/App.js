@@ -115,6 +115,7 @@ import PersonalLibraryHome from '@/pages/library/PersonalLibraryHome';
 
 import SparkleCaret from '@/components/SparkleCaret';
 import InstallPromptBanner from '@/components/InstallPromptBanner';
+import { CompanionLayer } from '@/components/companion/CompanionLayer';
 import '@/App.css';
 
 const RequireAuth = ({ children }) => {
@@ -327,6 +328,7 @@ function App() {
             </Routes>
             <ScheduleAlarmWatcher />
             <InstallPromptBanner />
+            <CompanionLayer />
             <Toaster richColors closeButton position="top-right" />
           </BrowserRouter>
           </SubscriptionProvider>

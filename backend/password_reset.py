@@ -1,13 +1,11 @@
 """Password reset — "Forgot password" email flow + admin reset capabilities.
 
 Email delivery:
-  - If SENDGRID_API_KEY + SENDER_EMAIL are both set in backend/.env, reset
-    emails are actually sent via SendGrid.
-  - Otherwise (the default right now), the reset link is logged AND
-    returned directly in the API response as `dev_reset_link`, so the whole
-    flow is fully testable with zero email setup. The moment real SendGrid
-    credentials are added to .env, this dev fallback stops firing
-    automatically — no code changes needed.
+  - Sent via Emergent Managed Email (see email_service.py) — no account or
+    API key needed from the app owner.
+  - If, for any reason, email isn't configured or a send fails, the reset
+    link is logged AND returned directly in the API response as
+    `dev_reset_link`, so the flow keeps working end to end regardless.
 
 Endpoints:
   POST /api/auth/forgot-password                      — public
@@ -26,13 +24,12 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, EmailStr, Field
 
 from auth import hash_password
+from email_service import send_email, email_configured
 
 logger = logging.getLogger('brightmind.password_reset')
 
 RESET_TOKEN_TTL_MINUTES = 30
 
-SENDGRID_API_KEY = os.environ.get('SENDGRID_API_KEY', '').strip()
-SENDER_EMAIL = os.environ.get('SENDER_EMAIL', '').strip()
 FRONTEND_URL = os.environ.get('FRONTEND_URL', '').strip().rstrip('/')
 
 
@@ -44,42 +41,35 @@ def _now_iso() -> str:
     return _now().isoformat()
 
 
-def email_configured() -> bool:
-    return bool(SENDGRID_API_KEY and SENDER_EMAIL)
-
-
 def _reset_link(token: str) -> str:
     return f"{FRONTEND_URL}/reset-password?token={token}"
 
 
 async def send_reset_email(to_email: str, token: str) -> Optional[str]:
-    """Sends the reset email via SendGrid when configured. Returns the raw
-    reset link ONLY as a dev-mode fallback when SendGrid isn't configured
-    (or fails), so the caller can surface it on-screen and the flow keeps
+    """Sends the reset email via Emergent Managed Email. Returns the raw
+    reset link ONLY as a dev-mode fallback when email isn't configured (or a
+    send fails), so the caller can surface it on-screen and the flow keeps
     working end to end regardless."""
     link = _reset_link(token)
     if not email_configured():
-        logger.warning('password_reset: SendGrid not configured yet — dev reset link for %s: %s', to_email, link)
+        logger.warning('password_reset: email not configured yet — dev reset link for %s: %s', to_email, link)
         return link
 
     subject = "Reset your BrightMind password"
     html = (
+        f'<table role="presentation" width="100%"><tr><td style="padding:24px;font-family:Arial,sans-serif;color:#1a1a1a">'
         f"<p>We got a request to reset your BrightMind password.</p>"
-        f"<p><a href=\"{link}\">Click here to set a new password</a> "
+        f'<p><a href="{link}" style="color:#2563EB">Click here to set a new password</a> '
         f"(this link expires in {RESET_TOKEN_TTL_MINUTES} minutes).</p>"
         f"<p>If you didn't ask for this, you can safely ignore this email — "
         f"your password will stay the same.</p>"
+        f'<p style="font-size:12px;color:#888">Sent by BrightMind. We never ask for your password by email.</p>'
+        f'</td></tr></table>'
     )
     try:
-        from sendgrid import SendGridAPIClient
-        from sendgrid.helpers.mail import Mail
-        message = Mail(from_email=SENDER_EMAIL, to_emails=to_email, subject=subject, html_content=html)
-        resp = SendGridAPIClient(SENDGRID_API_KEY).send(message)
-        if resp.status_code >= 300:
-            logger.error('password_reset: SendGrid returned status %s for %s', resp.status_code, to_email)
-            return link
+        await send_email(to=to_email, subject=subject, html=html)
     except Exception:
-        logger.exception('password_reset: SendGrid send failed — falling back to dev link for %s', to_email)
+        logger.exception('password_reset: email send failed — falling back to dev link for %s', to_email)
         return link
     return None  # real email sent successfully — no dev link needed
 

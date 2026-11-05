@@ -3455,6 +3455,11 @@ app.include_router(_build_face_analysis_router(get_current_user, db))
 from memory_service import build_router as _build_memory_router  # noqa: E402
 app.include_router(_build_memory_router(get_current_user, db))
 
+# Voice Service — TTS for the full-screen Presence Layer / 3D Companion
+# Voice Mode (pairs with the existing /api/transcribe STT endpoint above).
+from voice_service import build_router as _build_voice_router  # noqa: E402
+app.include_router(_build_voice_router(get_current_user))
+
 # Password reset — "Forgot password" email flow (SendGrid when configured,
 # else an on-screen dev-link fallback) + admin lookup/reset-password tools.
 from password_reset import build_router as _build_password_reset_router  # noqa: E402

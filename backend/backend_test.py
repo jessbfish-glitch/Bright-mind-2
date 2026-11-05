@@ -703,6 +703,32 @@ class BrightMindTester:
         assert r.status_code == 200, f"Delete character failed: {r.status_code}"
         self.log("Character deleted successfully")
 
+    # -------- Voice TTS (POST /api/voice/speak) --------
+    def test_voice_speak(self):
+        """Test POST /api/voice/speak returns audio/mpeg"""
+        r = requests.post(f"{BASE_URL}/voice/speak",
+                         json={'text': 'Hello there, this is a test.'},
+                         headers=self.headers(self.token_a), timeout=30)
+        assert r.status_code == 200, f"Voice speak failed: {r.status_code} {r.text}"
+        assert r.headers.get('content-type') == 'audio/mpeg', f"Wrong content-type: {r.headers.get('content-type')}"
+        assert len(r.content) > 1000, f"Audio too small: {len(r.content)} bytes"
+        self.log(f"Voice speak returned {len(r.content)} bytes of audio/mpeg")
+
+    def test_voice_speak_empty_text(self):
+        """Test POST /api/voice/speak rejects empty text"""
+        r = requests.post(f"{BASE_URL}/voice/speak",
+                         json={'text': ''},
+                         headers=self.headers(self.token_a), timeout=10)
+        assert r.status_code == 400, f"Expected 400 for empty text, got {r.status_code}"
+        self.log("Voice speak correctly rejects empty text")
+
+    def test_voice_speak_no_auth(self):
+        """Test POST /api/voice/speak requires auth"""
+        r = requests.post(f"{BASE_URL}/voice/speak",
+                         json={'text': 'test'}, timeout=10)
+        assert r.status_code == 401, f"Expected 401 without auth, got {r.status_code}"
+        self.log("Voice speak correctly requires auth")
+
     # -------- Voice Memos (auto-saved transcripts) --------
     def test_transcribe_and_autosave(self):
         """Test POST /api/transcribe auto-saves to voice_memos collection"""
@@ -895,6 +921,11 @@ class BrightMindTester:
         self.test("Update relationship", self.test_update_relationship)
         self.test("Delete relationship", self.test_delete_relationship)
         self.test("Delete character", self.test_delete_character)
+
+        # NEW: Voice TTS (POST /api/voice/speak)
+        self.test("Voice speak: returns audio/mpeg", self.test_voice_speak)
+        self.test("Voice speak: rejects empty text", self.test_voice_speak_empty_text)
+        self.test("Voice speak: requires auth", self.test_voice_speak_no_auth)
 
         # NEW: Voice Memos (auto-saved transcripts)
         self.test("Transcribe: auto-save to voice_memos", self.test_transcribe_and_autosave)

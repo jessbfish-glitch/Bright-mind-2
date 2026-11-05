@@ -13,6 +13,8 @@ import { Menu, LogOut } from 'lucide-react';
 import WelcomeModal from '@/components/WelcomeModal';
 import SettingsDrawer from '@/components/SettingsDrawer';
 import { MoodChip } from '@/components/MoodChip';
+import { StudioEnvironment } from '@/components/studio/StudioEnvironment';
+import { getStudioEnvironment } from '@/lib/studioEnvironments';
 
 function formatRel(iso) {
   if (!iso) return '—';
@@ -68,11 +70,20 @@ export default function StudiosHome() {
 
   const totalProjects = convs.length;
 
+  // Crisp Cinematic Cream + Jewel Tones re-theme — the Hub sits on its own
+  // calm sapphire+teal wash (see lib/studioEnvironments.js HUB_ENVIRONMENT).
+  // All body copy uses the fixed ink/muted-ink pair regardless of the
+  // light/dark toggle, since the canvas itself is now always light.
+  const ENV_TEXT = '#141A2A';
+  const ENV_MUTED = 'rgba(20,26,42,0.62)';
+  const SAPPHIRE = '#2563EB';
+
   return (
-    <div className="flex h-screen bg-background text-foreground overflow-hidden">
+    <div className="flex h-screen overflow-hidden relative" style={{ background: 'transparent' }}>
+      <StudioEnvironment studioKey={null} />
       <WelcomeModal />
       {/* Desktop sidebar */}
-      <div className="hidden lg:block w-72 shrink-0 border-r border-border">
+      <div className="hidden lg:block w-72 shrink-0 border-r border-[rgba(20,26,42,0.08)] bg-white/40 backdrop-blur-[14px] relative z-10">
         <Sidebar
           user={user}
           conversations={convs}
@@ -103,29 +114,37 @@ export default function StudiosHome() {
 
       <SettingsDrawer open={settingsOpen} onOpenChange={setSettingsOpen} onLogout={logout} />
 
-      <main className="flex-1 min-w-0 flex flex-col overflow-hidden">
-        {/* Lightweight top bar */}
-        <header className="h-14 shrink-0 border-b border-border bg-card/80 backdrop-blur flex items-center px-4 sm:px-6 gap-3">
+      <main className="flex-1 min-w-0 flex flex-col overflow-hidden relative z-10">
+        {/* Lightweight top bar — light frosted glass per re-theme */}
+        <header
+          className="h-14 shrink-0 border-b border-[rgba(20,26,42,0.08)] bg-white/60 backdrop-blur-[14px] backdrop-saturate-[1.35] flex items-center px-4 sm:px-6 gap-3"
+          style={{ color: ENV_TEXT }}
+        >
           <button
             onClick={() => setMobileSidebarOpen(true)}
-            className="lg:hidden h-9 w-9 inline-flex items-center justify-center rounded-md hover:bg-secondary"
+            className="lg:hidden h-9 w-9 inline-flex items-center justify-center rounded-full hover:bg-[rgba(20,26,42,0.06)]"
             aria-label="Open menu"
             data-testid="open-mobile-sidebar"
           >
             <Menu className="h-4 w-4" />
           </button>
           <div className="flex items-center gap-2">
-            <span className="h-8 w-8 rounded-lg flex items-center justify-center bg-white/95 overflow-hidden">
+            <span className="h-8 w-8 rounded-xl flex items-center justify-center bg-white overflow-hidden ring-1 ring-[rgba(20,26,42,0.08)]">
               <img src="/logo-icon.png" alt="" className="h-6 w-6 object-contain" data-testid="studios-home-logo" />
             </span>
             <div>
               <div className="text-sm font-semibold leading-tight">{settings?.app_name || 'BrightMind'}</div>
-              <div className="text-[10px] text-muted-foreground tracking-[0.14em] uppercase">Studios</div>
+              <div className="text-[10px] tracking-[0.14em] uppercase" style={{ color: ENV_MUTED }}>Studios</div>
             </div>
           </div>
           <div className="ml-auto flex items-center gap-2">
             <MoodChip className="hidden sm:inline-flex" />
-            <Button variant="ghost" size="sm" onClick={logout} className="text-xs text-muted-foreground hover:text-foreground gap-1" data-testid="studios-logout-button">
+            <Button
+              variant="ghost" size="sm" onClick={logout}
+              className="text-xs gap-1 hover:bg-[rgba(20,26,42,0.06)]"
+              style={{ color: ENV_MUTED }}
+              data-testid="studios-logout-button"
+            >
               <LogOut className="h-3.5 w-3.5" /> Logout
             </Button>
           </div>
@@ -134,17 +153,23 @@ export default function StudiosHome() {
         <div className="flex-1 overflow-y-auto bm-scroll" data-testid="studios-home">
           {/* Hero */}
           <section className="max-w-6xl mx-auto px-5 sm:px-8 pt-10 pb-6">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-card border-2 border-[hsl(var(--gold))]/50 text-[11px] text-[hsl(var(--gold-dark))] dark:text-[hsl(var(--gold-bright))] mb-5 tracking-[0.18em] uppercase font-medium">
+            <div
+              className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-[rgba(37,99,235,0.25)] bg-white/60 text-[11px] mb-5 tracking-[0.18em] uppercase font-medium"
+              style={{ color: SAPPHIRE }}
+            >
               <Sparkles className="h-3 w-3" />
               <span>Hello{user?.name ? `, ${user.name}` : ''}</span>
             </div>
-            <h1 className="font-display text-4xl sm:text-5xl lg:text-6xl font-bold tracking-tight leading-[1.05] mb-3">
-              Pick your <span className="bm-gold-text italic">studio</span>.
+            <h1
+              className="font-display text-4xl sm:text-5xl lg:text-6xl font-bold tracking-tight leading-[1.05] mb-3"
+              style={{ color: ENV_TEXT }}
+            >
+              Pick your <span className="italic" style={{ color: SAPPHIRE }}>studio</span>.
             </h1>
-            <p className="text-muted-foreground text-base sm:text-lg max-w-2xl">
+            <p className="text-base sm:text-lg max-w-2xl" style={{ color: ENV_MUTED }}>
               Every studio is a focused workspace with its own prompt library and project history. Tap one to begin or continue.
             </p>
-            <div className="mt-3 text-xs text-muted-foreground" data-testid="studios-projects-count">
+            <div className="mt-3 text-xs" style={{ color: ENV_MUTED }} data-testid="studios-projects-count">
               {totalProjects} project{totalProjects === 1 ? '' : 's'} across all studios.
             </div>
           </section>
@@ -152,83 +177,90 @@ export default function StudiosHome() {
           {/* Continue where you left off */}
           {hasContinueItems && (
             <section className="max-w-6xl mx-auto px-5 sm:px-8 pb-6" data-testid="continue-strip">
-              <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-2.5">Continue where you left off</h2>
+              <h2 className="text-xs font-semibold uppercase tracking-wider mb-2.5" style={{ color: ENV_MUTED }}>Continue where you left off</h2>
               <div className="flex gap-3 overflow-x-auto pb-1 bm-scroll">
                 {recentConvs.map((c) => (
                   <button
                     key={c.id}
                     onClick={() => nav(`/c/${c.id}`)}
-                    className="shrink-0 w-56 text-left rounded-2xl border border-border bg-card p-3.5 hover:border-[hsl(var(--gold))]/50 hover:-translate-y-[1px] transition-all"
+                    className="shrink-0 w-56 text-left rounded-2xl border border-[rgba(20,26,42,0.10)] bg-white/60 backdrop-blur-[14px] p-3.5 hover:border-[rgba(37,99,235,0.35)] hover:-translate-y-[1px] transition-[transform,border-color] duration-200"
+                    style={{ color: ENV_TEXT }}
                     data-testid={`continue-conv-${c.id}`}
                   >
-                    <div className="flex items-center gap-1.5 text-[10px] uppercase tracking-wider text-muted-foreground mb-1">
+                    <div className="flex items-center gap-1.5 text-[10px] uppercase tracking-wider mb-1" style={{ color: ENV_MUTED }}>
                       <History className="h-3 w-3" /> Conversation
                     </div>
                     <div className="text-sm font-medium truncate">{c.title || 'Untitled conversation'}</div>
-                    <div className="text-[11px] text-muted-foreground mt-1">{formatRel(c.updated_at)}</div>
+                    <div className="text-[11px] mt-1" style={{ color: ENV_MUTED }}>{formatRel(c.updated_at)}</div>
                   </button>
                 ))}
                 {lastBookProject && (
                   <button
                     onClick={() => nav(`/studio/writing/book-builder/${lastBookProject.id}`)}
-                    className="shrink-0 w-56 text-left rounded-2xl border border-border bg-card p-3.5 hover:border-[hsl(var(--gold))]/50 hover:-translate-y-[1px] transition-all"
+                    className="shrink-0 w-56 text-left rounded-2xl border border-[rgba(20,26,42,0.10)] bg-white/60 backdrop-blur-[14px] p-3.5 hover:border-[rgba(37,99,235,0.35)] hover:-translate-y-[1px] transition-[transform,border-color] duration-200"
+                    style={{ color: ENV_TEXT }}
                     data-testid="continue-book-project"
                   >
-                    <div className="flex items-center gap-1.5 text-[10px] uppercase tracking-wider text-muted-foreground mb-1">
+                    <div className="flex items-center gap-1.5 text-[10px] uppercase tracking-wider mb-1" style={{ color: ENV_MUTED }}>
                       <History className="h-3 w-3" /> Book project
                     </div>
                     <div className="text-sm font-medium truncate">{lastBookProject.title || 'Untitled book'}</div>
-                    <div className="text-[11px] text-muted-foreground mt-1">{formatRel(lastBookProject.updated_at)}</div>
+                    <div className="text-[11px] mt-1" style={{ color: ENV_MUTED }}>{formatRel(lastBookProject.updated_at)}</div>
                   </button>
                 )}
                 {latestCheckin && (
                   <button
                     onClick={() => nav('/checkins')}
-                    className="shrink-0 w-56 text-left rounded-2xl border border-border bg-card p-3.5 hover:border-[hsl(var(--gold))]/50 hover:-translate-y-[1px] transition-all"
+                    className="shrink-0 w-56 text-left rounded-2xl border border-[rgba(20,26,42,0.10)] bg-white/60 backdrop-blur-[14px] p-3.5 hover:border-[rgba(37,99,235,0.35)] hover:-translate-y-[1px] transition-[transform,border-color] duration-200"
+                    style={{ color: ENV_TEXT }}
                     data-testid="continue-checkin"
                   >
-                    <div className="flex items-center gap-1.5 text-[10px] uppercase tracking-wider text-muted-foreground mb-1">
+                    <div className="flex items-center gap-1.5 text-[10px] uppercase tracking-wider mb-1" style={{ color: ENV_MUTED }}>
                       <History className="h-3 w-3" /> Latest check-in
                     </div>
                     <div className="text-sm font-medium truncate">{latestCheckin.content || 'Check-in'}</div>
-                    <div className="text-[11px] text-muted-foreground mt-1">{formatRel(latestCheckin.created_at)}</div>
+                    <div className="text-[11px] mt-1" style={{ color: ENV_MUTED }}>{formatRel(latestCheckin.created_at)}</div>
                   </button>
                 )}
               </div>
             </section>
           )}
 
-          {/* Studio cards */}
-          <section className="max-w-6xl mx-auto px-5 sm:px-8 pb-12 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4" data-testid="studios-grid">
+          {/* Studio cards — sprawling bento grid of hyper-rounded glass tiles,
+              each tinted by its own jewel-tone environment accent */}
+          <section className="max-w-6xl mx-auto px-5 sm:px-8 pb-12 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5 lg:gap-6" data-testid="studios-grid">
             {STUDIOS.map((s) => {
               const Icon = s.icon;
               const st = stats[s.key] || { count: 0, last: null, totalPrompts: 0 };
+              const env = getStudioEnvironment(s.key);
               const accentBg = s.shimmer
                 ? 'bm-gold-shimmer-bg text-black'
                 : `bg-[hsl(var(--${s.accentVar}))] text-white`;
-              const accentBorder = `border-[hsl(var(--${s.accentVar}))]/40 hover:border-[hsl(var(--${s.accentVar}))]`;
               return (
                 <button
                   key={s.key}
                   onClick={() => nav(`/studio/${s.key}`)}
-                  className={`group relative text-left rounded-3xl border-2 ${accentBorder} bg-card p-5 sm:p-6 transition-all hover:-translate-y-[3px] hover:shadow-xl overflow-hidden bm-living-card bm-gloss-sparkle`}
+                  className={`group relative text-left rounded-[32px] border border-[rgba(20,26,42,0.08)] bg-white/60 backdrop-blur-[14px] backdrop-saturate-[1.35] p-5 sm:p-6 bm-magnetic shadow-[0_12px_40px_rgba(20,26,42,0.08)] hover:shadow-[0_18px_60px_rgba(20,26,42,0.12)] overflow-hidden bm-living-card bm-gloss-sparkle ${s.shimmer ? 'lg:col-span-2' : ''}`}
+                  style={{ color: ENV_TEXT, '--tw-border-opacity': 1 }}
+                  onMouseEnter={(e) => { e.currentTarget.style.borderColor = `${env.accent}55`; }}
+                  onMouseLeave={(e) => { e.currentTarget.style.borderColor = 'rgba(20,26,42,0.08)'; }}
                   data-testid={`studio-card-${s.key}`}
                 >
                   <div className="flex items-start justify-between gap-3 mb-3">
                     <span className={`h-12 w-12 shrink-0 rounded-2xl ${accentBg} ring-1 ring-black/10 flex items-center justify-center shadow-md`}>
-                      <Icon className={`h-5 w-5 ${s.shimmer ? '' : ''}`} />
+                      <Icon className="h-5 w-5" />
                     </span>
-                    <ArrowUpRight className="h-4 w-4 text-muted-foreground group-hover:text-foreground transition-colors" />
+                    <ArrowUpRight className="h-4 w-4 opacity-60 group-hover:opacity-100 transition-opacity" style={{ color: ENV_MUTED }} />
                   </div>
                   <div className="font-display text-xl sm:text-2xl font-semibold tracking-tight leading-tight">{s.label}</div>
-                  <div className={`text-[11px] tracking-[0.14em] uppercase mt-0.5 font-medium ${s.shimmer ? 'text-[hsl(var(--gold-dark))] dark:text-[hsl(var(--gold-bright))]' : `text-[hsl(var(--${s.accentVar}))]`}`}>{s.tagline}</div>
-                  <p className="text-sm text-muted-foreground mt-2 leading-snug">{s.description}</p>
+                  <div className="text-[11px] tracking-[0.14em] uppercase mt-0.5 font-medium" style={{ color: env.accent }}>{s.tagline}</div>
+                  <p className="text-sm mt-2 leading-snug" style={{ color: ENV_MUTED }}>{s.description}</p>
 
                   {s.bullets && s.bullets.length > 0 && (
                     <ul className="mt-3 space-y-1" data-testid={`studio-card-${s.key}-bullets`}>
                       {s.bullets.slice(0, 3).map((b, i) => (
-                        <li key={i} className="text-[11.5px] text-muted-foreground flex items-start gap-1.5 leading-snug">
-                          <span className={`mt-[5px] h-1 w-1 rounded-full shrink-0 ${s.shimmer ? 'bg-[hsl(var(--gold))]' : `bg-[hsl(var(--${s.accentVar}))]`}`} />
+                        <li key={i} className="text-[11.5px] flex items-start gap-1.5 leading-snug" style={{ color: ENV_MUTED }}>
+                          <span className="mt-[5px] h-1 w-1 rounded-full shrink-0" style={{ background: env.accent }} />
                           <span>{b}</span>
                         </li>
                       ))}
@@ -236,17 +268,17 @@ export default function StudiosHome() {
                   )}
 
                   <div className="mt-4 flex items-center gap-3 flex-wrap text-xs">
-                    <span className="inline-flex items-center gap-1.5 rounded-full bg-secondary px-2.5 py-1 border border-border" data-testid={`studio-card-${s.key}-prompt-count`}>
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-[rgba(20,26,42,0.05)] px-2.5 py-1 border border-[rgba(20,26,42,0.08)]" data-testid={`studio-card-${s.key}-prompt-count`}>
                       <span className="font-semibold">{st.totalPrompts}</span>
-                      <span className="text-muted-foreground">prompts</span>
+                      <span style={{ color: ENV_MUTED }}>prompts</span>
                     </span>
-                    <span className="inline-flex items-center gap-1.5 rounded-full bg-secondary px-2.5 py-1 border border-border" data-testid={`studio-card-${s.key}-project-count`}>
-                      <History className="h-3 w-3 text-muted-foreground" />
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-[rgba(20,26,42,0.05)] px-2.5 py-1 border border-[rgba(20,26,42,0.08)]" data-testid={`studio-card-${s.key}-project-count`}>
+                      <History className="h-3 w-3" style={{ color: ENV_MUTED }} />
                       <span className="font-semibold">{st.count}</span>
-                      <span className="text-muted-foreground">project{st.count === 1 ? '' : 's'}</span>
+                      <span style={{ color: ENV_MUTED }}>project{st.count === 1 ? '' : 's'}</span>
                     </span>
                     {st.last && (
-                      <span className="text-muted-foreground">last touched {formatRel(st.last)}</span>
+                      <span style={{ color: ENV_MUTED }}>last touched {formatRel(st.last)}</span>
                     )}
                   </div>
                 </button>

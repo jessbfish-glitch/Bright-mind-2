@@ -934,3 +934,56 @@ body {
     }
 }
 
+
+
+/* ---------------------------------------------------------------------
+   Micro-interactions — "alive interface" layer (Master Design Directive).
+   Hardware-accelerated only: transform / opacity / box-shadow, never
+   layout-affecting properties, and every animation respects
+   prefers-reduced-motion.
+   --------------------------------------------------------------------- */
+
+/* Magnetic hover — subtle scale + brightening glass border. Shadcn
+   <Button> already gets this globally via buttonVariants; this utility
+   class extends the same feel to cards/tiles/chips that aren't <Button>. */
+.bm-magnetic {
+    transition: transform 200ms cubic-bezier(0.2, 0.7, 0.2, 1),
+        box-shadow 200ms ease, border-color 200ms ease;
+}
+.bm-magnetic:hover {
+    transform: scale(1.03) translateY(-2px);
+}
+.bm-magnetic:active {
+    transform: scale(0.98);
+}
+
+/* Typing response — soft pulsing glow border while an input has focus. */
+@keyframes bm-pulse-glow {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(37, 99, 235, 0), 0 0 0 1px rgba(37, 99, 235, 0.3); }
+    50% { box-shadow: 0 0 18px 2px rgba(37, 99, 235, 0.32), 0 0 0 1px rgba(37, 99, 235, 0.45); }
+}
+.bm-input-glow:focus-visible,
+.bm-input-glow:focus {
+    animation: bm-pulse-glow 1.7s ease-in-out infinite;
+    border-color: rgba(37, 99, 235, 0.5) !important;
+}
+
+/* Gentle floating / parallax drift for background elements — used on the
+   ambient wash + companion halo so the page feels like it's breathing. */
+@keyframes bm-float-slow {
+    0%, 100% { transform: translateY(0px); }
+    50% { transform: translateY(-10px); }
+}
+.bm-float-slow { animation: bm-float-slow 7s ease-in-out infinite; }
+
+@keyframes bm-cloud-breathe {
+    0%, 100% { opacity: 0.55; transform: scale(1); }
+    50% { opacity: 0.85; transform: scale(1.08); }
+}
+.bm-cloud-breathe { animation: bm-cloud-breathe 5.5s ease-in-out infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+    .bm-magnetic:hover { transform: none; }
+    .bm-input-glow:focus-visible, .bm-input-glow:focus { animation: none; }
+    .bm-float-slow, .bm-cloud-breathe { animation: none; }
+}

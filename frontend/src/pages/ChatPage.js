@@ -36,6 +36,7 @@ const MODELS = [
   { key: 'gpt-5.1', label: 'GPT-5.1', provider: 'OpenAI' },
   { key: 'gpt-5.2', label: 'GPT-5.2', provider: 'OpenAI' },
   { key: 'claude-sonnet-4-5', label: 'Claude Sonnet 4.5', provider: 'Anthropic' },
+  { key: 'claude-opus-5-5', label: 'Claude Opus 5.5', provider: 'Anthropic' },
   { key: 'gemini-2.5-pro', label: 'Gemini 2.5 Pro', provider: 'Google' },
   { key: 'gemini-2.5-flash', label: 'Gemini 2.5 Flash', provider: 'Google' },
 ];

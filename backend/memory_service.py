@@ -43,6 +43,50 @@ from llm_common import resolve_model, EXTRACTION_DEFAULT
 
 logger = logging.getLogger('brightmind.memory')
 
+
+def _extract_json(raw: str) -> dict:
+    """Robustly parse a JSON object out of an LLM reply.
+
+    Models occasionally wrap the JSON in markdown fences (```json ... ```),
+    add a stray language tag, or prepend/append a short sentence around the
+    object. Previously a bare `json.loads(cleaned)` on a naively-stripped
+    string would throw and the whole extraction/merge pass would be
+    silently dropped (logged as 'memory: extraction/merge failed'). This
+    strips fences first, then falls back to pulling out the first balanced
+    `{...}` span so the common cases are tolerated instead of discarded.
+    """
+    text = (raw or '').strip()
+    # Strip ``` / ```json fences if present (from anywhere, not just start).
+    if '```' in text:
+        parts = text.split('```')
+        # Prefer a fenced block if one exists; otherwise keep full text.
+        for part in parts[1:]:
+            candidate = part.strip()
+            if candidate.lower().startswith('json'):
+                candidate = candidate[4:].strip()
+            if candidate.startswith('{') or candidate.startswith('['):
+                text = candidate
+                break
+        else:
+            text = text.replace('```json', '').replace('```', '').strip()
+    try:
+        return json.loads(text)
+    except (json.JSONDecodeError, ValueError):
+        pass
+    # Fallback: extract the first balanced {...} object from the text.
+    start = text.find('{')
+    if start == -1:
+        raise ValueError('No JSON object found in model output')
+    depth = 0
+    for i in range(start, len(text)):
+        if text[i] == '{':
+            depth += 1
+        elif text[i] == '}':
+            depth -= 1
+            if depth == 0:
+                return json.loads(text[start:i + 1])
+    raise ValueError('Unbalanced JSON object in model output')
+
 API_KEY = os.environ.get('EMERGENT_LLM_KEY', '')
 
 
@@ -106,8 +150,12 @@ COGNITIVE_DISTORTION_LABEL = {
 }
 
 # active = still happening / worth naming when relevant
-# improving = the user has shown real, noticed change — name that too
-# archived = user dismissed it (stop tracking / stop surfacing)
+# improving = the AI itself has noticed real, evidenced change across
+#             conversations (see the auto-merge logic below) — name that too
+# archived = LEGACY VALUE ONLY. Patterns can no longer be archived, hidden,
+#            edited, or deleted by the user — see the note above list_patterns
+#            below for why. This value is kept only so any pre-existing
+#            historical data still renders without crashing.
 PATTERN_STATUSES = ('active', 'improving', 'archived')
 
 # active = still being worked toward
@@ -576,10 +624,7 @@ async def parse_history_query(user_text: str, model_key: Optional[str] = None) -
             system_message=QUERY_PARSE_SYSTEM,
         ).with_model(provider, model)
         raw = await chat.send_message(UserMessage(text=user_text))
-        cleaned = (raw or '').strip().strip('`')
-        if cleaned.lower().startswith('json'):
-            cleaned = cleaned[4:]
-        data = json.loads(cleaned)
+        data = _extract_json(raw)
         terms = [str(t).strip() for t in (data.get('search_terms') or []) if str(t).strip()][:5]
         person = (data.get('person') or '').strip() or None
         presentation = data.get('presentation') if data.get('presentation') in ('chronological', 'thematic') else 'chronological'
@@ -885,12 +930,7 @@ async def update_memory_from_exchange(db, user_id: str, user_text: str, assistan
             "Output the JSON now."
         )
         raw = await chat.send_message(UserMessage(text=prompt))
-        cleaned = (raw or '').strip()
-        if cleaned.startswith('```'):
-            cleaned = cleaned.strip('`')
-            if cleaned.lower().startswith('json'):
-                cleaned = cleaned[4:]
-        data = json.loads(cleaned)
+        data = _extract_json(raw)
 
         now = _now_iso()
 
@@ -1201,6 +1241,17 @@ def build_router(get_current_user, db):
         return doc
 
     # -------- Patterns (recurring thought/emotional/decision/relational) --------
+    # Deliberately READ-ONLY from the user's side. These are the honest,
+    # observed patterns the growth persona (see llm_common.GROWTH_PERSONA_
+    # DIRECTIVE) relies on to actually hold the user accountable over time.
+    # There is intentionally no delete/archive/edit endpoint here: letting a
+    # user erase or hide a pattern they don't like would let them curate
+    # their own narrative back to the AI — exactly the self-serving
+    # whitewashing this feature exists to prevent. The ONLY legitimate way a
+    # pattern's status ever changes is the AI itself noticing real, evidenced
+    # change across actual conversations (see the auto-merge logic in
+    # _update_memory_from_conv below, which sets status='improving' directly
+    # — never via a user-facing mutation route).
     @router.get('/api/patterns')
     async def list_patterns(user=Depends(get_current_user)):
         items = await patterns_col.find(
@@ -1211,26 +1262,6 @@ def build_router(get_current_user, db):
             'active_count': len([p for p in items if p.get('status') == 'active']),
             'improving_count': len([p for p in items if p.get('status') == 'improving']),
         }
-
-    class PatternStatusReq(BaseModel):
-        status: str  # 'active' | 'improving' | 'archived'
-
-    @router.patch('/api/patterns/{pattern_id}')
-    async def update_pattern(pattern_id: str, body: PatternStatusReq, user=Depends(get_current_user)):
-        if body.status not in PATTERN_STATUSES:
-            raise HTTPException(400, 'Invalid status')
-        res = await patterns_col.update_one(
-            {'id': pattern_id, 'user_id': user['id']},
-            {'$set': {'status': body.status, 'updated_at': _now_iso()}},
-        )
-        if res.matched_count == 0:
-            raise HTTPException(404, 'Pattern not found')
-        return {'ok': True}
-
-    @router.delete('/api/patterns/{pattern_id}')
-    async def delete_pattern(pattern_id: str, user=Depends(get_current_user)):
-        await patterns_col.delete_one({'id': pattern_id, 'user_id': user['id']})
-        return {'ok': True}
 
     # -------- Goals (goal-oriented memory: aspirations, progress, obstacles) --------
     @router.get('/api/goals')

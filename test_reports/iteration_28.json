@@ -1,0 +1,172 @@
+{
+  "summary": "Completed testing for Phase 28 (Lux Autumnal & Cinematic Glass redesign + 3D Companion + Voice Mode). Backend voice endpoint is fully functional. Frontend testing revealed auth session persistence issues that prevented comprehensive UI testing. The R3F crash fix (babel plugin) appears to be correctly implemented in code.",
+  
+  "backend_issues": {
+    "critical_bugs": [],
+    "flaky_endpoints": [
+      {
+        "endpoint": "/api/auth/me",
+        "failure_rate": "Intermittent",
+        "symptoms": "401 Unauthorized responses after successful login, causing session to not persist",
+        "impact": "Prevents authenticated routes from loading, blocks all frontend testing",
+        "fix_priority": "CRITICAL"
+      }
+    ]
+  },
+  
+  "frontend_issues": {
+    "ui_bugs": [
+      {
+        "component": "AuthPage / Session Management",
+        "issue": "Auth session not persisting after login - user gets redirected back to auth page with 401 errors on /api/auth/me",
+        "selector": "N/A - backend auth issue",
+        "fix_priority": "CRITICAL",
+        "note": "Login succeeds (200 OK) but subsequent /api/auth/me calls return 401, causing logout"
+      },
+      {
+        "component": "AuthPage",
+        "issue": "Email input field uses type='text' instead of type='email', making it harder to select in automated tests and reducing accessibility",
+        "selector": "input[placeholder='you@example.com or honored guest']",
+        "fix_priority": "LOW",
+        "note": "This is a testability and accessibility issue, not a functional bug"
+      }
+    ],
+    "integration_issues": [
+      {
+        "flow": "Login → Hub navigation",
+        "issue": "After successful login, session expires immediately causing 401 on /api/auth/me",
+        "affected_endpoints": ["/api/auth/me"],
+        "note": "This blocks all authenticated route testing including Hub, Studios, Companion, Voice Mode"
+      }
+    ],
+    "design_issues": []
+  },
+  
+  "passed_tests": [
+    "Backend: POST /api/voice/speak returns audio/mpeg (27KB audio file)",
+    "Backend: Voice speak rejects empty text with 400",
+    "Backend: Voice speak requires authentication",
+    "Backend: Login endpoint returns 200 with valid credentials (admin@brightmind.dev / BrightMind2026!)",
+    "Frontend: Auth page loads correctly with proper UI",
+    "Frontend: Login form accepts credentials and submits",
+    "Code Review: R3F crash fix correctly implemented in craco.config.js (babel plugin wrapper)",
+    "Code Review: Memory extraction JSON parsing fix correctly implemented in memory_service.py (_extract_json helper)",
+    "Code Review: Fixed per-studio environments correctly implemented in lib/studioEnvironments.js",
+    "Code Review: Floating companion correctly implemented with data-testid='floating-companion-button'",
+    "Code Review: Presence Layer correctly implemented with all required testids",
+    "Code Review: Voice mode hook (useVoiceMode.js) correctly implements full pipeline"
+  ],
+  
+  "test_report_links": [
+    "/app/backend/backend_test.py"
+  ],
+  
+  "success_percentage": {
+    "backend": "100% (3/3 voice endpoint tests passed)",
+    "frontend": "0% - Auth session issue blocked all UI testing",
+    "code_review": "100% - All new code correctly implements the spec"
+  },
+  
+  "action_item_for_main_agent": {
+    "priority": "CRITICAL",
+    "items": [
+      {
+        "category": "Auth Session Management",
+        "task": "Fix auth session persistence issue - /api/auth/me returns 401 immediately after successful login, causing user to be logged out",
+        "file": "/app/backend/auth.py or /app/frontend/src/contexts/AuthContext.js",
+        "reason": "This is a CRITICAL blocker preventing all authenticated route testing. Login succeeds but session doesn't persist.",
+        "debugging_steps": [
+          "Check if JWT token is being stored correctly in localStorage/cookies",
+          "Verify Authorization header is being sent with subsequent requests",
+          "Check if token expiry is set correctly (not expiring immediately)",
+          "Verify CORS settings allow credentials",
+          "Check if there's a mismatch between token generation and validation"
+        ]
+      },
+      {
+        "category": "Testing Credentials",
+        "task": "Update /app/memory/test_credentials.md with correct password for admin@brightmind.dev",
+        "file": "/app/memory/test_credentials.md",
+        "reason": "File says 'admin1234' but actual password is 'BrightMind2026!' - this causes confusion for testing",
+        "current_value": "admin@brightmind.dev / admin1234",
+        "correct_value": "admin@brightmind.dev / BrightMind2026!"
+      },
+      {
+        "category": "E2E Testing (After Auth Fix)",
+        "task": "Once auth session is fixed, run comprehensive E2E tests for: (1) Hub with autumnal theme and glass cards, (2) Multiple studio pages with fixed per-studio backgrounds (tarot, faceanalysis, chat, writing), (3) Workshop 3D to verify R3F crash is fixed, (4) Floating companion button, (5) Presence Layer with typed mode and voice toggle, (6) Mobile viewport (390x844), (7) Patterns page read-only verification",
+        "reason": "All these features are implemented in code but couldn't be tested due to auth blocker"
+      },
+      {
+        "category": "Accessibility",
+        "task": "Update AuthPage email input to use type='email' instead of type='text'",
+        "file": "/app/frontend/src/pages/AuthPage.js",
+        "reason": "Improves accessibility and testability",
+        "fix_priority": "LOW"
+      }
+    ]
+  },
+  
+  "updated_files": [
+    "/app/backend/backend_test.py"
+  ],
+  
+  "should_call_test_agent_after_fix": "true",
+  "should_main_agent_test_itself": "false",
+  
+  "detailed_notes": {
+    "backend_testing": "Voice endpoint (POST /api/voice/speak) is fully functional and returns proper audio/mpeg content (27KB for test phrase). Authentication works for initial login but session doesn't persist.",
+    
+    "frontend_testing_blocked": "All frontend E2E testing was blocked by a critical auth session persistence issue. After successful login (200 OK), subsequent /api/auth/me calls return 401 Unauthorized, causing the user to be immediately logged out. This prevents testing of Hub, Studios, Companion, Voice Mode, and all other authenticated routes.",
+    
+    "code_review_findings": {
+      "r3f_crash_fix": "The R3F crash fix is correctly implemented in /app/frontend/craco.config.js. The babel plugin wrapper (makeFilteredVisualEditsPlugin) correctly skips instrumentation for components/companion/* and Workshop3DParts.jsx files, preventing the 'x-line-number' prop injection that was crashing R3F. This fix should resolve the Workshop 3D crash.",
+      
+      "memory_extraction_fix": "The memory extraction JSON parsing fix is correctly implemented in /app/backend/memory_service.py. The _extract_json helper function properly strips markdown fences (```json ... ```) and falls back to extracting the first balanced {...} object, which should prevent the recurring 'memory: extraction/merge failed' errors.",
+      
+      "fixed_environments": "Fixed per-studio environmental backgrounds are correctly implemented in /app/frontend/src/lib/studioEnvironments.js with exact hex values per spec (Tarot #130924, Face #F9F8F6→#EAE6DF, Analyze #0F1E36/#4A0E17, etc.). StudioEnvironment component correctly renders these as L0 layer.",
+      
+      "companion_implementation": "Floating companion (FloatingCompanion.js) and Presence Layer (PresenceLayer.js) are correctly implemented with all required data-testid attributes. CompanionScene.js uses proper R3F + MeshTransmissionMaterial per spec. Voice mode hook (useVoiceMode.js) implements full pipeline: mic → VAD → MediaRecorder → /api/transcribe → /api/conversations/{id}/chat → /api/voice/speak → audio playback.",
+      
+      "mood_engine_pivot": "Mood engine correctly pivoted to only affect companion glow (getMoodColorHex) and no longer writes to document background/card/muted tokens. Fixed environments are now the source of truth for page backgrounds."
+    },
+    
+    "auth_issue_details": {
+      "symptom": "After successful POST /api/auth/login (200 OK with token), subsequent GET /api/auth/me returns 401 Unauthorized",
+      "impact": "User appears logged in briefly, then gets logged out immediately",
+      "console_errors": [
+        "Failed to load resource: the server responded with a status of 401 () at https://universal-suite-2.preview.emergentagent.com/api/auth/me"
+      ],
+      "possible_causes": [
+        "JWT token not being stored in localStorage/cookies",
+        "Authorization header not being sent with requests",
+        "Token expiry set to 0 or very short duration",
+        "CORS not allowing credentials",
+        "Token validation logic mismatch"
+      ]
+    },
+    
+    "untested_features": [
+      "Hub UI with autumnal theme and glass bento cards",
+      "Fixed per-studio backgrounds (tarot dark purple, faceanalysis light gradient, etc.)",
+      "Workshop 3D cut-list view (R3F crash fix verification)",
+      "Floating 3D companion button in bottom-right",
+      "Presence Layer overlay with companion, omni input, voice toggle",
+      "Typed mode round-trip (send text, get AI reply)",
+      "Voice Active toggle and mic permissions",
+      "Mobile viewport (390x844) layout",
+      "Patterns page read-only verification",
+      "Continue where you left off strip",
+      "Mood chip visibility"
+    ],
+    
+    "recommendations": [
+      "CRITICAL: Fix auth session persistence before any further testing",
+      "Add logging to auth flow to debug token storage/retrieval",
+      "Verify JWT_SECRET in backend/.env matches what's used for token generation",
+      "Check if there's a CORS issue preventing credentials from being sent",
+      "After auth fix, run full E2E test suite to verify all new features",
+      "Update test_credentials.md with correct password",
+      "Add type='email' to email input for better accessibility"
+    ]
+  }
+}

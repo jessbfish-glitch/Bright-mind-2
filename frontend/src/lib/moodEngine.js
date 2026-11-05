@@ -189,13 +189,45 @@ function isDarkMode() {
   return typeof document !== 'undefined' && document.documentElement.classList.contains('dark');
 }
 
+// ---------------------------------------------------------------------
+// Lux Autumnal & Cinematic Glass redesign — the Mood Engine used to call
+// applyBlend() on every update, overwriting --background/--card/--muted/
+// etc. directly on <html>, which is what made studio (and hub) page
+// backgrounds visibly shift with conversational mood. Per the explicit
+// product pivot, backgrounds are now FIXED per studio (see
+// lib/studioEnvironments.js) and mood must ONLY drive the floating 3D
+// companion's glow/motion. applyBlend/PALETTES are kept below (unused by
+// the DOM) only because MOOD_COLOR_HEX derives from the same palette
+// language; nothing here writes to document.documentElement anymore.
+// ---------------------------------------------------------------------
+
+// Discrete, hand-picked companion tint per mood lane — simpler and more
+// predictable for a 3D material's emissive/rim-light color than
+// continuously blended HSL, and keeps the companion visually calm rather
+// than flickering between hues on every reply.
+const MOOD_COLOR_HEX = {
+  neutral: '#2563EB',     // sapphire — the resting glow
+  joyful: '#F59E0B',      // topaz
+  calm: '#0EA5A4',        // deep teal
+  melancholy: '#8B5CF6',  // amethyst
+  tense: '#E11D48',       // ruby (never a harsh pure red)
+};
+
+export function getMoodColorHex(mood) {
+  return MOOD_COLOR_HEX[mood] || MOOD_COLOR_HEX.neutral;
+}
+
 function applyBlend(mood, intensity) {
   if (typeof document === 'undefined') return;
   const mode = isDarkMode() ? 'dark' : 'light';
   const neutral = PALETTES[mode].neutral;
   const target = PALETTES[mode][mood] || neutral;
   const root = document.documentElement;
-  for (const key of Object.keys(neutral)) {
+  // Only the companion-facing tokens are written now — never the shared
+  // --background/--card/--muted/--accent tokens that page/body chrome
+  // reads from (those stay FIXED, per the design pivot).
+  const companionOnlyKeys = ['--bm-accent', '--bm-accent-2', '--bm-glow'];
+  for (const key of companionOnlyKeys) {
     root.style.setProperty(key, blendToken(neutral[key], target[key], intensity));
   }
   root.setAttribute('data-mood', mood);

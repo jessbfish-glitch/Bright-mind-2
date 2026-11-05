@@ -27,6 +27,7 @@ import { getTheme, studioKeyForSlug, hexToHslTriple } from '@/lib/studio-themes'
 import { STUDIO_BY_KEY } from '@/lib/studios';
 import { ConvAPI } from '@/lib/api';
 import MagicalBackground from '@/components/MagicalBackground';
+import { StudioEnvironment } from '@/components/studio/StudioEnvironment';
 import ShareAppButton from '@/components/ShareAppButton';
 import WhatIRememberRail from '@/components/WhatIRememberRail';
 import { MoodChip } from '@/components/MoodChip';
@@ -156,12 +157,15 @@ export function ThemedStudioShell({
       className="min-h-screen relative"
       style={{
         ...cssVars,
-        background: t.bg,
+        background: 'transparent',
         color: t.text,
         colorScheme: t.mode,
       }}
       data-testid={testId || `themed-${slug.replace('/', '-')}`}
     >
+      {/* L0 — fixed per-studio environmental background (Lux Autumnal redesign).
+          Deliberately FIXED per studio (not per room, not mood-driven). */}
+      <StudioEnvironment studioKey={studioKey} />
       {/* Global magical CSS — applies shine/glow to any element with the class */}
       <style>{`
         /* Shine-sweep + lift on hover for prompt/project cards */
@@ -248,14 +252,10 @@ export function ThemedStudioShell({
           }}
         />
       )}
-      {/* Sticky header: back nav + library + subnav */}
+      {/* Sticky header: back nav + library + subnav — light glass per re-theme */}
       <header
         data-print-hide="true"
-        className="h-14 sticky top-0 z-30 flex items-center px-5 sm:px-8 border-b backdrop-blur-md"
-        style={{
-          borderColor: t.border,
-          background: t.mode === 'dark' ? 'rgba(8,7,10,0.7)' : 'rgba(250,250,247,0.7)',
-        }}
+        className="h-14 sticky top-0 z-30 flex items-center px-5 sm:px-8 border-b border-[rgba(20,26,42,0.08)] backdrop-blur-[14px] backdrop-saturate-[1.35] bg-white/60"
       >
         <Link
           to={backTo}
@@ -319,15 +319,22 @@ export function ThemedStudioShell({
       {/* Hero */}
       <ThemedHero theme={t} />
 
-      {/* Animated body */}
+      {/* Animated body — wrapped in the re-theme's light "workspace frame"
+          glass panel so existing page content (unchanged) reads clearly
+          over the new cream + jewel-wash environment. */}
       <motion.main
         initial={{ opacity: 0, y: 14 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.32, ease: [0.2, 0.7, 0.2, 1] }}
-        className="max-w-6xl mx-auto px-5 sm:px-8 pb-24 relative"
+        className="max-w-6xl mx-auto px-3 sm:px-5 pb-24 relative"
         style={{ zIndex: 2 }}
       >
-        {children}
+        <div
+          className="rounded-[32px] border border-[rgba(20,26,42,0.08)] bg-white/60 backdrop-blur-[14px] backdrop-saturate-[1.35] shadow-[0_18px_60px_rgba(20,26,42,0.10)] px-2 py-4 sm:px-6 sm:py-7"
+          data-testid="themed-workspace-frame"
+        >
+          {children}
+        </div>
       </motion.main>
 
       {/* Per-studio interaction library */}
@@ -403,8 +410,8 @@ function ThemedHero({ theme: t }) {
 
   // Oversized-serif treatment for poetry: huge ¶ glyph as backdrop.
   if (k === 'oversized-serif') {
-    return (
-      <section data-print-hide="true" className="relative max-w-6xl mx-auto px-5 sm:px-8 pt-10 sm:pt-14 pb-6 overflow-hidden">
+    const content = (
+      <>
         <div
           aria-hidden
           className="pointer-events-none absolute right-0 top-0 select-none leading-none"
@@ -420,29 +427,58 @@ function ThemedHero({ theme: t }) {
         </div>
         <HeroLabel label={label} accent={t.accent} muted={t.muted} />
         <HeroTitle title={t.label} subtitle={t.subtitle} text={t.text} muted={t.muted} accent={t.accent} serif />
+      </>
+    );
+    if (isDark) {
+      // Same frosted-glass contrast fix as the generic dark branch below —
+      // this room's light hero text needs a dark backdrop to stay legible
+      // on the new light cream canvas.
+      return (
+        <section data-print-hide="true" className="relative max-w-6xl mx-auto px-5 sm:px-8 pt-8 sm:pt-10 pb-6 overflow-hidden">
+          <div
+            className="relative overflow-hidden rounded-[28px] border border-[rgba(20,26,42,0.08)] backdrop-blur-[16px] backdrop-saturate-[1.3] px-5 sm:px-7 py-6 sm:py-7"
+            style={{ background: `linear-gradient(135deg, ${t.surface}cc 0%, ${t.surface}aa 100%)` }}
+          >
+            {content}
+          </div>
+        </section>
+      );
+    }
+    return (
+      <section data-print-hide="true" className="relative max-w-6xl mx-auto px-5 sm:px-8 pt-10 sm:pt-14 pb-6 overflow-hidden">
+        {content}
       </section>
     );
   }
 
-  // Cosmos / cinema / record-label / visualizer / spotlight — all dark, glyph as subtle medallion
+  // Dark-mode room themes (cosmos / cinema / record-label / visualizer /
+  // spotlight) were designed with light hero text for a dark backdrop.
+  // The new cream + jewel environment is light everywhere, so these heroes
+  // now sit inside a frosted-glass strip — keeps every room's identity
+  // intact while guaranteeing the title stays legible on the light canvas.
   if (isDark) {
     return (
-      <section data-print-hide="true" className="relative max-w-6xl mx-auto px-5 sm:px-8 pt-10 sm:pt-14 pb-6">
-        <div className="flex items-center gap-3 mb-5">
-          <div
-            className="h-10 w-10 rounded-full flex items-center justify-center text-lg shrink-0 ring-1"
-            style={{
-              background: `${t.accent}18`,
-              color: t.accent,
-              borderColor: `${t.accent}44`,
-              boxShadow: `0 0 28px ${t.accent}20`,
-            }}
-          >
-            {glyph}
+      <section data-print-hide="true" className="relative max-w-6xl mx-auto px-5 sm:px-8 pt-8 sm:pt-10 pb-6">
+        <div
+          className="rounded-[28px] border border-[rgba(20,26,42,0.08)] bg-white/[0.08] backdrop-blur-[16px] backdrop-saturate-[1.3] px-5 sm:px-7 py-6 sm:py-7"
+          style={{ background: `linear-gradient(135deg, ${t.surface}cc 0%, ${t.surface}aa 100%)` }}
+        >
+          <div className="flex items-center gap-3 mb-5">
+            <div
+              className="h-10 w-10 rounded-full flex items-center justify-center text-lg shrink-0 ring-1"
+              style={{
+                background: `${t.accent}18`,
+                color: t.accent,
+                borderColor: `${t.accent}44`,
+                boxShadow: `0 0 28px ${t.accent}20`,
+              }}
+            >
+              {glyph}
+            </div>
+            <HeroLabel label={label} accent={t.accent} muted={t.muted} compact />
           </div>
-          <HeroLabel label={label} accent={t.accent} muted={t.muted} compact />
+          <HeroTitle title={t.label} subtitle={t.subtitle} text={t.text} muted={t.muted} accent={t.accent} />
         </div>
-        <HeroTitle title={t.label} subtitle={t.subtitle} text={t.text} muted={t.muted} accent={t.accent} />
       </section>
     );
   }

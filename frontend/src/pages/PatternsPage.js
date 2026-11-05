@@ -2,20 +2,25 @@
  * PatternsPage — "Patterns" in Settings: recurring thought/emotional/
  * decision/relationship patterns the AI has noticed across every studio.
  * This exists so the "name it directly, don't sugarcoat it" persona (see
- * backend/llm_common.py GROWTH_PERSONA_DIRECTIVE) stays transparent and
- * within the user's control — they can see exactly what's being tracked,
- * mark something as a pattern they're actively improving, or remove it
- * outright if it doesn't feel right.
+ * backend/llm_common.py GROWTH_PERSONA_DIRECTIVE) stays fully transparent —
+ * you can always see exactly what's being tracked.
+ *
+ * Deliberately READ-ONLY: there is no delete/archive/edit action here. The
+ * only thing that ever moves a pattern to "improving" is the AI itself
+ * noticing real, evidenced change across actual conversations — never a
+ * button the user presses. Letting someone erase or hide an observed
+ * pattern would let them quietly rewrite their own story back to the AI,
+ * which defeats the entire point of having an honest memory in the first
+ * place. Growth starts with seeing the real pattern, not editing it away.
  */
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
 import { PatternsAPI } from '@/lib/api';
 import { Card } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
-  ArrowLeft, Brain, Sparkles, TrendingUp, Archive, RotateCcw, Trash2,
+  ArrowLeft, Brain, Sparkles, TrendingUp, Lock,
   BrainCircuit, HeartPulse, Scale, Users, AlertTriangle,
 } from 'lucide-react';
 
@@ -27,7 +32,7 @@ const CATEGORY_META = {
   cognitive_distortion: { label: 'Thinking trap',               icon: AlertTriangle },
 };
 
-function PatternRow({ p, onStatus, onDelete, busy }) {
+function PatternRow({ p }) {
   const meta = CATEGORY_META[p.category] || { label: p.category, icon: Brain };
   const Icon = meta.icon;
   const improving = p.status === 'improving';
@@ -55,8 +60,8 @@ function PatternRow({ p, onStatus, onDelete, busy }) {
             </span>
           )}
           {improving && (
-            <span className="text-[10px] px-1.5 py-0.5 rounded-full flex items-center gap-0.5" style={{ background: 'hsl(var(--pop-teal) / 0.15)', color: 'hsl(var(--pop-teal))' }}>
-              <TrendingUp className="h-2.5 w-2.5" /> Improving
+            <span className="text-[10px] px-1.5 py-0.5 rounded-full flex items-center gap-0.5" style={{ background: 'hsl(var(--pop-teal) / 0.15)', color: 'hsl(var(--pop-teal))' }} data-testid={`pattern-improving-badge-${p.id}`}>
+              <TrendingUp className="h-2.5 w-2.5" /> The AI has noticed real progress here
             </span>
           )}
           {p.evidence_count > 1 && !improving && (
@@ -80,37 +85,6 @@ function PatternRow({ p, onStatus, onDelete, busy }) {
           </p>
         )}
       </div>
-      <div className="flex items-center gap-1 shrink-0">
-        {!improving && (
-          <button
-            onClick={() => onStatus(p.id, 'improving')}
-            disabled={busy === p.id}
-            className="p-1.5 rounded-md text-muted-foreground hover:text-[hsl(var(--pop-teal))] hover:bg-[hsl(var(--pop-teal))]/10 disabled:opacity-50"
-            title="I've been working on this" aria-label="Mark improving"
-            data-testid={`pattern-improving-btn-${p.id}`}
-          >
-            <TrendingUp className="h-3.5 w-3.5" />
-          </button>
-        )}
-        <button
-          onClick={() => onStatus(p.id, 'archived')}
-          disabled={busy === p.id}
-          className="p-1.5 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted disabled:opacity-50"
-          title="Stop tracking this" aria-label="Archive"
-          data-testid={`pattern-archive-btn-${p.id}`}
-        >
-          <Archive className="h-3.5 w-3.5" />
-        </button>
-        <button
-          onClick={() => onDelete(p.id)}
-          disabled={busy === p.id}
-          className="p-1.5 rounded-md text-muted-foreground hover:text-destructive hover:bg-destructive/10 disabled:opacity-50"
-          title="Delete" aria-label="Delete"
-          data-testid={`pattern-delete-btn-${p.id}`}
-        >
-          <Trash2 className="h-3.5 w-3.5" />
-        </button>
-      </div>
     </Card>
   );
 }
@@ -118,45 +92,18 @@ function PatternRow({ p, onStatus, onDelete, busy }) {
 export default function PatternsPage({ embedded = false }) {
   const [items, setItems] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [busy, setBusy] = useState(null);
 
-  const load = () => {
-    setLoading(true);
+  useEffect(() => {
     PatternsAPI.list()
       .then(({ data }) => setItems(data.patterns || []))
       .catch(() => toast.error('Could not load your patterns'))
       .finally(() => setLoading(false));
-  };
-  useEffect(() => { load(); }, []);
+  }, []);
 
-  const setStatus = async (id, status) => {
-    setBusy(id);
-    try {
-      await PatternsAPI.setStatus(id, status);
-      setItems((prev) => prev.map((p) => (p.id === id ? { ...p, status } : p)));
-      toast.success(status === 'improving' ? "Noted — that's real progress" : status === 'archived' ? 'Archived' : 'Updated');
-    } catch {
-      toast.error('Could not update that');
-    } finally {
-      setBusy(null);
-    }
-  };
-
-  const remove = async (id) => {
-    setBusy(id);
-    try {
-      await PatternsAPI.remove(id);
-      setItems((prev) => prev.filter((p) => p.id !== id));
-      toast.success('Removed');
-    } catch {
-      toast.error('Could not delete that');
-    } finally {
-      setBusy(null);
-    }
-  };
-
-  const active = useMemo(() => (items || []).filter((p) => p.status === 'active'), [items]);
+  const active = useMemo(() => (items || []).filter((p) => p.status !== 'archived' && p.status !== 'improving'), [items]);
   const improving = useMemo(() => (items || []).filter((p) => p.status === 'improving'), [items]);
+  // Legacy-only: no new pattern can become 'archived' anymore, this only
+  // renders if any exist from before this page became read-only.
   const archived = useMemo(() => (items || []).filter((p) => p.status === 'archived'), [items]);
 
   const inner = (
@@ -172,10 +119,15 @@ export default function PatternsPage({ embedded = false }) {
               <span className="text-xs tracking-[0.18em] uppercase text-muted-foreground">Settings</span>
             </div>
             <h1 className="font-display text-3xl font-semibold mb-1">Patterns</h1>
-            <p className="text-sm text-muted-foreground mb-6 max-w-lg">
-              Recurring patterns it's noticed across how you think, decide, and relate to others — named
-              directly so you can actually see and shift them, not to judge you. Mark one as "improving"
-              once you're actively working on it, or remove anything that doesn't feel right.
+            <p className="text-sm text-muted-foreground mb-3 max-w-lg">
+              Recurring patterns it's noticed across how you think, decide, and relate to others —
+              named directly so you can actually see and shift them, not to judge you.
+            </p>
+            <p className="text-xs text-muted-foreground mb-6 max-w-lg flex items-start gap-1.5" data-testid="patterns-readonly-note">
+              <Lock className="h-3.5 w-3.5 shrink-0 mt-0.5" />
+              This list is read-only on purpose — you can't edit or delete a pattern here. Real growth
+              shows up on its own once the AI actually sees it in how you talk and decide, not by
+              removing the note.
             </p>
           </>
         )}
@@ -199,35 +151,24 @@ export default function PatternsPage({ embedded = false }) {
         {!loading && improving.length > 0 && (
           <div className="space-y-2 mb-6" data-testid="patterns-improving-list">
             <h2 className="text-xs uppercase tracking-wider mb-2" style={{ color: 'hsl(var(--pop-teal))' }}>Improving</h2>
-            {improving.map((p) => (
-              <PatternRow key={p.id} p={p} onStatus={setStatus} onDelete={remove} busy={busy} />
-            ))}
+            {improving.map((p) => <PatternRow key={p.id} p={p} />)}
           </div>
         )}
 
         {!loading && active.length > 0 && (
           <div className="space-y-2 mb-8" data-testid="patterns-active-list">
             <h2 className="text-xs uppercase tracking-wider text-muted-foreground mb-2">Active</h2>
-            {active.map((p) => (
-              <PatternRow key={p.id} p={p} onStatus={setStatus} onDelete={remove} busy={busy} />
-            ))}
+            {active.map((p) => <PatternRow key={p.id} p={p} />)}
           </div>
         )}
 
         {!loading && archived.length > 0 && (
           <div data-testid="patterns-archived-list">
-            <h2 className="text-xs uppercase tracking-wider text-muted-foreground mb-2">Archived</h2>
+            <h2 className="text-xs uppercase tracking-wider text-muted-foreground mb-2">From before this list was read-only</h2>
             <div className="space-y-2">
               {archived.slice(0, 20).map((p) => (
                 <Card key={p.id} className="p-3 flex items-center justify-between gap-3 opacity-60" data-testid={`pattern-archived-${p.id}`}>
                   <p className="text-sm flex-1">{p.content}</p>
-                  <button
-                    onClick={() => setStatus(p.id, 'active')}
-                    className="p-1.5 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted"
-                    aria-label="Restore" data-testid={`pattern-restore-btn-${p.id}`}
-                  >
-                    <RotateCcw className="h-3.5 w-3.5" />
-                  </button>
                 </Card>
               ))}
             </div>

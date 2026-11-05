@@ -81,6 +81,7 @@ MODEL_MAP: dict[str, Tuple[str, str]] = {
     'gpt-5.1':          ('openai',    'gpt-5.1'),
     'gpt-5.2':          ('openai',    'gpt-5.2'),
     'claude-sonnet-4-5':('anthropic', 'claude-sonnet-4-5-20250929'),
+    'claude-opus-5-5':  ('anthropic', 'claude-opus-5-5'),
     'gemini-2.5-pro':   ('gemini',    'gemini-2.5-pro'),
     'gemini-2.5-flash': ('gemini',    'gemini-2.5-flash'),
 }
