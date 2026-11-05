@@ -245,7 +245,11 @@ export default function StudiosHome() {
                   className={`group relative text-left rounded-[32px] border border-[rgba(20,26,42,0.10)] backdrop-blur-[14px] backdrop-saturate-[1.35] p-5 sm:p-6 overflow-hidden bm-living-card bm-gloss-sparkle transition-[transform,box-shadow,border-color] duration-200 ease-out will-change-transform ${s.shimmer ? 'lg:col-span-2' : ''}`}
                   style={{
                     color: ENV_TEXT,
-                    background: `linear-gradient(135deg, rgba(255,255,255,0.97) 0%, rgba(255,255,255,0.74) 45%, ${env.accent}42 100%)`,
+                    background: [
+                      `radial-gradient(130% 115% at 100% 100%, ${env.accent}66 0%, transparent 56%)`,
+                      `radial-gradient(110% 100% at 0% 0%, ${env.accent2}3d 0%, transparent 50%)`,
+                      `linear-gradient(180deg, rgba(255,255,255,0.98) 0%, rgba(255,251,243,0.95) 100%)`,
+                    ].join(', '),
                     boxShadow: baseShadow,
                   }}
                   onMouseEnter={(e) => {

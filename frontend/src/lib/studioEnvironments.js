@@ -16,12 +16,15 @@
  */
 
 // Jewel reference palette (see design_guidelines.md hex_palette_reference).
-const SAPPHIRE = '#2563EB';
-const EMERALD = '#0F9D6A';
-const AMETHYST = '#8B5CF6';
-const RUBY = '#E11D48';
-const TOPAZ = '#F59E0B';
-const TEAL = '#0EA5A4';
+// Deepened + widened for variety per user direction: no more blue/green-
+// only — burnt orange, deep crimson, and a rich magenta-purple are now
+// full first-class jewel tones alongside sapphire/emerald/teal.
+const SAPPHIRE = '#1D4ED8';
+const EMERALD = '#047857';
+const AMETHYST = '#86198F'; // deep magenta-purple
+const RUBY = '#9F1239';     // deep crimson
+const TOPAZ = '#C2410C';    // burnt orange
+const TEAL = '#0F766E';
 
 // Mixes a jewel hex toward a near-black base (never pure gray/black, so
 // the canvas always reads as "deep jewel", never flat charcoal).
@@ -48,13 +51,13 @@ function wash(hexA, hexB) {
 }
 
 export const STUDIO_ENVIRONMENTS = {
-  tarot:           { accent: AMETHYST, accent2: SAPPHIRE, css: wash(AMETHYST, SAPPHIRE) },
+  tarot:           { accent: AMETHYST, accent2: RUBY,     css: wash(AMETHYST, RUBY) },
   faceanalysis:    { accent: TEAL,     accent2: SAPPHIRE, css: wash(TEAL, SAPPHIRE) },
   skinstudio:      { accent: TOPAZ,    accent2: RUBY,     css: wash(TOPAZ, RUBY) },
-  analysis:        { accent: TEAL,     accent2: SAPPHIRE, css: wash(TEAL, SAPPHIRE) },
-  library:         { accent: SAPPHIRE, accent2: TEAL,     css: wash(SAPPHIRE, TEAL) },
+  analysis:        { accent: SAPPHIRE, accent2: TEAL,     css: wash(SAPPHIRE, TEAL) },
+  library:         { accent: RUBY,     accent2: TOPAZ,    css: wash(RUBY, TOPAZ) },
   chat:            { accent: SAPPHIRE, accent2: AMETHYST, css: wash(SAPPHIRE, AMETHYST) },
-  writing:         { accent: SAPPHIRE, accent2: AMETHYST, css: wash(SAPPHIRE, AMETHYST) },
+  writing:         { accent: AMETHYST, accent2: RUBY,     css: wash(AMETHYST, RUBY) },
   ad:              { accent: TOPAZ,    accent2: RUBY,     css: wash(TOPAZ, RUBY) },
   imagine:         { accent: AMETHYST, accent2: TEAL,     css: wash(AMETHYST, TEAL) },
   songwriting:     { accent: RUBY,     accent2: AMETHYST, css: wash(RUBY, AMETHYST) },
