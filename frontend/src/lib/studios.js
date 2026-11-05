@@ -230,6 +230,7 @@ export const STUDIOS = [
     icon: Library,
     accentVar: 'gold',
     shimmer: true,
+    photo: 'https://images.unsplash.com/photo-1568667256549-094345857637?crop=entropy&cs=srgb&fm=jpg&q=70&w=900',
     convModes: [],
     subModes: [
       { key: 'library', label: 'Personal Library', mode: 'chat', genre: null, icon: Library, prompts: [] },
@@ -249,6 +250,7 @@ export const STUDIOS = [
     icon: MessageSquare,
     accentVar: 'gold',
     shimmer: true,
+    photo: 'https://images.unsplash.com/photo-1594897030264-ab7d87efc473?crop=entropy&cs=srgb&fm=jpg&q=70&w=900',
     convModes: ['chat'],
     subModes: [
       { key: 'chat', label: 'Chat', mode: 'chat', genre: null, icon: MessageSquare, prompts: CHAT_PROMPTS },
@@ -267,6 +269,7 @@ export const STUDIOS = [
     icon: Feather,
     accentVar: 'pop-lime',
     shimmer: false,
+    photo: 'https://images.unsplash.com/photo-1620275765334-4ed948bb4502?crop=entropy&cs=srgb&fm=jpg&q=70&w=900',
     convModes: ['journal', 'story'],
     subModes: [
       { key: 'journal', label: 'Journal',  mode: 'journal', genre: null,       icon: BookOpen, prompts: JOURNAL_PROMPTS },
@@ -288,6 +291,7 @@ export const STUDIOS = [
     icon: Megaphone,
     accentVar: 'pop-red',
     shimmer: false,
+    photo: 'https://images.unsplash.com/photo-1637416067365-2b5e7e8fe8fa?crop=entropy&cs=srgb&fm=jpg&q=70&w=900',
     convModes: ['ad'],
     subModes: [
       { key: 'ad', label: 'Ad Gen', mode: 'ad', genre: null, icon: Megaphone, prompts: AD_PROMPTS },
@@ -306,6 +310,7 @@ export const STUDIOS = [
     icon: HeartHandshake,
     accentVar: 'pop-teal',
     shimmer: false,
+    photo: 'https://images.unsplash.com/photo-1666875753105-c63a6f3bdc86?crop=entropy&cs=srgb&fm=jpg&q=70&w=900',
     convModes: ['analyze', 'vision', 'pdf'],
     subModes: [
       { key: 'analyze', label: 'Conversations', mode: 'analyze', genre: null, icon: HeartHandshake, prompts: ANALYZE_PROMPTS },
