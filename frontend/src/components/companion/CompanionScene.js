@@ -1,19 +1,23 @@
 /**
  * CompanionScene — the "Liquid Chrome" 3D companion mesh + canvas, shared
- * between the small persistent FloatingCompanion bubble and the large
- * centered Presence Layer. Built with @react-three/fiber + drei's
- * MeshTransmissionMaterial (already-installed libs; no new deps).
+ * between the roaming FloatingCompanion and the massive Presence Layer.
+ * Built with @react-three/fiber + drei's MeshTransmissionMaterial.
  *
- * `state` drives the volumetric feedback states per the brief:
- *   idle          — slow hypnotic breathing wave, calm sheen
- *   user_speaking — sharp multi-layered ripples expanding with live mic volume
- *   ai_thinking   — collapses to a fast-spinning sphere + warm concentric halo
- *   ai_responding — undulates like a soundwave, casts glowing light pulses
+ * `state` drives five visible states, no status text needed:
+ *   idle          — slow hypnotic breathing glow
+ *   user_speaking — sharp ripples expanding with live mic volume
+ *   ai_thinking   — softens and pulls inward, small bubbles gently rise
+ *                   and gather around it, warmly glowing — no spinning
+ *   ai_responding — undulates like a soundwave, casts soft light pulses
+ *   concerned     — "something worth pausing on": a warmer, more serious
+ *                   tone and a slower, deliberate pulse — caring, not
+ *                   alarming
  *
- * The entity acts as a physical LENS on the active studio: `studioColorHex`
- * (the current studio's jewel accent) is what the glass actually refracts/
- * tints, while `moodColorHex` only drives the point-light + halo glow — so
- * it visibly "belongs" to wherever the user is, not a fixed color.
+ * Color framing: the companion is a living character, not a mirror. Its
+ * color/glow is its own emotional expression first (driven by `state` +
+ * `moodColorHex`, the app's overall mood) — `studioColorHex` (the active
+ * studio's accent) is only allowed through as a faint trace, never as a
+ * literal reflection/lens on the background behind it.
  *
  * Interactivity: dragging/swiping/clicking the mesh organically warps its
  * surface (a transient "poke" that spikes distortion + spin, decaying back
@@ -24,14 +28,53 @@ import { Canvas, useFrame } from '@react-three/fiber';
 import { MeshTransmissionMaterial, Environment, Trail } from '@react-three/drei';
 import * as THREE from 'three';
 
+// studioTrace — how much of the active studio's accent is allowed through
+// as a minor trace in the companion's own mood-driven color. Kept low on
+// purpose: mood must always read as dominant.
+const STUDIO_TRACE = 0.16;
+
 const STATE_PARAMS = {
-  idle: { distortion: 0.26, temporalDistortion: 0.1, rotSpeed: 0.06, scalePulse: 0.02, haloOpacity: 0 },
-  user_speaking: { distortion: 0.5, temporalDistortion: 0.4, rotSpeed: 0.14, scalePulse: 0.025, haloOpacity: 0 },
-  ai_thinking: { distortion: 0.03, temporalDistortion: 0.03, rotSpeed: 2.1, scalePulse: 0.0, haloOpacity: 0.4 },
-  ai_responding: { distortion: 0.42, temporalDistortion: 0.26, rotSpeed: 0.2, scalePulse: 0.035, haloOpacity: 0.14 },
+  idle:          { distortion: 0.26, temporalDistortion: 0.10, rotSpeed: 0.06, scalePulse: 0.020, haloOpacity: 0,    restScale: 1.00, bubbles: 0 },
+  user_speaking: { distortion: 0.50, temporalDistortion: 0.40, rotSpeed: 0.14, scalePulse: 0.025, haloOpacity: 0,    restScale: 1.00, bubbles: 0 },
+  // Thinking: pulls inward (smaller rest scale), no spin, warm halo, bubbles rise.
+  ai_thinking:   { distortion: 0.10, temporalDistortion: 0.06, rotSpeed: 0.015, scalePulse: 0.018, haloOpacity: 0.45, restScale: 0.90, bubbles: 1 },
+  ai_responding: { distortion: 0.42, temporalDistortion: 0.26, rotSpeed: 0.20, scalePulse: 0.035, haloOpacity: 0.14, restScale: 1.00, bubbles: 0 },
+  // Concerned: slower, deliberate, warm — "let's sit with this together".
+  concerned:     { distortion: 0.12, temporalDistortion: 0.05, rotSpeed: 0.02, scalePulse: 0.045, haloOpacity: 0.34, restScale: 0.96, bubbles: 0.4 },
 };
 
+const CONCERNED_HEX = '#D97706'; // warm amber — caring/serious, never alarm-red
+
 function lerp(a, b, t) { return a + (b - a) * t; }
+
+function ThinkingBubbles({ amount = 0, color }) {
+  const group = useRef(null);
+  const tRef = useRef(0);
+  const COUNT = 7;
+  useFrame((_, delta) => {
+    tRef.current += delta;
+    if (!group.current) return;
+    group.current.children.forEach((m, i) => {
+      const seed = i * 1.37;
+      m.position.y += delta * (0.16 + (i % 3) * 0.05);
+      if (m.position.y > 1.5) m.position.y = -1.25;
+      m.position.x = Math.sin(tRef.current * 0.5 + seed) * (0.5 + (i % 3) * 0.14);
+      m.position.z = Math.cos(tRef.current * 0.42 + seed) * (0.5 + (i % 3) * 0.14);
+      const targetOpacity = amount * 0.5;
+      m.material.opacity = lerp(m.material.opacity, targetOpacity, delta * 2.2);
+    });
+  });
+  return (
+    <group ref={group}>
+      {Array.from({ length: COUNT }).map((_, i) => (
+        <mesh key={i} position={[0, -1.25 + i * 0.1, 0]}>
+          <sphereGeometry args={[0.045 + (i % 3) * 0.018, 10, 10]} />
+          <meshBasicMaterial color={color} transparent opacity={0} />
+        </mesh>
+      ))}
+    </group>
+  );
+}
 
 function LiquidBlob({
   state = 'idle', volume = 0, moodColorHex = '#2563EB', studioColorHex = '#2563EB',
@@ -40,14 +83,22 @@ function LiquidBlob({
   const meshRef = useRef(null);
   const haloRef = useRef(null);
   const trailAnchorRef = useRef(null);
-  const paramsRef = useRef({ distortion: 0.26, temporalDistortion: 0.1, haloOpacity: 0 });
+  const paramsRef = useRef({ distortion: 0.26, temporalDistortion: 0.1, haloOpacity: 0, restScale: 1 });
   const pokeRef = useRef(0); // 0..1 — transient warp energy injected by drag/click, decays over time
   const dragRef = useRef({ active: false, lastX: 0, lastY: 0 });
   const tRef = useRef(0);
-  const lensColor = useRef(new THREE.Color(studioColorHex));
+  const lensColor = useRef(new THREE.Color(moodColorHex));
   const glowColor = useRef(new THREE.Color(moodColorHex));
-  lensColor.current.set(studioColorHex);
-  glowColor.current.set(moodColorHex);
+  const moodTmp = useRef(new THREE.Color());
+  const studioTmp = useRef(new THREE.Color());
+
+  // The companion's own mood expression dominates; the studio accent is
+  // blended in only as a faint trace (STUDIO_TRACE), never as a lens.
+  const effectiveMoodHex = state === 'concerned' ? CONCERNED_HEX : moodColorHex;
+  moodTmp.current.set(effectiveMoodHex);
+  studioTmp.current.set(studioColorHex || effectiveMoodHex);
+  lensColor.current.copy(moodTmp.current).lerp(studioTmp.current, STUDIO_TRACE);
+  glowColor.current.set(effectiveMoodHex);
 
   useFrame((_, delta) => {
     tRef.current += delta;
@@ -62,13 +113,16 @@ function LiquidBlob({
     p.distortion = lerp(p.distortion, target.distortion + (state === 'user_speaking' ? volume * 0.25 : 0) + poke * 0.55, ease);
     p.temporalDistortion = lerp(p.temporalDistortion, target.temporalDistortion + poke * 0.4, ease);
     p.haloOpacity = lerp(p.haloOpacity, target.haloOpacity, ease);
+    p.restScale = lerp(p.restScale, target.restScale, ease);
 
     if (meshRef.current) {
       if (!reducedMotion) {
         const spin = target.rotSpeed + poke * 1.4;
         meshRef.current.rotation.y += delta * spin;
         meshRef.current.rotation.x += delta * spin * 0.3;
-        const breathe = 1 + Math.sin(tRef.current * 1.3) * target.scalePulse
+        const pulseSpeed = state === 'concerned' ? 0.55 : 1.3;
+        const breathe = p.restScale
+          + Math.sin(tRef.current * pulseSpeed) * target.scalePulse
           + (state === 'ai_responding' ? volume * 0.08 : 0) + poke * 0.06;
         meshRef.current.scale.setScalar(breathe);
       } else {
@@ -77,7 +131,7 @@ function LiquidBlob({
     }
     if (haloRef.current) {
       haloRef.current.material.opacity = p.haloOpacity;
-      haloRef.current.rotation.z += delta * 0.6;
+      haloRef.current.rotation.z += delta * (state === 'ai_thinking' || state === 'concerned' ? 0.12 : 0.6);
     }
     if (trailAnchorRef.current && meshRef.current) {
       // A faint light-trail point riding the mesh's own wobble — only
@@ -103,6 +157,8 @@ function LiquidBlob({
     dragRef.current.lastY = e.clientY;
   };
   const onUp = () => { dragRef.current.active = false; };
+
+  const activeTarget = STATE_PARAMS[state] || STATE_PARAMS.idle;
 
   return (
     <>
@@ -133,11 +189,13 @@ function LiquidBlob({
           envMapIntensity={1.6}
         />
       </mesh>
-      {/* Soft halo ring — glows warm during ai_thinking per spec */}
+      {/* Soft halo ring — glows warm during ai_thinking / concerned per spec */}
       <mesh ref={haloRef} rotation={[Math.PI / 2, 0, 0]}>
         <torusGeometry args={[1.35, 0.03, 16, 64]} />
         <meshBasicMaterial color={glowColor.current} transparent opacity={0} />
       </mesh>
+      {/* Thinking bubbles — small bubbles gently rising and gathering, warmly glowing */}
+      <ThinkingBubbles amount={reducedMotion ? 0 : activeTarget.bubbles} color={glowColor.current} />
       {/* Faint light-trail — "shed light trails" while dragging/clicking */}
       {interactive && !reducedMotion && (
         <Trail width={2} length={4} decay={2} local={false} stride={0} interval={1} color={glowColor.current} attenuation={(t) => t * t}>
@@ -155,6 +213,7 @@ export function CompanionCanvas({
   reducedMotion = false, interactive = true,
   size = 96, className = '', style, onClick, testId,
 }) {
+  const effectiveMoodHex = state === 'concerned' ? CONCERNED_HEX : moodColorHex;
   return (
     <div
       className={className}
@@ -168,8 +227,8 @@ export function CompanionCanvas({
         dpr={[1, 1.5]}
       >
         <ambientLight intensity={0.8} />
-        <pointLight position={[2.2, 2.2, 2.5]} intensity={2.2} color={moodColorHex} />
-        <pointLight position={[-2.2, -1.4, -2]} intensity={1.4} color={studioColorHex} />
+        <pointLight position={[2.2, 2.2, 2.5]} intensity={2.2} color={effectiveMoodHex} />
+        <pointLight position={[-2.2, -1.4, -2]} intensity={0.9} color={studioColorHex} />
         <pointLight position={[0, 0, 3.5]} intensity={1.1} color="#ffffff" />
         <Suspense fallback={null}>
           <Environment preset="sunset" background={false} />

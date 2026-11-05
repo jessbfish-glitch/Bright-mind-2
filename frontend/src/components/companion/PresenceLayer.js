@@ -13,6 +13,7 @@ import { useMood } from '@/contexts/MoodContext';
 import { getMoodColorHex } from '@/lib/moodEngine';
 import { CompanionCanvas } from '@/components/companion/CompanionScene';
 import { useVoiceMode } from '@/hooks/useVoiceMode';
+import { useCompanionAlert } from '@/hooks/useCompanionAlert';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
@@ -24,19 +25,26 @@ const GREETING = {
   user_speaking: 'Listening\u2026',
   ai_thinking: 'Thinking it through\u2026',
   ai_responding: 'Here\u2019s what I\u2019m hearing back',
+  concerned: 'Let\u2019s sit with this together\u2026',
 };
 
-const COMPANION_SIZE = 340;
+// Massive, central focus — roughly half to three-quarters of the screen
+// (body + glow + trail together), never overflowing on any screen size.
+const COMPANION_SIZE = 'clamp(260px, 60vmin, 620px)';
 
 export function PresenceLayer({ open, onClose, studioColorHex }) {
   const { mood, reducedMotion } = useMood();
   const voice = useVoiceMode();
+  const alert = useCompanionAlert();
   const [typedText, setTypedText] = useState('');
   const [typedReply, setTypedReply] = useState('');
   const [sending, setSending] = useState(false);
   const inputRef = useRef(null);
   const moodColorHex = getMoodColorHex(mood);
   const glowHex = studioColorHex || moodColorHex;
+  // The companion's own state — the "concerned" signal only takes over
+  // while nothing more specific (listening/thinking/replying) is happening.
+  const companionState = (alert && voice.companionState === 'idle') ? 'concerned' : voice.companionState;
 
   useEffect(() => {
     if (open) {
@@ -76,10 +84,10 @@ export function PresenceLayer({ open, onClose, studioColorHex }) {
     onClose();
   };
 
-  const greetingLine = GREETING[voice.companionState] || GREETING.idle;
+  const greetingLine = GREETING[companionState] || GREETING.idle;
   // Ambient glow pulse behind the reading area while the AI is responding —
   // "casting clean, glowing ambient light pulses onto the reading text".
-  const responseGlow = voice.companionState === 'ai_responding'
+  const responseGlow = companionState === 'ai_responding'
     ? `0 0 ${40 + voice.volume * 60}px ${glowHex}2e`
     : 'none';
 
@@ -111,21 +119,41 @@ export function PresenceLayer({ open, onClose, studioColorHex }) {
             className="w-full max-w-[760px] px-6 flex flex-col items-center text-center"
             style={{ color: '#F7F4FB' }}
           >
-            <CompanionCanvas
-              state={voice.companionState}
-              volume={voice.volume}
-              moodColorHex={moodColorHex}
-              studioColorHex={glowHex}
-              reducedMotion={reducedMotion}
-              interactive
-              size={COMPANION_SIZE}
-              testId="presence-companion-canvas"
-            />
+            {/* Massive companion + soft translucent glass-style glow aura —
+                the aura adds presence/energy around it without growing the
+                solid body itself or crowding the controls just beneath it. */}
+            <div
+              className="relative flex items-center justify-center"
+              style={{ width: COMPANION_SIZE, height: COMPANION_SIZE, maxWidth: '82vw', maxHeight: '58vh' }}
+            >
+              <div
+                aria-hidden
+                className={reducedMotion ? '' : 'bm-cloud-breathe'}
+                style={{
+                  position: 'absolute', inset: '-9%', borderRadius: '9999px',
+                  background: `radial-gradient(circle, rgba(255,255,255,0.06) 0%, ${glowHex}2e 38%, transparent 72%)`,
+                  backdropFilter: 'blur(22px)', WebkitBackdropFilter: 'blur(22px)',
+                  boxShadow: `inset 0 0 50px rgba(255,255,255,0.06), 0 0 90px ${glowHex}33`,
+                  pointerEvents: 'none',
+                }}
+              />
+              <CompanionCanvas
+                state={companionState}
+                volume={voice.volume}
+                moodColorHex={moodColorHex}
+                studioColorHex={studioColorHex || moodColorHex}
+                reducedMotion={reducedMotion}
+                interactive
+                size="100%"
+                style={{ position: 'relative' }}
+                testId="presence-companion-canvas"
+              />
+            </div>
 
             {/* Hands-free audio toggle — prominent, directly under the model.
                 Crisp white/cream frosted glass — the "negative space" that
                 reads clean against the dark jewel-toned backdrop. */}
-            <div className="mt-1 flex items-center gap-3 rounded-full px-5 py-2.5 bg-white/90 border border-[rgba(20,26,42,0.10)] shadow-[0_8px_28px_rgba(0,0,0,0.35)]">
+            <div className="mt-5 flex items-center gap-3 rounded-full px-5 py-2.5 bg-white/90 border border-[rgba(20,26,42,0.10)] shadow-[0_8px_28px_rgba(0,0,0,0.35)]">
               {voice.voiceActive ? <Mic className="h-4 w-4" style={{ color: glowHex }} /> : <MicOff className="h-4 w-4 text-[rgba(20,26,42,0.45)]" />}
               <Label htmlFor="presence-voice-active" className="text-xs uppercase tracking-[0.16em] font-medium" style={{ color: '#141A2A' }}>
                 Voice Active

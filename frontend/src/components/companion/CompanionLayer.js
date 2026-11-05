@@ -36,7 +36,7 @@ export function CompanionLayer() {
 
   return (
     <>
-      <FloatingCompanion onOpen={() => setOpen(true)} hidden={open} studioColorHex={studioColorHex} />
+      <FloatingCompanion onOpen={() => setOpen(true)} hidden={open} studioColorHex={studioColorHex} pathname={location.pathname} />
       <PresenceLayer open={open} onClose={() => setOpen(false)} studioColorHex={studioColorHex} />
     </>
   );

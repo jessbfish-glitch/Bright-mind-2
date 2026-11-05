@@ -247,7 +247,9 @@ export default function StudiosHome() {
                   data-testid={`studio-card-${s.key}`}
                 >
                   <div className="flex items-start justify-between gap-3 mb-3">
-                    <span className={`h-12 w-12 shrink-0 rounded-2xl ${accentBg} ring-1 ring-black/10 flex items-center justify-center shadow-md`}>
+                    <span
+                      className={`h-12 w-12 shrink-0 rounded-2xl ${accentBg} ring-1 ring-black/10 flex items-center justify-center shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_6px_16px_rgba(20,26,42,0.18)]`}
+                    >
                       <Icon className="h-5 w-5" />
                     </span>
                     <ArrowUpRight className="h-4 w-4 opacity-60 group-hover:opacity-100 transition-opacity" style={{ color: ENV_MUTED }} />

@@ -80,7 +80,7 @@ export default function TopBar({
 
         <Link
           to="/"
-          className="hidden sm:inline-flex items-center gap-1.5 h-9 px-3 rounded-xl text-xs font-medium border border-border hover:bg-secondary hover:border-foreground/30 transition-colors shrink-0"
+          className="hidden sm:inline-flex items-center gap-1.5 h-9 px-3 rounded-xl text-xs font-medium border border-border hover:bg-secondary hover:border-foreground/30 hover:-translate-y-[1px] hover:shadow-sm active:translate-y-0 active:scale-[0.97] transition-[background-color,border-color,transform,box-shadow] duration-200 shrink-0"
           title="Back to Studios"
           data-testid="topbar-back-to-studios"
         >

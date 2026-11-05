@@ -1,4 +1,4 @@
-import { Moon, Sun, LogOut, Eye, Type, CreditCard, KeyRound, Loader2, MapPin, BrainCircuit, CalendarCheck, Brain, Target, Search, Users } from 'lucide-react';
+import { Moon, Sun, LogOut, Eye, Type, CreditCard, KeyRound, Loader2, MapPin, BrainCircuit, CalendarCheck, Brain, Target, Search, Users, Sparkles } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
@@ -16,8 +16,17 @@ import { usePrefs } from '@/contexts/PrefsContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { AuthAPI } from '@/lib/api';
 
+const INTENSITY_OPTIONS = [
+  { key: 'fully', label: 'Fully Immersed', hint: 'Roams, reacts to everything — the fullest living presence.' },
+  { key: 'medium', label: 'Medium', hint: 'Same reactions, turned down and quieter.' },
+  { key: 'off', label: 'Off', hint: 'A quiet corner symbol — tap it to still open voice mode.' },
+];
+
 export default function SettingsDrawer({ open, onOpenChange, onLogout }) {
-  const { theme, setTheme, focusMode, setFocusMode, dyslexia, setDyslexia, fontSize, setFontSize } = usePrefs();
+  const {
+    theme, setTheme, focusMode, setFocusMode, dyslexia, setDyslexia, fontSize, setFontSize,
+    companionIntensity, setCompanionIntensity,
+  } = usePrefs();
   const { user, refresh } = useAuth();
   const [pwOpen, setPwOpen] = useState(false);
   const [location, setLocation] = useState(user?.location || '');
@@ -49,6 +58,40 @@ export default function SettingsDrawer({ open, onOpenChange, onLogout }) {
         </SheetHeader>
 
         <div className="mt-6 space-y-6">
+          <Separator />
+
+          {/* Living Companion intensity */}
+          <Section title="Companion">
+            <div className="flex items-center gap-3 mb-3">
+              <Sparkles className="h-4 w-4" />
+              <div>
+                <div className="font-medium text-sm">How present should your companion be?</div>
+                <div className="text-xs text-muted-foreground">Changes how much it roams and reacts — tapping it always opens voice mode.</div>
+              </div>
+            </div>
+            <div className="grid grid-cols-3 gap-2" data-testid="companion-intensity-group">
+              {INTENSITY_OPTIONS.map((opt) => (
+                <button
+                  key={opt.key}
+                  type="button"
+                  onClick={() => setCompanionIntensity(opt.key)}
+                  title={opt.hint}
+                  data-testid={`companion-intensity-${opt.key}`}
+                  aria-pressed={companionIntensity === opt.key}
+                  className={`rounded-xl border px-2 py-2.5 text-xs font-medium transition-[background-color,border-color,transform] duration-200 hover:-translate-y-[1px] active:translate-y-0 ${
+                    companionIntensity === opt.key
+                      ? 'bg-primary text-primary-foreground border-primary shadow-sm'
+                      : 'bg-background border-input hover:bg-accent hover:text-accent-foreground'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          </Section>
+
+          <Separator />
+
           {/* Theme */}
           <Section title="Appearance">
             <div className="flex items-center justify-between">
