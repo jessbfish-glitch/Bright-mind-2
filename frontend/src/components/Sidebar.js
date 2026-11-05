@@ -16,6 +16,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useAppSettings } from '@/contexts/AppSettingsContext';
 import { tagColor } from '@/components/TagsEditor';
 import ShareAppButton from '@/components/ShareAppButton';
+import BrandBorderSparkles from '@/components/BrandBorderSparkles';
 
 export default function Sidebar({
   user, conversations, activeId, onNewChat, onSelect, onRename, onDelete, onOpenSettings,
@@ -57,7 +58,8 @@ export default function Sidebar({
 
   return (
     <div className="flex flex-col h-full">
-      <div className="p-4 border-b border-border">
+      <div className="relative p-4 bm-brand-border">
+        <BrandBorderSparkles />
         <div className="flex items-center gap-2.5 mb-4">
           <div className="h-9 w-9 rounded-xl flex items-center justify-center ring-1 ring-black/10 shadow-md bg-white/95 overflow-hidden">
             <img src="/logo-icon.png" alt="" className="h-7 w-7 object-contain" data-testid="sidebar-logo" />

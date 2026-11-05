@@ -26,6 +26,7 @@ const GREETING = {
   ai_thinking: 'Thinking it through\u2026',
   ai_responding: 'Here\u2019s what I\u2019m hearing back',
   concerned: 'Let\u2019s sit with this together\u2026',
+  curious: 'I\u2019m curious where this is going\u2026',
 };
 
 // Massive, central focus — roughly half to three-quarters of the screen
@@ -42,9 +43,13 @@ export function PresenceLayer({ open, onClose, studioColorHex }) {
   const inputRef = useRef(null);
   const moodColorHex = getMoodColorHex(mood);
   const glowHex = studioColorHex || moodColorHex;
-  // The companion's own state — the "concerned" signal only takes over
+  // The companion's own state — "curious" takes over while the user is
+  // typing a fallback reply (before sending); "concerned" only takes over
   // while nothing more specific (listening/thinking/replying) is happening.
-  const companionState = (alert && voice.companionState === 'idle') ? 'concerned' : voice.companionState;
+  const typingCurious = !voice.voiceActive && typedText.trim().length > 0 && voice.companionState === 'idle';
+  const companionState = typingCurious
+    ? 'curious'
+    : ((alert && voice.companionState === 'idle') ? 'concerned' : voice.companionState);
 
   useEffect(() => {
     if (open) {

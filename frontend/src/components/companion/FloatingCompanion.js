@@ -1,9 +1,10 @@
 /**
  * FloatingCompanion — the living companion overlay. Always visible, never
  * pinned to a fixed spot: it drifts gently around the screen's open edges
- * on its own, reacts to everyday activity (typing, mouse movement,
- * switching studios), and leans toward the single most relevant action on
- * screen now and then — a first, light-touch step toward real guidance.
+ * on its own, reacts to everyday activity (typing — goes "curious" and
+ * leans in for a closer look, mouse movement, switching studios), and
+ * leans toward the single most relevant action on screen now and then — a
+ * first, light-touch step toward real guidance.
  *
  * Mounted on a global parent layer (see CompanionLayer) so it never
  * remounts/resets on route changes. Tapping it opens the full-screen
@@ -187,8 +188,8 @@ export function FloatingCompanion({ onOpen, hidden, studioColorHex, pathname }) 
   }
 
   const glowHex = alert ? '#D97706' : (studioColorHex || moodColorHex);
-  const scale = isTyping ? 0.62 : (pulse ? 1.1 : 1);
-  const state = alert ? 'concerned' : 'idle';
+  const scale = isTyping ? 0.88 : (pulse ? 1.1 : 1);
+  const state = isTyping ? 'curious' : (alert ? 'concerned' : 'idle');
 
   return (
     <div
@@ -199,7 +200,7 @@ export function FloatingCompanion({ onOpen, hidden, studioColorHex, pathname }) 
         top: `${target.y * 100}vh`,
         width: SIZE, height: SIZE,
         transform: `translate(-50%, -50%) scale(${scale})`,
-        opacity: isTyping ? 0.55 : 1,
+        opacity: isTyping ? 0.92 : 1,
         transition: reducedMotion
           ? 'opacity 0.3s ease'
           : 'left 3.4s cubic-bezier(0.22,0.61,0.36,1), top 3.4s cubic-bezier(0.22,0.61,0.36,1), transform 0.6s cubic-bezier(0.34,1.56,0.64,1), opacity 0.4s ease',

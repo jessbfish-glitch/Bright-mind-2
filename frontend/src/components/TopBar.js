@@ -15,6 +15,7 @@ import TagsEditor from '@/components/TagsEditor';
 import ContactLinkBar from '@/components/ContactLinkBar';
 import WhatIRememberRail from '@/components/WhatIRememberRail';
 import { MoodChip } from '@/components/MoodChip';
+import BrandBorderSparkles from '@/components/BrandBorderSparkles';
 import { ConvAPI } from '@/lib/api';
 
 const MODE_LABEL = {
@@ -66,7 +67,8 @@ export default function TopBar({
   };
 
   return (
-    <div className="sticky top-0 z-20 bg-background/85 backdrop-blur border-b border-border">
+    <div className="sticky top-0 z-20 bg-background/85 backdrop-blur bm-brand-border">
+      <BrandBorderSparkles />
       <div className="flex items-center gap-2 px-3 sm:px-4 py-2.5">
         <Button
           variant="ghost" size="icon"

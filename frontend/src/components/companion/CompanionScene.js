@@ -1,10 +1,17 @@
 /**
- * CompanionScene — the "Liquid Chrome" 3D companion mesh + canvas, shared
+ * CompanionScene — the "Living Morph" 3D companion mesh + canvas, shared
  * between the roaming FloatingCompanion and the massive Presence Layer.
- * Built with @react-three/fiber + drei's MeshTransmissionMaterial.
+ * Built with @react-three/fiber + drei's MeshDistortMaterial.
  *
- * `state` drives five visible states, no status text needed:
- *   idle          — slow hypnotic breathing glow
+ * Deliberately NOT a shiny/clear glass globe: the material is soft, matte,
+ * gel-like with its own inner glow (think Morph from Treasure Planet) —
+ * no environment reflections, no glassy transmission. The body itself
+ * continuously reshapes (distort + non-uniform axis scale that slowly
+ * drifts to new "seeds" over time), so it genuinely morphs rather than
+ * just wobbling in place — bigger, smaller, stretched, squashed.
+ *
+ * `state` drives six visible states, no status text needed:
+ *   idle          — slow hypnotic breathing glow, gentle reshaping
  *   user_speaking — sharp ripples expanding with live mic volume
  *   ai_thinking   — softens and pulls inward, small bubbles gently rise
  *                   and gather around it, warmly glowing — no spinning
@@ -12,6 +19,9 @@
  *   concerned     — "something worth pausing on": a warmer, more serious
  *                   tone and a slower, deliberate pulse — caring, not
  *                   alarming
+ *   curious       — "what are you typing / where's this going": leans in
+ *                   (bigger), a recognizable curious head-tilt + quicker
+ *                   alert ripple — like someone leaning in for a closer look
  *
  * Color framing: the companion is a living character, not a mirror. Its
  * color/glow is its own emotional expression first (driven by `state` +
@@ -25,27 +35,35 @@
  */
 import { Suspense, useRef } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
-import { MeshTransmissionMaterial, Environment, Trail } from '@react-three/drei';
+import { MeshDistortMaterial, Trail } from '@react-three/drei';
 import * as THREE from 'three';
 
 // studioTrace — how much of the active studio's accent is allowed through
 // as a minor trace in the companion's own mood-driven color. Kept low on
 // purpose: mood must always read as dominant.
 const STUDIO_TRACE = 0.16;
+const BADGE_DARK = '#0c0d14';
 
+// distort/speed drive MeshDistortMaterial's organic vertex noise (the
+// "shape-shifting" surface). restScale/scalePulse/tilt/lean are extra
+// hand-authored morph behaviors layered on top for a more deliberate,
+// recognizable silhouette change per state (not just noise).
 const STATE_PARAMS = {
-  idle:          { distortion: 0.26, temporalDistortion: 0.10, rotSpeed: 0.06, scalePulse: 0.020, haloOpacity: 0,    restScale: 1.00, bubbles: 0 },
-  user_speaking: { distortion: 0.50, temporalDistortion: 0.40, rotSpeed: 0.14, scalePulse: 0.025, haloOpacity: 0,    restScale: 1.00, bubbles: 0 },
+  idle:          { distort: 0.34, speed: 1.0, scalePulse: 0.035, haloOpacity: 0,    restScale: 1.00, bubbles: 0,   tilt: 0, lean: 0, emissive: 0.20 },
+  user_speaking: { distort: 0.55, speed: 2.6, scalePulse: 0.05,  haloOpacity: 0,    restScale: 1.03, bubbles: 0,   tilt: 0, lean: 0, emissive: 0.26 },
   // Thinking: pulls inward (smaller rest scale), no spin, warm halo, bubbles rise.
-  ai_thinking:   { distortion: 0.10, temporalDistortion: 0.06, rotSpeed: 0.015, scalePulse: 0.018, haloOpacity: 0.45, restScale: 0.90, bubbles: 1 },
-  ai_responding: { distortion: 0.42, temporalDistortion: 0.26, rotSpeed: 0.20, scalePulse: 0.035, haloOpacity: 0.14, restScale: 1.00, bubbles: 0 },
+  ai_thinking:   { distort: 0.62, speed: 1.4, scalePulse: 0.03,  haloOpacity: 0.45, restScale: 0.86, bubbles: 1,   tilt: 0, lean: 0, emissive: 0.36 },
+  ai_responding: { distort: 0.48, speed: 2.1, scalePulse: 0.06,  haloOpacity: 0.14, restScale: 1.04, bubbles: 0,   tilt: 0, lean: 0, emissive: 0.30 },
   // Concerned: slower, deliberate, warm — "let's sit with this together".
-  concerned:     { distortion: 0.12, temporalDistortion: 0.05, rotSpeed: 0.02, scalePulse: 0.045, haloOpacity: 0.34, restScale: 0.96, bubbles: 0.4 },
+  concerned:     { distort: 0.26, speed: 0.5, scalePulse: 0.055, haloOpacity: 0.34, restScale: 0.95, bubbles: 0.4, tilt: 0, lean: 0, emissive: 0.42 },
+  // Curious: leans in bigger, a recognizable head-tilt + alert micro-ripple.
+  curious:       { distort: 0.40, speed: 1.9, scalePulse: 0.03,  haloOpacity: 0.10, restScale: 1.10, bubbles: 0,   tilt: 1, lean: 1, emissive: 0.28 },
 };
 
 const CONCERNED_HEX = '#D97706'; // warm amber — caring/serious, never alarm-red
 
 function lerp(a, b, t) { return a + (b - a) * t; }
+function rand(a, b) { return a + Math.random() * (b - a); }
 
 function ThinkingBubbles({ amount = 0, color }) {
   const group = useRef(null);
@@ -81,9 +99,10 @@ function LiquidBlob({
   reducedMotion = false, interactive = true,
 }) {
   const meshRef = useRef(null);
+  const materialRef = useRef(null);
   const haloRef = useRef(null);
   const trailAnchorRef = useRef(null);
-  const paramsRef = useRef({ distortion: 0.26, temporalDistortion: 0.1, haloOpacity: 0, restScale: 1 });
+  const paramsRef = useRef({ distort: 0.34, haloOpacity: 0, restScale: 1, emissive: 0.2 });
   const pokeRef = useRef(0); // 0..1 — transient warp energy injected by drag/click, decays over time
   const dragRef = useRef({ active: false, lastX: 0, lastY: 0 });
   const tRef = useRef(0);
@@ -91,6 +110,11 @@ function LiquidBlob({
   const glowColor = useRef(new THREE.Color(moodColorHex));
   const moodTmp = useRef(new THREE.Color());
   const studioTmp = useRef(new THREE.Color());
+  // Morph "seeds" — re-randomized periodically so the silhouette keeps
+  // reshaping over long stretches instead of looping identically forever
+  // (the "morph into different things" ask — think Morph from Treasure
+  // Planet, never quite settling into one fixed form).
+  const morphSeed = useRef({ fx: rand(0.5, 0.9), fy: rand(0.5, 0.9), fz: rand(0.5, 0.9), px: rand(0, 6), py: rand(0, 6), pz: rand(0, 6), nextReseed: rand(7, 12) });
 
   // The companion's own mood expression dominates; the studio accent is
   // blended in only as a faint trace (STUDIO_TRACE), never as a lens.
@@ -104,29 +128,60 @@ function LiquidBlob({
     tRef.current += delta;
     const target = STATE_PARAMS[state] || STATE_PARAMS.idle;
     const p = paramsRef.current;
-    const ease = reducedMotion ? 1 : Math.min(1, delta * 3);
+    const ease = reducedMotion ? 1 : Math.min(1, delta * 2.4);
     // Decay the "poke" energy from drag/click interactions — organic warp
     // that settles back into whatever state we're actually in.
     pokeRef.current = Math.max(0, pokeRef.current - delta * 0.9);
     const poke = reducedMotion ? 0 : pokeRef.current;
 
-    p.distortion = lerp(p.distortion, target.distortion + (state === 'user_speaking' ? volume * 0.25 : 0) + poke * 0.55, ease);
-    p.temporalDistortion = lerp(p.temporalDistortion, target.temporalDistortion + poke * 0.4, ease);
+    p.distort = lerp(p.distort, target.distort + (state === 'user_speaking' ? volume * 0.3 : 0) + poke * 0.5, ease);
     p.haloOpacity = lerp(p.haloOpacity, target.haloOpacity, ease);
     p.restScale = lerp(p.restScale, target.restScale, ease);
+    p.emissive = lerp(p.emissive, target.emissive + poke * 0.2, ease);
+
+    if (materialRef.current) {
+      materialRef.current.distort = Math.min(1, p.distort);
+      materialRef.current.emissiveIntensity = p.emissive;
+    }
+
+    // Re-seed the morph drift every so often — keeps the shape genuinely
+    // changing over time rather than repeating the same loop.
+    if (!reducedMotion && tRef.current > morphSeed.current.nextReseed) {
+      morphSeed.current = {
+        fx: rand(0.45, 0.95), fy: rand(0.45, 0.95), fz: rand(0.45, 0.95),
+        px: rand(0, 6), py: rand(0, 6), pz: rand(0, 6),
+        nextReseed: tRef.current + rand(7, 13),
+      };
+    }
 
     if (meshRef.current) {
       if (!reducedMotion) {
-        const spin = target.rotSpeed + poke * 1.4;
+        const spin = 0.05 + poke * 1.2;
         meshRef.current.rotation.y += delta * spin;
         meshRef.current.rotation.x += delta * spin * 0.3;
-        const pulseSpeed = state === 'concerned' ? 0.55 : 1.3;
-        const breathe = p.restScale
-          + Math.sin(tRef.current * pulseSpeed) * target.scalePulse
-          + (state === 'ai_responding' ? volume * 0.08 : 0) + poke * 0.06;
-        meshRef.current.scale.setScalar(breathe);
+        // Curious head-tilt — a deliberate, easily-recognizable "leaning in
+        // for a closer look" wobble, distinct from the ambient spin.
+        const tiltTarget = target.tilt ? Math.sin(tRef.current * 1.8) * 0.17 : 0;
+        meshRef.current.rotation.z = lerp(meshRef.current.rotation.z, tiltTarget, ease);
+        // Leaning forward (toward camera) while curious.
+        const leanTarget = target.lean ? 0.08 + Math.sin(tRef.current * 1.1) * 0.04 : 0;
+        meshRef.current.position.z = lerp(meshRef.current.position.z, leanTarget, ease);
+
+        const seed = morphSeed.current;
+        const breathe = p.restScale + Math.sin(tRef.current * 1.3) * target.scalePulse
+          + (state === 'ai_responding' ? volume * 0.1 : 0) + poke * 0.08;
+        // Non-uniform per-axis morph — the "get bigger/smaller, change
+        // shape" ask: each axis breathes at its own drifting frequency so
+        // the silhouette itself keeps shifting (sphere -> egg -> squash).
+        const axisWobble = reducedMotion ? 0 : 0.10 + poke * 0.1;
+        meshRef.current.scale.set(
+          breathe + Math.sin(tRef.current * seed.fx + seed.px) * axisWobble,
+          breathe + Math.sin(tRef.current * seed.fy + seed.py) * axisWobble,
+          breathe + Math.sin(tRef.current * seed.fz + seed.pz) * axisWobble,
+        );
       } else {
         meshRef.current.rotation.y += delta * 0.03;
+        meshRef.current.scale.setScalar(p.restScale);
       }
     }
     if (haloRef.current) {
@@ -169,24 +224,18 @@ function LiquidBlob({
         onPointerUp={onUp}
         onPointerOut={onUp}
       >
-        <icosahedronGeometry args={[1, 5]} />
-        <MeshTransmissionMaterial
-          transmission={0.94}
-          roughness={0.06}
-          thickness={0.55}
-          ior={1.42}
-          chromaticAberration={0.09}
-          anisotropy={0.3}
-          distortion={paramsRef.current.distortion}
-          distortionScale={0.4}
-          temporalDistortion={paramsRef.current.temporalDistortion}
-          resolution={reducedMotion ? 32 : 64}
+        <icosahedronGeometry args={[1, 6]} />
+        {/* Soft, matte, gel-like material with its own inner glow — never a
+            shiny/clear glass globe. No environment map, no transmission. */}
+        <MeshDistortMaterial
+          ref={materialRef}
           color={lensColor.current}
-          attenuationColor={lensColor.current}
-          attenuationDistance={0.6}
-          clearcoat={1}
-          clearcoatRoughness={0.1}
-          envMapIntensity={1.6}
+          roughness={0.5}
+          metalness={0.1}
+          distort={paramsRef.current.distort}
+          speed={activeTarget.speed}
+          emissive={glowColor.current}
+          emissiveIntensity={paramsRef.current.emissive}
         />
       </mesh>
       {/* Soft halo ring — glows warm during ai_thinking / concerned per spec */}
@@ -226,12 +275,11 @@ export function CompanionCanvas({
         gl={{ alpha: true, antialias: true }}
         dpr={[1, 1.5]}
       >
-        <ambientLight intensity={0.8} />
-        <pointLight position={[2.2, 2.2, 2.5]} intensity={2.2} color={effectiveMoodHex} />
-        <pointLight position={[-2.2, -1.4, -2]} intensity={0.9} color={studioColorHex} />
-        <pointLight position={[0, 0, 3.5]} intensity={1.1} color="#ffffff" />
+        <ambientLight intensity={0.55} />
+        <pointLight position={[2.2, 2.2, 2.5]} intensity={1.6} color={effectiveMoodHex} />
+        <pointLight position={[-2.2, -1.4, -2]} intensity={0.6} color={studioColorHex} />
+        <pointLight position={[0, 0, 3.5]} intensity={0.5} color="#ffffff" />
         <Suspense fallback={null}>
-          <Environment preset="sunset" background={false} />
           <LiquidBlob
             state={state} volume={volume} moodColorHex={moodColorHex} studioColorHex={studioColorHex}
             reducedMotion={reducedMotion} interactive={interactive}
@@ -243,3 +291,4 @@ export function CompanionCanvas({
 }
 
 export default CompanionCanvas;
+export { BADGE_DARK };

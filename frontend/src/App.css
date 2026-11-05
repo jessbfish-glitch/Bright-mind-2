@@ -88,6 +88,75 @@ code, pre, kbd, samp {
     pointer-events: none;
 }
 
+/* -------- Brand header/footer: fading gradient border + hover sparkle --------
+   A premium alternative to a flat border-b/border-t: the line glows
+   brightest in the middle and fades to fully transparent at both ends,
+   brightens + sweeps on hover, and a handful of tiny twinkling sparks
+   drift along it — a bit more than a plain shimmer sweep. The parent
+   element must already be a positioning context (relative/sticky/etc). */
+.bm-brand-border::after {
+    content: '';
+    position: absolute;
+    left: 6%;
+    right: 6%;
+    bottom: -1px;
+    height: 1.5px;
+    background: linear-gradient(90deg,
+        transparent 0%,
+        hsl(var(--gold) / 0.55) 22%,
+        hsl(var(--gold-bright) / 0.95) 50%,
+        hsl(var(--gold) / 0.55) 78%,
+        transparent 100%);
+    background-size: 240% 100%;
+    background-position: 50% 50%;
+    opacity: 0.7;
+    transition: opacity 0.35s ease;
+    pointer-events: none;
+}
+.bm-brand-border-top::after {
+    bottom: auto;
+    top: -1px;
+}
+.bm-brand-border:hover::after {
+    opacity: 1;
+    animation: bm-gold-shimmer 2.2s ease-in-out infinite;
+}
+.bm-brand-sparkles {
+    position: absolute;
+    left: 6%;
+    right: 6%;
+    bottom: -4px;
+    height: 8px;
+    pointer-events: none;
+    overflow: visible;
+}
+.bm-brand-border-top .bm-brand-sparkles {
+    bottom: auto;
+    top: -4px;
+}
+.bm-brand-sparkle {
+    position: absolute;
+    bottom: 2px;
+    width: 3px;
+    height: 3px;
+    border-radius: 50%;
+    background: #FFF4D6;
+    box-shadow: 0 0 6px 1.5px hsl(var(--gold-bright) / 0.9);
+    opacity: 0;
+    transform: scale(0.3);
+}
+@keyframes bm-brand-twinkle {
+    0%, 100% { opacity: 0; transform: scale(0.3) translateY(2px); }
+    50%      { opacity: 1; transform: scale(1.2) translateY(-3px); }
+}
+.bm-brand-border:hover .bm-brand-sparkle {
+    animation: bm-brand-twinkle 1.5s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+    .bm-brand-border:hover::after,
+    .bm-brand-border:hover .bm-brand-sparkle { animation: none; opacity: 0.85; }
+}
+
 /* Hero panel: deep palette only — gold + lime + teal radial tints, no rainbow */
 .bm-hero-glow {
     position: relative;

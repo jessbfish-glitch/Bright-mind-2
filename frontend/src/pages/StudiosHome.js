@@ -13,6 +13,7 @@ import { Menu, LogOut } from 'lucide-react';
 import WelcomeModal from '@/components/WelcomeModal';
 import SettingsDrawer from '@/components/SettingsDrawer';
 import { MoodChip } from '@/components/MoodChip';
+import BrandBorderSparkles from '@/components/BrandBorderSparkles';
 import { StudioEnvironment } from '@/components/studio/StudioEnvironment';
 import { getStudioEnvironment } from '@/lib/studioEnvironments';
 
@@ -117,9 +118,10 @@ export default function StudiosHome() {
       <main className="flex-1 min-w-0 flex flex-col overflow-hidden relative z-10">
         {/* Lightweight top bar — light frosted glass per re-theme */}
         <header
-          className="h-14 shrink-0 border-b border-[rgba(20,26,42,0.08)] bg-white/60 backdrop-blur-[14px] backdrop-saturate-[1.35] flex items-center px-4 sm:px-6 gap-3"
+          className="relative h-14 shrink-0 bm-brand-border bg-white/60 backdrop-blur-[14px] backdrop-saturate-[1.35] flex items-center px-4 sm:px-6 gap-3"
           style={{ color: ENV_TEXT }}
         >
+          <BrandBorderSparkles />
           <button
             onClick={() => setMobileSidebarOpen(true)}
             className="lg:hidden h-9 w-9 inline-flex items-center justify-center rounded-full hover:bg-[rgba(20,26,42,0.06)]"
@@ -227,35 +229,61 @@ export default function StudiosHome() {
           )}
 
           {/* Studio cards — sprawling bento grid of hyper-rounded glass tiles,
-              each tinted by its own jewel-tone environment accent */}
+              each with its own bold jewel-tone gradient, deep 3D emblem
+              badge, and a cursor-tracked tilt for real dimensional depth. */}
           <section className="max-w-6xl mx-auto px-5 sm:px-8 pb-12 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5 lg:gap-6" data-testid="studios-grid">
             {STUDIOS.map((s) => {
               const Icon = s.icon;
               const st = stats[s.key] || { count: 0, last: null, totalPrompts: 0 };
               const env = getStudioEnvironment(s.key);
-              const accentBg = s.shimmer
-                ? 'bm-gold-shimmer-bg text-black'
-                : `bg-[hsl(var(--${s.accentVar}))] text-white`;
+              const baseShadow = `inset 0 1px 0 rgba(255,255,255,0.75), 0 16px 40px rgba(20,26,42,0.14)`;
+              const hoverShadow = `inset 0 1px 0 rgba(255,255,255,0.85), 0 28px 64px rgba(20,26,42,0.22), 0 0 0 1px ${env.accent}70, 0 0 44px ${env.accent}38`;
               return (
                 <button
                   key={s.key}
                   onClick={() => nav(`/studio/${s.key}`)}
-                  className={`group relative text-left rounded-[32px] border border-[rgba(20,26,42,0.08)] bg-white/60 backdrop-blur-[14px] backdrop-saturate-[1.35] p-5 sm:p-6 bm-magnetic shadow-[0_12px_40px_rgba(20,26,42,0.08)] hover:shadow-[0_18px_60px_rgba(20,26,42,0.12)] overflow-hidden bm-living-card bm-gloss-sparkle ${s.shimmer ? 'lg:col-span-2' : ''}`}
-                  style={{ color: ENV_TEXT, '--tw-border-opacity': 1 }}
-                  onMouseEnter={(e) => { e.currentTarget.style.borderColor = `${env.accent}55`; }}
-                  onMouseLeave={(e) => { e.currentTarget.style.borderColor = 'rgba(20,26,42,0.08)'; }}
+                  className={`group relative text-left rounded-[32px] border border-[rgba(20,26,42,0.10)] backdrop-blur-[14px] backdrop-saturate-[1.35] p-5 sm:p-6 overflow-hidden bm-living-card bm-gloss-sparkle transition-[transform,box-shadow,border-color] duration-200 ease-out will-change-transform ${s.shimmer ? 'lg:col-span-2' : ''}`}
+                  style={{
+                    color: ENV_TEXT,
+                    background: `linear-gradient(135deg, rgba(255,255,255,0.97) 0%, rgba(255,255,255,0.74) 45%, ${env.accent}42 100%)`,
+                    boxShadow: baseShadow,
+                  }}
+                  onMouseEnter={(e) => {
+                    e.currentTarget.style.borderColor = `${env.accent}80`;
+                    e.currentTarget.style.boxShadow = hoverShadow;
+                  }}
+                  onMouseMove={(e) => {
+                    const r = e.currentTarget.getBoundingClientRect();
+                    const px = (e.clientX - r.left) / r.width - 0.5;
+                    const py = (e.clientY - r.top) / r.height - 0.5;
+                    e.currentTarget.style.transform = `perspective(1000px) rotateX(${(-py * 6).toFixed(2)}deg) rotateY(${(px * 8).toFixed(2)}deg) translateY(-4px) scale(1.012)`;
+                  }}
+                  onMouseLeave={(e) => {
+                    e.currentTarget.style.borderColor = 'rgba(20,26,42,0.10)';
+                    e.currentTarget.style.boxShadow = baseShadow;
+                    e.currentTarget.style.transform = '';
+                  }}
                   data-testid={`studio-card-${s.key}`}
                 >
                   <div className="flex items-start justify-between gap-3 mb-3">
                     <span
-                      className={`h-12 w-12 shrink-0 rounded-2xl ${accentBg} ring-1 ring-black/10 flex items-center justify-center shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_6px_16px_rgba(20,26,42,0.18)]`}
+                      className="relative h-14 w-14 shrink-0 rounded-2xl flex items-center justify-center overflow-hidden"
+                      style={{
+                        background: 'linear-gradient(155deg, #20222e 0%, #0a0b11 100%)',
+                        boxShadow: `inset 0 1px 1px rgba(255,255,255,0.20), inset 0 -3px 8px rgba(0,0,0,0.55), 0 10px 26px ${env.accent}4d`,
+                      }}
                     >
-                      <Icon className="h-5 w-5" />
+                      <span
+                        className="absolute inset-0"
+                        style={{ background: `radial-gradient(circle at 32% 22%, ${env.accent}66, transparent 62%)` }}
+                        aria-hidden="true"
+                      />
+                      <Icon className="h-6 w-6 relative" style={{ color: env.accent, filter: `drop-shadow(0 0 7px ${env.accent}b3)` }} />
                     </span>
                     <ArrowUpRight className="h-4 w-4 opacity-60 group-hover:opacity-100 transition-opacity" style={{ color: ENV_MUTED }} />
                   </div>
                   <div className="font-display text-xl sm:text-2xl font-semibold tracking-tight leading-tight">{s.label}</div>
-                  <div className="text-[11px] tracking-[0.14em] uppercase mt-0.5 font-medium" style={{ color: env.accent }}>{s.tagline}</div>
+                  <div className="text-[11px] tracking-[0.14em] uppercase mt-0.5 font-semibold" style={{ color: env.accent }}>{s.tagline}</div>
                   <p className="text-sm mt-2 leading-snug" style={{ color: ENV_MUTED }}>{s.description}</p>
 
                   {s.bullets && s.bullets.length > 0 && (
