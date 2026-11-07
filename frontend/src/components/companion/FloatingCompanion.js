@@ -94,6 +94,11 @@ export function FloatingCompanion({ onOpen, hidden, studioColorHex, pathname, vo
   const engaged = hold.holding || voice.companionState !== 'idle';
   const engagedRef = useRef(false);
   engagedRef.current = engaged;
+  useEffect(() => {
+    if (!voice.pttReplyText || voice.companionState !== 'idle') return undefined;
+    const id = setTimeout(voice.clearPttReply, 20000);
+    return () => clearTimeout(id);
+  }, [voice.pttReplyText, voice.companionState, voice.clearPttReply]);
 
   const [target, setTarget] = useState(() => pickPoint('fully'));
   const [isTyping, setIsTyping] = useState(false);
@@ -247,6 +252,23 @@ export function FloatingCompanion({ onOpen, hidden, studioColorHex, pathname, vo
           size={SIZE}
         />
       </button>
+      {!caption && voice.pttReplyText && (
+        <div
+          className={`pointer-events-auto absolute left-1/2 -translate-x-1/2 ${target.y > 0.5 ? 'bottom-full mb-2' : 'top-full mt-2'} w-[260px] max-w-[80vw] max-h-40 overflow-y-auto rounded-2xl p-3 pr-7 text-xs leading-relaxed text-white/90 bg-black/70 backdrop-blur-md border border-white/10 shadow-[0_10px_30px_rgba(0,0,0,0.4)] whitespace-pre-wrap`}
+          data-testid="floating-companion-ptt-reply"
+        >
+          <button
+            type="button"
+            onClick={voice.clearPttReply}
+            aria-label="Dismiss reply"
+            className="absolute top-1.5 right-2 text-white/50 hover:text-white text-sm"
+            data-testid="floating-companion-ptt-reply-close"
+          >
+            &times;
+          </button>
+          {voice.pttReplyText}
+        </div>
+      )}
       {caption && (
         <div
           className="absolute left-1/2 -translate-x-1/2 -bottom-3 whitespace-nowrap rounded-full px-3 py-1 text-[11px] font-medium text-white/90 bg-black/60 backdrop-blur-md border border-white/10"

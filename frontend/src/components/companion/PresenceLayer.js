@@ -253,6 +253,18 @@ export function PresenceLayer({ open, onClose, studioColorHex, voice: sharedVoic
               )}
             </AnimatePresence>
 
+            {!voice.voiceActive && !typedReply && voice.pttReplyText && (
+              <motion.div
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                className="mt-4 w-full max-w-md rounded-2xl p-4 bg-white/[0.06] backdrop-blur-md border border-white/12 text-sm text-left text-white/90 whitespace-pre-wrap max-h-48 overflow-y-auto"
+                style={{ boxShadow: responseGlow }}
+                data-testid="presence-ptt-reply"
+              >
+                {voice.pttReplyText}
+              </motion.div>
+            )}
+
             {!voice.voiceActive && typedReply && (
               <motion.div
                 initial={{ opacity: 0, y: 6 }}

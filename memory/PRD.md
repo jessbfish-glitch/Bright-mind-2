@@ -12,3 +12,6 @@
 ## 2026-06 update 3
 - Presence Layer fully dark: Voice Active pill, transcript chip, omni input (#presence-omni-input CSS override in App.css), typed reply card and Mute & Exit are frosted dark glass.
 - Per-studio model memory (account-wide): PUT /api/auth/studio-model {studio, model} -> users.studio_models.{key}; returned by /api/auth/me. ChatPage restores the saved model when the studio (studioForMode(mode).key) changes; changeModel saves it.
+
+## 2026-06 update 4
+- Spoken reply text after hold-to-talk: useVoiceMode exposes pttReplyText/clearPttReply (set only for push-to-talk turns). PresenceLayer shows it in a dark card (presence-ptt-reply); FloatingCompanion shows a small dark card above/below the companion (floating-companion-ptt-reply), with a close button, auto-hides 20s after speaking ends.

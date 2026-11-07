@@ -45,6 +45,8 @@ export function useVoiceMode() {
   const [voiceActive, setVoiceActiveState] = useState(false);
   const [transcriptPreview, setTranscriptPreview] = useState('');
   const [lastReplyText, setLastReplyText] = useState('');
+  const [pttReplyText, setPttReplyText] = useState('');
+  const pttTurnRef = useRef(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -109,6 +111,7 @@ export function useVoiceMode() {
       const replyRaw = chatData?.assistant?.content || '';
       const reply = stripForSpeech(replyRaw);
       setLastReplyText(replyRaw);
+      if (pttTurnRef.current) { pttTurnRef.current = false; setPttReplyText(replyRaw); }
 
       setCompanionState('ai_responding');
       const { data: audioBlob } = await VoiceAPI.speak(reply.slice(0, 3800));
@@ -259,6 +262,7 @@ export function useVoiceMode() {
   const pttStart = useCallback(async () => {
     if (voiceActiveRef.current || busy || pttRef.current.rec) return;
     setError('');
+    setPttReplyText('');
     pttRef.current.released = false;
     let stream;
     try {
@@ -295,7 +299,7 @@ export function useVoiceMode() {
       mr.onstop = () => {
         cleanup();
         const blob = new Blob(chunks, { type: mr.mimeType || 'audio/webm' });
-        if (blob.size > 800) processTurn(blob);
+        if (blob.size > 800) { pttTurnRef.current = true; processTurn(blob); }
         else setCompanionState('idle');
       };
       pttRef.current = { rec: mr, stream, raf: requestAnimationFrame(loop), released: pttRef.current.released };
@@ -308,6 +312,8 @@ export function useVoiceMode() {
     }
   }, [busy, processTurn]);
 
+  const clearPttReply = useCallback(() => setPttReplyText(''), []);
+
   const pttEnd = useCallback(() => {
     pttRef.current.released = true;
     const mr = pttRef.current.rec;
@@ -319,6 +325,7 @@ export function useVoiceMode() {
   return {
     companionState, volume, voiceActive, transcriptPreview, lastReplyText,
     error, busy, start, stop, sendText, pttStart, pttEnd,
+    pttReplyText, clearPttReply,
   };
 }
 
