@@ -25,8 +25,9 @@ import { usePrefs } from '@/contexts/PrefsContext';
 import { getMoodColorHex } from '@/lib/moodEngine';
 import { CompanionCanvas } from '@/components/companion/CompanionScene';
 import { useCompanionAlert } from '@/hooks/useCompanionAlert';
+import { useHoldToTalk } from '@/hooks/useHoldToTalk';
 
-const SIZE = 136;
+const SIZE = 150;
 const CORNER = { x: 0.93, y: 0.88 }; // "stay out of the way" parking spot while typing / Off mode
 
 // Open-area waypoints, biased to screen edges/margins so the companion
@@ -84,11 +85,15 @@ function pickAwayFrom(clientX, clientY, intensity) {
   return best;
 }
 
-export function FloatingCompanion({ onOpen, hidden, studioColorHex, pathname }) {
+export function FloatingCompanion({ onOpen, hidden, studioColorHex, pathname, voice }) {
   const { mood, reducedMotion } = useMood();
   const { companionIntensity } = usePrefs();
   const alert = useCompanionAlert();
   const moodColorHex = getMoodColorHex(mood);
+  const hold = useHoldToTalk(voice);
+  const engaged = hold.holding || voice.companionState !== 'idle';
+  const engagedRef = useRef(false);
+  engagedRef.current = engaged;
 
   const [target, setTarget] = useState(() => pickPoint('fully'));
   const [isTyping, setIsTyping] = useState(false);
@@ -105,7 +110,7 @@ export function FloatingCompanion({ onOpen, hidden, studioColorHex, pathname }) 
     if (!roamingOn) return undefined;
     const interval = companionIntensity === 'medium' ? 9000 : 6200;
     const id = setInterval(() => {
-      if (isTyping) return;
+      if (isTyping || engagedRef.current) return;
       setTarget(pickPoint(companionIntensity));
     }, interval);
     return () => clearInterval(id);
@@ -147,7 +152,7 @@ export function FloatingCompanion({ onOpen, hidden, studioColorHex, pathname }) 
   useEffect(() => {
     if (!roamingOn) return undefined;
     const onMove = (e) => {
-      if (isTyping) return;
+      if (isTyping || engagedRef.current) return;
       const now = performance.now();
       if (now - lastNudgeTs.current < 1400) return;
       const node = wrapRef.current;
@@ -188,8 +193,13 @@ export function FloatingCompanion({ onOpen, hidden, studioColorHex, pathname }) 
   }
 
   const glowHex = alert ? '#D97706' : (studioColorHex || moodColorHex);
-  const scale = isTyping ? 0.88 : (pulse ? 1.1 : 1);
-  const state = isTyping ? 'curious' : (alert ? 'concerned' : 'idle');
+  const scale = isTyping ? 0.88 : (pulse || hold.holding ? 1.1 : 1);
+  const state = voice.companionState !== 'idle'
+    ? voice.companionState
+    : (isTyping ? 'curious' : (alert ? 'concerned' : 'idle'));
+  const caption = hold.holding ? 'Listening\u2026 let go to send'
+    : voice.companionState === 'ai_thinking' ? 'Thinking\u2026'
+    : voice.companionState === 'ai_responding' ? 'Speaking\u2026' : '';
 
   return (
     <div
@@ -219,15 +229,17 @@ export function FloatingCompanion({ onOpen, hidden, studioColorHex, pathname }) 
       />
       <button
         type="button"
-        onClick={onOpen}
-        aria-label="Open your BrightMind companion"
+        onClick={hold.wrapClick(onOpen)}
+        {...hold.handlers}
+        aria-label="Open your BrightMind companion, or press and hold to talk"
+        title="Tap to open · hold to talk"
         data-testid="floating-companion-button"
-        className="relative bm-magnetic pointer-events-auto rounded-full bg-transparent cursor-grab active:cursor-grabbing"
-        style={{ width: SIZE, height: SIZE }}
+        className="relative bm-magnetic pointer-events-auto rounded-full bg-transparent cursor-grab active:cursor-grabbing select-none"
+        style={{ width: SIZE, height: SIZE, WebkitTouchCallout: 'none' }}
       >
         <CompanionCanvas
           state={state}
-          volume={0}
+          volume={voice.volume}
           moodColorHex={moodColorHex}
           studioColorHex={studioColorHex || moodColorHex}
           reducedMotion={reducedMotion}
@@ -235,6 +247,14 @@ export function FloatingCompanion({ onOpen, hidden, studioColorHex, pathname }) 
           size={SIZE}
         />
       </button>
+      {caption && (
+        <div
+          className="absolute left-1/2 -translate-x-1/2 -bottom-3 whitespace-nowrap rounded-full px-3 py-1 text-[11px] font-medium text-white/90 bg-black/60 backdrop-blur-md border border-white/10"
+          data-testid="floating-companion-ptt-caption"
+        >
+          {caption}
+        </div>
+      )}
     </div>
   );
 }

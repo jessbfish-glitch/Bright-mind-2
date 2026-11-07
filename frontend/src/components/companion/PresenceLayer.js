@@ -13,6 +13,7 @@ import { useMood } from '@/contexts/MoodContext';
 import { getMoodColorHex } from '@/lib/moodEngine';
 import { CompanionCanvas } from '@/components/companion/CompanionScene';
 import { useVoiceMode } from '@/hooks/useVoiceMode';
+import { useHoldToTalk } from '@/hooks/useHoldToTalk';
 import { useCompanionAlert } from '@/hooks/useCompanionAlert';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -33,9 +34,11 @@ const GREETING = {
 // (body + glow + trail together), never overflowing on any screen size.
 const COMPANION_SIZE = 'clamp(260px, 60vmin, 620px)';
 
-export function PresenceLayer({ open, onClose, studioColorHex }) {
+export function PresenceLayer({ open, onClose, studioColorHex, voice: sharedVoice }) {
   const { mood, reducedMotion } = useMood();
-  const voice = useVoiceMode();
+  const ownVoice = useVoiceMode();
+  const voice = sharedVoice || ownVoice;
+  const hold = useHoldToTalk(voice);
   const alert = useCompanionAlert();
   const [typedText, setTypedText] = useState('');
   const [typedReply, setTypedReply] = useState('');
@@ -171,6 +174,20 @@ export function PresenceLayer({ open, onClose, studioColorHex }) {
               />
             </div>
 
+            {!voice.voiceActive && (
+              <button
+                type="button"
+                {...hold.handlers}
+                disabled={voice.busy && !hold.holding}
+                className="mt-3 flex items-center gap-2 rounded-full px-5 py-2.5 text-xs uppercase tracking-[0.16em] font-medium select-none text-white border border-white/20 backdrop-blur-md transition-transform duration-150 active:scale-95 disabled:opacity-50"
+                style={{ background: hold.holding ? glowHex : 'rgba(255,255,255,0.08)', WebkitTouchCallout: 'none', boxShadow: hold.holding ? `0 0 ${24 + voice.volume * 50}px ${glowHex}88` : 'none' }}
+                data-testid="presence-hold-to-talk-button"
+              >
+                <Mic className="h-4 w-4" />
+                {hold.holding ? 'Listening\u2026 let go to send' : 'Hold to talk'}
+              </button>
+            )}
+
             <h2
               className="font-display text-2xl sm:text-3xl font-semibold mt-6"
               style={{ textShadow: responseGlow !== 'none' ? `0 0 24px ${glowHex}33` : 'none' }}
@@ -181,11 +198,11 @@ export function PresenceLayer({ open, onClose, studioColorHex }) {
             <p className="text-sm text-white/65 mt-1 max-w-sm">
               {voice.voiceActive
                 ? 'Hands-free voice mode is on — just talk, I\u2019ll answer out loud.'
-                : 'Type a message, or flip Voice Active on to talk hands-free.'}
+                : 'Type a message, hold to talk, or flip Voice Active on to talk hands-free.'}
             </p>
 
             <AnimatePresence mode="wait">
-              {voice.voiceActive && voice.transcriptPreview && (
+              {voice.transcriptPreview && (
                 <motion.div
                   key="transcript"
                   initial={{ opacity: 0, y: 6 }}

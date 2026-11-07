@@ -14,6 +14,7 @@ import { useLocation } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import { FloatingCompanion } from '@/components/companion/FloatingCompanion';
 import { PresenceLayer } from '@/components/companion/PresenceLayer';
+import { useVoiceMode } from '@/hooks/useVoiceMode';
 import { getStudioEnvironment, HUB_ENVIRONMENT } from '@/lib/studioEnvironments';
 
 function studioKeyFromPath(pathname) {
@@ -25,6 +26,7 @@ export function CompanionLayer() {
   const { user } = useAuth();
   const location = useLocation();
   const [open, setOpen] = useState(false);
+  const voice = useVoiceMode();
 
   const studioColorHex = useMemo(() => {
     const key = studioKeyFromPath(location.pathname);
@@ -36,8 +38,8 @@ export function CompanionLayer() {
 
   return (
     <>
-      <FloatingCompanion onOpen={() => setOpen(true)} hidden={open} studioColorHex={studioColorHex} pathname={location.pathname} />
-      <PresenceLayer open={open} onClose={() => setOpen(false)} studioColorHex={studioColorHex} />
+      <FloatingCompanion onOpen={() => setOpen(true)} hidden={open} studioColorHex={studioColorHex} pathname={location.pathname} voice={voice} />
+      <PresenceLayer open={open} onClose={() => setOpen(false)} studioColorHex={studioColorHex} voice={voice} />
     </>
   );
 }

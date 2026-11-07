@@ -4,3 +4,7 @@
 - Chat workspace (/c/:id): now dark jewel-toned glass (scoped `dark chat-jewel` class on ChatPage + CSS in index.css/App.css); inputs are frosted dark glass.
 - Studio Cards: still BLOCKED, waiting for the user's reference image. Do not touch.
 - Backlog: per-studio model memory (P1), push-to-talk (P2), lazy-load studio cards (P2), workspace refactor (P3).
+
+## 2026-06 update 2 — reference-image companion + push-to-talk
+- CompanionScene.js rewritten: iridescent marbled orb (procedural canvas swirl texture, no downloads) that drifts between opaque and see-through, with a glowing inner core, a short spiral flowing out beneath it that coils/uncoils with mood (winds up before hops), a faint mirrored reflection + light pool. New gestures: zoom and pause (plus fold/expand/shrink/lengthen/cringe/jump/laugh). Camera at [0,-0.5,5.4]. Floating size 150px.
+- Push-to-talk: useVoiceMode.pttStart/pttEnd; useHoldToTalk hook; voice hook lifted into CompanionLayer and shared by FloatingCompanion (hold the companion; tap still opens) and PresenceLayer ("Hold to talk" button, hidden when hands-free is on).

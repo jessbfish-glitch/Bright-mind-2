@@ -254,11 +254,71 @@ export function useVoiceMode() {
     }
   }, [ensureConversation]);
 
+  // Push-to-talk: record only while held, send on release (works with hands-free off).
+  const pttRef = useRef({ rec: null, stream: null, raf: null, released: false });
+  const pttStart = useCallback(async () => {
+    if (voiceActiveRef.current || busy || pttRef.current.rec) return;
+    setError('');
+    pttRef.current.released = false;
+    let stream;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    } catch {
+      setError('Microphone permission denied');
+      return;
+    }
+    const cleanup = () => {
+      if (pttRef.current.raf) cancelAnimationFrame(pttRef.current.raf);
+      stream.getTracks().forEach((t) => t.stop());
+      pttRef.current = { rec: null, stream: null, raf: null, released: false };
+      setVolume(0);
+    };
+    try {
+      if (!audioCtxRef.current) audioCtxRef.current = new (window.AudioContext || window.webkitAudioContext)();
+      const ctx = audioCtxRef.current;
+      if (ctx.state === 'suspended') await ctx.resume();
+      const analyser = ctx.createAnalyser();
+      analyser.fftSize = 512;
+      ctx.createMediaStreamSource(stream).connect(analyser);
+      const buf = new Uint8Array(analyser.frequencyBinCount);
+      const loop = () => {
+        analyser.getByteTimeDomainData(buf);
+        let sum = 0;
+        for (let i = 0; i < buf.length; i++) { const v = (buf[i] - 128) / 128; sum += v * v; }
+        setVolume(Math.min(1, Math.sqrt(sum / buf.length) * 4));
+        pttRef.current.raf = requestAnimationFrame(loop);
+      };
+      const mime = MediaRecorder.isTypeSupported('audio/webm;codecs=opus') ? 'audio/webm;codecs=opus' : '';
+      const mr = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined);
+      const chunks = [];
+      mr.ondataavailable = (e) => { if (e.data?.size > 0) chunks.push(e.data); };
+      mr.onstop = () => {
+        cleanup();
+        const blob = new Blob(chunks, { type: mr.mimeType || 'audio/webm' });
+        if (blob.size > 800) processTurn(blob);
+        else setCompanionState('idle');
+      };
+      pttRef.current = { rec: mr, stream, raf: requestAnimationFrame(loop), released: pttRef.current.released };
+      mr.start(100);
+      setCompanionState('user_speaking');
+      if (pttRef.current.released) mr.stop();
+    } catch {
+      cleanup();
+      setError('Could not start the microphone');
+    }
+  }, [busy, processTurn]);
+
+  const pttEnd = useCallback(() => {
+    pttRef.current.released = true;
+    const mr = pttRef.current.rec;
+    if (mr && mr.state !== 'inactive') mr.stop();
+  }, []);
+
   useEffect(() => () => { stop(); }, [stop]);
 
   return {
     companionState, volume, voiceActive, transcriptPreview, lastReplyText,
-    error, busy, start, stop, sendText,
+    error, busy, start, stop, sendText, pttStart, pttEnd,
   };
 }
 
