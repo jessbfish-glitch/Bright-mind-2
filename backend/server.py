@@ -790,6 +790,21 @@ async def me(user=Depends(get_current_user)):
     return u
 
 
+class StudioModelReq(BaseModel):
+    studio: str = Field(min_length=1, max_length=40)
+    model: str = Field(min_length=1, max_length=60)
+
+
+@api.put('/auth/studio-model')
+async def save_studio_model(body: StudioModelReq, user=Depends(get_current_user)):
+    """Remember the AI model last picked in a studio (per account)."""
+    key = ''.join(c for c in body.studio if c.isalnum() or c in '-_')
+    if not key:
+        raise HTTPException(400, 'Invalid studio')
+    await users_col.update_one({'id': user['id']}, {'$set': {f'studio_models.{key}': body.model}})
+    return {'ok': True, 'studio': key, 'model': body.model}
+
+
 @api.patch('/auth/profile')
 async def update_profile(body: UpdateProfileReq, user=Depends(get_current_user)):
     """Update account-wide profile fields (currently just `location`)."""

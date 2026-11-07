@@ -8,3 +8,7 @@
 ## 2026-06 update 2 — reference-image companion + push-to-talk
 - CompanionScene.js rewritten: iridescent marbled orb (procedural canvas swirl texture, no downloads) that drifts between opaque and see-through, with a glowing inner core, a short spiral flowing out beneath it that coils/uncoils with mood (winds up before hops), a faint mirrored reflection + light pool. New gestures: zoom and pause (plus fold/expand/shrink/lengthen/cringe/jump/laugh). Camera at [0,-0.5,5.4]. Floating size 150px.
 - Push-to-talk: useVoiceMode.pttStart/pttEnd; useHoldToTalk hook; voice hook lifted into CompanionLayer and shared by FloatingCompanion (hold the companion; tap still opens) and PresenceLayer ("Hold to talk" button, hidden when hands-free is on).
+
+## 2026-06 update 3
+- Presence Layer fully dark: Voice Active pill, transcript chip, omni input (#presence-omni-input CSS override in App.css), typed reply card and Mute & Exit are frosted dark glass.
+- Per-studio model memory (account-wide): PUT /api/auth/studio-model {studio, model} -> users.studio_models.{key}; returned by /api/auth/me. ChatPage restores the saved model when the studio (studioForMode(mode).key) changes; changeModel saves it.

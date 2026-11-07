@@ -161,9 +161,9 @@ export function PresenceLayer({ open, onClose, studioColorHex, voice: sharedVoic
             {/* Hands-free audio toggle — prominent, directly under the model.
                 Crisp white/cream frosted glass — the "negative space" that
                 reads clean against the dark jewel-toned backdrop. */}
-            <div className="mt-5 flex items-center gap-3 rounded-full px-5 py-2.5 bg-white/90 border border-[rgba(20,26,42,0.10)] shadow-[0_8px_28px_rgba(0,0,0,0.35)]">
-              {voice.voiceActive ? <Mic className="h-4 w-4" style={{ color: glowHex }} /> : <MicOff className="h-4 w-4 text-[rgba(20,26,42,0.45)]" />}
-              <Label htmlFor="presence-voice-active" className="text-xs uppercase tracking-[0.16em] font-medium" style={{ color: '#141A2A' }}>
+            <div className="mt-5 flex items-center gap-3 rounded-full px-5 py-2.5 bg-white/[0.06] backdrop-blur-md border border-white/15 shadow-[0_8px_28px_rgba(0,0,0,0.35)]">
+              {voice.voiceActive ? <Mic className="h-4 w-4" style={{ color: glowHex }} /> : <MicOff className="h-4 w-4 text-white/50" />}
+              <Label htmlFor="presence-voice-active" className="text-xs uppercase tracking-[0.16em] font-medium" style={{ color: 'rgba(255,255,255,0.88)' }}>
                 Voice Active
               </Label>
               <Switch
@@ -209,7 +209,7 @@ export function PresenceLayer({ open, onClose, studioColorHex, voice: sharedVoic
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0 }}
                   transition={{ duration: 0.2 }}
-                  className="mt-4 max-w-md rounded-full px-4 py-1.5 bg-white/90 border border-[rgba(20,26,42,0.10)] text-xs text-[rgba(20,26,42,0.72)] truncate"
+                  className="mt-4 max-w-md rounded-full px-4 py-1.5 bg-white/[0.06] border border-white/12 text-xs text-white/75 truncate"
                   data-testid="presence-transcript-preview"
                 >
                   You said: &ldquo;{voice.transcriptPreview}&rdquo;
@@ -228,12 +228,13 @@ export function PresenceLayer({ open, onClose, studioColorHex, voice: sharedVoic
                 >
                   <Input
                     ref={inputRef}
+                    id="presence-omni-input"
                     value={typedText}
                     onChange={(e) => setTypedText(e.target.value)}
                     onKeyDown={(e) => { if (e.key === 'Enter') handleSend(); }}
                     placeholder="Ask your companion anything…"
                     disabled={sending}
-                    className="h-12 rounded-full bg-white/90 backdrop-blur-[14px] border border-[rgba(20,26,42,0.12)] text-[#141A2A] placeholder:text-[rgba(20,26,42,0.42)] focus-visible:ring-2"
+                    className="h-12 rounded-full backdrop-blur-[14px] placeholder:text-white/40 focus-visible:ring-2"
                     style={{ '--tw-ring-color': `${glowHex}55` }}
                     data-testid="presence-omni-input"
                   />
@@ -256,7 +257,7 @@ export function PresenceLayer({ open, onClose, studioColorHex, voice: sharedVoic
               <motion.div
                 initial={{ opacity: 0, y: 6 }}
                 animate={{ opacity: 1, y: 0 }}
-                className="mt-4 w-full max-w-md rounded-2xl p-4 bg-[#FFFEFC] border border-[#E6E8EF] text-sm text-left text-[#141A2A] whitespace-pre-wrap max-h-48 overflow-y-auto shadow-[0_10px_30px_rgba(20,26,42,0.08)]"
+                className="mt-4 w-full max-w-md rounded-2xl p-4 bg-white/[0.06] backdrop-blur-md border border-white/12 text-sm text-left text-white/90 whitespace-pre-wrap max-h-48 overflow-y-auto"
                 style={{ boxShadow: responseGlow }}
                 data-testid="presence-typed-reply"
               >
@@ -267,7 +268,7 @@ export function PresenceLayer({ open, onClose, studioColorHex, voice: sharedVoic
             <Button
               onClick={handleMuteExit}
               variant="outline"
-              className="mt-7 rounded-full gap-2 bg-white/85 border-[rgba(20,26,42,0.12)] text-[#141A2A] hover:bg-white"
+              className="mt-7 rounded-full gap-2 bg-white/[0.06] border-white/15 text-white/85 hover:bg-white/15 hover:text-white"
               data-testid="presence-layer-mute-exit-button"
             >
               <X className="h-4 w-4" /> Mute &amp; Exit

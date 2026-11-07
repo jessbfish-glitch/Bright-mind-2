@@ -72,6 +72,7 @@ export const AuthAPI = {
   forgotPassword: (email) => api.post('/auth/forgot-password', { email }),
   resetPassword: (token, new_password) => api.post('/auth/reset-password', { token, new_password }),
   updateProfile: (location) => api.patch('/auth/profile', { location }),
+  saveStudioModel: (studio, model) => api.put('/auth/studio-model', { studio, model }),
 };
 
 export const PictureBookAPI = {

@@ -1070,3 +1070,10 @@ body {
     border-color: color-mix(in oklab, var(--magic-accent) 35%, rgba(255,255,255,0.08)) !important;
     box-shadow: 0 0 18px color-mix(in oklab, var(--magic-accent) 14%, transparent) !important;
 }
+#presence-omni-input {
+    background-color: rgba(255, 255, 255, 0.06) !important;
+    background-image: none !important;
+    color: rgba(255, 255, 255, 0.92) !important;
+    border-color: rgba(255, 255, 255, 0.16) !important;
+    box-shadow: 0 0 18px color-mix(in oklab, var(--magic-accent, #6d28d9) 16%, transparent) !important;
+}

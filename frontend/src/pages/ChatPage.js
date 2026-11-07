@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, useCallback, useMemo } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { toast } from 'sonner';
-import { ConvAPI, PromptsAPI, CastAPI, RelationsAPI, TarotAPI, SongwritingAPI, PictureBookAPI } from '@/lib/api';
+import { AuthAPI, ConvAPI, PromptsAPI, CastAPI, RelationsAPI, TarotAPI, SongwritingAPI, PictureBookAPI } from '@/lib/api';
 import { studioForMode } from '@/lib/studios';
 import { startProject } from '@/lib/startProject';
 import { useAuth } from '@/contexts/AuthContext';
@@ -56,6 +56,19 @@ export default function ChatPage() {
   const [uploadProgress, setUploadProgress] = useState(null);
   const [mode, setMode] = useState(appSettings?.default_mode || 'chat'); // chat | journal | story | analyze | vision | pdf | image
   const [model, setModel] = useState('gpt-5.1');
+  // Per-studio model memory, saved on the account.
+  const [studioModels, setStudioModels] = useState(() => user?.studio_models || {});
+  useEffect(() => { if (user?.studio_models) setStudioModels(user.studio_models); }, [user?.studio_models]);
+  const studioKey = studioForMode(mode)?.key || 'chat';
+  useEffect(() => {
+    const saved = studioModels[studioKey];
+    if (saved && MODELS.some((m) => m.key === saved)) setModel(saved);
+  }, [studioKey, studioModels]);
+  const changeModel = (m) => {
+    setModel(m);
+    setStudioModels((prev) => ({ ...prev, [studioKey]: m }));
+    AuthAPI.saveStudioModel(studioKey, m).catch((err) => console.warn('[chat] save studio model failed:', err));
+  };
   const [imageProvider, setImageProvider] = useState('gemini'); // gpt-image-1 currently down via the LLM proxy (400) — default to the working provider
   const [storyGenre, setStoryGenre] = useState('fiction'); // 'fiction' | 'memoir'
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
@@ -677,7 +690,7 @@ export default function ChatPage() {
         <TopBar
           conv={activeConv}
           model={model}
-          onChangeModel={setModel}
+          onChangeModel={changeModel}
           models={MODELS}
           mode={mode}
           focusMode={focusMode}
