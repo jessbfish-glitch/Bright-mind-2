@@ -196,7 +196,7 @@ function PageThumb({ section, index, isActive, isCover, theme, onSelect }) {
         data-testid={`book-page-thumb-select-${section.id}`}
       >
         {img ? (
-          <img src={img} alt="" className="w-full h-full object-cover" />
+          <img loading="lazy" decoding="async" src={img} alt="" className="w-full h-full object-cover" />
         ) : (
           <div className="w-full h-full flex items-center justify-center" style={{ background: theme.mode === 'dark' ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.03)' }}>
             {section.illustration_status === 'generating'
@@ -310,7 +310,7 @@ function PageCanvas({
       )}
       {img ? (
         <>
-          <img src={img} alt="" className="w-full h-full object-cover" />
+          <img loading="lazy" decoding="async" src={img} alt="" className="w-full h-full object-cover" />
           {imageSourceLabel && (
             <span
               className="absolute top-1.5 left-1.5 text-[9px] font-medium px-1.5 py-0.5 rounded-full"

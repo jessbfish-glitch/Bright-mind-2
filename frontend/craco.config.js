@@ -273,7 +273,7 @@ function makeFilteredVisualEditsPlugin(realPluginFactory, shouldSkip) {
     return wrapped;
   };
 }
-const R3F_FILE_EXCLUDE_RE = /[\\/]components[\\/]companion[\\/]|Workshop3DParts\.jsx$/;
+const R3F_FILE_EXCLUDE_RE = /[\\/]components[\\/](companion|workshop)[\\/]|Workshop3DParts\.jsx$/;
 
 if (isDevServer) {
   try {

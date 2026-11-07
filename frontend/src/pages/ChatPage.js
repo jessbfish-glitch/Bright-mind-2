@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, useCallback, useMemo } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { toast } from 'sonner';
+import { friendlyError } from '@/lib/friendlyError';
 import { AuthAPI, ConvAPI, PromptsAPI, CastAPI, RelationsAPI, TarotAPI, SongwritingAPI, PictureBookAPI } from '@/lib/api';
 import { studioForMode } from '@/lib/studios';
 import { startProject } from '@/lib/startProject';
@@ -319,7 +320,7 @@ export default function ChatPage() {
       toast.success('Illustration generated');
     } catch (e) {
       const msg = e?.response?.data?.detail || e?.message || 'Could not generate image';
-      toast.error(String(msg));
+      toast.error(friendlyError(e, String(msg)));
     } finally {
       setSending(false);
     }
@@ -388,7 +389,7 @@ export default function ChatPage() {
       refreshConvs();
     } catch (e) {
       const msg = e?.response?.data?.detail || e?.message || 'Could not send brief';
-      toast.error(String(msg));
+      toast.error(friendlyError(e, String(msg)));
       // Remove failed optimistic
       setMessages((prev) => prev.filter((m) => !m.optimistic));
     } finally {
@@ -457,7 +458,7 @@ export default function ChatPage() {
       refreshConvs();
     } catch (e) {
       const msg = e?.response?.data?.detail || e?.message || 'Failed to analyze';
-      toast.error(String(msg));
+      toast.error(friendlyError(e, String(msg)));
       setMessages((prev) => prev.filter((m) => !m.optimistic));
     } finally {
       setSending(false);
@@ -496,7 +497,7 @@ export default function ChatPage() {
       refreshConvs();
     } catch (e) {
       const msg = e?.response?.data?.detail || e?.message || 'Follow-up failed';
-      toast.error(String(msg));
+      toast.error(friendlyError(e, String(msg)));
       setMessages((prev) => prev.filter((m) => !m.optimistic));
     } finally {
       setSending(false);
@@ -631,7 +632,7 @@ export default function ChatPage() {
       refreshConvs();
     } catch (e) {
       const msg = e?.response?.data?.detail || e?.message || 'Failed to send';
-      toast.error(String(msg));
+      toast.error(friendlyError(e, String(msg)));
       setMessages((prev) => prev.filter((m) => !m.optimistic));
     } finally {
       setSending(false);

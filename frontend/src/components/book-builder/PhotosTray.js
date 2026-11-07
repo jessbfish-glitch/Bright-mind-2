@@ -102,7 +102,7 @@ export function PhotosTray({ theme, photos, uploading, onUploadFiles, onApply, o
                 title="Click or drag onto the page"
                 data-testid="photos-tray-thumbnail"
               >
-                <img src={resolveImageSrc(p)} alt="" className="w-full h-full object-cover pointer-events-none" draggable={false} />
+                <img loading="lazy" decoding="async" src={resolveImageSrc(p)} alt="" className="w-full h-full object-cover pointer-events-none" draggable={false} />
               </button>
               <button
                 type="button"

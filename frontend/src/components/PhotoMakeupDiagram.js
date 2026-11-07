@@ -145,7 +145,7 @@ export default function PhotoMakeupDiagram({ photoDataUri, markers = [], accent 
   if (!photoDataUri) return null;
   return (
     <div className="relative mx-auto max-w-xs rounded-xl overflow-hidden border" style={{ borderColor: 'var(--studio-border, hsl(var(--border)))' }} data-testid="photo-makeup-diagram">
-      <img src={photoDataUri} alt="Your photo with makeup placement pins" className="w-full h-auto block" />
+      <img loading="lazy" decoding="async" src={photoDataUri} alt="Your photo with makeup placement pins" className="w-full h-auto block" />
       {resolvedMarkers.map((m, i) => (
         <Pin key={`${m.label}-${i}`} marker={m} accent={accent} index={i} />
       ))}

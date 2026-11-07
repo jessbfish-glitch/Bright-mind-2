@@ -18,6 +18,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ConvAPI, AudioAPI, VoiceAPI } from '@/lib/api';
+import { friendlyError, friendlyMicError } from '@/lib/friendlyError';
 
 const START_THRESHOLD = 0.06;
 const STOP_THRESHOLD = 0.035;
@@ -141,7 +142,7 @@ export function useVoiceMode() {
       });
       URL.revokeObjectURL(url);
     } catch (e) {
-      setError(e?.response?.data?.detail || e?.message || 'Voice turn failed');
+      setError(friendlyError(e, "I didn't quite catch that. Please try again."));
     } finally {
       setBusy(false);
       setVolume(0);
@@ -215,7 +216,7 @@ export function useVoiceMode() {
       setCompanionState('idle');
       rafRef.current = requestAnimationFrame(monitorLoop);
     } catch (e) {
-      setError('Microphone permission denied');
+      setError(friendlyMicError(e));
     }
   }, [monitorLoop]);
 
@@ -249,7 +250,7 @@ export function useVoiceMode() {
       setLastReplyText(reply);
       return reply;
     } catch (e) {
-      setError(e?.response?.data?.detail || e?.message || 'Message failed');
+      setError(friendlyError(e, "I couldn't send that message. Please try again."));
       return null;
     } finally {
       setBusy(false);
@@ -267,8 +268,8 @@ export function useVoiceMode() {
     let stream;
     try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-    } catch {
-      setError('Microphone permission denied');
+    } catch (err) {
+      setError(friendlyMicError(err));
       return;
     }
     const cleanup = () => {
@@ -308,7 +309,7 @@ export function useVoiceMode() {
       if (pttRef.current.released) mr.stop();
     } catch {
       cleanup();
-      setError('Could not start the microphone');
+      setError(friendlyMicError());
     }
   }, [busy, processTurn]);
 

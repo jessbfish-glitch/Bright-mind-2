@@ -227,7 +227,7 @@ export function MessageBubble({
       <div className={`h-9 w-9 shrink-0 rounded-xl flex items-center justify-center border overflow-hidden ${
         isUser ? 'bg-secondary border-border' : 'bg-white/10 backdrop-blur-md ring-1 ring-white/15 border-transparent'
       }`}>
-        {isUser ? <UserIcon className="h-4 w-4" /> : <img src="/logo-icon.png" alt="" className="h-6 w-6 object-contain" data-testid="assistant-avatar-logo" />}
+        {isUser ? <UserIcon className="h-4 w-4" /> : <img loading="lazy" decoding="async" src="/logo-icon.png" alt="" className="h-6 w-6 object-contain" data-testid="assistant-avatar-logo" />}
       </div>
       <div className={`max-w-[85%] sm:max-w-[78%] ${isUser ? 'items-end' : 'items-start'} flex flex-col gap-2 min-w-0`}>
         {(cleanText || (isUser && msg.text)) ? (
@@ -412,7 +412,7 @@ function Attachment({ att }) {
   if (att.kind === 'image' && att.data_uri) {
     return (
       <div className="rounded-2xl overflow-hidden border border-border bg-card max-w-md" data-testid="attachment-image">
-        <img src={att.data_uri} alt={att.name || 'image'} className="block w-full h-auto" />
+        <img loading="lazy" decoding="async" src={att.data_uri} alt={att.name || 'image'} className="block w-full h-auto" />
         <div className="flex items-center justify-between px-3 py-2 text-xs text-muted-foreground">
           <span className="truncate">{att.name || 'image.png'}</span>
           <a

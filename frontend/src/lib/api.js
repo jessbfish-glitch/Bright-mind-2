@@ -564,3 +564,8 @@ export const ScheduleAPI = {
   pushUnsubscribe: (payload) => api.post('/push/unsubscribe', payload),
   pushTest: () => api.post('/push/test'),
 };
+
+export const WorkshopAPI = {
+  parts: (payload) => api.post('/workshop/parts', payload, { timeout: 150000 }),
+  get: (id) => api.get(`/workshop/builds/${id}`),
+};

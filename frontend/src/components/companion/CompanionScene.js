@@ -51,8 +51,9 @@ const GESTURE_WEIGHTS = {
 const STATE_REACTION = { ai_thinking: 'fold', ai_responding: 'zoom', curious: 'lengthen', concerned: 'cringe', user_speaking: 'jump' };
 
 const VERT = `
-uniform float uTime, uSize, uPixelRatio, uSpread, uSwirl, uTurb, uDiffuse, uOpacity, uLift, uJitter;
+uniform float uTime, uSize, uPixelRatio, uSpread, uSwirl, uTurb, uDiffuse, uOpacity, uLift, uJitter, uRepel;
 uniform vec3 uStretch;
+uniform vec2 uPointer;
 attribute vec3 aHome;
 attribute vec4 aSeed;
 varying float vAlpha;
@@ -71,6 +72,9 @@ void main() {
   float lobe = sin(p.x * 2.1 + uTime * 0.45) * sin(p.y * 1.7 - uTime * 0.38) * sin(p.z * 1.9 + uTime * 0.3);
   p *= 1.0 + lobe * 0.35 * uTurb;
   p *= uStretch;
+  vec2 dd = p.xy - uPointer;
+  float fr = uRepel * exp(-dot(dd, dd) * 2.5);
+  p.xy += normalize(dd + vec2(0.0001)) * fr * 0.9;
   p += uJitter * vec3(sin(uTime * 40.0 + aSeed.x * 20.0), cos(uTime * 37.0 + aSeed.y * 20.0), 0.0) * 0.05;
   float drifter = step(1.0 - uDiffuse, aSeed.z);
   float life = fract(uTime * 0.07 * (0.5 + aSeed.y) + aSeed.w);
@@ -145,7 +149,7 @@ function pickGesture(state) {
 const lerp = (a, b, t) => a + (b - a) * t;
 const rand = (a, b) => a + Math.random() * (b - a);
 
-function ParticleCloud({ state = 'idle', volume = 0, moodColorHex = '#2563EB', studioColorHex, reducedMotion = false, pokeKey = 0, density = 1 }) {
+function ParticleCloud({ state = 'idle', volume = 0, moodColorHex = '#2563EB', studioColorHex, reducedMotion = false, pokeKey = 0, density = 1, pointerRef }) {
   const { gl } = useThree();
   const pointsRef = useRef(null);
   const glowRef = useRef(null);
@@ -154,7 +158,8 @@ function ParticleCloud({ state = 'idle', volume = 0, moodColorHex = '#2563EB', s
   const uniforms = useMemo(() => ({
     uTime: { value: 0 }, uSize: { value: 34 }, uPixelRatio: { value: Math.min(gl.getPixelRatio(), 1.5) },
     uSpread: { value: 1 }, uSwirl: { value: 0.35 }, uTurb: { value: 0.55 }, uDiffuse: { value: 0.2 },
-    uOpacity: { value: 0 }, uLift: { value: 0 }, uJitter: { value: 0 },
+    uOpacity: { value: 0 }, uLift: { value: 0 }, uJitter: { value: 0 }, uRepel: { value: 0 },
+    uPointer: { value: new THREE.Vector2(9, 9) },
     uStretch: { value: new THREE.Vector3(1, 1, 1) },
     uColor: { value: new THREE.Color(moodColorHex) },
     uColorB: { value: new THREE.Color('#8BE9FF') },
@@ -244,6 +249,11 @@ function ParticleCloud({ state = 'idle', volume = 0, moodColorHex = '#2563EB', s
     u.uOpacity.value = q.bright;
     u.uLift.value = lerp(u.uLift.value, lift, Math.min(1, delta * 10));
     u.uJitter.value = jitter;
+    // Motes part around your finger/cursor, then drift back.
+    const ptr = pointerRef?.current;
+    const near = !reducedMotion && ptr && performance.now() - ptr.ts < 700;
+    if (near) u.uPointer.value.lerp(new THREE.Vector2(ptr.x, ptr.y), Math.min(1, delta * 12));
+    u.uRepel.value = lerp(u.uRepel.value, near ? 1 : 0, Math.min(1, delta * (near ? 6 : 1.5)));
     u.uStretch.value.set(q.sx, q.sy, q.sz);
     u.uColor.value.lerp(target.current, reducedMotion ? 1 : Math.min(1, delta * 1.6));
 
@@ -275,15 +285,55 @@ function ParticleCloud({ state = 'idle', volume = 0, moodColorHex = '#2563EB', s
   );
 }
 
+// Renders only as often as needed: 60fps active, 30fps resting/low-power, 15fps reduced motion.
+function FrameDriver({ fps }) {
+  const invalidate = useThree((st) => st.invalidate);
+  useEffect(() => {
+    let raf, last = 0;
+    const step = (now) => {
+      raf = requestAnimationFrame(step);
+      if (now - last >= 1000 / fps - 2) { last = now; invalidate(); }
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [fps, invalidate]);
+  return null;
+}
+
 export function CompanionCanvas({
   state = 'idle', volume = 0, moodColorHex = '#2563EB', studioColorHex = '#2563EB',
-  reducedMotion = false, interactive = true, pokeKey = 0, density = 1,
+  reducedMotion = false, interactive = true, pokeKey = 0, idle = false, lowPower = false,
   size = 96, className = '', style, onClick, testId,
 }) {
   const [localPoke, setLocalPoke] = useState(0);
+  const boxRef = useRef(null);
+  const pointerRef = useRef({ x: 9, y: 9, ts: 0 });
+
+  useEffect(() => {
+    if (reducedMotion) return undefined;
+    const onMove = (e) => {
+      const el = boxRef.current;
+      if (!el) return;
+      const r = el.getBoundingClientRect();
+      const nx = (e.clientX - r.left) / r.width, ny = (e.clientY - r.top) / r.height;
+      if (nx < 0 || nx > 1 || ny < 0 || ny > 1) return;
+      const halfH = 5 * Math.tan((22.5 * Math.PI) / 180);
+      pointerRef.current = { x: (nx * 2 - 1) * halfH * (r.width / r.height), y: -(ny * 2 - 1) * halfH, ts: performance.now() };
+    };
+    window.addEventListener('pointermove', onMove, { passive: true });
+    window.addEventListener('pointerdown', onMove, { passive: true });
+    return () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerdown', onMove);
+    };
+  }, [reducedMotion]);
+
+  const fps = reducedMotion ? 15 : (idle || lowPower ? 30 : 60);
   return (
     <div
+      ref={boxRef}
       className={className}
+      aria-hidden="true"
       style={{
         width: size, height: size, touchAction: 'none',
         // Soft radial mask so the cloud dissolves into the page — no edges, no box.
@@ -294,16 +344,19 @@ export function CompanionCanvas({
       onClick={onClick}
       onPointerDown={interactive ? () => setLocalPoke((n) => n + 1) : undefined}
       data-testid={testId}
-      data-interactive={interactive ? 'true' : 'false'}
+      data-fps={fps}
     >
       <Canvas
+        frameloop="demand"
         camera={{ position: [0, 0, 5], fov: 45 }}
         gl={{ alpha: true, antialias: false, powerPreference: 'low-power' }}
-        dpr={[1, 1.5]}
+        dpr={lowPower ? 1 : [1, 1.5]}
       >
+        <FrameDriver fps={fps} />
         <ParticleCloud
           state={state} volume={volume} moodColorHex={moodColorHex} studioColorHex={studioColorHex}
-          reducedMotion={reducedMotion} pokeKey={pokeKey + localPoke} density={density}
+          reducedMotion={reducedMotion} pokeKey={pokeKey + localPoke}
+          density={lowPower ? 0.45 : 1} pointerRef={pointerRef}
         />
       </Canvas>
     </div>

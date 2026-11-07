@@ -2,7 +2,7 @@ import { BACKEND_URL } from '@/lib/api';
 
 /** Resolves a Book Builder section/photo's image reference (relative
  * `/api/book-images/{id}` path or legacy inline data URI) into a usable
- * <img src>. Shared between BookBuilderPage and its sub-components
+ * <img loading="lazy" decoding="async" src>. Shared between BookBuilderPage and its sub-components
  * (PhotosTray, BookSpreadCanvas) so there's one source of truth. */
 export const resolveImageSrc = (obj) => {
   if (!obj) return '';

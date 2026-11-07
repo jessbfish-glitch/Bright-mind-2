@@ -14,6 +14,7 @@ export function useHoldToTalk(voice, { delay = 320 } = {}) {
     timer.current = setTimeout(() => {
       held.current = true;
       setHolding(true);
+      navigator.vibrate?.(25);
       voice.pttStart();
     }, delay);
   };
@@ -23,6 +24,7 @@ export function useHoldToTalk(voice, { delay = 320 } = {}) {
       held.current = false;
       suppressClick.current = true;
       setHolding(false);
+      navigator.vibrate?.([15, 40, 15]);
       voice.pttEnd();
     }
   };

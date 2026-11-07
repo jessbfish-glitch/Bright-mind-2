@@ -1,0 +1,243 @@
+/**
+ * WorkshopBench — interactive 3D workbench for a generated build.
+ * Pieces start laid flat on the bench; drag them onto their glowing ghost
+ * outline to snap them in, rotate the selected piece, toggle measurements,
+ * flip to the assembled view, or follow the step-by-step guide.
+ */
+import { useEffect, useMemo, useRef, useState } from 'react';
+// R3F file: excluded from visual-edit metadata in craco.config.js.
+import { Canvas } from '@react-three/fiber';
+import { OrbitControls } from '@react-three/drei';
+import * as THREE from 'three';
+import { toast } from 'sonner';
+import { Boxes, Hammer, ListOrdered, Ruler, RotateCw, RefreshCcw, ChevronLeft, ChevronRight, CheckCircle2 } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { useMood } from '@/contexts/MoodContext';
+import { computeScene, formatSize } from '@/components/workshop/workshopLayout';
+import { WorkshopPart, Ghost } from '@/components/workshop/WorkshopPart';
+
+const ID_QUAT = new THREE.Quaternion();
+const AXES = { x: new THREE.Vector3(1, 0, 0), y: new THREE.Vector3(0, 1, 0), z: new THREE.Vector3(0, 0, 1) };
+
+function halfHeight(dims, quat) {
+  return 0.5 * dims.reduce((h, d, i) => h + Math.abs(Object.values(AXES)[i].clone().applyQuaternion(quat).y) * d, 0);
+}
+
+export default function WorkshopBench({ build }) {
+  const { reducedMotion } = useMood();
+  const scene = useMemo(() => computeScene(build), [build]);
+  const steps = build.steps || [];
+  const [mode, setMode] = useState('build');
+  const [stepIdx, setStepIdx] = useState(0);
+  const [placed, setPlaced] = useState({});
+  const [selectedId, setSelectedId] = useState(null);
+  const [showDims, setShowDims] = useState(false);
+  const [dragging, setDragging] = useState(false);
+  const dragId = useRef(null);
+  const targets = useRef({});
+  const userPose = useRef({});
+
+  useEffect(() => {
+    userPose.current = {};
+    scene.parts.forEach((p) => {
+      userPose.current[p.id] = { pos: new THREE.Vector3(...p.benchPos), quat: p.benchQuat.clone() };
+    });
+    setPlaced({});
+    setSelectedId(null);
+  }, [scene]);
+
+  const assembled = (p) => ({ pos: new THREE.Vector3(...p.assembledPos), quat: ID_QUAT.clone() });
+  const onBench = (p) => ({ pos: userPose.current[p.id].pos.clone(), quat: userPose.current[p.id].quat.clone() });
+
+  useEffect(() => {
+    const curStep = steps[stepIdx]?.n;
+    scene.parts.forEach((p) => {
+      let t;
+      if (mode === 'assembled') t = assembled(p);
+      else if (mode === 'guide') t = p.step <= curStep ? assembled(p) : onBench(p);
+      else t = placed[p.id] ? assembled(p) : onBench(p);
+      targets.current[p.id] = t;
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mode, stepIdx, placed, scene]);
+
+  const total = scene.parts.length;
+  const placedCount = Object.keys(placed).length;
+
+  const grab = (id) => {
+    if (mode !== 'build') setMode('build');
+    dragId.current = id;
+    setDragging(true);
+    if (placed[id]) setPlaced((s) => { const n = { ...s }; delete n[id]; return n; });
+  };
+
+  const moveDrag = (pt) => {
+    const id = dragId.current;
+    if (!id) return;
+    const p = scene.parts.find((x) => x.id === id);
+    const up = userPose.current[id];
+    up.pos.set(pt.x, halfHeight(p.dims, up.quat) + 0.35, pt.z);
+    targets.current[id] = { pos: up.pos.clone(), quat: up.quat.clone(), fast: true };
+  };
+
+  const drop = () => {
+    const id = dragId.current;
+    dragId.current = null;
+    setDragging(false);
+    if (!id) return;
+    const p = scene.parts.find((x) => x.id === id);
+    const up = userPose.current[id];
+    const dist = Math.hypot(up.pos.x - p.assembledPos[0], up.pos.z - p.assembledPos[2]);
+    if (dist < Math.max(0.5, p.footprint * 0.35)) {
+      navigator.vibrate?.(20);
+      setPlaced((s) => {
+        const n = { ...s, [id]: true };
+        if (Object.keys(n).length === total) toast.success('You built it! Every piece is in place.');
+        return n;
+      });
+    } else {
+      up.pos.y = halfHeight(p.dims, up.quat);
+      targets.current[id] = { pos: up.pos.clone(), quat: up.quat.clone() };
+    }
+  };
+
+  useEffect(() => {
+    if (!dragging) return undefined;
+    window.addEventListener('pointerup', drop);
+    return () => window.removeEventListener('pointerup', drop);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dragging]);
+
+  const rotateSelected = (axis) => {
+    const p = scene.parts.find((x) => x.id === selectedId);
+    if (!p) return;
+    if (mode !== 'build') setMode('build');
+    const up = userPose.current[p.id];
+    if (placed[p.id]) {
+      setPlaced((s) => { const n = { ...s }; delete n[p.id]; return n; });
+      up.pos.set(...p.benchPos);
+    }
+    up.quat.premultiply(new THREE.Quaternion().setFromAxisAngle(AXES[axis], Math.PI / 2));
+    up.pos.y = halfHeight(p.dims, up.quat);
+    targets.current[p.id] = { pos: up.pos.clone(), quat: up.quat.clone() };
+  };
+
+  const resetAll = () => {
+    scene.parts.forEach((p) => { userPose.current[p.id] = { pos: new THREE.Vector3(...p.benchPos), quat: p.benchQuat.clone() }; });
+    setPlaced({});
+    setMode('build');
+  };
+
+  const selected = scene.parts.find((p) => p.id === selectedId);
+  const curStep = steps[stepIdx];
+  const [cx, cy, cz] = scene.center;
+
+  return (
+    <div className="space-y-3" data-testid="workshop-bench">
+      <div className="flex flex-wrap items-center gap-2">
+        {[['build', 'Build', Hammer], ['assembled', 'Assembled', Boxes], ['guide', 'Step guide', ListOrdered]].map(([k, label, Icon]) => (
+          <Button key={k} size="sm" variant={mode === k ? 'default' : 'outline'} onClick={() => setMode(k)} className="gap-1.5 rounded-full" data-testid={`workshop-mode-${k}`}>
+            <Icon className="h-3.5 w-3.5" /> {label}
+          </Button>
+        ))}
+        <Button size="sm" variant={showDims ? 'default' : 'outline'} onClick={() => setShowDims((v) => !v)} className="gap-1.5 rounded-full" aria-pressed={showDims} data-testid="workshop-toggle-measurements">
+          <Ruler className="h-3.5 w-3.5" /> Measurements
+        </Button>
+        <Button size="sm" variant="ghost" onClick={resetAll} className="gap-1.5 rounded-full" data-testid="workshop-reset">
+          <RefreshCcw className="h-3.5 w-3.5" /> Reset
+        </Button>
+        <span className="ml-auto text-xs text-muted-foreground flex items-center gap-1" data-testid="workshop-progress">
+          <CheckCircle2 className="h-3.5 w-3.5" /> {placedCount} / {total} pieces placed
+        </span>
+      </div>
+
+      <div className="relative h-[58vh] min-h-[360px] w-full rounded-2xl overflow-hidden border border-border bg-[#14110f]" style={{ touchAction: 'none' }} data-testid="workshop-canvas">
+        <Canvas camera={{ position: [cx, cy + 4.5, cz + 6.5], fov: 45 }} dpr={[1, 1.5]}>
+          <hemisphereLight args={['#fff6e8', '#2a2018', 0.9]} />
+          <directionalLight position={[5, 9, 6]} intensity={1.1} />
+          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.001, cz]} onPointerDown={() => setSelectedId(null)}>
+            <planeGeometry args={[60, 60]} />
+            <meshStandardMaterial color="#2b2420" roughness={1} />
+          </mesh>
+          <gridHelper args={[40, 80, '#4a3f36', '#362e28']} position={[0, 0.001, cz]} />
+          {mode === 'build' && scene.parts.filter((p) => !placed[p.id]).map((p) => <Ghost key={`g-${p.id}`} part={p} />)}
+          {scene.parts.map((p) => (
+            <WorkshopPart
+              key={p.id}
+              part={p}
+              targets={targets}
+              units={build.units}
+              reducedMotion={reducedMotion}
+              selected={p.id === selectedId}
+              highlight={mode === 'guide' && p.step === curStep?.n}
+              showLabel={showDims || p.id === selectedId}
+              onSelect={setSelectedId}
+              onGrab={grab}
+            />
+          ))}
+          {dragging && (
+            <mesh rotation={[-Math.PI / 2, 0, 0]} onPointerMove={(e) => moveDrag(e.point)} onPointerUp={drop}>
+              <planeGeometry args={[200, 200]} />
+              <meshBasicMaterial transparent opacity={0} depthWrite={false} />
+            </mesh>
+          )}
+          <OrbitControls makeDefault enabled={!dragging} target={[cx, cy * 0.5, cz * 0.5]} maxPolarAngle={Math.PI / 2.05} minDistance={3} maxDistance={30} />
+        </Canvas>
+        <p className="absolute left-3 bottom-2 text-[11px] text-white/60 pointer-events-none">
+          Drag a piece onto its glowing outline to snap it in · drag empty space to look around · pinch or scroll to zoom
+        </p>
+      </div>
+
+      {selected && (
+        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border px-3 py-2" data-testid="workshop-selected-panel">
+          <span className="text-sm font-medium">{selected.name}</span>
+          <span className="text-xs text-muted-foreground">{formatSize(selected.size, build.units)}</span>
+          <div className="ml-auto flex gap-1">
+            {['x', 'y', 'z'].map((a) => (
+              <Button key={a} size="sm" variant="outline" onClick={() => rotateSelected(a)} className="gap-1 rounded-full" aria-label={`Rotate ${selected.name} around ${a.toUpperCase()}`} data-testid={`workshop-rotate-${a}`}>
+                <RotateCw className="h-3.5 w-3.5" /> {a.toUpperCase()}
+              </Button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+        <div className="rounded-xl border border-border p-3" data-testid="workshop-guide-panel">
+          <div className="flex items-center justify-between mb-1">
+            <p className="text-xs uppercase tracking-wide text-muted-foreground">Step {stepIdx + 1} of {steps.length}</p>
+            <div className="flex gap-1">
+              <Button size="icon" variant="outline" className="h-7 w-7 rounded-full" disabled={stepIdx === 0} onClick={() => { setMode('guide'); setStepIdx((i) => i - 1); }} aria-label="Previous step" data-testid="workshop-step-prev"><ChevronLeft className="h-4 w-4" /></Button>
+              <Button size="icon" variant="outline" className="h-7 w-7 rounded-full" disabled={stepIdx >= steps.length - 1} onClick={() => { setMode('guide'); setStepIdx((i) => i + 1); }} aria-label="Next step" data-testid="workshop-step-next"><ChevronRight className="h-4 w-4" /></Button>
+            </div>
+          </div>
+          <p className="font-medium text-sm" data-testid="workshop-step-title">{curStep?.title}</p>
+          <p className="text-sm text-muted-foreground mt-1 whitespace-pre-wrap">{curStep?.text}</p>
+          <p className="text-xs mt-2 text-muted-foreground">
+            Pieces: {scene.parts.filter((p) => p.step === curStep?.n).map((p) => p.name).join(', ') || 'none'}
+          </p>
+        </div>
+        <div className="rounded-xl border border-border p-3" data-testid="workshop-parts-panel">
+          <p className="text-xs uppercase tracking-wide text-muted-foreground mb-1.5">Parts ({total})</p>
+          <ul className="max-h-40 overflow-y-auto space-y-0.5 text-sm">
+            {scene.parts.map((p) => (
+              <li key={p.id}>
+                <button type="button" onClick={() => setSelectedId(p.id)} className={`w-full flex items-center gap-2 rounded-md px-1.5 py-0.5 text-left hover:bg-accent ${p.id === selectedId ? 'bg-accent' : ''}`} data-testid={`workshop-part-item-${p.id}`}>
+                  <span className="h-2.5 w-2.5 rounded-sm shrink-0" style={{ background: p.color }} />
+                  <span className="truncate">{p.name}</span>
+                  <span className="ml-auto text-xs text-muted-foreground whitespace-nowrap">{formatSize(p.size, build.units)}</span>
+                  {placed[p.id] && <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" aria-label="placed" />}
+                </button>
+              </li>
+            ))}
+          </ul>
+          {build.hardware?.length > 0 && (
+            <p className="text-xs text-muted-foreground mt-2" data-testid="workshop-hardware">
+              Hardware: {build.hardware.map((h) => `${h.qty} \u00d7 ${h.name}`).join(' · ')}
+            </p>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

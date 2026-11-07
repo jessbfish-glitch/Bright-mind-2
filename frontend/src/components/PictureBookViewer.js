@@ -99,7 +99,7 @@ export default function PictureBookViewer({ bookId, open, onOpenChange }) {
                   {page.layout === 'full-bleed' ? (
                     <div className="relative w-full max-w-md aspect-[3/4] rounded-xl overflow-hidden border border-border bg-card shadow-sm">
                       {page.status === 'ready' && resolvePageImg(page) ? (
-                        <img src={resolvePageImg(page)} alt="" className="w-full h-full object-cover" data-testid="picture-book-page-image" />
+                        <img loading="lazy" decoding="async" src={resolvePageImg(page)} alt="" className="w-full h-full object-cover" data-testid="picture-book-page-image" />
                       ) : (
                         <div className="w-full h-full flex items-center justify-center text-muted-foreground">
                           {page.status === 'failed' ? <BookOpen className="h-6 w-6" /> : <Loader2 className="h-5 w-5 animate-spin" />}
@@ -115,7 +115,7 @@ export default function PictureBookViewer({ bookId, open, onOpenChange }) {
                       {page.layout !== 'text-only' && (
                         <div className="relative w-full max-w-md aspect-square rounded-xl overflow-hidden border border-border bg-card flex items-center justify-center shadow-sm">
                           {page.status === 'ready' && resolvePageImg(page) ? (
-                            <img
+                            <img loading="lazy" decoding="async"
                               src={resolvePageImg(page)}
                               alt=""
                               className="w-full h-full object-cover"
@@ -204,7 +204,7 @@ export default function PictureBookViewer({ bookId, open, onOpenChange }) {
               <div key={p.id} className="bm-book-print-page" data-layout={layout}>
                 {layout === 'full-bleed' && img ? (
                   <>
-                    <img className="bm-book-print-bg" src={img} alt="" />
+                    <img loading="lazy" decoding="async" className="bm-book-print-bg" src={img} alt="" />
                     <div className="bm-book-print-caption">
                       {p.title && <h3>{p.title}</h3>}
                       <p>{p.text}</p>
@@ -214,7 +214,7 @@ export default function PictureBookViewer({ bookId, open, onOpenChange }) {
                   <>
                     {p.title && <h3 className="bm-book-print-page-title">{p.title}</h3>}
                     <div className="bm-book-print-body">
-                      {layout !== 'text-only' && img && <img className="bm-book-print-img" src={img} alt="" />}
+                      {layout !== 'text-only' && img && <img loading="lazy" decoding="async" className="bm-book-print-img" src={img} alt="" />}
                       <p className="bm-book-print-text">{p.text}</p>
                     </div>
                   </>

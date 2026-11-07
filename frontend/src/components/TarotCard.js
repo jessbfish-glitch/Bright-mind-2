@@ -72,7 +72,7 @@ export default function TarotCard({
       )}
       <div className="relative w-full rounded-md overflow-hidden border-2 border-[hsl(var(--gold))]/50 shadow-md bg-card">
         {card?.image_url && !imgFailed ? (
-          <img
+          <img loading="lazy" decoding="async"
             src={card.image_url}
             alt={card.name}
             referrerPolicy="no-referrer"

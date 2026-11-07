@@ -10,24 +10,25 @@
  * this page (not just requested from the model) so it is never missing
  * regardless of what the AI returns.
  */
-import { useState } from 'react';
+import { Suspense, lazy, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
-import { Hammer, Loader2, Sparkles, AlertTriangle, Ruler, ImageIcon } from 'lucide-react';
+import { Hammer, Loader2, Sparkles, AlertTriangle, Ruler, FileText } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Switch } from '@/components/ui/switch';
 import { Alert, AlertTitle, AlertDescription } from '@/components/ui/alert';
 import {
   Select, SelectTrigger, SelectValue, SelectContent, SelectItem,
 } from '@/components/ui/select';
 import ThemedStudioShell from '@/components/ThemedStudioShell';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
-import Workshop3DPreview from '@/components/Workshop3DPreview';
-import { ConvAPI } from '@/lib/api';
+import { ConvAPI, WorkshopAPI } from '@/lib/api';
+import { friendlyError } from '@/lib/friendlyError';
+
+// 3D workbench (three.js) loads only once a build exists.
+const WorkshopBench = lazy(() => import('@/components/workshop/WorkshopBench'));
 
 export const DISCLAIMER_TEXT = 'This is hobby-level guidance only, not a certified engineering plan. For anything load-bearing, outdoor, structural, or weight-rated (decks, stairs, shelving holding more than roughly 50 lb, anything a person will stand or sit on), consult a licensed structural engineer or your local building department before building. Always follow your tool manufacturers\u2019 safety instructions and wear appropriate PPE (eye protection, hearing protection, a dust mask, and push sticks/blocks around blades).';
 
@@ -62,14 +63,6 @@ function buildPrompt({ description, skill, dimensions, tools, material }) {
   return lines.join('\n');
 }
 
-function buildImagePrompt({ description, dimensions, material }) {
-  const parts = [`A clean, realistic reference image of: ${description.trim()}`];
-  if (material.trim()) parts.push(`made of ${material.trim()}`);
-  if (dimensions.trim()) parts.push(`sized approximately ${dimensions.trim()}`);
-  parts.push('simple product-style reference photo, neutral studio background, well lit, no people, no text overlays');
-  return parts.join(', ');
-}
-
 export default function WorkshopHome() {
   const nav = useNavigate();
   const [description, setDescription] = useState('');
@@ -77,55 +70,44 @@ export default function WorkshopHome() {
   const [dimensions, setDimensions] = useState('');
   const [material, setMaterial] = useState('');
   const [tools, setTools] = useState('');
-  const [withImage, setWithImage] = useState(true);
   const [busy, setBusy] = useState(false);
   const [busyLabel, setBusyLabel] = useState('');
-  const [preview3d, setPreview3d] = useState(null); // { imageUrl, convId }
+  const [build, setBuild] = useState(null);
+  const [planBusy, setPlanBusy] = useState(false);
 
   const start = async (desc) => {
     const text = (desc ?? description).trim();
     if (!text) { toast.error('Describe your project first'); return; }
     setBusy(true);
+    setBusyLabel('Designing your 3D pieces\u2026');
     try {
-      const title = `Workshop: ${text.slice(0, 50)}`;
-      const { data: conv } = await ConvAPI.create(title, 'chat');
-
-      let generatedImageUrl = null;
-      if (withImage) {
-        setBusyLabel('Generating a reference image\u2026');
-        try {
-          const imagePrompt = buildImagePrompt({ description: text, dimensions, material });
-          const { data } = await ConvAPI.imageGen(conv.id, imagePrompt, 'gemini');
-          generatedImageUrl = data?.assistant?.attachments?.[0]?.data_uri || null;
-        } catch {
-          // Non-fatal — the build plan is the core value; a failed reference
-          // image should never block it.
-          toast.error('Could not generate a reference image — continuing with your build plan.');
-        }
-      }
-
-      const prompt = buildPrompt({
-        description: text, skill, dimensions, material, tools,
+      const { data } = await WorkshopAPI.parts({
+        description: text, dimensions: dimensions || null, material: material || null,
+        skill: skill || null, tools: tools || null,
       });
-      sessionStorage.setItem(`bm-seed-${conv.id}`, JSON.stringify({ mode: 'chat', genre: null, prompt }));
-
-      if (generatedImageUrl) {
-        // Pause here so the user can play with the new 3D preview before
-        // moving on to the full build plan — the seeded prompt above will
-        // still auto-send the moment they land on the chat.
-        setBusy(false);
-        setBusyLabel('');
-        setPreview3d({ imageUrl: generatedImageUrl, convId: conv.id });
-        return;
-      }
-
-      setBusyLabel('Writing your build plan\u2026');
-      nav(`/c/${conv.id}`);
+      setBuild(data);
+      setTimeout(() => document.querySelector('[data-testid="workshop-bench-card"]')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 150);
     } catch (e) {
-      toast.error(e?.response?.data?.detail || 'Could not start your build plan');
+      toast.error(friendlyError(e, "I couldn't design the 3D pieces this time. Please try again."));
     } finally {
       setBusy(false);
       setBusyLabel('');
+    }
+  };
+
+  const openPlan = async () => {
+    const text = (build?.description || description).trim();
+    if (!text) return;
+    setPlanBusy(true);
+    try {
+      const { data: conv } = await ConvAPI.create(`Workshop: ${text.slice(0, 50)}`, 'chat');
+      const prompt = buildPrompt({ description: text, skill, dimensions, material, tools });
+      sessionStorage.setItem(`bm-seed-${conv.id}`, JSON.stringify({ mode: 'chat', genre: null, prompt }));
+      nav(`/c/${conv.id}`);
+    } catch (e) {
+      toast.error(friendlyError(e, "I couldn't open the written plan. Please try again."));
+    } finally {
+      setPlanBusy(false);
     }
   };
 
@@ -143,7 +125,7 @@ export default function WorkshopHome() {
           <CardTitle className="flex items-center gap-2 text-lg">
             <Hammer className="h-4 w-4" /> Describe your project
           </CardTitle>
-          <CardDescription>Tell me what you want to build — I&apos;ll turn it into a full build plan, cut list, and safety checklist.</CardDescription>
+          <CardDescription>Tell me what you want to build — I&apos;ll turn it into real 3D pieces you can move, rotate and snap together, plus a step-by-step guide.</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="space-y-1.5">
@@ -211,22 +193,6 @@ export default function WorkshopHome() {
             </div>
           </div>
 
-          <div className="flex items-center justify-between rounded-xl border border-border px-3.5 py-3">
-            <div className="flex items-center gap-2.5">
-              <ImageIcon className="h-4 w-4 text-muted-foreground" />
-              <div>
-                <Label htmlFor="workshop-with-image" className="cursor-pointer">Also generate a reference image</Label>
-                <p className="text-xs text-muted-foreground">A visual preview alongside your text cut-diagram.</p>
-              </div>
-            </div>
-            <Switch
-              id="workshop-with-image"
-              checked={withImage}
-              onCheckedChange={setWithImage}
-              data-testid="workshop-with-image-toggle"
-            />
-          </div>
-
           <Button
             disabled={busy || !description.trim()}
             onClick={() => start()}
@@ -234,10 +200,30 @@ export default function WorkshopHome() {
             data-testid="workshop-generate-btn"
           >
             {busy ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Sparkles className="h-4 w-4 mr-2" />}
-            {busy ? (busyLabel || 'Working\u2026') : 'Generate my build plan'}
+            {busy ? (busyLabel || 'Working\u2026') : 'Design my 3D build'}
           </Button>
         </CardContent>
       </Card>
+
+      {build && (
+        <Card className="mt-4 magical-card" data-testid="workshop-bench-card">
+          <CardHeader className="pb-2">
+            <CardTitle className="flex items-center gap-2 text-lg" data-testid="workshop-build-title">
+              <Hammer className="h-4 w-4" /> {build.project}
+            </CardTitle>
+            <CardDescription>Every piece is shown at its real size. Drag pieces onto the glowing outlines to build it.</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            <Suspense fallback={<div className="h-[58vh] min-h-[360px] rounded-2xl bg-muted animate-pulse" />}>
+              <WorkshopBench build={build} />
+            </Suspense>
+            <Button variant="outline" onClick={openPlan} disabled={planBusy} className="w-full gap-2" data-testid="workshop-open-plan-btn">
+              {planBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileText className="h-4 w-4" />}
+              Get the full written plan &amp; cut list
+            </Button>
+          </CardContent>
+        </Card>
+      )}
 
       <div className="mt-4">
         <p className="text-xs uppercase tracking-wide text-muted-foreground mb-2">Or start from an example</p>
@@ -265,28 +251,6 @@ export default function WorkshopHome() {
         </div>
       </div>
 
-      {/* Phase 1 of the interactive-3D roadmap: the generated reference image,
-          projected onto a plane you can click-drag to rotate / zoom / pan. */}
-      <Dialog open={!!preview3d} onOpenChange={(v) => { if (!v) setPreview3d(null); }}>
-        <DialogContent className="max-w-lg w-[94vw]" data-testid="workshop-3d-dialog">
-          <DialogHeader>
-            <DialogTitle className="font-display">Your reference, in 3D</DialogTitle>
-          </DialogHeader>
-          <p className="text-xs text-muted-foreground -mt-2 mb-1">
-            Drag to rotate, scroll to zoom, right-click/two-finger drag to pan.
-          </p>
-          {preview3d && <Workshop3DPreview imageUrl={preview3d.imageUrl} className="h-72 w-full" />}
-          <DialogFooter>
-            <Button
-              onClick={() => { const id = preview3d?.convId; setPreview3d(null); if (id) nav(`/c/${id}`); }}
-              className="w-full gap-1.5"
-              data-testid="workshop-3d-continue-btn"
-            >
-              Continue to my build plan
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
     </ThemedStudioShell>
   );
 }

@@ -72,7 +72,7 @@ export default function AuthPage() {
         <div className="relative z-10 flex flex-col justify-between p-12 w-full overflow-y-auto">
           <div className="flex items-center gap-3">
             <div className="h-11 w-11 rounded-xl flex items-center justify-center shadow-lg shadow-black/10 ring-1 ring-black/10 bg-white/95 overflow-hidden">
-              <img src="/logo-icon.png" alt="" className="h-9 w-9 object-contain" data-testid="auth-logo-desktop" />
+              <img loading="lazy" decoding="async" src="/logo-icon.png" alt="" className="h-9 w-9 object-contain" data-testid="auth-logo-desktop" />
             </div>
             <div>
               <div className="font-display text-xl font-semibold">BrightMind</div>
@@ -125,7 +125,7 @@ export default function AuthPage() {
         <Card className="w-full max-w-md p-7 rounded-2xl shadow-sm border-border">
           <div className="flex items-center gap-3 lg:hidden mb-6">
             <div className="h-10 w-10 rounded-xl flex items-center justify-center ring-1 ring-black/10 bg-white/95 overflow-hidden">
-              <img src="/logo-icon.png" alt="" className="h-8 w-8 object-contain" data-testid="auth-logo-mobile" />
+              <img loading="lazy" decoding="async" src="/logo-icon.png" alt="" className="h-8 w-8 object-contain" data-testid="auth-logo-mobile" />
             </div>
             <div>
               <div className="font-display text-lg font-semibold">BrightMind</div>

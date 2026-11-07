@@ -12,19 +12,19 @@ export const SKIN_TONE_REFERENCES = [
   {
     key: 'fair',
     label: 'Fair / light',
-    url: 'https://images.unsplash.com/photo-1752245818739-890854ca3b81?crop=entropy&cs=srgb&fm=jpg&q=80&w=160&h=160&fit=crop',
+    url: 'https://images.unsplash.com/photo-1752245818739-890854ca3b81?crop=entropy&cs=srgb&fm=webp&q=60&w=160&h=160&fit=crop',
     caption: 'A commonly seen fair / light tone',
   },
   {
     key: 'olive',
     label: 'Olive / medium',
-    url: 'https://images.pexels.com/photos/7588356/pexels-photo-7588356.jpeg?auto=compress&cs=tinysrgb&w=160&h=160&fit=crop',
+    url: 'https://images.pexels.com/photos/7588356/pexels-photo-7588356.jpeg?auto=compress&cs=tinysrgb&w=640',
     caption: 'A commonly seen olive / medium tone',
   },
   {
     key: 'deep',
     label: 'Deep / rich',
-    url: 'https://images.pexels.com/photos/31282938/pexels-photo-31282938.jpeg?auto=compress&cs=tinysrgb&w=160&h=160&fit=crop',
+    url: 'https://images.pexels.com/photos/31282938/pexels-photo-31282938.jpeg?auto=compress&cs=tinysrgb&w=640',
     caption: 'A commonly seen deep / rich tone',
   },
 ];
@@ -33,25 +33,25 @@ export const EYE_COLOR_REFERENCES = [
   {
     key: 'blue',
     label: 'Blue',
-    url: 'https://images.unsplash.com/photo-1501621667575-af81f1f0bacc?crop=entropy&cs=srgb&fm=jpg&q=80&w=160&h=160&fit=crop',
+    url: 'https://images.unsplash.com/photo-1501621667575-af81f1f0bacc?crop=entropy&cs=srgb&fm=webp&q=60&w=160&h=160&fit=crop',
     caption: 'A commonly seen blue eye color',
   },
   {
     key: 'green',
     label: 'Green',
-    url: 'https://images.unsplash.com/photo-1591571285398-5336622cff10?crop=entropy&cs=srgb&fm=jpg&q=80&w=160&h=160&fit=crop',
+    url: 'https://images.unsplash.com/photo-1591571285398-5336622cff10?crop=entropy&cs=srgb&fm=webp&q=60&w=160&h=160&fit=crop',
     caption: 'A commonly seen green eye color',
   },
   {
     key: 'hazel',
     label: 'Hazel',
-    url: 'https://images.pexels.com/photos/5997827/pexels-photo-5997827.jpeg?auto=compress&cs=tinysrgb&w=160&h=160&fit=crop',
+    url: 'https://images.pexels.com/photos/5997827/pexels-photo-5997827.jpeg?auto=compress&cs=tinysrgb&w=640',
     caption: 'A commonly seen hazel eye color',
   },
   {
     key: 'brown',
     label: 'Brown',
-    url: 'https://images.unsplash.com/photo-1668337969181-8594075b4a9e?crop=entropy&cs=srgb&fm=jpg&q=80&w=160&h=160&fit=crop',
+    url: 'https://images.unsplash.com/photo-1668337969181-8594075b4a9e?crop=entropy&cs=srgb&fm=webp&q=60&w=160&h=160&fit=crop',
     caption: 'A commonly seen brown eye color',
   },
 ];
@@ -60,25 +60,25 @@ export const HAIR_TEXTURE_REFERENCES = [
   {
     key: 'straight',
     label: 'Straight',
-    url: 'https://images.pexels.com/photos/7440067/pexels-photo-7440067.jpeg?auto=compress&cs=tinysrgb&w=160&h=160&fit=crop',
+    url: 'https://images.pexels.com/photos/7440067/pexels-photo-7440067.jpeg?auto=compress&cs=tinysrgb&w=640',
     caption: 'A commonly seen straight texture',
   },
   {
     key: 'wavy',
     label: 'Wavy',
-    url: 'https://images.pexels.com/photos/29718696/pexels-photo-29718696.jpeg?auto=compress&cs=tinysrgb&w=160&h=160&fit=crop',
+    url: 'https://images.pexels.com/photos/29718696/pexels-photo-29718696.jpeg?auto=compress&cs=tinysrgb&w=640',
     caption: 'A commonly seen wavy texture',
   },
   {
     key: 'curly',
     label: 'Curly',
-    url: 'https://images.pexels.com/photos/34244331/pexels-photo-34244331.jpeg?auto=compress&cs=tinysrgb&w=160&h=160&fit=crop',
+    url: 'https://images.pexels.com/photos/34244331/pexels-photo-34244331.jpeg?auto=compress&cs=tinysrgb&w=640',
     caption: 'A commonly seen curly texture',
   },
   {
     key: 'coily',
     label: 'Coily',
-    url: 'https://images.pexels.com/photos/38552575/pexels-photo-38552575.jpeg?auto=compress&cs=tinysrgb&w=160&h=160&fit=crop',
+    url: 'https://images.pexels.com/photos/38552575/pexels-photo-38552575.jpeg?auto=compress&cs=tinysrgb&w=640',
     caption: 'A commonly seen coily / tightly-coiled texture',
   },
 ];

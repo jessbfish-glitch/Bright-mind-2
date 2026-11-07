@@ -37,7 +37,7 @@ export function BookSpreadCanvas({ theme, facingSection, children }) {
           aria-hidden="true"
         >
           {ghostImg ? (
-            <img src={ghostImg} alt="" className="w-full h-28 lg:h-36 object-cover" />
+            <img loading="lazy" decoding="async" src={ghostImg} alt="" className="w-full h-28 lg:h-36 object-cover" />
           ) : (
             <div className="w-full h-28 lg:h-36" style={{ background: theme.mode === 'dark' ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.03)' }} />
           )}

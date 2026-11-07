@@ -2,7 +2,7 @@ export function ThinkingBubble() {
   return (
     <div className="flex gap-3" data-testid="thinking-bubble">
       <div className="relative h-9 w-9 shrink-0 rounded-xl flex items-center justify-center border border-transparent ring-1 ring-black/10 bg-white/95 overflow-hidden bm-think-avatar">
-        <img src="/logo-icon.png" alt="" className="h-6 w-6 object-contain" />
+        <img loading="lazy" decoding="async" src="/logo-icon.png" alt="" className="h-6 w-6 object-contain" />
         {/* Orbiting sparks — purely decorative, reinforce "it's actually working on this" */}
         <span className="absolute inset-0 pointer-events-none" aria-hidden="true">
           <span

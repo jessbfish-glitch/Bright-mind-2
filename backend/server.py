@@ -3455,6 +3455,10 @@ app.include_router(_build_snapshots_router(get_current_user, db))
 from live_analysis import build_router as _build_live_analysis_router  # noqa: E402
 app.include_router(_build_live_analysis_router(get_current_user, db))
 
+# Workshop 3D parts — structured, movable 3D pieces for DIY builds.
+from workshop import build_router as _build_workshop_router  # noqa: E402
+app.include_router(_build_workshop_router(get_current_user, db))
+
 # Getting to Know You — Self Improvement / Writing sub-studio that compiles
 # documents, photos, notes, and past chats about a specific person into a
 # synthesized timeline + memoir.

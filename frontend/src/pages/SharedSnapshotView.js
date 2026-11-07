@@ -34,7 +34,7 @@ export default function SharedSnapshotView() {
         <div className="max-w-3xl mx-auto px-4 py-3 flex items-center justify-between">
           <Link to="/" className="flex items-center gap-2.5">
             <div className="h-9 w-9 rounded-xl flex items-center justify-center ring-1 ring-black/10 bg-white/95 overflow-hidden">
-              <img src="/logo-icon.png" alt="" className="h-7 w-7 object-contain" data-testid="shared-snapshot-logo" />
+              <img loading="lazy" decoding="async" src="/logo-icon.png" alt="" className="h-7 w-7 object-contain" data-testid="shared-snapshot-logo" />
             </div>
             <div>
               <div className="font-display text-base font-semibold leading-tight">BrightMind</div>

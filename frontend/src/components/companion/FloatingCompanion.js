@@ -18,12 +18,16 @@
  *   off    — a static corner symbol; no roaming/ambient reactions, but
  *            tapping it still opens the full Presence Layer
  */
-import { useEffect, useRef, useState } from 'react';
+import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { Sparkles } from 'lucide-react';
 import { useMood } from '@/contexts/MoodContext';
 import { usePrefs } from '@/contexts/PrefsContext';
 import { getMoodColorHex } from '@/lib/moodEngine';
-import { CompanionCanvas } from '@/components/companion/CompanionScene';
+import { useDeviceTier } from '@/hooks/useDeviceTier';
+
+// 3D engine loads only after first paint — keeps the initial page light.
+const CompanionCanvas = lazy(() => import('@/components/companion/CompanionScene'));
+const TIP_KEY = 'bm_companion_tip_seen';
 import { useCompanionAlert } from '@/hooks/useCompanionAlert';
 import { useHoldToTalk } from '@/hooks/useHoldToTalk';
 
@@ -106,6 +110,14 @@ export function FloatingCompanion({ onOpen, hidden, studioColorHex, pathname, vo
   const alert = useCompanionAlert();
   const moodColorHex = getMoodColorHex(mood);
   const hold = useHoldToTalk(voice);
+  const { lowPower } = useDeviceTier();
+  const [showTip, setShowTip] = useState(() => !localStorage.getItem(TIP_KEY));
+  useEffect(() => {
+    if (!showTip) return undefined;
+    const id = setTimeout(() => { setShowTip(false); localStorage.setItem(TIP_KEY, '1'); }, 9000);
+    return () => clearTimeout(id);
+  }, [showTip]);
+  const dismissTip = () => { setShowTip(false); localStorage.setItem(TIP_KEY, '1'); };
   const engaged = hold.holding || voice.companionState !== 'idle';
   const engagedRef = useRef(false);
   engagedRef.current = engaged;
@@ -129,7 +141,7 @@ export function FloatingCompanion({ onOpen, hidden, studioColorHex, pathname, vo
   const mountedPath = useRef(pathname);
 
   const roamingOn = companionIntensity !== 'off' && !reducedMotion;
-  const active = engaged || isTyping || !!alert || pulse || !!voice.pttReplyText;
+  const active = engaged || isTyping || !!alert || pulse || !!voice.pttReplyText || showTip;
 
   // Wakes on activity; drifts back to a dim centre rest after a quiet spell.
   useEffect(() => {
@@ -244,7 +256,7 @@ export function FloatingCompanion({ onOpen, hidden, studioColorHex, pathname, vo
   const state = voice.companionState !== 'idle'
     ? voice.companionState
     : (isTyping ? 'curious' : (alert ? 'concerned' : 'idle'));
-  const caption = hold.holding ? 'Listening\u2026 let go to send'
+  const caption = (hold.holding || (voice.companionState === 'user_speaking' && !voice.voiceActive)) ? 'Listening\u2026 let go to send'
     : voice.companionState === 'ai_thinking' ? 'Thinking\u2026'
     : voice.companionState === 'ai_responding' ? 'Speaking\u2026' : '';
 
@@ -267,7 +279,10 @@ export function FloatingCompanion({ onOpen, hidden, studioColorHex, pathname, vo
     >
       {/* Luminous "energy cloud" halo — soft blurred glow breathing behind
           the entity; ambient scene light, not the creature's own material. */}
+      <Suspense fallback={null}>
       <CompanionCanvas
+        idle={resting}
+        lowPower={lowPower}
         state={state}
         volume={voice.volume}
         moodColorHex={moodColorHex}
@@ -279,6 +294,7 @@ export function FloatingCompanion({ onOpen, hidden, studioColorHex, pathname, vo
         style={{ position: 'absolute', left: '50%', top: '50%', transform: 'translate(-50%, -50%)', pointerEvents: 'none' }}
         testId="floating-companion-canvas"
       />
+      </Suspense>
       <button
         type="button"
         onClick={hold.wrapClick(onOpen)}
@@ -292,6 +308,17 @@ export function FloatingCompanion({ onOpen, hidden, studioColorHex, pathname, vo
         data-tap-enabled={tapEnabled ? 'true' : 'false'}
         style={{ width: SIZE, height: SIZE, WebkitTouchCallout: 'none' }}
       />
+      {showTip && !caption && !voice.pttReplyText && (
+        <div
+          role="note"
+          className={`pointer-events-auto absolute left-1/2 -translate-x-1/2 ${target.y > 0.5 ? 'bottom-full mb-2' : 'top-full mt-2'} w-[240px] max-w-[80vw] rounded-2xl p-3 pr-7 text-xs leading-relaxed text-white/90 bg-black/75 backdrop-blur-md border border-white/10 shadow-[0_10px_30px_rgba(0,0,0,0.4)]`}
+          data-testid="floating-companion-tip"
+        >
+          <button type="button" onClick={dismissTip} aria-label="Dismiss tip" className="absolute top-1.5 right-2 text-white/50 hover:text-white text-sm" data-testid="floating-companion-tip-close">&times;</button>
+          <strong className="block text-white mb-0.5">Hi, I'm your companion</strong>
+          Tap me to open. Press and hold to talk{typeof window !== 'undefined' && window.matchMedia?.('(hover: hover)').matches ? ', or hold Alt (Option on Mac)' : ''}.
+        </div>
+      )}
       {!caption && voice.pttReplyText && (
         <div
           className={`pointer-events-auto absolute left-1/2 -translate-x-1/2 ${target.y > 0.5 ? 'bottom-full mb-2' : 'top-full mt-2'} w-[260px] max-w-[80vw] max-h-40 overflow-y-auto rounded-2xl p-3 pr-7 text-xs leading-relaxed text-white/90 bg-black/70 backdrop-blur-md border border-white/10 shadow-[0_10px_30px_rgba(0,0,0,0.4)] whitespace-pre-wrap`}

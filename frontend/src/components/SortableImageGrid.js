@@ -75,7 +75,7 @@ function SortableTile({ id, file, onRemove }) {
       data-testid={`composer-image-tile-${id}`}
     >
       {urlRef.current ? (
-        <img
+        <img loading="lazy" decoding="async"
           src={urlRef.current}
           alt={file?.name || ''}
           className="w-full h-full object-cover pointer-events-none select-none"

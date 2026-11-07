@@ -6,12 +6,14 @@
  * mode. Turning Voice Active on fades out every text field and locks the
  * viewport into a pure voice-driven, open-air space.
  */
-import { useEffect, useRef, useState } from 'react';
+import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Mic, MicOff, Send, X } from 'lucide-react';
 import { useMood } from '@/contexts/MoodContext';
 import { getMoodColorHex } from '@/lib/moodEngine';
-import { CompanionCanvas } from '@/components/companion/CompanionScene';
+import { useDeviceTier } from '@/hooks/useDeviceTier';
+
+const CompanionCanvas = lazy(() => import('@/components/companion/CompanionScene'));
 import { useVoiceMode } from '@/hooks/useVoiceMode';
 import { useHoldToTalk } from '@/hooks/useHoldToTalk';
 import { useCompanionAlert } from '@/hooks/useCompanionAlert';
@@ -39,6 +41,7 @@ export function PresenceLayer({ open, onClose, studioColorHex, voice: sharedVoic
   const ownVoice = useVoiceMode();
   const voice = sharedVoice || ownVoice;
   const hold = useHoldToTalk(voice);
+  const { lowPower } = useDeviceTier();
   const alert = useCompanionAlert();
   const [typedText, setTypedText] = useState('');
   const [typedReply, setTypedReply] = useState('');
@@ -134,7 +137,9 @@ export function PresenceLayer({ open, onClose, studioColorHex, voice: sharedVoic
               className="relative flex items-center justify-center"
               style={{ width: COMPANION_SIZE, height: COMPANION_SIZE, maxWidth: '82vw', maxHeight: '58vh' }}
             >
+              <Suspense fallback={null}>
               <CompanionCanvas
+                lowPower={lowPower}
                 state={companionState}
                 volume={voice.volume}
                 moodColorHex={moodColorHex}
@@ -145,6 +150,7 @@ export function PresenceLayer({ open, onClose, studioColorHex, voice: sharedVoic
                 style={{ position: 'absolute', left: '50%', top: '50%', transform: 'translate(-50%, -50%)' }}
                 testId="presence-companion-canvas"
               />
+              </Suspense>
             </div>
 
             {/* Hands-free audio toggle — prominent, directly under the model.
@@ -170,6 +176,8 @@ export function PresenceLayer({ open, onClose, studioColorHex, voice: sharedVoic
                 disabled={voice.busy && !hold.holding}
                 className="mt-3 flex items-center gap-2 rounded-full px-5 py-2.5 text-xs uppercase tracking-[0.16em] font-medium select-none text-white border border-white/20 backdrop-blur-md transition-transform duration-150 active:scale-95 disabled:opacity-50"
                 style={{ background: hold.holding ? glowHex : 'rgba(255,255,255,0.08)', WebkitTouchCallout: 'none', boxShadow: hold.holding ? `0 0 ${24 + voice.volume * 50}px ${glowHex}88` : 'none' }}
+                aria-pressed={hold.holding}
+                aria-label={hold.holding ? 'Listening. Let go to send.' : 'Press and hold to talk to your companion'}
                 data-testid="presence-hold-to-talk-button"
               >
                 <Mic className="h-4 w-4" />

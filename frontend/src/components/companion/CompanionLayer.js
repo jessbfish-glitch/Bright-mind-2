@@ -15,7 +15,14 @@ import { useAuth } from '@/contexts/AuthContext';
 import { FloatingCompanion } from '@/components/companion/FloatingCompanion';
 import { PresenceLayer } from '@/components/companion/PresenceLayer';
 import { useVoiceMode } from '@/hooks/useVoiceMode';
+import { useAltPushToTalk } from '@/hooks/useAltPushToTalk';
 import { getStudioEnvironment, HUB_ENVIRONMENT } from '@/lib/studioEnvironments';
+
+const STATE_ANNOUNCE = {
+  user_speaking: 'Companion is listening',
+  ai_thinking: 'Companion is thinking',
+  ai_responding: 'Companion is replying',
+};
 
 function studioKeyFromPath(pathname) {
   const m = /^\/studio\/([a-z]+)/i.exec(pathname || '');
@@ -27,6 +34,7 @@ export function CompanionLayer() {
   const location = useLocation();
   const [open, setOpen] = useState(false);
   const voice = useVoiceMode();
+  useAltPushToTalk(voice, !!user);
 
   const studioColorHex = useMemo(() => {
     const key = studioKeyFromPath(location.pathname);
@@ -40,6 +48,12 @@ export function CompanionLayer() {
     <>
       <FloatingCompanion onOpen={() => setOpen(true)} hidden={open} studioColorHex={studioColorHex} pathname={location.pathname} voice={voice} />
       <PresenceLayer open={open} onClose={() => setOpen(false)} studioColorHex={studioColorHex} voice={voice} />
+      {/* Screen-reader announcements for companion state and replies. */}
+      <div className="sr-only" aria-live="polite" role="status" data-testid="companion-live-region">
+        {STATE_ANNOUNCE[voice.companionState] || ''}
+        {voice.pttReplyText ? ` Companion says: ${voice.pttReplyText}` : ''}
+      </div>
+      <div className="sr-only" aria-live="assertive" role="alert">{voice.error || ''}</div>
     </>
   );
 }

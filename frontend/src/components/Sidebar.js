@@ -62,7 +62,7 @@ export default function Sidebar({
         <BrandBorderSparkles />
         <div className="flex items-center gap-2.5 mb-4">
           <div className="h-9 w-9 rounded-xl flex items-center justify-center ring-1 ring-black/10 shadow-md bg-white/95 overflow-hidden">
-            <img src="/logo-icon.png" alt="" className="h-7 w-7 object-contain" data-testid="sidebar-logo" />
+            <img loading="lazy" decoding="async" src="/logo-icon.png" alt="" className="h-7 w-7 object-contain" data-testid="sidebar-logo" />
           </div>
           <div>
             <div className="font-display text-base font-semibold leading-tight" data-testid="sidebar-app-name">{settings?.app_name || 'BrightMind'}</div>

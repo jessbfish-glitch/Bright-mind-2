@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useState } from 'react';
+import { MotionConfig } from 'framer-motion';
 import { moodStore, MOOD_META } from '@/lib/moodEngine';
 import { usePrefs } from '@/contexts/PrefsContext';
 
@@ -21,6 +22,7 @@ export const MoodProvider = ({ children }) => {
   useEffect(() => {
     moodStore.setReducedMotion(reducedMotion);
     localStorage.setItem('bm_mood_reduced_motion', reducedMotion ? '1' : '0');
+    document.documentElement.classList.toggle('bm-reduced-motion', reducedMotion);
   }, [reducedMotion]);
 
   useEffect(() => {
@@ -46,7 +48,9 @@ export const MoodProvider = ({ children }) => {
       reducedMotion, setReducedMotion: setReducedMotionState,
       reportMood: moodStore.reportMood,
     }}>
-      {children}
+      <MotionConfig reducedMotion={reducedMotion ? 'always' : 'user'}>
+        {children}
+      </MotionConfig>
     </MoodContext.Provider>
   );
 };

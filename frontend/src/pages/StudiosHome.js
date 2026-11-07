@@ -132,7 +132,7 @@ export default function StudiosHome() {
           </button>
           <div className="flex items-center gap-2">
             <span className="h-8 w-8 rounded-xl flex items-center justify-center bg-white overflow-hidden ring-1 ring-[rgba(20,26,42,0.08)]">
-              <img src="/logo-icon.png" alt="" className="h-6 w-6 object-contain" data-testid="studios-home-logo" />
+              <img loading="lazy" decoding="async" src="/logo-icon.png" alt="" className="h-6 w-6 object-contain" data-testid="studios-home-logo" />
             </span>
             <div>
               <div className="text-sm font-semibold leading-tight">{settings?.app_name || 'BrightMind'}</div>

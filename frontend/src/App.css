@@ -1077,3 +1077,19 @@ body {
     border-color: rgba(255, 255, 255, 0.16) !important;
     box-shadow: 0 0 18px color-mix(in oklab, var(--magic-accent, #6d28d9) 16%, transparent) !important;
 }
+
+/* Full reduced-motion support: OS setting or the in-app toggle */
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+    }
+}
+.bm-reduced-motion *, .bm-reduced-motion *::before, .bm-reduced-motion *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+}

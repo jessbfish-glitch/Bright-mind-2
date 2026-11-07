@@ -28,3 +28,12 @@
 - Tap/hold target auto-disables (pointer-events none) whenever any app control (button/link/input/role=button etc.) sits beneath it — checked every 700ms via elementsFromPoint. Verified on mobile: no app control is covered.
 - Off mode still shows the small Sparkles button bottom-right (user's explicit setting).
 
+
+## 2026-06 update 7 — speed/battery/accessibility + real 3D Workshop
+- Route pages lazy-loaded (React.lazy + Suspense in App.js; AuthPage/NotFound eager). Companion three.js canvas lazy-loaded in FloatingCompanion/PresenceLayer.
+- Companion: frameloop="demand" + FrameDriver (60fps active, 30fps resting/low-power, 15fps reduced motion); useDeviceTier (≤4 cores, ≤3GB, data-saver, battery ≤20% unplugged → 45% particles, dpr 1); cloud parts around the pointer/finger (uPointer/uRepel).
+- First-time tip (localStorage bm_companion_tip_seen); vibration on hold start/stop; hold Alt (Option) to talk (useAltPushToTalk, cancels on other keys); friendlyError/friendlyMicError (lib/friendlyError.js) used in voice + chat; sr-only aria-live regions in CompanionLayer; aria-pressed on hold button; MotionConfig + .bm-reduced-motion class + prefers-reduced-motion CSS.
+- Smaller pictures: Unsplash URLs → fm=webp&q=60&w≤640; loading="lazy" decoding="async" on all <img>.
+- Workshop: reference-photo/3D-plane removed. POST /api/workshop/parts (workshop.py, gpt-5.1 JSON → sanitized parts with real sizes, assembled positions, steps, hardware; saved in workshop_builds), GET /api/workshop/builds/{id}. Frontend components/workshop/{WorkshopBench.jsx, WorkshopPart.jsx, workshopLayout.js}: parts laid flat on a bench, drag onto glowing ghost outline to snap, rotate X/Y/Z, measurement labels, assembled view, step guide, progress counter, "Get the full written plan" → chat.
+- NOTE: dev-only visual-edits babel plugin breaks R3F; components/workshop is now in R3F_FILE_EXCLUDE_RE in craco.config.js (needs frontend restart + file touch to bust babel cache).
+

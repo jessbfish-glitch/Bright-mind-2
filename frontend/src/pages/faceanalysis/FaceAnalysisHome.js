@@ -56,7 +56,7 @@ function SlotThumb({ slot, image, onPickUpload, onOpenCamera, onClear }) {
         style={{ borderColor: 'var(--studio-border, hsl(var(--border)))' }}
       >
         {image ? (
-          <img src={image} alt={slot.label} className="h-full w-full object-cover" data-testid={`face-slot-thumb-${slot.key}`} />
+          <img loading="lazy" decoding="async" src={image} alt={slot.label} className="h-full w-full object-cover" data-testid={`face-slot-thumb-${slot.key}`} />
         ) : (
           <Images className="h-5 w-5 text-muted-foreground" />
         )}

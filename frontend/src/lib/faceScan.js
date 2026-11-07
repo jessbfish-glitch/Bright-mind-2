@@ -26,7 +26,7 @@ export function ensureModelsLoaded() {
   return loadPromise;
 }
 
-/** Runs detection + 68-point landmarks on an <img> / <video> / <canvas>. */
+/** Runs detection + 68-point landmarks on an <img loading="lazy" decoding="async"> / <video> / <canvas>. */
 export async function detectFace(input) {
   await ensureModelsLoaded();
   const result = await faceapi
@@ -144,7 +144,7 @@ export function drawLandmarkOverlay(canvas, landmarks, color = '#22d3ee') {
   ctx.restore();
 }
 
-/** Loads a data-URL / object-URL into an <img> element, resolved once ready. */
+/** Loads a data-URL / object-URL into an <img loading="lazy" decoding="async"> element, resolved once ready. */
 export function loadImageEl(src) {
   return new Promise((resolve, reject) => {
     const img = new Image();
