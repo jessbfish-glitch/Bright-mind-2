@@ -1056,3 +1056,17 @@ body {
     .bm-input-glow:focus-visible, .bm-input-glow:focus { animation: none; }
     .bm-float-slow, .bm-cloud-breathe { animation: none; }
 }
+
+/* Dark jewel chat workspace — inputs become frosted dark glass, accent glow kept */
+.bm-magic-scope .dark.chat-jewel input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):not([type="color"]):not([type="submit"]):not([type="reset"]):not([type="button"]):not([type="image"]):not([type="hidden"]),
+.bm-magic-scope .dark.chat-jewel textarea,
+.bm-magic-scope .dark.chat-jewel [role="textbox"],
+.bm-magic-scope .dark.chat-jewel textarea:focus,
+.bm-magic-scope .dark.chat-jewel input:focus {
+    background-color: rgba(255, 255, 255, 0.04) !important;
+    background-image:
+        radial-gradient(120% 140% at 0% 0%, color-mix(in oklab, var(--magic-accent) 12%, transparent) 0%, transparent 50%) !important;
+    color: hsl(var(--foreground)) !important;
+    border-color: color-mix(in oklab, var(--magic-accent) 35%, rgba(255,255,255,0.08)) !important;
+    box-shadow: 0 0 18px color-mix(in oklab, var(--magic-accent) 14%, transparent) !important;
+}

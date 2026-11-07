@@ -7,7 +7,7 @@ import secrets
 import sys
 import time
 
-BASE_URL = "https://universal-suite-2.preview.emergentagent.com"
+BASE_URL = "https://presence-glow-1--1y2fk7ff.preview.emergentagent.com"
 
 def test_custom_board_apis():
     """Test the custom board backend APIs"""

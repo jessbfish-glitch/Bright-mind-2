@@ -21,7 +21,7 @@ import requests
 
 BASE_URL = os.getenv(
     "BACKEND_TEST_BASE_URL",
-    "https://universal-suite-2.preview.emergentagent.com/api",
+    "https://presence-glow-1--1y2fk7ff.preview.emergentagent.com/api",
 )
 
 class AuthPaywallTester:

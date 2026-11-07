@@ -62,6 +62,73 @@ const STATE_PARAMS = {
 
 const CONCERNED_HEX = '#D97706'; // warm amber — caring/serious, never alarm-red
 
+// Expressive gestures — the companion "folds, expands, shrinks, cringes,
+// jumps, laughs, lengthens": discrete, recognizable full-body expressions
+// layered on top of the continuous ambient morph, so it reads as something
+// genuinely alive and reactive rather than a looping shader. `glow` nudges
+// the body's own emissive glow for that moment (brighter when delighted,
+// dimmer when it flinches) — "glow ingredients change with emotion".
+const GESTURES = {
+  fold:     { sx: 1.30, sy: 0.32, sz: 1.30, dur: 0.60, glow: 0.02 },
+  expand:   { sx: 1.42, sy: 1.42, sz: 1.42, dur: 0.65, glow: 0.14 },
+  shrink:   { sx: 0.60, sy: 0.60, sz: 0.60, dur: 0.60, glow: -0.06 },
+  lengthen: { sx: 0.62, sy: 1.62, sz: 0.62, dur: 0.65, glow: 0.05 },
+  cringe:   { sx: 0.78, sy: 0.70, sz: 0.78, dur: 0.42, glow: -0.12, shake: true },
+  jump:     { sx: 1,    sy: 1,    sz: 1,    dur: 0.55, glow: 0.12, hop: true },
+  laugh:    { sx: 1,    sy: 1,    sz: 1,    dur: 1.05, glow: 0.18, jiggle: true },
+};
+// Which gestures feel right in which state — concerned leans into cringe
+// (a flinch, never alarm), a happy/active reply leans into laugh/jump.
+const GESTURE_WEIGHTS = {
+  idle:          { fold: 1,   expand: 1,   shrink: 1,   lengthen: 1,   cringe: 0.3, jump: 0.7, laugh: 0.9 },
+  user_speaking: { fold: 0.2, expand: 0.4, shrink: 0.2, lengthen: 0.3, cringe: 0.1, jump: 0.3, laugh: 0.3 },
+  ai_thinking:   { fold: 0.3, expand: 0.1, shrink: 0.4, lengthen: 0.2, cringe: 0.1, jump: 0.1, laugh: 0.1 },
+  ai_responding: { fold: 0.3, expand: 0.6, shrink: 0.2, lengthen: 0.4, cringe: 0.2, jump: 0.7, laugh: 1.1 },
+  concerned:     { fold: 0.4, expand: 0.1, shrink: 0.5, lengthen: 0.1, cringe: 1.4, jump: 0.05,laugh: 0.05 },
+  curious:       { fold: 0.4, expand: 0.7, shrink: 0.2, lengthen: 0.9, cringe: 0.2, jump: 0.5, laugh: 0.4 },
+};
+
+// Emotional glow aura — how far (dist) and how strongly (op) the soft light
+// reaches out from the body in each state.
+const GLOW = {
+  idle:          { dist: 0.30, op: 0.30 },
+  user_speaking: { dist: 0.44, op: 0.42 },
+  ai_thinking:   { dist: 0.18, op: 0.50 },
+  ai_responding: { dist: 0.52, op: 0.46 },
+  concerned:     { dist: 0.14, op: 0.55 },
+  curious:       { dist: 0.38, op: 0.40 },
+};
+// A recognizable reaction the instant the companion enters a new state.
+const STATE_REACTION = { ai_thinking: 'fold', ai_responding: 'expand', curious: 'lengthen', concerned: 'cringe', user_speaking: 'jump' };
+
+let glowTexture = null;
+function getGlowTexture() {
+  if (glowTexture) return glowTexture;
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const ctx = c.getContext('2d');
+  const g = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
+  g.addColorStop(0, 'rgba(255,255,255,1)');
+  g.addColorStop(0.35, 'rgba(255,255,255,0.45)');
+  g.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 128, 128);
+  glowTexture = new THREE.CanvasTexture(c);
+  return glowTexture;
+}
+
+function pickGesture(state) {
+  const weights = GESTURE_WEIGHTS[state] || GESTURE_WEIGHTS.idle;
+  const entries = Object.entries(weights);
+  const total = entries.reduce((s, [, w]) => s + w, 0);
+  let r = Math.random() * total;
+  for (const [name, w] of entries) {
+    if (r < w) return name;
+    r -= w;
+  }
+  return entries[0][0];
+}
+
 function lerp(a, b, t) { return a + (b - a) * t; }
 function rand(a, b) { return a + Math.random() * (b - a); }
 
@@ -115,6 +182,16 @@ function LiquidBlob({
   // (the "morph into different things" ask — think Morph from Treasure
   // Planet, never quite settling into one fixed form).
   const morphSeed = useRef({ fx: rand(0.5, 0.9), fy: rand(0.5, 0.9), fz: rand(0.5, 0.9), px: rand(0, 6), py: rand(0, 6), pz: rand(0, 6), nextReseed: rand(7, 12) });
+  // Expressive gesture state — see GESTURES above.
+  const gestureRef = useRef({ name: null, t: 0, duration: 0 });
+  const nextGestureAt = useRef(rand(4, 8));
+  const prevState = useRef(state);
+  const glowRef = useRef(null);
+  const glowP = useRef({ dist: 0.3, op: 0 });
+  const triggerGesture = (name) => {
+    gestureRef.current = { name, t: 0, duration: GESTURES[name].dur };
+    nextGestureAt.current = tRef.current + rand(5, 10);
+  };
 
   // The companion's own mood expression dominates; the studio accent is
   // blended in only as a faint trace (STUDIO_TRACE), never as a lens.
@@ -129,6 +206,10 @@ function LiquidBlob({
     const target = STATE_PARAMS[state] || STATE_PARAMS.idle;
     const p = paramsRef.current;
     const ease = reducedMotion ? 1 : Math.min(1, delta * 2.4);
+    if (prevState.current !== state) {
+      prevState.current = state;
+      if (!reducedMotion && STATE_REACTION[state]) triggerGesture(STATE_REACTION[state]);
+    }
     // Decay the "poke" energy from drag/click interactions — organic warp
     // that settles back into whatever state we're actually in.
     pokeRef.current = Math.max(0, pokeRef.current - delta * 0.9);
@@ -137,12 +218,59 @@ function LiquidBlob({
     p.distort = lerp(p.distort, target.distort + (state === 'user_speaking' ? volume * 0.3 : 0) + poke * 0.5, ease);
     p.haloOpacity = lerp(p.haloOpacity, target.haloOpacity, ease);
     p.restScale = lerp(p.restScale, target.restScale, ease);
-    p.emissive = lerp(p.emissive, target.emissive + poke * 0.2, ease);
 
+    // Advance / trigger expressive gestures (fold, expand, shrink, cringe,
+    // jump, laugh, lengthen) — discrete, recognizable full-body moments
+    // layered on top of the continuous ambient morph.
+    let gScaleX = 1, gScaleY = 1, gScaleZ = 1, gPosY = 0, gRotZ = 0, gGlow = 0;
+    if (!reducedMotion) {
+      const g = gestureRef.current;
+      if (g.name) {
+        g.t += delta;
+        if (g.t >= g.duration) {
+          g.name = null;
+        }
+      } else if (tRef.current > nextGestureAt.current) {
+        const name = pickGesture(state);
+        gestureRef.current = { name, t: 0, duration: GESTURES[name].dur };
+        nextGestureAt.current = tRef.current + rand(5, 10);
+      }
+      const active = gestureRef.current;
+      if (active.name) {
+        const gdef = GESTURES[active.name];
+        const progress = Math.min(1, active.t / gdef.dur);
+        const envelope = Math.sin(Math.PI * progress); // 0 -> 1 -> 0
+        if (gdef.hop) {
+          gPosY = Math.sin(Math.PI * progress) * 0.55;
+          const squash = progress < 0.18
+            ? lerp(1, 0.72, (0.18 - progress) / 0.18)
+            : (progress > 0.82 ? lerp(1, 0.72, (progress - 0.82) / 0.18) : lerp(0.72, 1.16, Math.sin(Math.PI * ((progress - 0.18) / 0.64))));
+          gScaleY = squash;
+          gScaleX = gScaleZ = 2 - squash;
+        } else if (gdef.jiggle) {
+          const wob = Math.sin(active.t * 20) * envelope * 0.09;
+          gScaleX = 1 + wob; gScaleY = 1 - wob * 0.6; gScaleZ = 1 + wob * 0.5;
+          gPosY = Math.abs(Math.sin(active.t * 20)) * envelope * 0.06;
+        } else {
+          gScaleX = lerp(1, gdef.sx, envelope);
+          gScaleY = lerp(1, gdef.sy, envelope);
+          gScaleZ = lerp(1, gdef.sz, envelope);
+        }
+        if (gdef.shake) gRotZ = Math.sin(active.t * 36) * envelope * 0.14;
+        gGlow = gdef.glow * envelope;
+      }
+    }
+    p.emissive = lerp(p.emissive, target.emissive + poke * 0.2 + gGlow, ease);
+
+    const colorEase = reducedMotion ? 1 : Math.min(1, delta * 1.8);
     if (materialRef.current) {
       materialRef.current.distort = Math.min(1, p.distort);
       materialRef.current.emissiveIntensity = p.emissive;
+      // Color flows smoothly into each new emotion instead of snapping.
+      materialRef.current.color.lerp(lensColor.current, colorEase);
+      materialRef.current.emissive.lerp(glowColor.current, colorEase);
     }
+    if (haloRef.current) haloRef.current.material.color.lerp(glowColor.current, colorEase);
 
     // Re-seed the morph drift every so often — keeps the shape genuinely
     // changing over time rather than repeating the same loop.
@@ -162,10 +290,12 @@ function LiquidBlob({
         // Curious head-tilt — a deliberate, easily-recognizable "leaning in
         // for a closer look" wobble, distinct from the ambient spin.
         const tiltTarget = target.tilt ? Math.sin(tRef.current * 1.8) * 0.17 : 0;
-        meshRef.current.rotation.z = lerp(meshRef.current.rotation.z, tiltTarget, ease);
+        meshRef.current.rotation.z = lerp(meshRef.current.rotation.z, tiltTarget, ease) + gRotZ;
         // Leaning forward (toward camera) while curious.
         const leanTarget = target.lean ? 0.08 + Math.sin(tRef.current * 1.1) * 0.04 : 0;
         meshRef.current.position.z = lerp(meshRef.current.position.z, leanTarget, ease);
+        // Gestures can hop/jiggle the whole body vertically (jump/laugh).
+        meshRef.current.position.y = lerp(meshRef.current.position.y, gPosY, Math.min(1, delta * 10));
 
         const seed = morphSeed.current;
         const breathe = p.restScale + Math.sin(tRef.current * 1.3) * target.scalePulse
@@ -173,16 +303,33 @@ function LiquidBlob({
         // Non-uniform per-axis morph — the "get bigger/smaller, change
         // shape" ask: each axis breathes at its own drifting frequency so
         // the silhouette itself keeps shifting (sphere -> egg -> squash).
+        // Expressive gestures (gScaleX/Y/Z) multiply on top — fold,
+        // expand, shrink, jump-squash, laugh-jiggle, lengthen, cringe.
         const axisWobble = reducedMotion ? 0 : 0.10 + poke * 0.1;
         meshRef.current.scale.set(
-          breathe + Math.sin(tRef.current * seed.fx + seed.px) * axisWobble,
-          breathe + Math.sin(tRef.current * seed.fy + seed.py) * axisWobble,
-          breathe + Math.sin(tRef.current * seed.fz + seed.pz) * axisWobble,
+          (breathe + Math.sin(tRef.current * seed.fx + seed.px) * axisWobble) * gScaleX,
+          (breathe + Math.sin(tRef.current * seed.fy + seed.py) * axisWobble) * gScaleY,
+          (breathe + Math.sin(tRef.current * seed.fz + seed.pz) * axisWobble) * gScaleZ,
         );
       } else {
         meshRef.current.rotation.y += delta * 0.03;
         meshRef.current.scale.setScalar(p.restScale);
       }
+    }
+    if (glowRef.current && meshRef.current) {
+      // Glow aura: reach (distance) and strength shift with emotion, flare
+      // on delighted gestures and dim when it flinches.
+      const gt = GLOW[state] || GLOW.idle;
+      const gp = glowP.current;
+      gp.dist = lerp(gp.dist, gt.dist + Math.max(0, gGlow) * 0.8 + poke * 0.15, ease);
+      gp.op = lerp(gp.op, Math.max(0, gt.op + gGlow * 1.2 + poke * 0.12), ease);
+      const s = meshRef.current.scale;
+      const base = (s.x + s.y + s.z) / 3;
+      const pulse = reducedMotion ? 0 : Math.sin(tRef.current * (state === 'concerned' ? 0.9 : 2)) * 0.04;
+      glowRef.current.scale.set(s.x * 2.3 * (1 + gp.dist + pulse), s.y * 2.3 * (1 + gp.dist + pulse), base);
+      glowRef.current.position.y = meshRef.current.position.y;
+      glowRef.current.material.opacity = gp.op;
+      glowRef.current.material.color.lerp(glowColor.current, colorEase);
     }
     if (haloRef.current) {
       haloRef.current.material.opacity = p.haloOpacity;
@@ -200,6 +347,8 @@ function LiquidBlob({
     if (!interactive) return;
     e.stopPropagation();
     dragRef.current = { active: true, lastX: e.clientX, lastY: e.clientY };
+    // A gentle tap tickles it into a laugh; poking an already-agitated body makes it cringe.
+    if (!reducedMotion) triggerGesture(pokeRef.current > 0.6 ? 'cringe' : (Math.random() < 0.6 ? 'laugh' : 'jump'));
     pokeRef.current = Math.min(1, pokeRef.current + 0.5);
   };
   const onMove = (e) => {
@@ -217,6 +366,9 @@ function LiquidBlob({
 
   return (
     <>
+      <sprite ref={glowRef} renderOrder={-1}>
+        <spriteMaterial map={getGlowTexture()} color={glowColor.current} transparent opacity={0} depthWrite={false} blending={THREE.AdditiveBlending} />
+      </sprite>
       <mesh
         ref={meshRef}
         onPointerDown={onDown}
@@ -271,7 +423,7 @@ export function CompanionCanvas({
       data-testid={testId}
     >
       <Canvas
-        camera={{ position: [0, 0, 3.2], fov: 40 }}
+        camera={{ position: [0, 0, 4.2], fov: 40 }}
         gl={{ alpha: true, antialias: true }}
         dpr={[1, 1.5]}
       >

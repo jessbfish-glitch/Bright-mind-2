@@ -639,10 +639,10 @@ export default function ChatPage() {
   const allowedModes = lockedStudio ? lockedStudio.convModes : null; // null = unrestricted (no conv yet)
 
   return (
-    <div className="h-screen w-full flex bg-background text-foreground overflow-hidden">
+    <div className="dark chat-jewel h-screen w-full flex bg-background text-foreground overflow-hidden" data-testid="chat-jewel-shell">
       {/* Desktop sidebar */}
       {!focusMode && (
-        <aside className="hidden md:flex w-72 lg:w-80 border-r border-border bg-card flex-col">
+        <aside className="chat-glass hidden md:flex w-72 lg:w-80 border-r border-border flex-col">
           <Sidebar
             user={user}
             conversations={conversations}

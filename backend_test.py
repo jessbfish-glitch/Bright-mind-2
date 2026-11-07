@@ -8,7 +8,7 @@ import sys
 from datetime import datetime
 
 # Public endpoint from frontend/.env
-BASE_URL = "https://universal-suite-2.preview.emergentagent.com"
+BASE_URL = "https://presence-glow-1--1y2fk7ff.preview.emergentagent.com"
 
 class APITester:
     def __init__(self, base_url=BASE_URL):

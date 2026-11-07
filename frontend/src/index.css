@@ -223,3 +223,26 @@ body,
 .hljs-built_in, .hljs-builtin-name { color: hsl(var(--gold-light)); }
 .hljs-deletion { color: hsl(var(--pop-red)); background: hsl(var(--pop-red) / 0.12); }
 .hljs-addition { color: hsl(var(--pop-lime)); background: hsl(var(--pop-lime) / 0.12); }
+
+/* Core chat workspace — dark jewel-toned glass (OLED-friendly solid base) */
+.dark.chat-jewel {
+    --background: 250 28% 4%;
+    --card: 255 24% 9%;
+    --popover: 255 24% 9%;
+    --secondary: 262 22% 13%;
+    --muted: 262 18% 13%;
+    --muted-foreground: 260 12% 68%;
+    --accent: 300 22% 16%;
+    --border: 270 20% 18%;
+    --input: 270 20% 20%;
+    background-color: hsl(var(--background));
+    background-image:
+        radial-gradient(60rem 40rem at 100% 0%, rgba(134, 25, 143, 0.14), transparent 60%),
+        radial-gradient(50rem 36rem at 0% 100%, rgba(159, 18, 57, 0.12), transparent 60%),
+        radial-gradient(40rem 30rem at 60% 110%, rgba(29, 78, 216, 0.10), transparent 60%);
+}
+.chat-jewel .chat-glass {
+    background: hsl(var(--card) / 0.55);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+}

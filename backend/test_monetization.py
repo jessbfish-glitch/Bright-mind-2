@@ -16,7 +16,7 @@ import time
 import requests
 from datetime import datetime
 
-BASE_URL = os.getenv("TEST_BASE_URL", "https://universal-suite-2.preview.emergentagent.com/api")
+BASE_URL = os.getenv("TEST_BASE_URL", "https://presence-glow-1--1y2fk7ff.preview.emergentagent.com/api")
 
 # Test credentials — override via env vars; fall back to the documented
 # dev/test-only defaults in /app/memory/test_credentials.md (never real
@@ -228,7 +228,7 @@ class MonetizationTester:
         
         r = requests.post(
             f"{BASE_URL}/payments/checkout",
-            json={'origin_url': 'https://universal-suite-2.preview.emergentagent.com', 'lookup_key': 'bm_pro_monthly'},
+            json={'origin_url': 'https://presence-glow-1--1y2fk7ff.preview.emergentagent.com', 'lookup_key': 'bm_pro_monthly'},
             headers=self.headers(self.admin_user_token),
             timeout=15
         )

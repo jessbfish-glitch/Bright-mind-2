@@ -222,7 +222,7 @@ export function FloatingCompanion({ onOpen, hidden, studioColorHex, pathname }) 
         onClick={onOpen}
         aria-label="Open your BrightMind companion"
         data-testid="floating-companion-button"
-        className="relative bm-magnetic pointer-events-auto rounded-full border border-[rgba(20,26,42,0.10)] bg-white/50 backdrop-blur-[14px] backdrop-saturate-[1.35] shadow-[0_14px_44px_rgba(20,26,42,0.18)] hover:border-[rgba(20,26,42,0.18)] cursor-grab active:cursor-grabbing"
+        className="relative bm-magnetic pointer-events-auto rounded-full bg-transparent cursor-grab active:cursor-grabbing"
         style={{ width: SIZE, height: SIZE }}
       >
         <CompanionCanvas

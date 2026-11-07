@@ -225,7 +225,7 @@ export function MessageBubble({
     <div className={`flex gap-3 ${isUser ? 'flex-row-reverse' : 'flex-row'}`}
          data-testid="chat-message" data-role={msg.role} data-mode={msg.mode || ''}>
       <div className={`h-9 w-9 shrink-0 rounded-xl flex items-center justify-center border overflow-hidden ${
-        isUser ? 'bg-secondary border-border' : 'bg-white/95 ring-1 ring-black/10 border-transparent'
+        isUser ? 'bg-secondary border-border' : 'bg-white/10 backdrop-blur-md ring-1 ring-white/15 border-transparent'
       }`}>
         {isUser ? <UserIcon className="h-4 w-4" /> : <img src="/logo-icon.png" alt="" className="h-6 w-6 object-contain" data-testid="assistant-avatar-logo" />}
       </div>

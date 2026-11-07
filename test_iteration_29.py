@@ -9,7 +9,7 @@ import requests
 import sys
 import time
 
-BASE_URL = "https://universal-suite-2.preview.emergentagent.com/api"
+BASE_URL = "https://presence-glow-1--1y2fk7ff.preview.emergentagent.com/api"
 
 # Test credentials from review request
 TEST_EMAIL = "admin@brightmind.dev"
