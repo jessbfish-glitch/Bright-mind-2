@@ -27,7 +27,8 @@ import { CompanionCanvas } from '@/components/companion/CompanionScene';
 import { useCompanionAlert } from '@/hooks/useCompanionAlert';
 import { useHoldToTalk } from '@/hooks/useHoldToTalk';
 
-const SIZE = 150;
+const SIZE = 150; // tap/hold target
+const VISUAL = 'min(440px, 92vw)'; // particle cloud, dissolves past its edges
 const CORNER = { x: 0.93, y: 0.88 }; // "stay out of the way" parking spot while typing / Off mode
 
 // Open-area waypoints, biased to screen edges/margins so the companion
@@ -103,6 +104,7 @@ export function FloatingCompanion({ onOpen, hidden, studioColorHex, pathname, vo
   const [target, setTarget] = useState(() => pickPoint('fully'));
   const [isTyping, setIsTyping] = useState(false);
   const [pulse, setPulse] = useState(false);
+  const [pokeKey, setPokeKey] = useState(0);
   const wrapRef = useRef(null);
   const typingTimer = useRef(null);
   const lastNudgeTs = useRef(0);
@@ -223,35 +225,29 @@ export function FloatingCompanion({ onOpen, hidden, studioColorHex, pathname, vo
     >
       {/* Luminous "energy cloud" halo — soft blurred glow breathing behind
           the entity; ambient scene light, not the creature's own material. */}
-      <div
-        aria-hidden
-        className={reducedMotion ? '' : 'bm-cloud-breathe'}
-        style={{
-          position: 'absolute', inset: -22, borderRadius: '9999px',
-          background: `radial-gradient(circle, ${glowHex}45 0%, ${glowHex}00 72%)`,
-          filter: 'blur(14px)', pointerEvents: 'none',
-        }}
+      <CompanionCanvas
+        state={state}
+        volume={voice.volume}
+        moodColorHex={moodColorHex}
+        studioColorHex={studioColorHex || moodColorHex}
+        reducedMotion={reducedMotion}
+        interactive={false}
+        pokeKey={pokeKey}
+        size={VISUAL}
+        style={{ position: 'absolute', left: '50%', top: '50%', transform: 'translate(-50%, -50%)', pointerEvents: 'none' }}
+        testId="floating-companion-canvas"
       />
       <button
         type="button"
         onClick={hold.wrapClick(onOpen)}
         {...hold.handlers}
+        onPointerDown={(e) => { setPokeKey((n) => n + 1); hold.handlers.onPointerDown(e); }}
         aria-label="Open your BrightMind companion, or press and hold to talk"
         title="Tap to open · hold to talk"
         data-testid="floating-companion-button"
         className="relative bm-magnetic pointer-events-auto rounded-full bg-transparent cursor-grab active:cursor-grabbing select-none"
         style={{ width: SIZE, height: SIZE, WebkitTouchCallout: 'none' }}
-      >
-        <CompanionCanvas
-          state={state}
-          volume={voice.volume}
-          moodColorHex={moodColorHex}
-          studioColorHex={studioColorHex || moodColorHex}
-          reducedMotion={reducedMotion}
-          interactive
-          size={SIZE}
-        />
-      </button>
+      />
       {!caption && voice.pttReplyText && (
         <div
           className={`pointer-events-auto absolute left-1/2 -translate-x-1/2 ${target.y > 0.5 ? 'bottom-full mb-2' : 'top-full mt-2'} w-[260px] max-w-[80vw] max-h-40 overflow-y-auto rounded-2xl p-3 pr-7 text-xs leading-relaxed text-white/90 bg-black/70 backdrop-blur-md border border-white/10 shadow-[0_10px_30px_rgba(0,0,0,0.4)] whitespace-pre-wrap`}

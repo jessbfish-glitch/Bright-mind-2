@@ -134,17 +134,6 @@ export function PresenceLayer({ open, onClose, studioColorHex, voice: sharedVoic
               className="relative flex items-center justify-center"
               style={{ width: COMPANION_SIZE, height: COMPANION_SIZE, maxWidth: '82vw', maxHeight: '58vh' }}
             >
-              <div
-                aria-hidden
-                className={reducedMotion ? '' : 'bm-cloud-breathe'}
-                style={{
-                  position: 'absolute', inset: '-9%', borderRadius: '9999px',
-                  background: `radial-gradient(circle, rgba(255,255,255,0.06) 0%, ${glowHex}2e 38%, transparent 72%)`,
-                  backdropFilter: 'blur(22px)', WebkitBackdropFilter: 'blur(22px)',
-                  boxShadow: `inset 0 0 50px rgba(255,255,255,0.06), 0 0 90px ${glowHex}33`,
-                  pointerEvents: 'none',
-                }}
-              />
               <CompanionCanvas
                 state={companionState}
                 volume={voice.volume}
@@ -152,8 +141,8 @@ export function PresenceLayer({ open, onClose, studioColorHex, voice: sharedVoic
                 studioColorHex={studioColorHex || moodColorHex}
                 reducedMotion={reducedMotion}
                 interactive
-                size="100%"
-                style={{ position: 'relative' }}
+                size="165%"
+                style={{ position: 'absolute', left: '50%', top: '50%', transform: 'translate(-50%, -50%)' }}
                 testId="presence-companion-canvas"
               />
             </div>

@@ -15,3 +15,10 @@
 
 ## 2026-06 update 4
 - Spoken reply text after hold-to-talk: useVoiceMode exposes pttReplyText/clearPttReply (set only for push-to-talk turns). PresenceLayer shows it in a dark card (presence-ptt-reply); FloatingCompanion shows a small dark card above/below the companion (floating-companion-ptt-reply), with a close button, auto-hides 20s after speaking ends.
+
+
+## 2026-06 update 5 — particle-cloud companion (user reference: glowing particle construct)
+- CompanionScene.js rewritten again: companion is now a free-flowing luminous particle cloud (2600 motes, single shader draw call, additive). Dense bright core, iridescent cyan/magenta tints over mood colour, a share of motes drift outward and dissolve, then re-form. Soft radial CSS mask so no box/edge. Same gestures (fold/expand/shrink/lengthen/cringe/jump/laugh/zoom/pause) via shader uniforms; state reactions + tap (pokeKey).
+- NOTE: R3F clones the `uniforms` prop — per-frame updates must go through `pointsRef.current.material.uniforms`. Also GLSL smoothstep with reversed edges is undefined (use 1.0 - smoothstep).
+- FloatingCompanion: visual cloud is min(440px, 92vw), pointer-events none; a 150px invisible centre button handles tap (open) / hold (talk). Presence Layer: frosted disc removed, cloud canvas at 165% of its slot.
+- User chose: "much bigger roaming companion" + "free-flowing cloud only".
