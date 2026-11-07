@@ -29,18 +29,32 @@ import { useHoldToTalk } from '@/hooks/useHoldToTalk';
 
 const SIZE = 150; // tap/hold target
 const VISUAL = 'min(440px, 92vw)'; // particle cloud, dissolves past its edges
-const CORNER = { x: 0.93, y: 0.88 }; // "stay out of the way" parking spot while typing / Off mode
+const REST = { x: 0.5, y: 0.42 }; // resting: faded, dim, centred in the background — never parked in a corner
+const REST_AFTER_MS = 7000;
+const INTERACTIVE = 'button, a, input, textarea, select, label, summary, [role="button"], [role="tab"], [role="link"], [role="menuitem"], [role="option"], [role="switch"], [role="checkbox"], [contenteditable="true"]';
 
-// Open-area waypoints, biased to screen edges/margins so the companion
-// never sits on top of the main reading/working column.
+// Open-area waypoints while active — mid/upper side margins, away from the
+// bottom composer/send area so it never sits on controls.
 const POINTS_FULL = [
-  { x: 0.90, y: 0.16 }, { x: 0.93, y: 0.48 }, { x: 0.88, y: 0.80 },
-  { x: 0.11, y: 0.20 }, { x: 0.09, y: 0.76 }, { x: 0.50, y: 0.90 },
-  { x: 0.93, y: 0.68 },
+  { x: 0.90, y: 0.18 }, { x: 0.92, y: 0.42 }, { x: 0.10, y: 0.22 },
+  { x: 0.08, y: 0.46 }, { x: 0.72, y: 0.24 }, { x: 0.30, y: 0.26 },
 ];
 const POINTS_MEDIUM = [
-  { x: 0.91, y: 0.20 }, { x: 0.92, y: 0.52 }, { x: 0.89, y: 0.80 },
+  { x: 0.91, y: 0.22 }, { x: 0.92, y: 0.44 }, { x: 0.09, y: 0.30 },
 ];
+const POINTS_UPPER = [{ x: 0.88, y: 0.2 }, { x: 0.12, y: 0.2 }, { x: 0.5, y: 0.2 }];
+
+// Is any clickable control (outside the companion) under these points?
+function overlapsControls(node, rect) {
+  const pts = [[0.5, 0.5], [0.2, 0.2], [0.8, 0.2], [0.2, 0.8], [0.8, 0.8]];
+  for (const [fx, fy] of pts) {
+    const x = rect.left + rect.width * fx, y = rect.top + rect.height * fy;
+    if (x < 0 || y < 0 || x > window.innerWidth || y > window.innerHeight) continue;
+    const under = document.elementsFromPoint(x, y).find((el) => !node.contains(el));
+    if (under && under.closest(INTERACTIVE)) return true;
+  }
+  return false;
+}
 
 const GUIDANCE_SELECTORS = [
   '[data-testid="presence-omni-send-button"]',
@@ -101,20 +115,46 @@ export function FloatingCompanion({ onOpen, hidden, studioColorHex, pathname, vo
     return () => clearTimeout(id);
   }, [voice.pttReplyText, voice.companionState, voice.clearPttReply]);
 
-  const [target, setTarget] = useState(() => pickPoint('fully'));
+  const [target, setTarget] = useState(REST);
   const [isTyping, setIsTyping] = useState(false);
   const [pulse, setPulse] = useState(false);
   const [pokeKey, setPokeKey] = useState(0);
+  const [resting, setResting] = useState(true);
+  const [tapEnabled, setTapEnabled] = useState(true);
   const wrapRef = useRef(null);
+  const btnRef = useRef(null);
   const typingTimer = useRef(null);
+  const restTimer = useRef(null);
   const lastNudgeTs = useRef(0);
   const mountedPath = useRef(pathname);
 
   const roamingOn = companionIntensity !== 'off' && !reducedMotion;
+  const active = engaged || isTyping || !!alert || pulse || !!voice.pttReplyText;
 
-  // Periodic re-target — the companion drifts and resettles on its own.
+  // Wakes on activity; drifts back to a dim centre rest after a quiet spell.
   useEffect(() => {
-    if (!roamingOn) return undefined;
+    clearTimeout(restTimer.current);
+    if (active) {
+      setResting(false);
+      return undefined;
+    }
+    restTimer.current = setTimeout(() => { setResting(true); setTarget(REST); }, REST_AFTER_MS);
+    return () => clearTimeout(restTimer.current);
+  }, [active]);
+
+  // Only accept taps where no app control sits underneath — never block buttons.
+  useEffect(() => {
+    const id = setInterval(() => {
+      const node = wrapRef.current, btn = btnRef.current;
+      if (!node || !btn) return;
+      setTapEnabled(!overlapsControls(node, btn.getBoundingClientRect()));
+    }, 700);
+    return () => clearInterval(id);
+  }, []);
+
+  // While active it roams open side margins; at rest it stays centred.
+  useEffect(() => {
+    if (!roamingOn || resting) return undefined;
     const interval = companionIntensity === 'medium' ? 9000 : 6200;
     const id = setInterval(() => {
       if (isTyping || engagedRef.current) return;
@@ -122,7 +162,7 @@ export function FloatingCompanion({ onOpen, hidden, studioColorHex, pathname, vo
     }, interval);
     return () => clearInterval(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [companionIntensity, roamingOn, isTyping]);
+  }, [companionIntensity, roamingOn, isTyping, resting]);
 
   // Reacts to switching studios — a small drift + pulse so it feels tuned
   // in to navigation, not only to typed/spoken conversation.
@@ -146,7 +186,7 @@ export function FloatingCompanion({ onOpen, hidden, studioColorHex, pathname, vo
       const typingField = el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable);
       if (!typingField) return;
       setIsTyping(true);
-      setTarget(CORNER);
+      setTarget(POINTS_UPPER[Math.floor(Math.random() * POINTS_UPPER.length)]);
       clearTimeout(typingTimer.current);
       typingTimer.current = setTimeout(() => setIsTyping(false), 1800);
     };
@@ -160,10 +200,10 @@ export function FloatingCompanion({ onOpen, hidden, studioColorHex, pathname, vo
     if (!roamingOn) return undefined;
     const onMove = (e) => {
       if (isTyping || engagedRef.current) return;
+      const node = wrapRef.current;
+      if (!node || node.dataset.resting === 'true') return;
       const now = performance.now();
       if (now - lastNudgeTs.current < 1400) return;
-      const node = wrapRef.current;
-      if (!node) return;
       const rect = node.getBoundingClientRect();
       const cx = rect.left + rect.width / 2, cy = rect.top + rect.height / 2;
       const dist = Math.hypot(e.clientX - cx, e.clientY - cy);
@@ -200,7 +240,7 @@ export function FloatingCompanion({ onOpen, hidden, studioColorHex, pathname, vo
   }
 
   const glowHex = alert ? '#D97706' : (studioColorHex || moodColorHex);
-  const scale = isTyping ? 0.88 : (pulse || hold.holding ? 1.1 : 1);
+  const scale = resting ? 1.15 : isTyping ? 0.88 : (pulse || hold.holding ? 1.1 : 1);
   const state = voice.companionState !== 'idle'
     ? voice.companionState
     : (isTyping ? 'curious' : (alert ? 'concerned' : 'idle'));
@@ -211,16 +251,18 @@ export function FloatingCompanion({ onOpen, hidden, studioColorHex, pathname, vo
   return (
     <div
       ref={wrapRef}
+      data-resting={resting ? 'true' : 'false'}
+      data-testid="floating-companion"
       className="fixed z-[120] pointer-events-none"
       style={{
         left: `${target.x * 100}vw`,
         top: `${target.y * 100}vh`,
         width: SIZE, height: SIZE,
         transform: `translate(-50%, -50%) scale(${scale})`,
-        opacity: isTyping ? 0.92 : 1,
+        opacity: resting ? 0.22 : (isTyping ? 0.85 : 1),
         transition: reducedMotion
           ? 'opacity 0.3s ease'
-          : 'left 3.4s cubic-bezier(0.22,0.61,0.36,1), top 3.4s cubic-bezier(0.22,0.61,0.36,1), transform 0.6s cubic-bezier(0.34,1.56,0.64,1), opacity 0.4s ease',
+          : 'left 3.4s cubic-bezier(0.22,0.61,0.36,1), top 3.4s cubic-bezier(0.22,0.61,0.36,1), transform 0.6s cubic-bezier(0.34,1.56,0.64,1), opacity 1.6s ease',
       }}
     >
       {/* Luminous "energy cloud" halo — soft blurred glow breathing behind
@@ -245,7 +287,9 @@ export function FloatingCompanion({ onOpen, hidden, studioColorHex, pathname, vo
         aria-label="Open your BrightMind companion, or press and hold to talk"
         title="Tap to open · hold to talk"
         data-testid="floating-companion-button"
-        className="relative bm-magnetic pointer-events-auto rounded-full bg-transparent cursor-grab active:cursor-grabbing select-none"
+        className={`relative bm-magnetic ${tapEnabled || hold.holding ? 'pointer-events-auto' : 'pointer-events-none'} rounded-full bg-transparent cursor-grab active:cursor-grabbing select-none`}
+        ref={btnRef}
+        data-tap-enabled={tapEnabled ? 'true' : 'false'}
         style={{ width: SIZE, height: SIZE, WebkitTouchCallout: 'none' }}
       />
       {!caption && voice.pttReplyText && (

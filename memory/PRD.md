@@ -22,3 +22,9 @@
 - NOTE: R3F clones the `uniforms` prop — per-frame updates must go through `pointsRef.current.material.uniforms`. Also GLSL smoothstep with reversed edges is undefined (use 1.0 - smoothstep).
 - FloatingCompanion: visual cloud is min(440px, 92vw), pointer-events none; a 150px invisible centre button handles tap (open) / hold (talk). Presence Layer: frosted disc removed, cloud canvas at 165% of its slot.
 - User chose: "much bigger roaming companion" + "free-flowing cloud only".
+
+## 2026-06 update 6 — no parking, never blocks controls
+- FloatingCompanion: corner parking removed. At rest (no activity for 7s) it drifts to a dim (opacity 0.22), slightly larger centre position in the background (REST {0.5,0.42}). Activity (typing, voice, alerts, route change, PTT reply) wakes it to roam mid/upper side margins (bottom/composer area excluded); while typing it moves to an upper waypoint.
+- Tap/hold target auto-disables (pointer-events none) whenever any app control (button/link/input/role=button etc.) sits beneath it — checked every 700ms via elementsFromPoint. Verified on mobile: no app control is covered.
+- Off mode still shows the small Sparkles button bottom-right (user's explicit setting).
+
