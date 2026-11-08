@@ -26,7 +26,7 @@ const ink = (hex) => {
 };
 
 // The full wraparound cover: back | spine | front, with bleed on the outside edges.
-export function WrapCoverArt({ size, dims, title, author, colour, coverSection, forPrint, marks }) {
+export function WrapCoverArt({ size, dims, title, author, blurb, colour, coverSection, forPrint, marks }) {
   const { W, H, spine } = dims;
   const u = (inches) => `${(inches / W) * 100}cqw`;
   const pct = (inches) => `${(inches / W) * 100}%`;
@@ -34,7 +34,9 @@ export function WrapCoverArt({ size, dims, title, author, colour, coverSection, 
   const backEnd = BLEED + size.w;
   const frontStart = backEnd + spine;
   const text = ink(colour);
-  const spineFont = Math.min(spine * 0.42, 0.2);
+  const spineText = `${title}${author ? `  ·  ${author}` : ''}`;
+  // Shrink to fit both the spine's thickness and the book's height.
+  const spineFont = Math.min(spine * 0.62, 0.2, (H - 0.75) / (Math.max(spineText.length, 1) * 0.58));
 
   return (
     <div
@@ -51,10 +53,15 @@ export function WrapCoverArt({ size, dims, title, author, colour, coverSection, 
           {author && <p style={{ fontSize: u(0.28), marginTop: u(0.12), opacity: 0.9 }}>{author}</p>}
         </div>
       </div>
-      {spine >= 0.2 && (
-        <div className="absolute top-0 bottom-0 flex items-center justify-center overflow-hidden" style={{ left: pct(backEnd), width: pct(spine), color: text }}>
+      {blurb && (
+        <div className="absolute top-0 bottom-0 flex items-center" style={{ left: pct(BLEED + 0.75), width: pct(size.w - 1.5), color: text }} data-testid={forPrint ? undefined : 'book-cover-blurb-art'}>
+          <p className="whitespace-pre-wrap text-center w-full" style={{ fontSize: u(0.17), lineHeight: 1.6, fontFamily: 'Georgia, "Times New Roman", serif' }}>{blurb}</p>
+        </div>
+      )}
+      {spine >= 0.08 && spineFont >= 0.05 && (
+        <div className="absolute top-0 bottom-0 flex items-center justify-center overflow-hidden" style={{ left: pct(backEnd), width: pct(spine), color: text }} data-testid={forPrint ? undefined : 'book-cover-spine-text'}>
           <span className="font-display font-semibold whitespace-nowrap" style={{ writingMode: 'vertical-rl', fontSize: u(spineFont), letterSpacing: '0.04em' }}>
-            {title}{author ? `  ·  ${author}` : ''}
+            {spineText}
           </span>
         </div>
       )}

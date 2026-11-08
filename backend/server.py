@@ -1013,6 +1013,9 @@ async def post_chat(conv_id: str, body: ChatReq, user=Depends(get_current_user))
         block = _pet_context_block(pet) if pet else ''
         if block:
             prompt_text = f"{block}\n\n---\nUser: {body.text}"
+    if conv.get('subject_context'):
+        # Continued from an "Ask about…" bar — keep the original page's details in view.
+        prompt_text = f"Background about {conv.get('subject_label') or 'this topic'}:\n{conv['subject_context']}\n\n---\nUser: {prompt_text}"
     try:
         user_profile = await _load_user_profile(user['id'])
         # "Pull up every mention of X" — if this message is a recall request,
@@ -3401,7 +3404,8 @@ async def subject_chat(body: SubjectChatBody, user=Depends(get_current_user)):
         conv_id = make_id()
         await convs_col.insert_one({
             'id': conv_id, 'user_id': user['id'], 'title': f'Ask: {body.subject_label}'[:120],
-            'mode': 'chat', 'subject_type': body.subject_type, 'created_at': now_iso(), 'updated_at': now_iso(),
+            'mode': 'chat', 'subject_type': body.subject_type, 'subject_label': body.subject_label[:120],
+            'subject_context': (body.subject_context or '')[:8000], 'created_at': now_iso(), 'updated_at': now_iso(),
         })
     await _save_message(conv_id, 'user', body.user_message, mode='chat')
     try:

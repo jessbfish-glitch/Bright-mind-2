@@ -249,8 +249,8 @@ export function SubjectChat({
               </button>
             )}
             {convId && messages.length > 0 && (
-              <Link to={`/c/${convId}`} className="block px-3.5 pb-2 text-[11px] text-muted-foreground hover:text-foreground underline-offset-2 hover:underline" data-testid={`${testId}-saved-link`}>
-                Saved to your history — open as a full chat
+              <Link to={`/c/${convId}`} className="block px-3.5 pb-2 text-xs font-medium hover:underline underline-offset-2" style={{ color: accent }} data-testid={`${testId}-saved-link`}>
+                Saved to your library · Continue in full chat →
               </Link>
             )}
             {error && (

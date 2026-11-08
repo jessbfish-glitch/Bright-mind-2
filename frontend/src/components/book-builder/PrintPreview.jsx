@@ -5,6 +5,8 @@ import { Button } from '@/components/ui/button';
 import { BookPrintPage, PRINT_SIZES } from '@/components/book-builder/BookPrintPage';
 import { WrapCoverArt, CoverTileSheet, coverTiles, coverDims, spineWidth, COVER_COLOURS, SHEET_SIZE } from '@/components/book-builder/WrapCover';
 import { CoverPanel } from '@/components/book-builder/CoverPanel';
+import { ChecklistSheet, checklistSteps } from '@/components/book-builder/PrintChecklist';
+import { ChecklistSheet, checklistSteps } from '@/components/book-builder/PrintChecklist';
 import { resolveImageSrc } from '@/lib/bookBuilderUtils';
 
 function waitForImages(root, ms = 8000) {
@@ -40,7 +42,7 @@ function usePrint() {
   return [printing, setPrinting];
 }
 
-export function PrintPreview({ project, open, onClose, onEditPage }) {
+export function PrintPreview({ project, open, onClose, onEditPage, onSaveBlurb }) {
   const storeKey = `bm-book-size-${project.id}`;
   const [sizeKey, setSizeKey] = useState(() => localStorage.getItem(storeKey) || 'square');
   const [guides, setGuides] = useState(false);
@@ -50,7 +52,10 @@ export function PrintPreview({ project, open, onClose, onEditPage }) {
   const [view, setView] = useState('pages');
   const coverKey = `bm-book-cover-${project.id}`;
   const [cover, setCover] = useState(() => {
-    try { return { paper: 'single', adjust: 0, author: localStorage.getItem('bm-book-author') || '', colour: COVER_COLOURS[0], ...JSON.parse(localStorage.getItem(coverKey) || '{}') }; } catch { return { paper: 'single', adjust: 0, author: '', colour: COVER_COLOURS[0] }; }
+    const base = { paper: 'single', adjust: 0, author: localStorage.getItem('bm-book-author') || '', colour: COVER_COLOURS[0], guideSheet: true };
+    let saved = {};
+    try { saved = JSON.parse(localStorage.getItem(coverKey) || '{}'); } catch { saved = {}; }
+    return { ...base, ...saved, blurb: project.cover_blurb ?? saved.blurb ?? '' };
   });
   useEffect(() => { localStorage.setItem(coverKey, JSON.stringify(cover)); if (cover.author) localStorage.setItem('bm-book-author', cover.author); }, [cover, coverKey]);
 
@@ -66,8 +71,9 @@ export function PrintPreview({ project, open, onClose, onEditPage }) {
   const dims = coverDims(size, spineWidth(pages.length, cover.paper, cover.adjust));
   const coverSection = (project.sections || []).find((x) => x.id === project.cover_section_id)
     || (project.sections || []).find((x) => resolveImageSrc(x));
-  const artProps = { size, dims, title: project.title, author: cover.author, colour: cover.colour, coverSection };
+  const artProps = { size, dims, title: project.title, author: cover.author, blurb: cover.blurb, colour: cover.colour, coverSection };
   const tiles = coverTiles(dims);
+  const steps = checklistSteps({ size, sheets: tiles.length, paper: cover.paper });
   const doPrint = () => startPrint(view === 'cover' ? { ...SHEET_SIZE, kind: 'cover' } : { w: size.w, h: size.h, kind: 'pages' });
 
   useEffect(() => { localStorage.setItem(storeKey, sizeKey); setOverflow({}); }, [sizeKey, storeKey]);
@@ -121,7 +127,7 @@ export function PrintPreview({ project, open, onClose, onEditPage }) {
         </div>
 
         {view === 'cover' ? (
-          <CoverPanel artProps={artProps} cover={cover} setCover={setCover} pageCount={pages.length} sheets={tiles.length} />
+          <CoverPanel artProps={artProps} cover={cover} setCover={setCover} pageCount={pages.length} sheets={tiles.length} steps={steps} pageTexts={pages.map((p) => p.text).filter(Boolean)} onSaveBlurb={onSaveBlurb} />
         ) : (<>
         <div className="shrink-0 px-4 sm:px-6 py-2 text-xs text-white/70 flex flex-wrap gap-x-4 gap-y-1" data-testid="book-print-summary">
           <span>{pages.length} page{pages.length === 1 ? '' : 's'} · {size.dims} · prints edge to edge</span>
@@ -158,7 +164,7 @@ export function PrintPreview({ project, open, onClose, onEditPage }) {
               <CoverTileSheet key={`${t.r}-${t.c}`} tile={t} index={i} total={tiles.length}>
                 <WrapCoverArt {...artProps} forPrint marks />
               </CoverTileSheet>
-            ))
+            )).concat(cover.guideSheet ? [<ChecklistSheet key="guide" steps={steps} title={project.title} sheet={SHEET_SIZE} />] : []).concat(cover.guideSheet ? [<ChecklistSheet key="guide" steps={steps} title={project.title} sheet={SHEET_SIZE} />] : [])
             : pages.map((s, i) => <BookPrintPage key={s.id} {...pageProps(s, i)} forPrint />)}
         </div>
       )}

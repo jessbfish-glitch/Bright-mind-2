@@ -420,6 +420,7 @@ def _build_project_crud_router(get_current_user, projects_col, convs_col, msgs_c
         style_hint: Optional[str] = None
         auto_illustrate: Optional[bool] = None
         cover_section_id: Optional[str] = None
+        cover_blurb: Optional[str] = None
 
     @router.patch('/api/book-projects/{project_id}')
     async def update_project(project_id: str, body: UpdateProjectReq, user=Depends(get_current_user)):
@@ -594,6 +595,27 @@ def _build_ai_assist_router(get_current_user, projects_col) -> APIRouter:
     """AI-assisted manuscript editing: suggest a better reading order, or
     write short bridging transitions between consecutive sections."""
     router = APIRouter()
+
+    class BlurbReq(BaseModel):
+        title: str = ''
+        pages: List[str] = []
+
+    @router.post('/api/book-blurb')
+    async def draft_blurb(body: BlurbReq, user=Depends(get_current_user)):
+        text = '\n\n'.join(p.strip() for p in body.pages if p and p.strip())[:6000]
+        if not text:
+            raise HTTPException(400, 'Add some pages with words first')
+        chat = LlmChat(
+            api_key=os.environ.get('EMERGENT_LLM_KEY', ''),
+            session_id=f'bookbuilder-blurb-{_make_id()}',
+            system_message=(
+                "You write the back-cover blurb for a home-made book. 40-70 words, warm and inviting, "
+                "in the book's own voice and tone, no spoilers of the ending, no quotes around it, no headings. "
+                "Return ONLY the blurb text."
+            ),
+        ).with_model('gemini', 'gemini-2.5-flash')
+        reply = await chat.send_message(UserMessage(text=f"Title: {body.title[:120]}\n\n{text}"))
+        return {'blurb': (reply or '').strip().strip('"')[:600]}
 
     @router.post('/api/book-projects/{project_id}/suggest-order')
     async def suggest_order(project_id: str, user=Depends(get_current_user)):

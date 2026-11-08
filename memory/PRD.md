@@ -67,3 +67,11 @@
 - Spine width worked out from page count + paper (one-sided 0.004in/sheet, two-sided, thick photo 0.009in) + 0.0625in, with ±0.03in nudges and reset. Author, colour, paper, nudge saved per book in localStorage (bm-book-cover-{id}); author also remembered globally.
 - Home printing: cover is split across Letter landscape sheets (0.25in margin, 0.5in overlap) with red "cut here" lines and per-sheet instructions; @page switches to 11x8.5 for cover prints. Self-verified: 8.5x11 book → 17.38x11.25in cover on 4 sheets.
 - Live-site chat not replying: debug request sent to deployer twice; RCA still pending.
+
+## 2026-06 update 12 — live replies fix, blurb, spine fit, checklist
+- Live voice/companion bug (deployer RCA): useVoiceMode read `assistant.content`; backend returns `assistant.text` → empty speak → 400. Fixed (lines 112, 249). LLM key in prod is healthy.
+- "Ask about…" (SubjectChat) threads: conversation now stores subject_label + subject_context; /conversations/{id}/chat injects that background so "Continue in full chat" keeps context (verified: follow-up answered from context). Link restyled "Saved to your library · Continue in full chat →".
+- Back cover blurb: POST /api/book-blurb (gemini-2.5-flash) drafts 40-70 words from page text; editable in Wrap cover panel; saved to book project `cover_blurb` (Book Builder) or localStorage (picture-book viewer). Rendered centred on the back cover.
+- Spine title now shrinks to fit (thickness and height); shown on spines ≥0.08in.
+- Print & bind checklist (PrintChecklist.jsx) in the Wrap cover panel, plus optional printable instruction sheet appended to cover prints (default on).
+- Needs redeploy for live. Testing agent not run (credits); curl-verified blurb + context continuation.

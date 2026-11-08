@@ -92,6 +92,7 @@ export const BookBuilderAPI = {
   create: (title) => api.post('/book-projects', { title }),
   get: (id) => api.get(`/book-projects/${id}`),
   update: (id, body) => api.patch(`/book-projects/${id}`, body),
+  draftBlurb: (title, pages) => api.post('/book-blurb', { title, pages }, { timeout: 60000 }),
   remove: (id) => api.delete(`/book-projects/${id}`),
   addSection: (id, body) => api.post(`/book-projects/${id}/sections`, body),
   updateSection: (id, sectionId, body) => api.patch(`/book-projects/${id}/sections/${sectionId}`, body),

@@ -1,11 +1,27 @@
-import { Minus, Plus, Scissors } from 'lucide-react';
+import { useState } from 'react';
+import { toast } from 'sonner';
+import { Minus, Plus, Scissors, Sparkles, Loader2 } from 'lucide-react';
 import { WrapCoverArt, PAPERS, COVER_COLOURS } from '@/components/book-builder/WrapCover';
+import { PrintChecklist } from '@/components/book-builder/PrintChecklist';
+import { BookBuilderAPI } from '@/lib/api';
+import { friendlyError } from '@/lib/friendlyError';
 
 const fmt = (n) => `${n.toFixed(2)} in`;
 
-export function CoverPanel({ artProps, cover, setCover, pageCount, sheets }) {
+export function CoverPanel({ artProps, cover, setCover, pageCount, sheets, steps, pageTexts, onSaveBlurb }) {
   const { dims } = artProps;
   const set = (patch) => setCover((c) => ({ ...c, ...patch }));
+  const [drafting, setDrafting] = useState(false);
+  const draft = async () => {
+    setDrafting(true);
+    try {
+      const { data } = await BookBuilderAPI.draftBlurb(artProps.title, pageTexts);
+      set({ blurb: data.blurb });
+      onSaveBlurb?.(data.blurb);
+    } catch (e) {
+      toast.error(friendlyError(e, "I couldn't draft a blurb right now. Please try again."));
+    } finally { setDrafting(false); }
+  };
   const field = 'rounded-lg bg-white/10 border border-white/15 px-3 h-10 text-sm text-white placeholder:text-white/40 focus:outline-none focus:ring-2 focus:ring-amber-400/70';
 
   return (
@@ -22,9 +38,29 @@ export function CoverPanel({ artProps, cover, setCover, pageCount, sheets }) {
             Full cover {fmt(dims.W)} × {fmt(dims.H)} · spine {fmt(dims.spine)} for {pageCount} pages · prints on {sheets} Letter sheet{sheets === 1 ? '' : 's'} you trim and tape together.
           </p>
           <p className="mt-1 text-[11px] text-white/50 flex items-center gap-1"><Scissors className="h-3 w-3" /> Dashed lines show where to trim and where the spine folds.</p>
+          <div className="mt-5">
+            <PrintChecklist steps={steps} includeSheet={cover.guideSheet} onToggleSheet={(v) => set({ guideSheet: v })} />
+          </div>
         </div>
 
         <div className="space-y-4">
+          <div>
+            <div className="flex items-center justify-between mb-1">
+              <span className="text-xs text-white/70">Back cover blurb (optional)</span>
+              <button type="button" onClick={draft} disabled={drafting || !pageTexts.length} className="flex items-center gap-1 text-[11px] text-amber-300 hover:text-amber-200 disabled:opacity-50" data-testid="book-cover-blurb-draft">
+                {drafting ? <Loader2 className="h-3 w-3 animate-spin" /> : <Sparkles className="h-3 w-3" />} {cover.blurb ? 'Redraft with AI' : 'Draft with AI'}
+              </button>
+            </div>
+            <textarea
+              value={cover.blurb}
+              onChange={(e) => set({ blurb: e.target.value.slice(0, 600) })}
+              onBlur={() => onSaveBlurb?.(cover.blurb)}
+              rows={4}
+              placeholder="A few lines that make someone want to open the book…"
+              className={`w-full py-2 h-auto resize-none ${field}`}
+              data-testid="book-cover-blurb"
+            />
+          </div>
           <label className="block text-xs text-white/70">
             Author name
             <input value={cover.author} onChange={(e) => set({ author: e.target.value.slice(0, 60) })} placeholder="Your name" className={`mt-1 w-full ${field}`} data-testid="book-cover-author" />

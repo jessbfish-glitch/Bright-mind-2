@@ -1097,8 +1097,10 @@ function EditorView({ projectId, theme }) {
       <PictureBookViewer bookId={project.linked_picture_book_id} open={viewerOpen} onOpenChange={setViewerOpen} />
       <PrintPreview
         project={project}
+        onSaveBlurb={(blurb) => { if (blurb !== project.cover_blurb) { setProject((p) => ({ ...p, cover_blurb: blurb })); BookBuilderAPI.update(projectId, { cover_blurb: blurb }).catch(() => toast.error('Could not save the blurb')); } }}
         open={printOpen}
         onClose={() => setPrintOpen(false)}
+        onSaveBlurb={(b) => BookBuilderAPI.update(project.id, { cover_blurb: b }).catch(() => {})}
         onEditPage={(id) => { setPrintOpen(false); setActiveId(id); setTimeout(() => document.querySelector(`[data-testid="book-page-canvas-${id}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 120); }}
       />
 

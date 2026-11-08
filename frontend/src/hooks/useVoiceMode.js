@@ -109,7 +109,7 @@ export function useVoiceMode() {
       setTranscriptPreview(text);
       const convId = await ensureConversation();
       const { data: chatData } = await ConvAPI.chat(convId, text);
-      const replyRaw = chatData?.assistant?.content || '';
+      const replyRaw = chatData?.assistant?.text || '';
       const reply = stripForSpeech(replyRaw);
       setLastReplyText(replyRaw);
       if (pttTurnRef.current) { pttTurnRef.current = false; setPttReplyText(replyRaw); }
@@ -246,7 +246,7 @@ export function useVoiceMode() {
     try {
       const convId = await ensureConversation();
       const { data } = await ConvAPI.chat(convId, clean);
-      const reply = data?.assistant?.content || '';
+      const reply = data?.assistant?.text || '';
       setLastReplyText(reply);
       return reply;
     } catch (e) {
