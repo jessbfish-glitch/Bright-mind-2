@@ -61,3 +61,9 @@
 - "Ask about…" SubjectChat threads now save to history: /api/subject-chat creates/reuses a conversation (conversation_id), stores both messages; UI shows "Saved to your history" link.
 - Production report (live site): companion + subject chats not replying → sent to deployer debug (RCA pending). Preview works.
 - NOT yet tested by testing agent (user paused for credits).
+
+## 2026-06 update 11 — wraparound book cover
+- Print preview has a "Pages | Wrap cover" switch. Wrap cover (components/book-builder/WrapCover.jsx + CoverPanel.jsx): back (plain colour) | spine (title · author, shown when ≥0.2in) | front (cover image + title + author), 0.125in bleed, dashed trim/fold marks.
+- Spine width worked out from page count + paper (one-sided 0.004in/sheet, two-sided, thick photo 0.009in) + 0.0625in, with ±0.03in nudges and reset. Author, colour, paper, nudge saved per book in localStorage (bm-book-cover-{id}); author also remembered globally.
+- Home printing: cover is split across Letter landscape sheets (0.25in margin, 0.5in overlap) with red "cut here" lines and per-sheet instructions; @page switches to 11x8.5 for cover prints. Self-verified: 8.5x11 book → 17.38x11.25in cover on 4 sheets.
+- Live-site chat not replying: debug request sent to deployer twice; RCA still pending.

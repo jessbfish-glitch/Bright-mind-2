@@ -3,6 +3,9 @@ import { createPortal } from 'react-dom';
 import { Printer, X, Frame, AlertTriangle, Loader2, PencilLine } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { BookPrintPage, PRINT_SIZES } from '@/components/book-builder/BookPrintPage';
+import { WrapCoverArt, CoverTileSheet, coverTiles, coverDims, spineWidth, COVER_COLOURS, SHEET_SIZE } from '@/components/book-builder/WrapCover';
+import { CoverPanel } from '@/components/book-builder/CoverPanel';
+import { resolveImageSrc } from '@/lib/bookBuilderUtils';
 
 function waitForImages(root, ms = 8000) {
   const imgs = [...root.querySelectorAll('img')];
@@ -10,18 +13,18 @@ function waitForImages(root, ms = 8000) {
   return Promise.race([all, new Promise((r) => setTimeout(r, ms))]);
 }
 
-function usePrintPages(size) {
-  const [printing, setPrinting] = useState(false);
+function usePrint() {
+  const [printing, setPrinting] = useState(null);
   useEffect(() => {
     if (!printing) return undefined;
     const style = document.createElement('style');
-    style.textContent = `@page { size: ${size.w}in ${size.h}in; margin: 0; }`;
+    style.textContent = `@page { size: ${printing.w}in ${printing.h}in; margin: 0; }`;
     document.head.appendChild(style);
     document.documentElement.classList.add('bm-printing');
     const cleanup = () => {
       document.documentElement.classList.remove('bm-printing');
       style.remove();
-      setPrinting(false);
+      setPrinting(null);
     };
     let cancelled = false;
     const root = document.getElementById('bm-print-root');
@@ -34,7 +37,7 @@ function usePrintPages(size) {
     return () => { cancelled = true; window.removeEventListener('afterprint', cleanup); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [printing]);
-  return [printing, () => setPrinting(true)];
+  return [printing, setPrinting];
 }
 
 export function PrintPreview({ project, open, onClose, onEditPage }) {
@@ -43,7 +46,13 @@ export function PrintPreview({ project, open, onClose, onEditPage }) {
   const [guides, setGuides] = useState(false);
   const [overflow, setOverflow] = useState({});
   const size = PRINT_SIZES[sizeKey] || PRINT_SIZES.square;
-  const [printing, startPrint] = usePrintPages(size);
+  const [printing, startPrint] = usePrint();
+  const [view, setView] = useState('pages');
+  const coverKey = `bm-book-cover-${project.id}`;
+  const [cover, setCover] = useState(() => {
+    try { return { paper: 'single', adjust: 0, author: localStorage.getItem('bm-book-author') || '', colour: COVER_COLOURS[0], ...JSON.parse(localStorage.getItem(coverKey) || '{}') }; } catch { return { paper: 'single', adjust: 0, author: '', colour: COVER_COLOURS[0] }; }
+  });
+  useEffect(() => { localStorage.setItem(coverKey, JSON.stringify(cover)); if (cover.author) localStorage.setItem('bm-book-author', cover.author); }, [cover, coverKey]);
 
   const pages = useMemo(() => {
     const list = [...(project.sections || [])];
@@ -54,6 +63,12 @@ export function PrintPreview({ project, open, onClose, onEditPage }) {
     return list;
   }, [project.sections, project.cover_section_id]);
   const hasCover = true;
+  const dims = coverDims(size, spineWidth(pages.length, cover.paper, cover.adjust));
+  const coverSection = (project.sections || []).find((x) => x.id === project.cover_section_id)
+    || (project.sections || []).find((x) => resolveImageSrc(x));
+  const artProps = { size, dims, title: project.title, author: cover.author, colour: cover.colour, coverSection };
+  const tiles = coverTiles(dims);
+  const doPrint = () => startPrint(view === 'cover' ? { ...SHEET_SIZE, kind: 'cover' } : { w: size.w, h: size.h, kind: 'pages' });
 
   useEffect(() => { localStorage.setItem(storeKey, sizeKey); setOverflow({}); }, [sizeKey, storeKey]);
   useEffect(() => {
@@ -80,6 +95,13 @@ export function PrintPreview({ project, open, onClose, onEditPage }) {
           </div>
           <Button size="icon" variant="ghost" onClick={onClose} className="h-10 w-10 text-white hover:bg-white/10 sm:order-last" aria-label="Close print preview" data-testid="book-print-close"><X className="h-5 w-5" /></Button>
           <div className="w-full sm:w-auto flex flex-wrap items-center gap-2">
+            <div className="flex rounded-full bg-white/10 p-0.5 shrink-0" role="tablist" aria-label="What to print">
+              {[['pages', 'Pages'], ['cover', 'Wrap cover']].map(([k, label]) => (
+                <button key={k} type="button" role="tab" aria-selected={view === k} onClick={() => setView(k)}
+                  className={`rounded-full px-3 py-1.5 text-xs whitespace-nowrap transition-colors ${view === k ? 'bg-amber-400 text-black' : 'text-white/80 hover:text-white'}`}
+                  data-testid={`book-print-view-${k}`}>{label}</button>
+              ))}
+            </div>
             <div className="flex rounded-full bg-white/10 p-0.5 shrink-0" role="radiogroup" aria-label="Page size">
               {Object.values(PRINT_SIZES).map((s) => (
                 <button key={s.key} type="button" role="radio" aria-checked={sizeKey === s.key} onClick={() => setSizeKey(s.key)}
@@ -89,15 +111,18 @@ export function PrintPreview({ project, open, onClose, onEditPage }) {
                 </button>
               ))}
             </div>
-            <Button size="sm" variant="ghost" onClick={() => setGuides((v) => !v)} aria-pressed={guides} className={`shrink-0 gap-1.5 rounded-full text-white hover:bg-white/10 ${guides ? 'bg-white/15' : ''}`} data-testid="book-print-guides-toggle">
+            {view === 'pages' && <Button size="sm" variant="ghost" onClick={() => setGuides((v) => !v)} aria-pressed={guides} className={`shrink-0 gap-1.5 rounded-full text-white hover:bg-white/10 ${guides ? 'bg-white/15' : ''}`} data-testid="book-print-guides-toggle">
               <Frame className="h-3.5 w-3.5" /> Safe margins
-            </Button>
-            <Button size="sm" onClick={startPrint} disabled={printing || !pages.length} className="ml-auto sm:ml-0 shrink-0 gap-1.5 rounded-full bg-amber-500 hover:bg-amber-400 text-black" data-testid="book-print-btn">
-              {printing ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Printer className="h-3.5 w-3.5" />} Print
+            </Button>}
+            <Button size="sm" onClick={doPrint} disabled={!!printing || !pages.length} className="ml-auto sm:ml-0 shrink-0 gap-1.5 rounded-full bg-amber-500 hover:bg-amber-400 text-black" data-testid="book-print-btn">
+              {printing ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Printer className="h-3.5 w-3.5" />} {view === 'cover' ? 'Print cover' : 'Print'}
             </Button>
           </div>
         </div>
 
+        {view === 'cover' ? (
+          <CoverPanel artProps={artProps} cover={cover} setCover={setCover} pageCount={pages.length} sheets={tiles.length} />
+        ) : (<>
         <div className="shrink-0 px-4 sm:px-6 py-2 text-xs text-white/70 flex flex-wrap gap-x-4 gap-y-1" data-testid="book-print-summary">
           <span>{pages.length} page{pages.length === 1 ? '' : 's'} · {size.dims} · prints edge to edge</span>
           {overflowCount > 0 && (
@@ -124,10 +149,17 @@ export function PrintPreview({ project, open, onClose, onEditPage }) {
             ))}
           </div>
         </div>
+        </>)}
       </div>
       {printing && (
         <div id="bm-print-root">
-          {pages.map((s, i) => <BookPrintPage key={s.id} {...pageProps(s, i)} forPrint />)}
+          {printing.kind === 'cover'
+            ? tiles.map((t, i) => (
+              <CoverTileSheet key={`${t.r}-${t.c}`} tile={t} index={i} total={tiles.length}>
+                <WrapCoverArt {...artProps} forPrint marks />
+              </CoverTileSheet>
+            ))
+            : pages.map((s, i) => <BookPrintPage key={s.id} {...pageProps(s, i)} forPrint />)}
         </div>
       )}
     </>,
