@@ -69,6 +69,7 @@ export default function StudiosHome() {
         count: owned.length,
         last: owned[0]?.updated_at || null,
         latest: owned[0] ? { id: owned[0].id, title: owned[0].title || 'Untitled' } : null,
+        recent: owned.slice(0, 3).map((c) => ({ id: c.id, title: c.title || 'Untitled', updated_at: c.updated_at })),
         totalPrompts: s.subModes.reduce((n, sm) => n + sm.prompts.length, 0),
       };
     }

@@ -26,6 +26,8 @@ const PLACEHOLDERS = {
 
 const ANALYZE_FOLLOWUP_PLACEHOLDER =
   'Ask about this analysis, paste a correction, or drop more screenshots\u2026';
+// Phones get the short placeholder so the composer stays one line tall.
+const NARROW = typeof window !== 'undefined' && window.matchMedia?.('(max-width: 640px)').matches;
 
 const ANALYZE_ACCEPT = '.txt,.eml,.md,text/plain,message/rfc822,image/*';
 const DOCUMENTS_ACCEPT = '.pdf,.docx,.txt,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,image/*';
@@ -565,11 +567,10 @@ export default function Composer({
             onChange={(e) => setText(e.target.value)}
             onKeyDown={onKey}
             onPaste={onPaste}
-            placeholder={
-              mode === 'analyze' && isAnalyzeFollowup
-                ? ANALYZE_FOLLOWUP_PLACEHOLDER
-                : PLACEHOLDERS[mode]
-            }
+            placeholder={(() => {
+              const ph = mode === 'analyze' && isAnalyzeFollowup ? ANALYZE_FOLLOWUP_PLACEHOLDER : PLACEHOLDERS[mode];
+              return NARROW && ph ? ph.replace(/\s*\(.*\)\s*$/, '') : ph;
+            })()}
             rows={1}
             className="flex-1 resize-none bg-transparent outline-none px-2 py-2 text-base sm:text-[15px] leading-[1.55] min-h-[40px] max-h-[360px] text-foreground placeholder:text-muted-foreground"
             data-testid="composer-textarea"

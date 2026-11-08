@@ -213,6 +213,32 @@ def build_router(get_current_user, db):
         }})
         return doc
 
+    @router.post('/api/workshop/builds/{build_id}/share')
+    async def share_build(build_id: str, user=Depends(get_current_user)):
+        doc = await db.workshop_builds.find_one({'id': build_id, 'user_id': user['id']}, {'_id': 0, 'share_token': 1})
+        if doc is None:
+            raise HTTPException(404, 'Build not found')
+        token = doc.get('share_token') or uuid.uuid4().hex
+        await db.workshop_builds.update_one({'id': build_id}, {'$set': {'share_token': token}})
+        return {'token': token}
+
+    @router.delete('/api/workshop/builds/{build_id}/share')
+    async def unshare_build(build_id: str, user=Depends(get_current_user)):
+        res = await db.workshop_builds.update_one({'id': build_id, 'user_id': user['id']}, {'$unset': {'share_token': ''}})
+        if not res.matched_count:
+            raise HTTPException(404, 'Build not found')
+        return {'ok': True}
+
+    @router.get('/api/workshop/shared/{token}')
+    async def get_shared_build(token: str):
+        doc = await db.workshop_builds.find_one(
+            {'share_token': token},
+            {'_id': 0, 'user_id': 0, 'share_token': 0, 'id': 0, 'description': 0},
+        )
+        if not doc:
+            raise HTTPException(404, 'This build link was turned off or does not exist.')
+        return doc
+
     @router.get('/api/workshop/builds/{build_id}')
     async def get_build(build_id: str, user=Depends(get_current_user)):
         doc = await db.workshop_builds.find_one({'id': build_id, 'user_id': user['id']}, {'_id': 0})

@@ -101,6 +101,7 @@ const DontSugarcoatPage = lazy(() => import('@/pages/selfimprovement/DontSugarco
 const RunningPlansPage = lazy(() => import('@/pages/selfimprovement/RunningPlansPage'));
 const SchedulePage = lazy(() => import('@/pages/schedule/SchedulePage'));
 const WorkshopHome = lazy(() => import('@/pages/workshop/WorkshopHome'));
+const SharedBuildPage = lazy(() => import('@/pages/workshop/SharedBuildPage'));
 const FinancialHome = lazy(() => import('@/pages/financial/FinancialHome'));
 const BillBreakdownPage = lazy(() => import('@/pages/financial/BillBreakdownPage'));
 const BudgetPage = lazy(() => import('@/pages/financial/BudgetPage'));
@@ -207,6 +208,7 @@ function App() {
             <Suspense fallback={<div className="h-screen w-full bg-background" data-testid="route-loading" />}>
             <Routes>
               <Route path="/share/:token" element={<SharedView />} />
+              <Route path="/build/:token" element={<SharedBuildPage />} />
               <Route path="/note/:token" element={<SharedSnapshotView />} />
               <Route path="/help" element={<HelpPage />} />
               <Route path="/privacy" element={<PrivacyPage />} />

@@ -70,6 +70,7 @@ export function ThemedStudioShell({
   subnav,
   testId,
   hideLibraryButton = false,
+  onPrint,
 }) {
   const t = getTheme(slug);
   const nav = useNavigate();
@@ -109,6 +110,7 @@ export function ThemedStudioShell({
   };
 
   const printAsPdf = () => {
+    if (onPrint) { onPrint(); return; }
     document.body.classList.add('bm-print-themed-only');
     setTimeout(() => {
       window.print();
@@ -255,24 +257,24 @@ export function ThemedStudioShell({
       {/* Sticky header: back nav + library + subnav — light glass per re-theme */}
       <header
         data-print-hide="true"
-        className="h-14 sticky top-0 z-30 flex items-center px-5 sm:px-8 border-b border-[rgba(20,26,42,0.08)] backdrop-blur-[14px] backdrop-saturate-[1.35] bg-white/60"
+        className="h-14 sticky top-0 z-30 flex items-center px-3 sm:px-8 border-b border-[rgba(20,26,42,0.08)] backdrop-blur-[14px] backdrop-saturate-[1.35] bg-white/80"
       >
         <Link
           to={backTo}
-          className="inline-flex items-center gap-1.5 text-xs uppercase tracking-[0.18em] rounded-full pl-2.5 pr-3.5 py-1.5 border font-medium hover:opacity-100 opacity-85 transition-opacity"
+          className="inline-flex items-center gap-1.5 text-xs uppercase tracking-[0.18em] rounded-full pl-2.5 pr-3.5 h-9 sm:h-auto sm:py-1.5 border font-medium hover:opacity-100 opacity-85 transition-opacity whitespace-nowrap min-w-0"
           style={{ color: t.accent, borderColor: `${t.accent}44`, background: `${t.accent}12` }}
           data-testid="themed-back-link"
         >
-          <ArrowLeft className="h-3.5 w-3.5" />
-          {backLabel}
+          <ArrowLeft className="h-3.5 w-3.5 shrink-0" />
+          <span className="truncate max-w-[34vw] sm:max-w-none">{backLabel}</span>
         </Link>
 
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
           <MoodChip className="hidden sm:inline-flex" />
           <ShareAppButton
             variant="outline"
             size="sm"
-            className="h-7 rounded-full px-3 text-[11px] uppercase tracking-[0.18em] gap-1.5 border"
+            className="h-9 sm:h-7 rounded-full px-3 text-[11px] uppercase tracking-[0.18em] gap-1.5 border"
             iconClassName="h-3.5 w-3.5"
             showLabel
             testId="themed-share-app"
@@ -281,7 +283,7 @@ export function ThemedStudioShell({
             <>
               <button
                 onClick={printAsPdf}
-                className="inline-flex items-center gap-1.5 rounded-full px-3 h-7 text-[11px] uppercase tracking-[0.18em] border transition-opacity hover:opacity-100 opacity-80"
+                className="inline-flex items-center gap-1.5 rounded-full px-3 h-9 sm:h-7 text-[11px] uppercase tracking-[0.18em] border transition-opacity hover:opacity-100 opacity-80"
                 style={{ color: t.accent, borderColor: `${t.accent}44`, background: `${t.accent}12` }}
                 data-testid="themed-pdf-button"
                 title="Print / Save as PDF"
@@ -291,7 +293,7 @@ export function ThemedStudioShell({
               </button>
               <button
                 onClick={() => setRememberOpen(true)}
-                className="inline-flex items-center gap-1.5 rounded-full px-3 h-7 text-[11px] uppercase tracking-[0.18em] border transition-opacity hover:opacity-100 opacity-80"
+                className="inline-flex items-center gap-1.5 rounded-full px-3 h-9 sm:h-7 text-[11px] uppercase tracking-[0.18em] border transition-opacity hover:opacity-100 opacity-80"
                 style={{ color: t.accent, borderColor: `${t.accent}44`, background: `${t.accent}12` }}
                 data-testid="themed-remember-button"
                 title="What I remember about you"
@@ -302,7 +304,7 @@ export function ThemedStudioShell({
               {studioMeta && !hideLibraryButton && (
                 <button
                   onClick={openLibrary}
-                  className="inline-flex items-center gap-1.5 rounded-full px-3 h-7 text-[11px] uppercase tracking-[0.18em] border transition-opacity hover:opacity-100 opacity-80"
+                  className="inline-flex items-center gap-1.5 rounded-full px-3 h-9 sm:h-7 text-[11px] uppercase tracking-[0.18em] border transition-opacity hover:opacity-100 opacity-80"
                   style={{ color: t.accent, borderColor: `${t.accent}44`, background: `${t.accent}12` }}
                   data-testid="themed-library-button"
                 >
@@ -483,9 +485,11 @@ function ThemedHero({ theme: t }) {
     );
   }
 
-  // Light-mode treatments — editorial, meditative, intimate, poster — share a clean layout.
+  // Light-mode treatments — editorial, meditative, intimate, poster — share a clean layout,
+  // on a light frosted strip so the dark title stays readable over the jewel wash.
   return (
-    <section data-print-hide="true" className="relative max-w-6xl mx-auto px-5 sm:px-8 pt-10 sm:pt-14 pb-6">
+    <section data-print-hide="true" className="relative max-w-6xl mx-auto px-3 sm:px-8 pt-6 sm:pt-10 pb-6">
+      <div className="rounded-[28px] border border-[rgba(20,26,42,0.08)] bg-white/80 backdrop-blur-[16px] px-5 sm:px-7 py-6 sm:py-7 shadow-[0_18px_50px_rgba(0,0,0,0.18)]">
       <div className="flex items-center gap-3 mb-5">
         <div
           className="h-10 w-10 rounded-full flex items-center justify-center text-lg shrink-0 ring-1"
@@ -500,6 +504,7 @@ function ThemedHero({ theme: t }) {
         <HeroLabel label={label} accent={t.accent} muted={t.muted} compact />
       </div>
       <HeroTitle title={t.label} subtitle={t.subtitle} text={t.text} muted={t.muted} accent={t.accent} />
+      </div>
     </section>
   );
 }

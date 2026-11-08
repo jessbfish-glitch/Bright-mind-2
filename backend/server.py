@@ -3383,6 +3383,7 @@ class SubjectChatBody(BaseModel):
     user_message: str
     session_id: Optional[str] = None
     model: Optional[str] = None
+    conversation_id: Optional[str] = None
 
 
 @api.post('/subject-chat')
@@ -3394,6 +3395,15 @@ async def subject_chat(body: SubjectChatBody, user=Depends(get_current_user)):
 
     session_id = body.session_id or f"{user['id']}:subject:{body.subject_type}:{make_id()}"
     history = [{'role': m.role, 'content': m.text} for m in (body.messages or []) if m.text]
+    # Every "Ask about…" thread is saved to the user's history like any other chat.
+    conv_id = body.conversation_id
+    if not conv_id or not await convs_col.find_one({'id': conv_id, 'user_id': user['id']}, {'_id': 1}):
+        conv_id = make_id()
+        await convs_col.insert_one({
+            'id': conv_id, 'user_id': user['id'], 'title': f'Ask: {body.subject_label}'[:120],
+            'mode': 'chat', 'subject_type': body.subject_type, 'created_at': now_iso(), 'updated_at': now_iso(),
+        })
+    await _save_message(conv_id, 'user', body.user_message, mode='chat')
     try:
         user_profile = await _load_user_profile(user['id'])
         reply = await chat_subject(
@@ -3412,7 +3422,8 @@ async def subject_chat(body: SubjectChatBody, user=Depends(get_current_user)):
     asyncio.create_task(update_memory_from_exchange(
         db, user['id'], body.user_message, reply, mode=f'subject:{body.subject_type}',
     ))
-    return {'assistant_message': reply}
+    await _save_message(conv_id, 'assistant', reply, mode='chat')
+    return {'assistant_message': reply, 'conversation_id': conv_id}
 
 
 # -------- Mount --------

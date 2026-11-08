@@ -571,4 +571,7 @@ export const WorkshopAPI = {
   get: (id) => api.get(`/workshop/builds/${id}`),
   list: () => api.get('/workshop/builds'),
   updatePart: (id, partId, payload) => api.patch(`/workshop/builds/${id}/parts/${partId}`, payload, { timeout: 150000 }),
+  share: (id) => api.post(`/workshop/builds/${id}/share`),
+  unshare: (id) => api.delete(`/workshop/builds/${id}/share`),
+  shared: (token) => api.get(`/workshop/shared/${token}`),
 };

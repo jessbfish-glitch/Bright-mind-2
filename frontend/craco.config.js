@@ -46,6 +46,7 @@ const SPA_PARAM_ROUTE_PATTERNS = [
   /^\/c\/[^/]+$/, // /c/:convId
   /^\/note\/[^/]+$/, // /note/:token
   /^\/share\/[^/]+$/, // /share/:token
+  /^\/build\/[^/]+$/, // /build/:token (shared Workshop build)
 ];
 
 function isKnownSpaRoute(pathname) {

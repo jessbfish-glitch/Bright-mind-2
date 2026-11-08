@@ -14,6 +14,8 @@ import { CSS } from '@dnd-kit/utilities';
 import { ArrowDownUp, Check, CornerDownRight } from 'lucide-react';
 import { useMood } from '@/contexts/MoodContext';
 import { StudioSignature } from '@/components/hub/StudioSignatures';
+import { StudioQuickMenu, useLongPress } from '@/components/hub/StudioQuickMenu';
+import { useDeviceTier } from '@/hooks/useDeviceTier';
 
 const SKY = '#87CEEB', PURPLE = '#8A2BE2', AMBER = '#D35400', CRIMSON = '#8B0000';
 const PAIRS = [[AMBER, CRIMSON], [SKY, PURPLE], [PURPLE, AMBER], [CRIMSON, PURPLE], [SKY, AMBER], [AMBER, SKY]];
@@ -40,22 +42,28 @@ function useIgnition(rootRef, mobile) {
   return lit;
 }
 
-function Card({ s, i, st, lit, mobile, onLaunch, reorder, onOpenLatest }) {
+function Card({ s, i, st, lit, mobile, onLaunch, reorder, onOpenLatest, onQuick }) {
   const [a, b] = PAIRS[i % PAIRS.length];
   const glass = GLASS[i % GLASS.length];
   const active = lit || reorder;
   const sortable = useSortable({ id: s.key, disabled: !reorder });
-  const launch = (e) => { if (!reorder) onLaunch(s, e.currentTarget, a, b); };
+  const press = useLongPress((el) => onQuick(s, el, a), !reorder);
+  const launch = (e) => { if (press.consumeClick()) return; if (!reorder) onLaunch(s, e.currentTarget, a, b); };
   return (
     <div
       ref={sortable.setNodeRef}
-      {...(reorder ? { ...sortable.attributes, ...sortable.listeners } : {})}
+      {...(reorder ? { ...sortable.attributes, ...sortable.listeners } : press.handlers)}
       role="button"
       tabIndex={0}
       data-key={s.key}
       onClick={launch}
-      onKeyDown={(e) => { if (!reorder && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); launch(e); } }}
-      className={`group relative text-left rounded-2xl p-[1px] snap-center shrink-0 cursor-pointer transition-[transform,opacity,box-shadow] duration-300 ease-out active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 ${mobile && !reorder ? 'w-[78vw] max-w-[300px] h-[400px]' : `min-h-[190px] ${reorder ? '' : SPANS[i % SPANS.length]}`} ${active ? 'scale-100 opacity-100' : 'scale-[0.96] opacity-80 hover:opacity-100 hover:scale-100'} ${reorder ? 'touch-none cursor-grab active:cursor-grabbing' : ''} ${sortable.isDragging ? 'z-20' : ''}`}
+      onKeyDown={(e) => {
+        if (reorder) return;
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); launch(e); }
+        if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) { e.preventDefault(); onQuick(s, e.currentTarget, a); }
+      }}
+      aria-haspopup={reorder ? undefined : 'menu'}
+      className={`group relative text-left rounded-2xl p-[1px] snap-center shrink-0 cursor-pointer bm-no-callout transition-[transform,opacity,box-shadow] duration-300 ease-out active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 ${mobile && !reorder ? 'w-[78vw] max-w-[300px] h-[380px]' : `min-h-[190px] ${reorder ? '' : SPANS[i % SPANS.length]}`} ${active ? 'scale-100 opacity-100' : 'scale-[0.96] opacity-80 hover:opacity-100 hover:scale-100'} ${reorder ? 'touch-none cursor-grab active:cursor-grabbing' : ''} ${sortable.isDragging ? 'z-20' : ''}`}
       style={{
         transform: reorder ? CSS.Transform.toString(sortable.transform) : undefined,
         transition: reorder ? sortable.transition : undefined,
@@ -63,11 +71,11 @@ function Card({ s, i, st, lit, mobile, onLaunch, reorder, onOpenLatest }) {
         boxShadow: sortable.isDragging ? `0 30px 60px -10px ${a}aa` : active ? `0 22px 44px -12px ${a}66, 0 0 60px -20px ${b}88` : 'none',
         outline: '1px solid rgba(255,253,249,0.22)', outlineOffset: mobile ? 0 : 7,
       }}
-      aria-label={reorder ? `${s.label}. Drag to reorder.` : `Open ${s.label}. ${s.tagline}`}
+      aria-label={reorder ? `${s.label}. Drag to reorder.` : `Open ${s.label}. ${s.tagline}. Press and hold for quick actions.`}
       data-testid={`studio-card-${s.key}`}
       data-active={active ? 'true' : 'false'}
     >
-      <div className="h-full w-full rounded-[15px] p-4 sm:p-5 flex flex-col justify-between gap-3 relative overflow-hidden" style={{ background: `rgba(11,21,40,${glass})`, backdropFilter: 'blur(24px)', WebkitBackdropFilter: 'blur(24px)' }}>
+      <div className="h-full w-full rounded-[15px] p-4 sm:p-5 flex flex-col justify-between gap-3 relative overflow-hidden bm-card-glass" style={{ background: `rgba(11,21,40,${glass})` }}>
         <div>
           <div className="flex justify-between items-center">
             <span className="text-[9px] font-mono text-white/65 tracking-wider">CORE // STUDIO {String(i + 1).padStart(2, '0')}</span>
@@ -108,6 +116,9 @@ export function StudioDeck({ studios, stats, onReorder }) {
   const [mobile, setMobile] = useState(() => window.matchMedia('(max-width: 767px)').matches);
   const [morph, setMorph] = useState(null);
   const [reorder, setReorder] = useState(false);
+  const [quick, setQuick] = useState(null);
+  const { lowPower } = useDeviceTier();
+  const openQuick = (s, el, accent) => setQuick({ studio: s, recent: stats[s.key]?.recent || [], rect: el.getBoundingClientRect(), accent });
   const trackRef = useRef(null);
   const lit = useIgnition(trackRef, mobile && !reorder);
   const lead = studios.find((s) => lit[s.key]);
@@ -142,7 +153,7 @@ export function StudioDeck({ studios, stats, onReorder }) {
   const [la, lb] = PAIRS[leadIdx % PAIRS.length];
 
   return (
-    <section className="relative max-w-6xl mx-3 sm:mx-8 lg:mx-auto mb-12 rounded-[28px] overflow-hidden bm-noise" style={{ background: '#07090E' }} data-testid="studios-grid">
+    <section className={`relative max-w-6xl mx-3 sm:mx-8 lg:mx-auto mb-12 rounded-[28px] overflow-hidden bm-noise ${lowPower ? 'bm-low-power' : ''}`} style={{ background: '#07090E' }} data-testid="studios-grid">
       {/* Layer 1 — slow liquid light leaks that follow the ignited card */}
       <div className="absolute inset-0 pointer-events-none" aria-hidden="true">
         <div className="absolute -top-32 -left-24 w-96 h-96 rounded-full blur-[120px] bm-leak-a" style={{ background: `${SKY}22` }} />
@@ -164,7 +175,9 @@ export function StudioDeck({ studios, stats, onReorder }) {
             {reorder ? <><Check className="h-3.5 w-3.5" /> DONE</> : <><ArrowDownUp className="h-3.5 w-3.5" /> REORDER</>}
           </button>
         </div>
-        {reorder && <p className="text-[11px] text-white/75 mt-2" data-testid="studio-reorder-hint">Drag cards to put your favourites first. Your order is saved to your account.</p>}
+        {reorder
+          ? <p className="text-[11px] text-white/75 mt-2" data-testid="studio-reorder-hint">Drag cards to put your favourites first. Your order is saved to your account.</p>
+          : <p className="text-[11px] text-white/60 mt-2" data-testid="studio-quick-hint">Tip: press and hold a card for quick actions.</p>}
       </header>
       <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
       <SortableContext items={studios.map((s) => s.key)} strategy={rectSortingStrategy}>
@@ -177,11 +190,12 @@ export function StudioDeck({ studios, stats, onReorder }) {
         data-testid="studios-track"
       >
         {studios.map((s, i) => (
-          <Card key={s.key} s={s} i={i} st={stats[s.key] || { count: 0, totalPrompts: 0 }} lit={!!lit[s.key]} mobile={mobile} onLaunch={launch} reorder={reorder} onOpenLatest={(id) => nav(`/c/${id}`)} />
+          <Card key={s.key} s={s} i={i} st={stats[s.key] || { count: 0, totalPrompts: 0 }} lit={!!lit[s.key]} mobile={mobile} onLaunch={launch} reorder={reorder} onOpenLatest={(id) => nav(`/c/${id}`)} onQuick={openQuick} />
         ))}
       </div>
       </SortableContext>
       </DndContext>
+      {quick && <StudioQuickMenu menu={quick} onClose={() => setQuick(null)} />}
       {morph && (
         <div
           className="fixed z-[200] pointer-events-none"

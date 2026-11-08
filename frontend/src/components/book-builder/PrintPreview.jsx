@@ -1,0 +1,138 @@
+import { useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { Printer, X, Frame, AlertTriangle, Loader2, PencilLine } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { BookPrintPage, PRINT_SIZES } from '@/components/book-builder/BookPrintPage';
+
+function waitForImages(root, ms = 8000) {
+  const imgs = [...root.querySelectorAll('img')];
+  const all = Promise.all(imgs.map((im) => (im.complete ? Promise.resolve() : new Promise((r) => { im.onload = r; im.onerror = r; }))));
+  return Promise.race([all, new Promise((r) => setTimeout(r, ms))]);
+}
+
+function usePrintPages(size) {
+  const [printing, setPrinting] = useState(false);
+  useEffect(() => {
+    if (!printing) return undefined;
+    const style = document.createElement('style');
+    style.textContent = `@page { size: ${size.w}in ${size.h}in; margin: 0; }`;
+    document.head.appendChild(style);
+    document.documentElement.classList.add('bm-printing');
+    const cleanup = () => {
+      document.documentElement.classList.remove('bm-printing');
+      style.remove();
+      setPrinting(false);
+    };
+    let cancelled = false;
+    const root = document.getElementById('bm-print-root');
+    waitForImages(root).then(() => {
+      if (cancelled) return;
+      window.addEventListener('afterprint', cleanup, { once: true });
+      window.print();
+      setTimeout(() => { if (document.documentElement.classList.contains('bm-printing')) cleanup(); }, 1500);
+    });
+    return () => { cancelled = true; window.removeEventListener('afterprint', cleanup); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [printing]);
+  return [printing, () => setPrinting(true)];
+}
+
+export function PrintPreview({ project, open, onClose, onEditPage }) {
+  const storeKey = `bm-book-size-${project.id}`;
+  const [sizeKey, setSizeKey] = useState(() => localStorage.getItem(storeKey) || 'square');
+  const [guides, setGuides] = useState(false);
+  const [overflow, setOverflow] = useState({});
+  const size = PRINT_SIZES[sizeKey] || PRINT_SIZES.square;
+  const [printing, startPrint] = usePrintPages(size);
+
+  const pages = useMemo(() => {
+    const list = [...(project.sections || [])];
+    const ci = list.findIndex((s) => s.id === project.cover_section_id);
+    if (ci > 0) list.unshift(list.splice(ci, 1)[0]);
+    // No cover chosen: open with a simple title page.
+    if (ci < 0) list.unshift({ id: '__title', title: '', text: '', layout: 'text-only' });
+    return list;
+  }, [project.sections, project.cover_section_id]);
+  const hasCover = true;
+
+  useEffect(() => { localStorage.setItem(storeKey, sizeKey); setOverflow({}); }, [sizeKey, storeKey]);
+  useEffect(() => {
+    if (!open) return undefined;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKey = (e) => { if (e.key === 'Escape') onClose(); };
+    window.addEventListener('keydown', onKey);
+    return () => { document.body.style.overflow = prev; window.removeEventListener('keydown', onKey); };
+  }, [open, onClose]);
+
+  if (!open) return null;
+  const markOverflow = (id, v) => setOverflow((o) => (o[id] === v ? o : { ...o, [id]: v }));
+  const overflowCount = Object.values(overflow).filter(Boolean).length;
+  const pageProps = (s, i) => ({ section: s, size, pageNo: i + 1, coverTitle: hasCover && i === 0 ? project.title : null });
+
+  return createPortal(
+    <>
+      <div className="fixed inset-0 z-[160] flex flex-col bg-[#1b1916] text-white" role="dialog" aria-modal="true" aria-label="Print preview" data-testid="book-print-preview">
+        <div className="shrink-0 border-b border-white/10 px-3 sm:px-5 py-2.5 flex flex-wrap items-center gap-2 pt-[max(0.625rem,env(safe-area-inset-top))]">
+          <div className="min-w-0 flex-1">
+            <p className="text-[10px] uppercase tracking-[0.16em] text-white/60">Print preview</p>
+            <p className="font-display font-semibold truncate" data-testid="book-print-title">{project.title}</p>
+          </div>
+          <Button size="icon" variant="ghost" onClick={onClose} className="h-10 w-10 text-white hover:bg-white/10 sm:order-last" aria-label="Close print preview" data-testid="book-print-close"><X className="h-5 w-5" /></Button>
+          <div className="w-full sm:w-auto flex flex-wrap items-center gap-2">
+            <div className="flex rounded-full bg-white/10 p-0.5 shrink-0" role="radiogroup" aria-label="Page size">
+              {Object.values(PRINT_SIZES).map((s) => (
+                <button key={s.key} type="button" role="radio" aria-checked={sizeKey === s.key} onClick={() => setSizeKey(s.key)}
+                  className={`rounded-full px-3 py-1.5 text-xs whitespace-nowrap transition-colors ${sizeKey === s.key ? 'bg-white text-black' : 'text-white/80 hover:text-white'}`}
+                  data-testid={`book-print-size-${s.key}`}>
+                  {s.label} <span className="opacity-60 hidden sm:inline">{s.dims}</span>
+                </button>
+              ))}
+            </div>
+            <Button size="sm" variant="ghost" onClick={() => setGuides((v) => !v)} aria-pressed={guides} className={`shrink-0 gap-1.5 rounded-full text-white hover:bg-white/10 ${guides ? 'bg-white/15' : ''}`} data-testid="book-print-guides-toggle">
+              <Frame className="h-3.5 w-3.5" /> Safe margins
+            </Button>
+            <Button size="sm" onClick={startPrint} disabled={printing || !pages.length} className="ml-auto sm:ml-0 shrink-0 gap-1.5 rounded-full bg-amber-500 hover:bg-amber-400 text-black" data-testid="book-print-btn">
+              {printing ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Printer className="h-3.5 w-3.5" />} Print
+            </Button>
+          </div>
+        </div>
+
+        <div className="shrink-0 px-4 sm:px-6 py-2 text-xs text-white/70 flex flex-wrap gap-x-4 gap-y-1" data-testid="book-print-summary">
+          <span>{pages.length} page{pages.length === 1 ? '' : 's'} · {size.dims} · prints edge to edge</span>
+          {overflowCount > 0 && (
+            <span className="flex items-center gap-1 text-amber-300" data-testid="book-print-overflow-count"><AlertTriangle className="h-3.5 w-3.5" /> {overflowCount} page{overflowCount === 1 ? ' has' : 's have'} text that won&apos;t fit</span>
+          )}
+        </div>
+
+        <div className="flex-1 overflow-y-auto px-4 sm:px-8 pb-10 pt-2">
+          <div className={`mx-auto grid grid-cols-1 sm:grid-cols-2 gap-y-10 ${sizeKey === 'landscape' ? 'max-w-6xl' : sizeKey === 'portrait' ? 'max-w-3xl' : 'max-w-4xl'}`} data-testid="book-print-pages">
+            {pages.map((s, i) => (
+              <figure key={s.id} className={`relative ${i === 0 ? 'sm:col-start-2' : ''}`}>
+                <div className="shadow-[0_18px_40px_-12px_rgba(0,0,0,0.7)]">
+                  <BookPrintPage {...pageProps(s, i)} showGuides={guides} onOverflow={markOverflow} />
+                </div>
+                <figcaption className="mt-2 flex items-center justify-between gap-2 text-[11px] text-white/60 px-1">
+                  <span>{i === 0 && hasCover ? 'Cover' : `Page ${i + 1}`}</span>
+                  {overflow[s.id] && (
+                    <button type="button" onClick={() => onEditPage(s.id)} className="flex items-center gap-1 text-amber-300 hover:text-amber-200 underline-offset-2 hover:underline" data-testid={`book-print-overflow-${i + 1}`}>
+                      <PencilLine className="h-3 w-3" /> Text runs off — edit page
+                    </button>
+                  )}
+                </figcaption>
+              </figure>
+            ))}
+          </div>
+        </div>
+      </div>
+      {printing && (
+        <div id="bm-print-root">
+          {pages.map((s, i) => <BookPrintPage key={s.id} {...pageProps(s, i)} forPrint />)}
+        </div>
+      )}
+    </>,
+    document.body,
+  );
+}
+
+export default PrintPreview;

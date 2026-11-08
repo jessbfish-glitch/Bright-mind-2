@@ -18,7 +18,7 @@ import {
   Plus, GripVertical, Loader2, Trash2, Sparkles, Wand2, ArrowUpDown,
   Link2, BookOpen, Feather, ScrollText, Newspaper, PenLine, Image as ImageIcon,
   Check, ChevronLeft, ChevronRight, Star, PanelTop, PanelBottom, Columns2, AlignLeft, RectangleHorizontal,
-  Upload, Images,
+  Upload, Images, Printer,
 } from 'lucide-react';
 import {
   DndContext, closestCenter, PointerSensor, KeyboardSensor, useSensor, useSensors,
@@ -51,6 +51,7 @@ import { resolveImageSrc } from '@/lib/bookBuilderUtils';
 import { PhotosTray } from '@/components/book-builder/PhotosTray';
 import { BookSpreadCanvas } from '@/components/book-builder/BookSpreadCanvas';
 import { SavedStatusPill } from '@/components/book-builder/SavedStatusPill';
+import { PrintPreview } from '@/components/book-builder/PrintPreview';
 
 const THEME_SLUG = 'journal';
 
@@ -552,6 +553,12 @@ function EditorView({ projectId, theme }) {
   const [viewerOpen, setViewerOpen] = useState(false);
   const [activeId, setActiveId] = useState(null);
   const [trayOpen, setTrayOpen] = useState(false);
+  const [printOpen, setPrintOpen] = useState(false);
+  useEffect(() => {
+    const open = () => setPrintOpen(true);
+    window.addEventListener('bm-book-print', open);
+    return () => window.removeEventListener('bm-book-print', open);
+  }, []);
   const [uploadingPhotos, setUploadingPhotos] = useState(false);
   const [uploadingImageFor, setUploadingImageFor] = useState(null);
   const [pendingPhoto, setPendingPhoto] = useState(null);
@@ -903,7 +910,10 @@ function EditorView({ projectId, theme }) {
             <Badge variant="secondary" className="h-4 min-w-4 px-1 text-[9px] ml-0.5">{photoTray.length}</Badge>
           )}
         </Button>
-        <div className="ml-auto flex items-center gap-2">
+        <div className="w-full sm:w-auto sm:ml-auto flex items-center gap-2 flex-wrap">
+          <Button size="sm" variant="outline" className="gap-1.5" onClick={() => setPrintOpen(true)} disabled={!sections.length} data-testid="book-builder-print-preview-btn">
+            <Printer className="h-3.5 w-3.5" /> Print preview
+          </Button>
           {project.linked_picture_book_id && (
             <Button size="sm" variant="secondary" className="gap-1.5" onClick={() => setViewerOpen(true)} data-testid="book-builder-view-book-btn">
               <BookOpen className="h-3.5 w-3.5" /> View book
@@ -1085,6 +1095,12 @@ function EditorView({ projectId, theme }) {
       </AlertDialog>
 
       <PictureBookViewer bookId={project.linked_picture_book_id} open={viewerOpen} onOpenChange={setViewerOpen} />
+      <PrintPreview
+        project={project}
+        open={printOpen}
+        onClose={() => setPrintOpen(false)}
+        onEditPage={(id) => { setPrintOpen(false); setActiveId(id); setTimeout(() => document.querySelector(`[data-testid="book-page-canvas-${id}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 120); }}
+      />
 
       {/* Photos tray — Shutterfly-style reusable bin of the user's own uploads */}
       <Sheet open={trayOpen} onOpenChange={setTrayOpen}>
@@ -1113,7 +1129,8 @@ export default function BookBuilderPage() {
   const theme = getTheme(THEME_SLUG);
 
   return (
-    <ThemedStudioShell slug={THEME_SLUG} backTo="/studio/writing" backLabel="Writing Studio" testId="book-builder-page">
+    <ThemedStudioShell slug={THEME_SLUG} backTo="/studio/writing" backLabel="Writing Studio" testId="book-builder-page"
+      onPrint={projectId ? () => window.dispatchEvent(new Event('bm-book-print')) : undefined}>
       {projectId ? <EditorView projectId={projectId} theme={theme} /> : <ProjectListView theme={theme} />}
     </ThemedStudioShell>
   );

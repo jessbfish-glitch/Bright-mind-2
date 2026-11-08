@@ -25,6 +25,7 @@
  *   - testId:           data-testid root (default 'subject-chat')
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
@@ -53,6 +54,7 @@ export function SubjectChat({
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
   const [showJump, setShowJump] = useState(false);
+  const [convId, setConvId] = useState(null);
 
   const sessionId = useMemo(
     () => (storageKey ? `subject:${subjectType}:${storageKey}` : `subject:${subjectType}:${Math.random().toString(36).slice(2, 10)}`),
@@ -74,6 +76,7 @@ export function SubjectChat({
         const parsed = JSON.parse(raw);
         if (Array.isArray(parsed?.messages) && parsed.messages.length) {
           setMessages(parsed.messages);
+          setConvId(parsed.convId || null);
           setExpanded(true);
         }
       } catch { /* ignore corrupt cache */ }
@@ -84,8 +87,8 @@ export function SubjectChat({
   // Persist thread on change.
   useEffect(() => {
     if (!storageKey) return;
-    secureSet(`sc:${sessionId}`, JSON.stringify({ messages })).catch(() => {});
-  }, [messages, sessionId, storageKey]);
+    secureSet(`sc:${sessionId}`, JSON.stringify({ messages, convId })).catch(() => {});
+  }, [messages, convId, sessionId, storageKey]);
 
   // Auto-grow the textarea (cap height).
   useEffect(() => {
@@ -141,7 +144,9 @@ export function SubjectChat({
         messages: messages.map(({ role, text: t }) => ({ role, text: t })),
         user_message: text,
         session_id: sessionId,
+        conversation_id: convId,
       });
+      if (data.conversation_id) setConvId(data.conversation_id);
       setMessages((m) => [...m, { id: makeMsgId(), role: 'assistant', text: data.assistant_message || '' }]);
     } catch (e) {
       const detail = e?.response?.data?.detail || e?.message || 'Could not send that — try again';
@@ -164,6 +169,7 @@ export function SubjectChat({
     if (messages.length === 0) { setExpanded(false); return; }
     if (!window.confirm('Clear this conversation?')) return;
     setMessages([]);
+    setConvId(null);
   };
 
   // `accent` comes straight from props (default 'hsl(var(--gold))').
@@ -241,6 +247,11 @@ export function SubjectChat({
               >
                 <ArrowDown className="h-3 w-3" /> Jump to latest
               </button>
+            )}
+            {convId && messages.length > 0 && (
+              <Link to={`/c/${convId}`} className="block px-3.5 pb-2 text-[11px] text-muted-foreground hover:text-foreground underline-offset-2 hover:underline" data-testid={`${testId}-saved-link`}>
+                Saved to your history — open as a full chat
+              </Link>
             )}
             {error && (
               <p className="px-3.5 pb-2 text-xs text-destructive" data-testid={`${testId}-error`}>

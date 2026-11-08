@@ -26,6 +26,7 @@ import {
 import ThemedStudioShell from '@/components/ThemedStudioShell';
 import { ConvAPI, WorkshopAPI } from '@/lib/api';
 import { friendlyError } from '@/lib/friendlyError';
+import { WorkshopShare } from '@/components/workshop/WorkshopShare';
 
 // 3D workbench (three.js) loads only once a build exists.
 const WorkshopBench = lazy(() => import('@/components/workshop/WorkshopBench'));
@@ -241,9 +242,12 @@ export default function WorkshopHome() {
       {build && (
         <Card className="mt-4 magical-card" data-testid="workshop-bench-card">
           <CardHeader className="pb-2">
-            <CardTitle className="flex items-center gap-2 text-lg" data-testid="workshop-build-title">
-              <Hammer className="h-4 w-4" /> {build.project}
-            </CardTitle>
+            <div className="flex items-start justify-between gap-2">
+              <CardTitle className="flex items-center gap-2 text-lg min-w-0" data-testid="workshop-build-title">
+                <Hammer className="h-4 w-4 shrink-0" /> <span className="truncate">{build.project}</span>
+              </CardTitle>
+              {build.id && <WorkshopShare build={build} onTokenChange={(t) => setBuild((b) => ({ ...b, share_token: t }))} />}
+            </div>
             <CardDescription>Every piece is shown at its real size. Drag pieces onto the glowing outlines to build it.</CardDescription>
           </CardHeader>
           <CardContent className="space-y-3">

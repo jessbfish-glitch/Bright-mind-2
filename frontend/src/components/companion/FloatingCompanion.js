@@ -32,7 +32,8 @@ import { useCompanionAlert } from '@/hooks/useCompanionAlert';
 import { useHoldToTalk } from '@/hooks/useHoldToTalk';
 
 const SIZE = 150; // tap/hold target
-const VISUAL = 'min(440px, 78vw)'; // particle cloud, dissolves past its edges
+const VISUAL = 'clamp(220px, 60vw, 440px)'; // particle cloud — smaller on phones, dissolves past its edges
+const IS_PHONE = typeof window !== 'undefined' && window.matchMedia?.('(max-width: 767px)').matches;
 const REST = { x: 0.5, y: 0.42 }; // resting: faded, dim, centred in the background — never parked in a corner
 const REST_AFTER_MS = 7000;
 const INTERACTIVE = 'button, a, input, textarea, select, label, summary, [role="button"], [role="tab"], [role="link"], [role="menuitem"], [role="option"], [role="switch"], [role="checkbox"], [contenteditable="true"]';
@@ -136,6 +137,7 @@ export function FloatingCompanion({ onOpen, hidden, studioColorHex, pathname, vo
   const [resting, setResting] = useState(true);
   const [tapEnabled, setTapEnabled] = useState(true);
   const [scrolling, setScrolling] = useState(false);
+  const [modalOpen, setModalOpen] = useState(false);
   const scrollTimer = useRef(null);
 
   // While anyone scrolls/swipes, the companion sinks behind the page layers and ignores touches.
@@ -183,6 +185,7 @@ export function FloatingCompanion({ onOpen, hidden, studioColorHex, pathname, vo
     const id = setInterval(() => {
       const node = wrapRef.current, btn = btnRef.current;
       if (!node || !btn) return;
+      setModalOpen(!!document.querySelector('[role="dialog"]:not([data-testid="presence-layer"]), [role="alertdialog"], [data-testid="studio-quick-menu-overlay"]'));
       setTapEnabled(!overlapsControls(node, btn.getBoundingClientRect()));
     }, 700);
     return () => clearInterval(id);
@@ -316,12 +319,12 @@ export function FloatingCompanion({ onOpen, hidden, studioColorHex, pathname, vo
       data-scrolling={scrolling ? 'true' : 'false'}
       className="fixed pointer-events-none"
       style={{
-        zIndex: scrolling && !hold.holding ? -1 : 120,
+        zIndex: (scrolling || modalOpen) && !hold.holding ? -1 : 120,
         left: `${target.x * 100}vw`,
         top: `${target.y * 100}vh`,
         width: SIZE, height: SIZE,
         transform: `translate(-50%, -50%) scale(${scrolling ? scale * 0.9 : scale})`,
-        opacity: scrolling && !hold.holding ? 0.18 : resting ? 0.14 : (isTyping ? 0.85 : 1),
+        opacity: (scrolling || modalOpen) && !hold.holding ? 0.18 : resting ? 0.14 : (isTyping ? 0.85 : 1),
         transition: reducedMotion
           ? 'opacity 0.3s ease'
           : 'left 3.4s cubic-bezier(0.22,0.61,0.36,1), top 3.4s cubic-bezier(0.22,0.61,0.36,1), transform 0.6s cubic-bezier(0.34,1.56,0.64,1), opacity 1.6s ease',
@@ -332,7 +335,7 @@ export function FloatingCompanion({ onOpen, hidden, studioColorHex, pathname, vo
       <Suspense fallback={null}>
       <CompanionCanvas
         idle={resting}
-        lowPower={lowPower}
+        lowPower={lowPower || IS_PHONE}
         state={state}
         volume={voice.volume}
         moodColorHex={moodColorHex}
@@ -360,10 +363,15 @@ export function FloatingCompanion({ onOpen, hidden, studioColorHex, pathname, vo
         onTouchStart={onTouchStart}
         onTouchMove={onTouchMove}
       />
-      {showTip && !caption && !voice.pttReplyText && (
+      {showTip && !modalOpen && !caption && !voice.pttReplyText && (
         <div
           role="note"
-          className={`pointer-events-auto absolute ${target.x > 0.7 ? 'right-0' : target.x < 0.3 ? 'left-0' : 'left-1/2 -translate-x-1/2'} ${target.y > 0.5 ? 'bottom-full mb-2' : 'top-full mt-2'} w-[240px] max-w-[80vw] rounded-2xl p-3 pr-7 text-xs leading-relaxed text-white/90 bg-black/75 backdrop-blur-md border border-white/10 shadow-[0_10px_30px_rgba(0,0,0,0.4)]`}
+          className={`pointer-events-auto absolute ${target.y > 0.5 ? 'bottom-full mb-2' : 'top-full mt-2'} rounded-2xl p-3 pr-7 text-xs leading-relaxed text-white/90 bg-black/75 backdrop-blur-md border border-white/10 shadow-[0_10px_30px_rgba(0,0,0,0.4)]`}
+          style={(() => {
+            const vw = window.innerWidth, w = Math.min(240, vw - 24), cx = target.x * vw;
+            const left = Math.min(Math.max(cx - w / 2, 12), vw - w - 12);
+            return { width: w, left: left - (cx - SIZE / 2) };
+          })()}
           data-testid="floating-companion-tip"
         >
           <button type="button" onClick={dismissTip} aria-label="Dismiss tip" className="absolute top-1.5 right-2 text-white/50 hover:text-white text-sm" data-testid="floating-companion-tip-close">&times;</button>

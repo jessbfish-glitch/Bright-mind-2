@@ -27,11 +27,11 @@ function halfHeight(dims, quat) {
   return 0.5 * dims.reduce((h, d, i) => h + Math.abs(Object.values(AXES)[i].clone().applyQuaternion(quat).y) * d, 0);
 }
 
-export default function WorkshopBench({ build, onBuildChange }) {
+export default function WorkshopBench({ build, onBuildChange, readOnly = false }) {
   const { reducedMotion } = useMood();
   const scene = useMemo(() => computeScene(build), [build]);
   const steps = build.steps || [];
-  const [mode, setMode] = useState('build');
+  const [mode, setMode] = useState(readOnly ? 'assembled' : 'build');
   const [stepIdx, setStepIdx] = useState(0);
   const [placed, setPlaced] = useState({});
   const [selectedId, setSelectedId] = useState(null);
@@ -182,7 +182,7 @@ export default function WorkshopBench({ build, onBuildChange }) {
         <Button size="sm" variant="ghost" onClick={resetAll} className="gap-1.5 rounded-full" data-testid="workshop-reset">
           <RefreshCcw className="h-3.5 w-3.5" /> Reset
         </Button>
-        <span className="ml-auto text-xs text-muted-foreground flex items-center gap-1" data-testid="workshop-progress">
+        <span className="w-full sm:w-auto sm:ml-auto text-xs text-muted-foreground flex items-center gap-1" data-testid="workshop-progress">
           <CheckCircle2 className="h-3.5 w-3.5" /> {placedCount} / {total} pieces placed
         </span>
       </div>
@@ -220,7 +220,8 @@ export default function WorkshopBench({ build, onBuildChange }) {
           <OrbitControls makeDefault enabled={!dragging} target={[cx, cy * 0.5, cz * 0.5]} maxPolarAngle={Math.PI / 2.05} minDistance={3} maxDistance={30} />
         </Canvas>
         <p className="absolute left-3 bottom-2 text-[11px] text-white/60 pointer-events-none">
-          Drag a piece onto its glowing outline to snap it in · drag empty space to look around · pinch or scroll to zoom
+          <span className="hidden sm:inline">Drag a piece onto its glowing outline to snap it in · drag empty space to look around · pinch or scroll to zoom</span>
+          <span className="sm:hidden">Drag pieces onto outlines · swipe to look · pinch to zoom</span>
         </p>
       </div>
 
@@ -238,7 +239,7 @@ export default function WorkshopBench({ build, onBuildChange }) {
         </div>
       )}
 
-      {selected && edit && build.id && (
+      {!readOnly && selected && edit && build.id && (
         <div className="flex flex-wrap items-end gap-2 rounded-xl border border-border px-3 py-2" data-testid="workshop-edit-panel">
           <div className="flex items-end gap-1.5">
             {['W', 'H', 'D'].map((lbl, k) => (

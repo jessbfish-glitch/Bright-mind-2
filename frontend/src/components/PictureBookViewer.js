@@ -13,6 +13,7 @@ import { ChevronLeft, ChevronRight, Printer, Loader2, BookOpen } from 'lucide-re
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { PictureBookAPI, BACKEND_URL } from '@/lib/api';
+import { PrintPreview } from '@/components/book-builder/PrintPreview';
 
 const resolvePageImg = (p) => {
   if (!p) return '';
@@ -54,14 +55,22 @@ export default function PictureBookViewer({ bookId, open, onOpenChange }) {
   const generating = book?.status === 'generating';
   const allReady = !generating && pages.length > 0;
 
+  const [printOpen, setPrintOpen] = useState(false);
   const printBook = () => {
-    document.body.classList.add('bm-print-picture-book');
-    window.print();
-    setTimeout(() => document.body.classList.remove('bm-print-picture-book'), 600);
+    onOpenChange(false);
+    setPrintOpen(true);
   };
 
   return (
     <>
+      {book && (
+        <PrintPreview
+          project={{ id: book.id, title: book.title || 'My Book', sections: pages, cover_section_id: null }}
+          open={printOpen}
+          onClose={() => { setPrintOpen(false); onOpenChange(true); }}
+          onEditPage={() => setPrintOpen(false)}
+        />
+      )}
       <Dialog open={open} onOpenChange={onOpenChange}>
         <DialogContent className="max-w-2xl w-[94vw] p-0 overflow-hidden gap-0" data-testid="picture-book-viewer">
           <DialogHeader className="px-5 py-3.5 border-b border-border flex-row items-center justify-between space-y-0">
@@ -75,7 +84,7 @@ export default function PictureBookViewer({ bookId, open, onOpenChange }) {
               className="gap-1.5 h-8 text-xs shrink-0"
               data-testid="picture-book-download-pdf"
             >
-              <Printer className="h-3.5 w-3.5" /> Download PDF
+              <Printer className="h-3.5 w-3.5" /> Print / PDF
             </Button>
           </DialogHeader>
 

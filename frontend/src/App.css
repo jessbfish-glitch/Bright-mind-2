@@ -1115,3 +1115,28 @@ body {
 @keyframes bm-dash { from { stroke-dashoffset: 220; } to { stroke-dashoffset: 0; } }
 .bm-dash { animation: bm-dash 2.4s ease-out both; }
 
+@keyframes bm-quick-in { from { opacity: 0; transform: translateY(12px) scale(0.97); } to { opacity: 1; transform: none; } }
+.bm-quick-in { animation: bm-quick-in 0.22s cubic-bezier(0.22,1,0.36,1) both; }
+.bm-card-glass { backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px); }
+.bm-no-callout { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+
+/* Phones: lighter glass + still light leaks (saves battery, smoother scrolling) */
+@media (max-width: 767px) {
+  .bm-card-glass { backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+  .bm-leak-a, .bm-leak-b { animation: none; }
+}
+.bm-low-power .bm-card-glass { backdrop-filter: none; -webkit-backdrop-filter: none; }
+.bm-low-power .bm-leak-a, .bm-low-power .bm-leak-b { animation: none; }
+
+/* Book print preview — only the print root is printed */
+@media print {
+  html.bm-printing body > *:not(#bm-print-root) { display: none !important; }
+  html.bm-printing, html.bm-printing body { background: #fff !important; margin: 0 !important; padding: 0 !important; }
+  #bm-print-root { display: block !important; }
+  #bm-print-root .bm-print-page { break-after: page; page-break-after: always; box-shadow: none !important; border: 0 !important; margin: 0 !important; }
+  #bm-print-root .bm-print-page:last-child { break-after: auto; page-break-after: auto; }
+  #bm-print-root * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
+#bm-print-root { display: none; }
+.bm-page { container-type: inline-size; }
+
