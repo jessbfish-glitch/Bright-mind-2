@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { StudioDeck } from '@/components/hub/StudioDeck';
 import { useNavigate } from 'react-router-dom';
 import { Sparkles, ArrowUpRight, History, ChevronRight } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
@@ -228,132 +229,7 @@ export default function StudiosHome() {
             </section>
           )}
 
-          {/* Studio cards — sprawling bento grid of hyper-rounded tiles.
-              Studios with a `photo` get a premium full-bleed photographic
-              card (dark scrim for legibility, like a Spotify/Calm category
-              tile); the rest keep the bold jewel-tone gradient + 3D emblem
-              badge treatment. Images are requested pre-sized (w=900,q=70)
-              to keep data transfer light. */}
-          <section className="max-w-6xl mx-auto px-5 sm:px-8 pb-12 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5 lg:gap-6" data-testid="studios-grid">
-            {STUDIOS.map((s) => {
-              const Icon = s.icon;
-              const st = stats[s.key] || { count: 0, last: null, totalPrompts: 0 };
-              const env = getStudioEnvironment(s.key);
-              const hasPhoto = !!s.photo;
-              const textColor = hasPhoto ? '#FFFFFF' : ENV_TEXT;
-              const mutedColor = hasPhoto ? 'rgba(255,255,255,0.80)' : ENV_MUTED;
-              const baseShadow = hasPhoto
-                ? `0 16px 40px rgba(10,8,16,0.32)`
-                : `inset 0 1px 0 rgba(255,255,255,0.75), 0 16px 40px rgba(20,26,42,0.14)`;
-              const hoverShadow = hasPhoto
-                ? `0 28px 64px rgba(10,8,16,0.42), 0 0 0 1px ${env.accent}90, 0 0 50px ${env.accent}4d`
-                : `inset 0 1px 0 rgba(255,255,255,0.85), 0 28px 64px rgba(20,26,42,0.22), 0 0 0 1px ${env.accent}70, 0 0 44px ${env.accent}38`;
-              const background = hasPhoto
-                ? [
-                    `linear-gradient(180deg, rgba(10,8,16,0.08) 0%, rgba(10,8,16,0.42) 48%, rgba(10,8,16,0.88) 100%)`,
-                    `linear-gradient(180deg, ${env.accent}22 0%, transparent 35%)`,
-                    `url(${s.photo})`,
-                  ].join(', ')
-                : [
-                    `radial-gradient(130% 115% at 100% 100%, ${env.accent}66 0%, transparent 56%)`,
-                    `radial-gradient(110% 100% at 0% 0%, ${env.accent2}3d 0%, transparent 50%)`,
-                    `linear-gradient(180deg, rgba(255,255,255,0.98) 0%, rgba(255,251,243,0.95) 100%)`,
-                  ].join(', ');
-              return (
-                <button
-                  key={s.key}
-                  onClick={() => nav(`/studio/${s.key}`)}
-                  className={`group relative text-left rounded-[32px] border backdrop-blur-[14px] backdrop-saturate-[1.35] p-5 sm:p-6 overflow-hidden bm-living-card bm-gloss-sparkle transition-[transform,box-shadow,border-color] duration-200 ease-out will-change-transform ${hasPhoto ? 'min-h-[260px] flex flex-col justify-end border-white/15' : 'border-[rgba(20,26,42,0.10)]'} ${s.shimmer ? 'lg:col-span-2' : ''}`}
-                  style={{
-                    color: textColor,
-                    background,
-                    backgroundSize: hasPhoto ? 'cover, cover, cover' : undefined,
-                    backgroundPosition: hasPhoto ? 'center, center, center' : undefined,
-                    boxShadow: baseShadow,
-                  }}
-                  onMouseEnter={(e) => {
-                    e.currentTarget.style.borderColor = hasPhoto ? `${env.accent}aa` : `${env.accent}80`;
-                    e.currentTarget.style.boxShadow = hoverShadow;
-                  }}
-                  onMouseMove={(e) => {
-                    const r = e.currentTarget.getBoundingClientRect();
-                    const px = (e.clientX - r.left) / r.width - 0.5;
-                    const py = (e.clientY - r.top) / r.height - 0.5;
-                    e.currentTarget.style.transform = `perspective(1000px) rotateX(${(-py * 6).toFixed(2)}deg) rotateY(${(px * 8).toFixed(2)}deg) translateY(-4px) scale(1.012)`;
-                  }}
-                  onMouseLeave={(e) => {
-                    e.currentTarget.style.borderColor = hasPhoto ? 'rgba(255,255,255,0.15)' : 'rgba(20,26,42,0.10)';
-                    e.currentTarget.style.boxShadow = baseShadow;
-                    e.currentTarget.style.transform = '';
-                  }}
-                  data-testid={`studio-card-${s.key}`}
-                >
-                  <div className={`flex items-start justify-between gap-3 mb-3 ${hasPhoto ? 'absolute top-5 sm:top-6 left-5 sm:left-6 right-5 sm:right-6' : ''}`}>
-                    <span
-                      className="relative h-14 w-14 shrink-0 rounded-2xl flex items-center justify-center overflow-hidden"
-                      style={{
-                        background: hasPhoto ? 'rgba(10,8,16,0.45)' : 'linear-gradient(155deg, #20222e 0%, #0a0b11 100%)',
-                        backdropFilter: hasPhoto ? 'blur(10px)' : undefined,
-                        border: hasPhoto ? '1px solid rgba(255,255,255,0.22)' : undefined,
-                        boxShadow: `inset 0 1px 1px rgba(255,255,255,0.20), inset 0 -3px 8px rgba(0,0,0,0.55), 0 10px 26px ${env.accent}4d`,
-                      }}
-                    >
-                      <span
-                        className="absolute inset-0"
-                        style={{ background: `radial-gradient(circle at 32% 22%, ${env.accent}66, transparent 62%)` }}
-                        aria-hidden="true"
-                      />
-                      <Icon className="h-6 w-6 relative" style={{ color: hasPhoto ? '#FFFFFF' : env.accent, filter: `drop-shadow(0 0 7px ${env.accent}b3)` }} />
-                    </span>
-                    <ArrowUpRight className="h-4 w-4 opacity-70 group-hover:opacity-100 transition-opacity" style={{ color: hasPhoto ? '#FFFFFF' : ENV_MUTED }} />
-                  </div>
-                  <div className={hasPhoto ? 'relative' : ''}>
-                    <div className="font-display text-xl sm:text-2xl font-semibold tracking-tight leading-tight" style={{ color: textColor, textShadow: hasPhoto ? '0 2px 10px rgba(0,0,0,0.45)' : undefined }}>{s.label}</div>
-                    <div className="text-[11px] tracking-[0.14em] uppercase mt-0.5 font-semibold" style={{ color: hasPhoto ? '#FFFFFF' : env.accent, opacity: hasPhoto ? 0.85 : 1 }}>{s.tagline}</div>
-                    <p className="text-sm mt-2 leading-snug" style={{ color: mutedColor }}>{s.description}</p>
-
-                    {s.bullets && s.bullets.length > 0 && (
-                      <ul className="mt-3 space-y-1" data-testid={`studio-card-${s.key}-bullets`}>
-                        {s.bullets.slice(0, 3).map((b, i) => (
-                          <li key={i} className="text-[11.5px] flex items-start gap-1.5 leading-snug" style={{ color: mutedColor }}>
-                            <span className="mt-[5px] h-1 w-1 rounded-full shrink-0" style={{ background: env.accent }} />
-                            <span>{b}</span>
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-
-                    <div className="mt-4 flex items-center gap-3 flex-wrap text-xs">
-                      <span
-                        className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 border"
-                        style={hasPhoto
-                          ? { background: 'rgba(255,255,255,0.14)', borderColor: 'rgba(255,255,255,0.22)', backdropFilter: 'blur(8px)' }
-                          : { background: 'rgba(20,26,42,0.05)', borderColor: 'rgba(20,26,42,0.08)' }}
-                        data-testid={`studio-card-${s.key}-prompt-count`}
-                      >
-                        <span className="font-semibold" style={{ color: textColor }}>{st.totalPrompts}</span>
-                        <span style={{ color: mutedColor }}>prompts</span>
-                      </span>
-                      <span
-                        className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 border"
-                        style={hasPhoto
-                          ? { background: 'rgba(255,255,255,0.14)', borderColor: 'rgba(255,255,255,0.22)', backdropFilter: 'blur(8px)' }
-                          : { background: 'rgba(20,26,42,0.05)', borderColor: 'rgba(20,26,42,0.08)' }}
-                        data-testid={`studio-card-${s.key}-project-count`}
-                      >
-                        <History className="h-3 w-3" style={{ color: mutedColor }} />
-                        <span className="font-semibold" style={{ color: textColor }}>{st.count}</span>
-                        <span style={{ color: mutedColor }}>project{st.count === 1 ? '' : 's'}</span>
-                      </span>
-                      {st.last && (
-                        <span style={{ color: mutedColor }}>last touched {formatRel(st.last)}</span>
-                      )}
-                    </div>
-                  </div>
-                </button>
-              );
-            })}
-          </section>
+          <StudioDeck studios={STUDIOS} stats={stats} />
         </div>
       </main>
     </div>

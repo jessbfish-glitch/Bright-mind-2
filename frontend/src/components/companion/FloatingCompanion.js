@@ -133,6 +133,27 @@ export function FloatingCompanion({ onOpen, hidden, studioColorHex, pathname, vo
   const [pokeKey, setPokeKey] = useState(0);
   const [resting, setResting] = useState(true);
   const [tapEnabled, setTapEnabled] = useState(true);
+  const [scrolling, setScrolling] = useState(false);
+  const scrollTimer = useRef(null);
+
+  // While anyone scrolls/swipes, the companion sinks behind the page layers and ignores touches.
+  useEffect(() => {
+    const onScroll = () => {
+      setScrolling(true);
+      clearTimeout(scrollTimer.current);
+      scrollTimer.current = setTimeout(() => setScrolling(false), 1200);
+    };
+    const opts = { passive: true, capture: true };
+    window.addEventListener('scroll', onScroll, opts);
+    window.addEventListener('wheel', onScroll, opts);
+    window.addEventListener('touchmove', onScroll, opts);
+    return () => {
+      clearTimeout(scrollTimer.current);
+      window.removeEventListener('scroll', onScroll, opts);
+      window.removeEventListener('wheel', onScroll, opts);
+      window.removeEventListener('touchmove', onScroll, opts);
+    };
+  }, []);
   const wrapRef = useRef(null);
   const btnRef = useRef(null);
   const typingTimer = useRef(null);
@@ -265,13 +286,15 @@ export function FloatingCompanion({ onOpen, hidden, studioColorHex, pathname, vo
       ref={wrapRef}
       data-resting={resting ? 'true' : 'false'}
       data-testid="floating-companion"
-      className="fixed z-[120] pointer-events-none"
+      data-scrolling={scrolling ? 'true' : 'false'}
+      className="fixed pointer-events-none"
       style={{
+        zIndex: scrolling && !hold.holding ? -1 : 120,
         left: `${target.x * 100}vw`,
         top: `${target.y * 100}vh`,
         width: SIZE, height: SIZE,
-        transform: `translate(-50%, -50%) scale(${scale})`,
-        opacity: resting ? 0.22 : (isTyping ? 0.85 : 1),
+        transform: `translate(-50%, -50%) scale(${scrolling ? scale * 0.9 : scale})`,
+        opacity: scrolling && !hold.holding ? 0.18 : resting ? 0.22 : (isTyping ? 0.85 : 1),
         transition: reducedMotion
           ? 'opacity 0.3s ease'
           : 'left 3.4s cubic-bezier(0.22,0.61,0.36,1), top 3.4s cubic-bezier(0.22,0.61,0.36,1), transform 0.6s cubic-bezier(0.34,1.56,0.64,1), opacity 1.6s ease',
@@ -303,10 +326,10 @@ export function FloatingCompanion({ onOpen, hidden, studioColorHex, pathname, vo
         aria-label="Open your BrightMind companion, or press and hold to talk"
         title="Tap to open · hold to talk"
         data-testid="floating-companion-button"
-        className={`relative bm-magnetic ${tapEnabled || hold.holding ? 'pointer-events-auto' : 'pointer-events-none'} rounded-full bg-transparent cursor-grab active:cursor-grabbing select-none`}
+        className={`relative bm-magnetic ${(tapEnabled && !scrolling) || hold.holding ? 'pointer-events-auto' : 'pointer-events-none'} rounded-full bg-transparent cursor-grab active:cursor-grabbing select-none`}
         ref={btnRef}
-        data-tap-enabled={tapEnabled ? 'true' : 'false'}
-        style={{ width: SIZE, height: SIZE, WebkitTouchCallout: 'none' }}
+        data-tap-enabled={tapEnabled && !scrolling ? 'true' : 'false'}
+        style={{ width: SIZE, height: SIZE, WebkitTouchCallout: 'none', touchAction: 'pan-x pan-y' }}
       />
       {showTip && !caption && !voice.pttReplyText && (
         <div
