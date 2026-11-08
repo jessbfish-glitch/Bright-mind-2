@@ -335,7 +335,7 @@ export function CompanionCanvas({
       className={className}
       aria-hidden="true"
       style={{
-        width: size, height: size, touchAction: 'none',
+        width: size, height: size, touchAction: interactive ? 'none' : 'pan-x pan-y',
         // Soft radial mask so the cloud dissolves into the page — no edges, no box.
         WebkitMaskImage: 'radial-gradient(closest-side, #000 55%, transparent 100%)',
         maskImage: 'radial-gradient(closest-side, #000 55%, transparent 100%)',
@@ -351,6 +351,7 @@ export function CompanionCanvas({
         camera={{ position: [0, 0, 5], fov: 45 }}
         gl={{ alpha: true, antialias: false, powerPreference: 'low-power' }}
         dpr={lowPower ? 1 : [1, 1.5]}
+        style={interactive ? undefined : { pointerEvents: 'none' }}
       >
         <FrameDriver fps={fps} />
         <ParticleCloud

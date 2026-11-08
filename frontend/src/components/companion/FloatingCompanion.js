@@ -185,7 +185,31 @@ export function FloatingCompanion({ onOpen, hidden, studioColorHex, pathname, vo
     return () => clearInterval(id);
   }, []);
 
-  // While active it roams open side margins; at rest it stays centred.
+  // A swipe that starts on the companion scrolls whatever is underneath it.
+  const swipe = useRef(null);
+  const findScroller = (x, y) => {
+    const node = wrapRef.current;
+    const under = document.elementsFromPoint(x, y).find((el) => !node?.contains(el));
+    for (let el = under; el && el !== document.body; el = el.parentElement) {
+      const cs = getComputedStyle(el);
+      if (/(auto|scroll)/.test(cs.overflowY + cs.overflowX) && (el.scrollHeight > el.clientHeight || el.scrollWidth > el.clientWidth)) return el;
+    }
+    return document.scrollingElement;
+  };
+  const onTouchStart = (e) => {
+    const t = e.touches[0];
+    swipe.current = { x: t.clientX, y: t.clientY, sx: t.clientX, sy: t.clientY, el: findScroller(t.clientX, t.clientY), moved: false };
+  };
+  const onTouchMove = (e) => {
+    const s = swipe.current, t = e.touches[0];
+    if (!s || hold.holding) return;
+    if (!s.moved && Math.hypot(t.clientX - s.sx, t.clientY - s.sy) > 8) {
+      s.moved = true;
+      hold.handlers.onPointerCancel();
+    }
+    if (s.moved && s.el) s.el.scrollBy(s.x - t.clientX, s.y - t.clientY);
+    s.x = t.clientX; s.y = t.clientY;
+  };
   useEffect(() => {
     if (!roamingOn || resting) return undefined;
     const interval = companionIntensity === 'medium' ? 9000 : 6200;
@@ -329,7 +353,9 @@ export function FloatingCompanion({ onOpen, hidden, studioColorHex, pathname, vo
         className={`relative bm-magnetic ${(tapEnabled && !scrolling) || hold.holding ? 'pointer-events-auto' : 'pointer-events-none'} rounded-full bg-transparent cursor-grab active:cursor-grabbing select-none`}
         ref={btnRef}
         data-tap-enabled={tapEnabled && !scrolling ? 'true' : 'false'}
-        style={{ width: SIZE, height: SIZE, WebkitTouchCallout: 'none', touchAction: 'pan-x pan-y' }}
+        style={{ width: SIZE, height: SIZE, WebkitTouchCallout: 'none', touchAction: 'none' }}
+        onTouchStart={onTouchStart}
+        onTouchMove={onTouchMove}
       />
       {showTip && !caption && !voice.pttReplyText && (
         <div

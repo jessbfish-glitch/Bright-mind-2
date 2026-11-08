@@ -58,7 +58,7 @@ function Card({ s, i, st, lit, mobile, onLaunch }) {
       <div className="h-full w-full rounded-[15px] p-4 sm:p-5 flex flex-col justify-between gap-3 relative overflow-hidden" style={{ background: `rgba(11,21,40,${glass})`, backdropFilter: 'blur(24px)', WebkitBackdropFilter: 'blur(24px)' }}>
         <div>
           <div className="flex justify-between items-center">
-            <span className="text-[9px] font-mono text-white/45 tracking-wider">CORE // STUDIO {String(i + 1).padStart(2, '0')}</span>
+            <span className="text-[9px] font-mono text-white/65 tracking-wider">CORE // STUDIO {String(i + 1).padStart(2, '0')}</span>
             <span className="h-2 w-2 rounded-full" style={{ background: a, boxShadow: active ? `0 0 8px ${a}` : 'none' }} />
           </div>
           <h3 className="text-lg sm:text-xl font-bold tracking-tight mt-3 text-white uppercase leading-tight">{s.label}</h3>
@@ -67,9 +67,9 @@ function Card({ s, i, st, lit, mobile, onLaunch }) {
         <div className="flex-1 min-h-[64px] flex items-center justify-center" aria-hidden="true">
           <StudioSignature studioKey={s.key} a={a === CRIMSON ? '#e0473a' : a} b={b === CRIMSON ? '#e0473a' : b} animate={active} />
         </div>
-        <div className="flex items-center justify-between gap-2">
-          <span className="text-[10px] font-mono text-white/50" data-testid={`studio-card-${s.key}-prompt-count`}>{st.totalPrompts} PROMPTS · {st.count} PROJ</span>
-          <span className="text-[10px] font-mono tracking-widest text-white/85 rounded-md border border-white/10 bg-white/5 px-2.5 py-1.5 group-hover:bg-white/10 transition-colors">LAUNCH SPACE</span>
+        <div className="flex items-center justify-between gap-2 min-w-0">
+          <span className="text-[10px] font-mono text-white/70 truncate min-w-0" data-testid={`studio-card-${s.key}-prompt-count`}>{st.totalPrompts} PROMPTS · {st.count} PROJ</span>
+          <span className="shrink-0 whitespace-nowrap text-[10px] font-mono tracking-widest text-white/90 rounded-md border border-white/10 bg-white/5 px-2.5 py-1.5 group-hover:bg-white/10 transition-colors">LAUNCH SPACE</span>
         </div>
       </div>
     </button>
@@ -105,7 +105,7 @@ export function StudioDeck({ studios, stats }) {
   const [la, lb] = PAIRS[leadIdx % PAIRS.length];
 
   return (
-    <section className="relative max-w-6xl mx-auto mx-3 sm:mx-8 lg:mx-auto mb-12 rounded-[28px] overflow-hidden bm-noise" style={{ background: '#07090E' }} data-testid="studios-grid">
+    <section className="relative max-w-6xl mx-3 sm:mx-8 lg:mx-auto mb-12 rounded-[28px] overflow-hidden bm-noise" style={{ background: '#07090E' }} data-testid="studios-grid">
       {/* Layer 1 — slow liquid light leaks that follow the ignited card */}
       <div className="absolute inset-0 pointer-events-none" aria-hidden="true">
         <div className="absolute -top-32 -left-24 w-96 h-96 rounded-full blur-[120px] bm-leak-a" style={{ background: `${SKY}22` }} />
@@ -121,7 +121,7 @@ export function StudioDeck({ studios, stats }) {
         ref={trackRef}
         className={mobile
           ? 'relative flex gap-4 overflow-x-auto snap-x snap-mandatory bm-hide-scrollbar px-[11vw] py-8'
-          : 'relative grid grid-cols-2 lg:grid-cols-4 auto-rows-[190px] gap-5 px-8 py-8'}
+          : 'relative grid grid-cols-2 lg:grid-cols-4 auto-rows-[minmax(200px,auto)] gap-5 px-8 py-8'}
         style={mobile ? { touchAction: 'pan-x pan-y' } : undefined}
         data-testid="studios-track"
       >
