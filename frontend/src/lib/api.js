@@ -73,6 +73,7 @@ export const AuthAPI = {
   resetPassword: (token, new_password) => api.post('/auth/reset-password', { token, new_password }),
   updateProfile: (location) => api.patch('/auth/profile', { location }),
   saveStudioModel: (studio, model) => api.put('/auth/studio-model', { studio, model }),
+  saveStudioOrder: (order) => api.put('/auth/studio-order', { order }),
 };
 
 export const PictureBookAPI = {
@@ -568,4 +569,6 @@ export const ScheduleAPI = {
 export const WorkshopAPI = {
   parts: (payload) => api.post('/workshop/parts', payload, { timeout: 150000 }),
   get: (id) => api.get(`/workshop/builds/${id}`),
+  list: () => api.get('/workshop/builds'),
+  updatePart: (id, partId, payload) => api.patch(`/workshop/builds/${id}/parts/${partId}`, payload, { timeout: 150000 }),
 };

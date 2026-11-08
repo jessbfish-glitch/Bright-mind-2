@@ -49,6 +49,11 @@ class PartsReq(BaseModel):
     tools: Optional[str] = Field(None, max_length=300)
 
 
+class PartUpdateReq(BaseModel):
+    size: Optional[list[float]] = Field(None, min_length=3, max_length=3)
+    material: Optional[str] = Field(None, max_length=60)
+
+
 def _num(v, lo, hi, default):
     try:
         f = float(v)
@@ -63,7 +68,7 @@ def _vec(v, lo, hi, default):
     return [_num(x, lo, hi, default) for x in v]
 
 
-def _sanitize(raw: dict) -> dict:
+def _sanitize(raw: dict, keep_ids: bool = False) -> dict:
     steps = []
     for i, s in enumerate((raw.get('steps') or [])[:12]):
         if not isinstance(s, dict):
@@ -82,8 +87,9 @@ def _sanitize(raw: dict) -> dict:
             continue
         shape = p.get('shape') if p.get('shape') in SHAPES else 'box'
         step = int(_num(p.get('step'), 1, 99, steps[0]['n']))
+        pid = str(p.get('id') or '')
         parts.append({
-            'id': f'p{i + 1}',
+            'id': pid if keep_ids and re.fullmatch(r'p\d{1,3}', pid) else f'p{i + 1}',
             'name': str(p.get('name') or f'Part {i + 1}')[:80],
             'shape': shape,
             'material': str(p.get('material') or raw.get('material') or 'wood')[:60],
@@ -147,6 +153,64 @@ def build_router(get_current_user, db):
             'created_at': datetime.now(timezone.utc).isoformat(), **build,
         }
         await db.workshop_builds.insert_one(dict(doc))
+        return doc
+
+    @router.get('/api/workshop/builds')
+    async def list_builds(user=Depends(get_current_user)):
+        cur = db.workshop_builds.find(
+            {'user_id': user['id']},
+            {'_id': 0, 'id': 1, 'project': 1, 'description': 1, 'created_at': 1, 'updated_at': 1, 'parts.id': 1},
+        ).sort('created_at', -1).limit(30)
+        out = []
+        async for d in cur:
+            out.append({**{k: v for k, v in d.items() if k != 'parts'}, 'part_count': len(d.get('parts') or [])})
+        return out
+
+    @router.patch('/api/workshop/builds/{build_id}/parts/{part_id}')
+    async def update_part(build_id: str, part_id: str, body: PartUpdateReq, user=Depends(get_current_user)):
+        doc = await db.workshop_builds.find_one({'id': build_id, 'user_id': user['id']}, {'_id': 0})
+        if not doc:
+            raise HTTPException(404, 'Build not found')
+        part = next((p for p in doc['parts'] if p['id'] == part_id), None)
+        if not part:
+            raise HTTPException(404, 'Piece not found')
+        if body.material:
+            part['material'] = body.material.strip()[:60]
+        if body.size:
+            new_size = [_num(v, 0.05, 400, 1) for v in body.size]
+            build = {k: doc[k] for k in ('project', 'units', 'material', 'parts', 'hardware', 'steps')}
+            brief = (
+                f"Here is an existing build as JSON:\n{json.dumps(build)}\n\n"
+                f"Change piece {part_id} ('{part['name']}') size to {new_size} ({doc['units']}). "
+                "Refit the connected pieces so everything still fits and touches correctly (adjust their sizes "
+                "and positions as needed). Keep every piece's id, name, order and step unless it truly must change. "
+                "Return the FULL updated build JSON in the same schema."
+            )
+
+            async def _call():
+                chat = LlmChat(api_key=API_KEY, session_id=f'workshop-refit-{uuid.uuid4()}', system_message=SYSTEM)
+                provider, model = resolve_model(None, 'gpt-5.1')
+                return await chat.with_model(provider, model).send_message(UserMessage(text=brief))
+
+            refit = None
+            for _ in range(2):
+                try:
+                    refit = _sanitize(_extract_json(await call_llm_with_retry(_call)), keep_ids=True)
+                    break
+                except (ValueError, json.JSONDecodeError):
+                    logger.warning('workshop: bad refit JSON, retrying')
+            if not refit:
+                raise HTTPException(502, "I couldn't refit the build this time. Please try again.")
+            target = next((p for p in refit['parts'] if p['id'] == part_id), None)
+            if target:
+                target['size'] = new_size
+                if body.material:
+                    target['material'] = part['material']
+            doc.update(refit)
+        doc['updated_at'] = datetime.now(timezone.utc).isoformat()
+        await db.workshop_builds.update_one({'id': build_id, 'user_id': user['id']}, {'$set': {
+            k: doc[k] for k in ('project', 'units', 'material', 'parts', 'hardware', 'steps', 'updated_at')
+        }})
         return doc
 
     @router.get('/api/workshop/builds/{build_id}')

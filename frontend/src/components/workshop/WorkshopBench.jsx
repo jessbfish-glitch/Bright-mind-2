@@ -12,6 +12,10 @@ import * as THREE from 'three';
 import { toast } from 'sonner';
 import { Boxes, Hammer, ListOrdered, Ruler, RotateCw, RefreshCcw, ChevronLeft, ChevronRight, CheckCircle2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { WorkshopAPI } from '@/lib/api';
+import { friendlyError } from '@/lib/friendlyError';
+
+const WOODS = ['pine', 'oak', 'walnut', 'maple', 'cherry', 'cedar', 'birch', 'plywood', 'metal'];
 import { useMood } from '@/contexts/MoodContext';
 import { computeScene, formatSize } from '@/components/workshop/workshopLayout';
 import { WorkshopPart, Ghost } from '@/components/workshop/WorkshopPart';
@@ -23,7 +27,7 @@ function halfHeight(dims, quat) {
   return 0.5 * dims.reduce((h, d, i) => h + Math.abs(Object.values(AXES)[i].clone().applyQuaternion(quat).y) * d, 0);
 }
 
-export default function WorkshopBench({ build }) {
+export default function WorkshopBench({ build, onBuildChange }) {
   const { reducedMotion } = useMood();
   const scene = useMemo(() => computeScene(build), [build]);
   const steps = build.steps || [];
@@ -33,18 +37,50 @@ export default function WorkshopBench({ build }) {
   const [selectedId, setSelectedId] = useState(null);
   const [showDims, setShowDims] = useState(false);
   const [dragging, setDragging] = useState(false);
+  const [edit, setEdit] = useState(null);
+  const [saving, setSaving] = useState('');
   const dragId = useRef(null);
   const targets = useRef({});
   const userPose = useRef({});
+  const buildIdRef = useRef(null);
 
   useEffect(() => {
+    const sameBuild = buildIdRef.current === build.id;
+    buildIdRef.current = build.id;
+    const prev = userPose.current;
     userPose.current = {};
     scene.parts.forEach((p) => {
-      userPose.current[p.id] = { pos: new THREE.Vector3(...p.benchPos), quat: p.benchQuat.clone() };
+      userPose.current[p.id] = sameBuild && prev[p.id]
+        ? { pos: prev[p.id].pos.clone().setY(p.benchHeight / 2), quat: prev[p.id].quat.clone() }
+        : { pos: new THREE.Vector3(...p.benchPos), quat: p.benchQuat.clone() };
     });
-    setPlaced({});
-    setSelectedId(null);
+    if (!sameBuild) { setPlaced({}); setSelectedId(null); }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [scene]);
+
+  const selectedPart = build.parts.find((p) => p.id === selectedId);
+  useEffect(() => {
+    setEdit(selectedPart ? { size: selectedPart.size.map(String), material: selectedPart.material } : null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedId, build]);
+
+  const applyEdit = async (kind) => {
+    if (!selectedPart || !edit || !build.id) return;
+    const payload = kind === 'material'
+      ? { material: edit.material }
+      : { size: edit.size.map((v) => parseFloat(v)) };
+    if (payload.size && payload.size.some((v) => !(v > 0))) { toast.error('Please enter three sizes greater than zero.'); return; }
+    setSaving(kind);
+    try {
+      const { data } = await WorkshopAPI.updatePart(build.id, selectedPart.id, payload);
+      onBuildChange?.(data);
+      toast.success(kind === 'material' ? 'Wood updated.' : 'Resized, and the connected pieces were refitted.');
+    } catch (e) {
+      toast.error(friendlyError(e, "I couldn't update that piece. Please try again."));
+    } finally {
+      setSaving('');
+    }
+  };
 
   const assembled = (p) => ({ pos: new THREE.Vector3(...p.assembledPos), quat: ID_QUAT.clone() });
   const onBench = (p) => ({ pos: userPose.current[p.id].pos.clone(), quat: userPose.current[p.id].quat.clone() });
@@ -198,6 +234,47 @@ export default function WorkshopBench({ build }) {
                 <RotateCw className="h-3.5 w-3.5" /> {a.toUpperCase()}
               </Button>
             ))}
+          </div>
+        </div>
+      )}
+
+      {selected && edit && build.id && (
+        <div className="flex flex-wrap items-end gap-2 rounded-xl border border-border px-3 py-2" data-testid="workshop-edit-panel">
+          <div className="flex items-end gap-1.5">
+            {['W', 'H', 'D'].map((lbl, k) => (
+              <label key={lbl} className="flex flex-col text-[10px] text-muted-foreground">
+                {lbl} ({build.units})
+                <input
+                  type="number" min="0.05" step="0.25" inputMode="decimal"
+                  value={edit.size[k]}
+                  onChange={(e) => setEdit((s) => ({ ...s, size: s.size.map((v, j) => (j === k ? e.target.value : v)) }))}
+                  className="w-16 h-8 rounded-md border border-border bg-background px-1.5 text-sm text-foreground"
+                  aria-label={`${selected.name} ${lbl === 'W' ? 'width' : lbl === 'H' ? 'height' : 'depth'} in ${build.units}`}
+                  data-testid={`workshop-edit-size-${k}`}
+                />
+              </label>
+            ))}
+            <Button size="sm" onClick={() => applyEdit('size')} disabled={!!saving} className="h-8 rounded-full" data-testid="workshop-apply-size">
+              {saving === 'size' ? 'Refitting\u2026' : 'Resize & refit'}
+            </Button>
+          </div>
+          <div className="flex items-end gap-1.5 ml-auto">
+            <label className="flex flex-col text-[10px] text-muted-foreground">
+              Wood
+              <select
+                value={WOODS.includes(edit.material?.toLowerCase()) ? edit.material.toLowerCase() : ''}
+                onChange={(e) => setEdit((s) => ({ ...s, material: e.target.value }))}
+                className="h-8 rounded-md border border-border bg-background px-1.5 text-sm text-foreground"
+                aria-label={`${selected.name} wood type`}
+                data-testid="workshop-edit-material"
+              >
+                <option value="" disabled>{edit.material || 'Choose'}</option>
+                {WOODS.map((w) => <option key={w} value={w}>{w}</option>)}
+              </select>
+            </label>
+            <Button size="sm" variant="outline" onClick={() => applyEdit('material')} disabled={!!saving || !edit.material} className="h-8 rounded-full" data-testid="workshop-apply-material">
+              {saving === 'material' ? 'Saving\u2026' : 'Change wood'}
+            </Button>
           </div>
         </div>
       )}

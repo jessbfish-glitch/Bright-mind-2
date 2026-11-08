@@ -790,6 +790,19 @@ async def me(user=Depends(get_current_user)):
     return u
 
 
+class StudioOrderReq(BaseModel):
+    order: list[str] = Field(max_length=40)
+
+
+@api.put('/auth/studio-order')
+async def save_studio_order(body: StudioOrderReq, user=Depends(get_current_user)):
+    """Remember the user's preferred studio card order (per account)."""
+    order = [''.join(c for c in k if c.isalnum() or c in '-_')[:40] for k in body.order]
+    order = [k for i, k in enumerate(order) if k and k not in order[:i]]
+    await users_col.update_one({'id': user['id']}, {'$set': {'studio_order': order}})
+    return {'ok': True, 'order': order}
+
+
 class StudioModelReq(BaseModel):
     studio: str = Field(min_length=1, max_length=40)
     model: str = Field(min_length=1, max_length=60)

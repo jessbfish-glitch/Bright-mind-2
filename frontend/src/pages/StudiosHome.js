@@ -4,7 +4,9 @@ import { useNavigate } from 'react-router-dom';
 import { Sparkles, ArrowUpRight, History, ChevronRight } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useAppSettings } from '@/contexts/AppSettingsContext';
-import { ConvAPI, BookBuilderAPI, CheckinsAPI } from '@/lib/api';
+import { AuthAPI, ConvAPI, BookBuilderAPI, CheckinsAPI } from '@/lib/api';
+import { toast } from 'sonner';
+import { friendlyError } from '@/lib/friendlyError';
 import { STUDIOS } from '@/lib/studios';
 import { Button } from '@/components/ui/button';
 import Sidebar from '@/components/Sidebar';
@@ -60,15 +62,30 @@ export default function StudiosHome() {
   const stats = useMemo(() => {
     const map = {};
     for (const s of STUDIOS) {
-      const owned = convs.filter((c) => s.convModes.includes(c.mode || 'chat'));
+      const owned = convs
+        .filter((c) => s.convModes.includes(c.mode || 'chat'))
+        .sort((a, b) => (b.updated_at || '').localeCompare(a.updated_at || ''));
       map[s.key] = {
         count: owned.length,
         last: owned[0]?.updated_at || null,
+        latest: owned[0] ? { id: owned[0].id, title: owned[0].title || 'Untitled' } : null,
         totalPrompts: s.subModes.reduce((n, sm) => n + sm.prompts.length, 0),
       };
     }
     return map;
   }, [convs]);
+
+  // Studio card order, saved on the account.
+  const [order, setOrder] = useState(() => user?.studio_order || []);
+  useEffect(() => { if (user?.studio_order) setOrder(user.studio_order); }, [user?.studio_order]);
+  const orderedStudios = useMemo(() => {
+    const idx = (k) => { const i = order.indexOf(k); return i < 0 ? 999 : i; };
+    return STUDIOS.map((s, i) => ({ s, i })).sort((a, b) => idx(a.s.key) - idx(b.s.key) || a.i - b.i).map((x) => x.s);
+  }, [order]);
+  const saveOrder = (keys) => {
+    setOrder(keys);
+    AuthAPI.saveStudioOrder(keys).catch((e) => toast.error(friendlyError(e, "I couldn't save your card order. Please try again.")));
+  };
 
   const totalProjects = convs.length;
 
@@ -78,6 +95,9 @@ export default function StudiosHome() {
   // light/dark toggle, since the canvas itself is now always light.
   const ENV_TEXT = '#141A2A';
   const ENV_MUTED = 'rgba(20,26,42,0.62)';
+  // Hero + section labels sit directly on the dark hub wash — light ink for contrast.
+  const HERO_TEXT = '#F7F4EE';
+  const HERO_MUTED = 'rgba(247,244,238,0.82)';
   const SAPPHIRE = '#2563EB';
 
   return (
@@ -165,14 +185,15 @@ export default function StudiosHome() {
             </div>
             <h1
               className="font-display text-4xl sm:text-5xl lg:text-6xl font-bold tracking-tight leading-[1.05] mb-3"
-              style={{ color: ENV_TEXT }}
+              style={{ color: HERO_TEXT, textShadow: '0 2px 18px rgba(0,0,0,0.45)' }}
+              data-testid="studios-hero-title"
             >
-              Pick your <span className="italic" style={{ color: SAPPHIRE }}>studio</span>.
+              Pick your <span className="italic" style={{ color: '#8EC5FF' }}>studio</span>.
             </h1>
-            <p className="text-base sm:text-lg max-w-2xl" style={{ color: ENV_MUTED }}>
+            <p className="text-base sm:text-lg max-w-2xl" style={{ color: HERO_MUTED, textShadow: '0 1px 12px rgba(0,0,0,0.5)' }} data-testid="studios-hero-subtitle">
               Every studio is a focused workspace with its own prompt library and project history. Tap one to begin or continue.
             </p>
-            <div className="mt-3 text-xs" style={{ color: ENV_MUTED }} data-testid="studios-projects-count">
+            <div className="mt-3 text-xs" style={{ color: HERO_MUTED }} data-testid="studios-projects-count">
               {totalProjects} project{totalProjects === 1 ? '' : 's'} across all studios.
             </div>
           </section>
@@ -180,7 +201,7 @@ export default function StudiosHome() {
           {/* Continue where you left off */}
           {hasContinueItems && (
             <section className="max-w-6xl mx-auto px-5 sm:px-8 pb-6" data-testid="continue-strip">
-              <h2 className="text-xs font-semibold uppercase tracking-wider mb-2.5" style={{ color: ENV_MUTED }}>Continue where you left off</h2>
+              <h2 className="text-xs font-semibold uppercase tracking-wider mb-2.5" style={{ color: HERO_MUTED }}>Continue where you left off</h2>
               <div className="flex gap-3 overflow-x-auto pb-1 bm-scroll">
                 {recentConvs.map((c) => (
                   <button
@@ -229,7 +250,7 @@ export default function StudiosHome() {
             </section>
           )}
 
-          <StudioDeck studios={STUDIOS} stats={stats} />
+          <StudioDeck studios={orderedStudios} stats={stats} onReorder={saveOrder} />
         </div>
       </main>
     </div>

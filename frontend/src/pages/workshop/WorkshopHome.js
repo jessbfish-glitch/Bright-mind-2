@@ -10,7 +10,7 @@
  * this page (not just requested from the model) so it is never missing
  * regardless of what the AI returns.
  */
-import { Suspense, lazy, useState } from 'react';
+import { Suspense, lazy, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { Hammer, Loader2, Sparkles, AlertTriangle, Ruler, FileText } from 'lucide-react';
@@ -74,6 +74,18 @@ export default function WorkshopHome() {
   const [busyLabel, setBusyLabel] = useState('');
   const [build, setBuild] = useState(null);
   const [planBusy, setPlanBusy] = useState(false);
+  const [saved, setSaved] = useState([]);
+  const loadSaved = () => WorkshopAPI.list().then(({ data }) => setSaved(data || [])).catch(() => {});
+  useEffect(() => { loadSaved(); }, []);
+  const openSaved = async (id) => {
+    try {
+      const { data } = await WorkshopAPI.get(id);
+      setBuild(data);
+      setTimeout(() => document.querySelector('[data-testid="workshop-bench-card"]')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 150);
+    } catch (e) {
+      toast.error(friendlyError(e, "I couldn't open that build. Please try again."));
+    }
+  };
 
   const start = async (desc) => {
     const text = (desc ?? description).trim();
@@ -86,6 +98,7 @@ export default function WorkshopHome() {
         skill: skill || null, tools: tools || null,
       });
       setBuild(data);
+      loadSaved();
       setTimeout(() => document.querySelector('[data-testid="workshop-bench-card"]')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 150);
     } catch (e) {
       toast.error(friendlyError(e, "I couldn't design the 3D pieces this time. Please try again."));
@@ -205,6 +218,26 @@ export default function WorkshopHome() {
         </CardContent>
       </Card>
 
+      {saved.length > 0 && (
+        <div className="mt-4" data-testid="workshop-saved-builds">
+          <p className="text-xs uppercase tracking-wide text-muted-foreground mb-2">Your builds</p>
+          <div className="flex gap-2 overflow-x-auto pb-1">
+            {saved.map((b) => (
+              <button
+                key={b.id}
+                type="button"
+                onClick={() => openSaved(b.id)}
+                className={`shrink-0 w-52 text-left rounded-xl border px-3 py-2 transition-colors hover:bg-accent ${build?.id === b.id ? 'border-primary bg-accent' : 'border-border'}`}
+                data-testid={`workshop-saved-build-${b.id}`}
+              >
+                <div className="text-sm font-medium truncate">{b.project}</div>
+                <div className="text-[11px] text-muted-foreground">{b.part_count} pieces · {new Date(b.updated_at || b.created_at).toLocaleDateString()}</div>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
       {build && (
         <Card className="mt-4 magical-card" data-testid="workshop-bench-card">
           <CardHeader className="pb-2">
@@ -215,7 +248,7 @@ export default function WorkshopHome() {
           </CardHeader>
           <CardContent className="space-y-3">
             <Suspense fallback={<div className="h-[58vh] min-h-[360px] rounded-2xl bg-muted animate-pulse" />}>
-              <WorkshopBench build={build} />
+              <WorkshopBench build={build} onBuildChange={(b) => { setBuild(b); loadSaved(); }} />
             </Suspense>
             <Button variant="outline" onClick={openPlan} disabled={planBusy} className="w-full gap-2" data-testid="workshop-open-plan-btn">
               {planBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileText className="h-4 w-4" />}
