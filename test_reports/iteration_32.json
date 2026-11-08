@@ -1,0 +1,27 @@
+{
+  "summary": "Frontend-only retest. Mobile 390x844 with CDP touch emulation. HIGH issue from iteration_31 is FIXED: a vertical touch drag that starts on floating-companion-button with data-tap-enabled='true' now scrolls the inner scroller underneath. On '/', studios-home scrollTop went 0->222 on a drag up and 222->72 on a drag down. On /c/da4b5e20-... (Test Chat, 14 msgs), message-thread went 30147->30347 on a drag up and 30484->30148 on a drag down. A drag never opened presence-layer (count stayed 0). A quick tap on the tappable button opened presence-layer (count=1). Regression: drags outside the button (x=25 on '/', x=30 in chat) still scroll. When the button covers a control (tap=false), the tap passes through to the control underneath, as intended. Desktop 1920x800 hub: all 15 studio cards show the LAUNCH SPACE chip fully, not clipped, on one line (whitespace-nowrap, height 28px). The stats text stays on one line, but it is truncated with an ellipsis on all narrow 1-col cards.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Desktop hub StudioDeck 1920x800", "issues": ["The stats span '[data-testid=studio-card-{key}-prompt-count]' is cut off with an ellipsis on 1-col cards: clientWidth 101px vs scrollWidth 108-120px. Affected: chat, writing, ad, imagine, tarot, songwriting, shopping, selfimprovement, schedule, faceanalysis, skinstudio. The user sees e.g. '60 PROMPTS · 0 …' instead of the full text. Fix ideas: shorten the label (e.g. '60P · 0 PROJ'), use smaller tracking or a smaller LAUNCH SPACE chip on narrow tiles, or stack the stats above the chip."]},
+      {"screen": "Mobile 390 hub", "issues": ["floating-companion-tip (w=240px) can stick out past the right edge of the viewport when the companion sits near the right edge. Its text and close button are partly offscreen, and Playwright reported tip-close as 'outside of the viewport'. Clamp the tip horizontally inside the viewport."]}
+    ]
+  },
+  "test_report_links": ["/app/tests/mobile_companion_check.py"],
+  "action_items": [
+    "StudioDeck: make the stats text fit without an ellipsis on 1-col cards (optional polish)",
+    "FloatingCompanion: keep the tip bubble inside the viewport on mobile (minor)"
+  ],
+  "critical_code_review_comments": [
+    "FloatingCompanion onTouchMove: when the finger starts on the companion, findScroller can fall back to document.scrollingElement. That fallback is fine, but nothing chains to the next scroller when the inner one hits its end (no overscroll chaining). Acceptable.",
+    "useHoldToTalk still runs on pointerdown. When a drag starts, onPointerCancel is called correctly once the finger moves 8px. There is a small gap: if the hold timer fires before the finger has moved 8px, hold.holding becomes true and the swipe stops scrolling. That is expected behavior for hold-to-talk."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "100% of requested checks (2 minor design notes)"},
+  "seed_data_creation": "none",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Login works with admin@brightmind.dev / BrightMind2026! using auth-email-input, auth-password-input and auth-submit-button. Close popups with a JS click on [data-testid=welcome-modal-dismiss] and [data-testid=floating-companion-tip-close]; the tip may be offscreen. Conversation with many messages: /c/da4b5e20-448d-40c9-ba12-1b23861ab60e; its scroller is [data-testid=message-thread]. Wait for data-tap-enabled='true' before a tap test, because tap=false is a pass-through by design."
+}

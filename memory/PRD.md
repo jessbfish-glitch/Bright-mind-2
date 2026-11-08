@@ -37,3 +37,9 @@
 - Workshop: reference-photo/3D-plane removed. POST /api/workshop/parts (workshop.py, gpt-5.1 JSON → sanitized parts with real sizes, assembled positions, steps, hardware; saved in workshop_builds), GET /api/workshop/builds/{id}. Frontend components/workshop/{WorkshopBench.jsx, WorkshopPart.jsx, workshopLayout.js}: parts laid flat on a bench, drag onto glowing ghost outline to snap, rotate X/Y/Z, measurement labels, assembled view, step guide, progress counter, "Get the full written plan" → chat.
 - NOTE: dev-only visual-edits babel plugin breaks R3F; components/workshop is now in R3F_FILE_EXCLUDE_RE in craco.config.js (needs frontend restart + file touch to bust babel cache).
 
+
+## 2026-06 update 8 — Quantum Core hub + companion out of the way
+- Hub studio cards replaced by components/hub/StudioDeck.jsx + StudioSignatures.jsx (user's "Quantum Core Hub" brief): obsidian #07090E console with noise + slow light leaks (sky/purple/amber/crimson, follow the ignited card), smoked sapphire glass cards with varying opacity, thin cream outlines in gutters, desktop bento grid (auto-rows minmax(200px,auto), varying spans), mobile horizontal snap deck; IntersectionObserver ignition (data-active), unique SVG signature per studio, tap → compress → full-screen morph overlay → /studio/{key}. No photos. Shows all 16 studios (brief said 14).
+- Companion: while scrolling (scroll/wheel/touchmove, capture) it sinks behind page layers (z-index -1, opacity 0.18, tap disabled) and returns 1.2s later; swipes starting on its button scroll the content underneath (findScroller + scrollBy); canvas non-interactive = pointer-events none (testing agent fix). Tip/reply bubbles clamp to the screen edge.
+- Tested: iteration_31 + iteration_32 (100% of requested checks).
+

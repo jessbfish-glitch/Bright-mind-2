@@ -67,8 +67,8 @@ function Card({ s, i, st, lit, mobile, onLaunch }) {
         <div className="flex-1 min-h-[64px] flex items-center justify-center" aria-hidden="true">
           <StudioSignature studioKey={s.key} a={a === CRIMSON ? '#e0473a' : a} b={b === CRIMSON ? '#e0473a' : b} animate={active} />
         </div>
-        <div className="flex items-center justify-between gap-2 min-w-0">
-          <span className="text-[10px] font-mono text-white/70 truncate min-w-0" data-testid={`studio-card-${s.key}-prompt-count`}>{st.totalPrompts} PROMPTS · {st.count} PROJ</span>
+        <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5">
+          <span className="text-[10px] font-mono text-white/70 whitespace-nowrap" data-testid={`studio-card-${s.key}-prompt-count`}>{st.totalPrompts} PROMPTS · {st.count} PROJ</span>
           <span className="shrink-0 whitespace-nowrap text-[10px] font-mono tracking-widest text-white/90 rounded-md border border-white/10 bg-white/5 px-2.5 py-1.5 group-hover:bg-white/10 transition-colors">LAUNCH SPACE</span>
         </div>
       </div>

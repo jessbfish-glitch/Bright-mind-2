@@ -360,7 +360,7 @@ export function FloatingCompanion({ onOpen, hidden, studioColorHex, pathname, vo
       {showTip && !caption && !voice.pttReplyText && (
         <div
           role="note"
-          className={`pointer-events-auto absolute left-1/2 -translate-x-1/2 ${target.y > 0.5 ? 'bottom-full mb-2' : 'top-full mt-2'} w-[240px] max-w-[80vw] rounded-2xl p-3 pr-7 text-xs leading-relaxed text-white/90 bg-black/75 backdrop-blur-md border border-white/10 shadow-[0_10px_30px_rgba(0,0,0,0.4)]`}
+          className={`pointer-events-auto absolute ${target.x > 0.7 ? 'right-0' : target.x < 0.3 ? 'left-0' : 'left-1/2 -translate-x-1/2'} ${target.y > 0.5 ? 'bottom-full mb-2' : 'top-full mt-2'} w-[240px] max-w-[80vw] rounded-2xl p-3 pr-7 text-xs leading-relaxed text-white/90 bg-black/75 backdrop-blur-md border border-white/10 shadow-[0_10px_30px_rgba(0,0,0,0.4)]`}
           data-testid="floating-companion-tip"
         >
           <button type="button" onClick={dismissTip} aria-label="Dismiss tip" className="absolute top-1.5 right-2 text-white/50 hover:text-white text-sm" data-testid="floating-companion-tip-close">&times;</button>
@@ -370,7 +370,7 @@ export function FloatingCompanion({ onOpen, hidden, studioColorHex, pathname, vo
       )}
       {!caption && voice.pttReplyText && (
         <div
-          className={`pointer-events-auto absolute left-1/2 -translate-x-1/2 ${target.y > 0.5 ? 'bottom-full mb-2' : 'top-full mt-2'} w-[260px] max-w-[80vw] max-h-40 overflow-y-auto rounded-2xl p-3 pr-7 text-xs leading-relaxed text-white/90 bg-black/70 backdrop-blur-md border border-white/10 shadow-[0_10px_30px_rgba(0,0,0,0.4)] whitespace-pre-wrap`}
+          className={`pointer-events-auto absolute ${target.x > 0.7 ? 'right-0' : target.x < 0.3 ? 'left-0' : 'left-1/2 -translate-x-1/2'} ${target.y > 0.5 ? 'bottom-full mb-2' : 'top-full mt-2'} w-[260px] max-w-[80vw] max-h-40 overflow-y-auto rounded-2xl p-3 pr-7 text-xs leading-relaxed text-white/90 bg-black/70 backdrop-blur-md border border-white/10 shadow-[0_10px_30px_rgba(0,0,0,0.4)] whitespace-pre-wrap`}
           data-testid="floating-companion-ptt-reply"
         >
           <button
