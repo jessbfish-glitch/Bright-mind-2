@@ -43,3 +43,12 @@
 - Companion: while scrolling (scroll/wheel/touchmove, capture) it sinks behind page layers (z-index -1, opacity 0.18, tap disabled) and returns 1.2s later; swipes starting on its button scroll the content underneath (findScroller + scrollBy); canvas non-interactive = pointer-events none (testing agent fix). Tip/reply bubbles clamp to the screen edge.
 - Tested: iteration_31 + iteration_32 (100% of requested checks).
 
+
+
+## 2026-06 update 9 — hub readability + 4 features
+- Hub text contrast fixed: hero/section labels use light ink (HERO_TEXT/HERO_MUTED) on the always-dark hub wash; translucent panels raised to bg-white/90; deck taglines white/85; non-centred cards 80% opacity; resting companion opacity 0.14 and it moves to a side spot when it wakes.
+- Live card stats: stats[key].latest {id,title} → "continue" link on each card (studio-card-{key}-latest).
+- Card reordering: dnd-kit sortable in StudioDeck (REORDER/DONE toggle); PUT /api/auth/studio-order → users.studio_order (returned by /auth/me).
+- Saved builds: GET /api/workshop/builds; list on Workshop page (workshop-saved-builds).
+- Swap parts: PATCH /api/workshop/builds/{id}/parts/{pid} {material} (instant) or {size} (AI refits the connected pieces, keeps ids); edit panel in WorkshopBench; placement progress kept across edits.
+- Tested: iteration_33 (backend 8/8, frontend 100%).

@@ -74,7 +74,7 @@ function Card({ s, i, st, lit, mobile, onLaunch, reorder, onOpenLatest }) {
             <span className="h-2 w-2 rounded-full" style={{ background: a, boxShadow: active ? `0 0 8px ${a}` : 'none' }} />
           </div>
           <h3 className="text-lg sm:text-xl font-bold tracking-tight mt-3 text-white uppercase leading-tight">{s.label}</h3>
-          <p className="text-[11px] mt-1 font-mono truncate" style={{ color: a === CRIMSON ? '#ff8a7a' : a }}>// {s.tagline}</p>
+          <p className="text-[11px] mt-1 font-mono truncate text-white/85">// {s.tagline}</p>
           {st.latest && !reorder && (
             <span
               role="link"

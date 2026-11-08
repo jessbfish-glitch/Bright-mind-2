@@ -32,7 +32,7 @@ import { useCompanionAlert } from '@/hooks/useCompanionAlert';
 import { useHoldToTalk } from '@/hooks/useHoldToTalk';
 
 const SIZE = 150; // tap/hold target
-const VISUAL = 'min(440px, 92vw)'; // particle cloud, dissolves past its edges
+const VISUAL = 'min(440px, 78vw)'; // particle cloud, dissolves past its edges
 const REST = { x: 0.5, y: 0.42 }; // resting: faded, dim, centred in the background — never parked in a corner
 const REST_AFTER_MS = 7000;
 const INTERACTIVE = 'button, a, input, textarea, select, label, summary, [role="button"], [role="tab"], [role="link"], [role="menuitem"], [role="option"], [role="switch"], [role="checkbox"], [contenteditable="true"]';
@@ -83,8 +83,10 @@ function findGuidanceTarget() {
   return null;
 }
 
+const POINTS_MOBILE = [{ x: 0.8, y: 0.18 }, { x: 0.78, y: 0.34 }, { x: 0.82, y: 0.5 }];
+
 function pickPoint(intensity) {
-  const points = intensity === 'medium' ? POINTS_MEDIUM : POINTS_FULL;
+  const points = window.innerWidth < 768 ? POINTS_MOBILE : intensity === 'medium' ? POINTS_MEDIUM : POINTS_FULL;
   const guidanceChance = intensity === 'medium' ? 0.15 : 0.32;
   if (Math.random() < guidanceChance) {
     const g = findGuidanceTarget();
@@ -169,6 +171,7 @@ export function FloatingCompanion({ onOpen, hidden, studioColorHex, pathname, vo
     clearTimeout(restTimer.current);
     if (active) {
       setResting(false);
+      setTarget((t) => (t === REST && roamingOn ? pickPoint(companionIntensity) : t));
       return undefined;
     }
     restTimer.current = setTimeout(() => { setResting(true); setTarget(REST); }, REST_AFTER_MS);
@@ -318,7 +321,7 @@ export function FloatingCompanion({ onOpen, hidden, studioColorHex, pathname, vo
         top: `${target.y * 100}vh`,
         width: SIZE, height: SIZE,
         transform: `translate(-50%, -50%) scale(${scrolling ? scale * 0.9 : scale})`,
-        opacity: scrolling && !hold.holding ? 0.18 : resting ? 0.22 : (isTyping ? 0.85 : 1),
+        opacity: scrolling && !hold.holding ? 0.18 : resting ? 0.14 : (isTyping ? 0.85 : 1),
         transition: reducedMotion
           ? 'opacity 0.3s ease'
           : 'left 3.4s cubic-bezier(0.22,0.61,0.36,1), top 3.4s cubic-bezier(0.22,0.61,0.36,1), transform 0.6s cubic-bezier(0.34,1.56,0.64,1), opacity 1.6s ease',

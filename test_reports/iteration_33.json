@@ -1,0 +1,39 @@
+{
+  "summary": "Tested the hub contrast bug fix and 4 new features. Backend: 8/8 pytest passed (studio-order save/sanitize/reset/422/401, workshop builds list/get/material PATCH round-trip/404/422). Frontend: the hero title, subtitle, projects count and 'Continue where you left off' label now compute to light ink (rgb 247,244,238 / 0.82 alpha) and are readable at 1920x800 and 390x844. Non-centred cards are opacity 0.8. Live card stats work: 7 cards show a latest link, and clicking studio-card-chat-latest went to /c/{id} without the morph overlay. Reorder works: the toggle switches REORDER/DONE, the hint shows, all 16 cards show DRAG, clicking a card does not navigate, a pointer drag moved library from position 1 to 4, and the new order persisted after reload. Default order was restored afterwards. Saved builds lists 4 builds, and clicking one loads the bench with its title. Swap parts works: changing the wood to walnut showed the 'Wood updated.' toast and the swatch changed. Resizing p1 W 24 to 30 showed 'Refitting…', the AI refitted the cleats from 21.5 to 27.5, and the parts list shows 30 × 0.75 × 8 in. This was the only AI call. Some text on '/' still has low contrast (see design_issues).",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "/ studio deck cards", "issues": [
+        "The '// tagline' text uses the card's accent colour. Purple #8A2BE2 is only about 3:1 against the dark glass, and amber #D35400 is about 4.3:1, both too low for 11px mono text. On lit cards it is much worse because the card gradient has the same hue: AD STUDIO's purple tagline on a purple card and IMAGINE STUDIO's amber tagline on an amber/sky card are nearly invisible (most obvious in reorder mode, where every card is lit). Suggest lighter tagline tints (e.g. #C9A6FF for purple, #FFB070 for amber) or white/80."
+      ]},
+      {"screen": "/ hero", "issues": [
+        "The floating companion particle cloud (floating-companion-canvas, 440x440) sits on top of the hero text. On desktop it covers 'Pick' and 'Every' at the start of the title and subtitle. On mobile it covers the middle of the subtitle ('workspace with its own', 'Tap one to'), so that text is hard to read. Move the companion's default spot on the hub away from the hero copy, or lower its opacity there."
+      ]},
+      {"screen": "/ sidebar, top bar, continue cards", "issues": [
+        "The translucent white panels (sidebar bg-white/40, header bg-white/60, continue cards bg-white/60) sit over the dark wash, so they render as a mid grey-blue. Muted ink rgba(20,26,42,0.62) on top of them has low contrast: sidebar 'CONVERSATIONS' label, 'LUXURY AI' under the brand, the user email under 'admin', 'Logout', and the 'CONVERSATION'/'3d ago' meta on the continue cards. The 'HELLO, ADMIN' sapphire pill is also low contrast. Raise the panel opacity (e.g. white/85) or use stronger ink."
+      ]},
+      {"screen": "/ studio deck", "issues": ["Card colour pairs come from position (PAIRS[i]), so after a reorder every studio changes colour, which weakens each studio's identity. Minor, optional: key the colours by s.key instead."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_studio_order_workshop.py", "/app/test_reports/pytest/pytest_iter33.xml"],
+  "action_items": [
+    "Raise the contrast of the deck tagline colours (purple and amber, especially on lit cards with the same hue)",
+    "Keep the floating companion particle cloud from covering the hero title/subtitle on '/' (desktop and mobile)",
+    "Make the translucent panels on '/' (sidebar, header, continue cards, Hello pill) more opaque or use darker ink so the muted labels are readable",
+    "Update /app/memory/test_credentials.md: admin@brightmind.dev logs in with BrightMind2026!, not admin1234"
+  ],
+  "critical_code_review_comments": [
+    "WorkshopHome: after a part edit the saved builds list is not reloaded (loadSaved is not called from onBuildChange). Harmless today, but the list will go stale if it ever shows updated_at or the piece count.",
+    "workshop.update_part: concurrent PATCHes (a material change while a refit is running) can overwrite each other, because the refit writes back the whole parts array from a stale snapshot. Consider disabling all edit controls during a refit (it already uses one shared 'saving' flag; fine) or adding a version check on the backend.",
+    "StudioDeck: index-based PAIRS colours and the CORE // STUDIO NN numbering change with reorder. This is by design, but worth confirming."
+  ],
+  "updated_files": ["/app/backend/tests/test_studio_order_workshop.py"],
+  "success_rate": {"backend": "100%", "frontend": "100% functional (design contrast issues remain)"},
+  "test_credentials": "admin@brightmind.dev / BrightMind2026! works. The credentials file wrongly lists admin1234 for this account.",
+  "seed_data_creation": "None. Temporary changes were reverted: studio_order reset to [] via the API, and the 24in shelf build (7c7478d0-1f1f-4cd8-b62e-95bd92616962) restored to its original parts/steps by id after the material and refit tests.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Login admin@brightmind.dev / BrightMind2026!. Dismiss popups by JS-clicking welcome-modal-dismiss and floating-companion-tip-close. A reorder drag with page.mouse (down, then a 10px move, then move to the target card in 20 steps, then up) works with dnd-kit. The shelf build 7c7478d0... has 5 parts and is good for a refit test (about 15s). Backend regression: pytest tests/test_studio_order_workshop.py -p no:xdist."
+}

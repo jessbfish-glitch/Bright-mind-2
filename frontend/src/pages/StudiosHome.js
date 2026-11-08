@@ -105,7 +105,7 @@ export default function StudiosHome() {
       <StudioEnvironment studioKey={null} />
       <WelcomeModal />
       {/* Desktop sidebar */}
-      <div className="hidden lg:block w-72 shrink-0 border-r border-[rgba(20,26,42,0.08)] bg-white/40 backdrop-blur-[14px] relative z-10">
+      <div className="hidden lg:block w-72 shrink-0 border-r border-[rgba(20,26,42,0.08)] bg-white/90 backdrop-blur-[14px] relative z-10">
         <Sidebar
           user={user}
           conversations={convs}
@@ -139,7 +139,7 @@ export default function StudiosHome() {
       <main className="flex-1 min-w-0 flex flex-col overflow-hidden relative z-10">
         {/* Lightweight top bar — light frosted glass per re-theme */}
         <header
-          className="relative h-14 shrink-0 bm-brand-border bg-white/60 backdrop-blur-[14px] backdrop-saturate-[1.35] flex items-center px-4 sm:px-6 gap-3"
+          className="relative h-14 shrink-0 bm-brand-border bg-white/90 backdrop-blur-[14px] backdrop-saturate-[1.35] flex items-center px-4 sm:px-6 gap-3"
           style={{ color: ENV_TEXT }}
         >
           <BrandBorderSparkles />
@@ -177,7 +177,7 @@ export default function StudiosHome() {
           {/* Hero */}
           <section className="max-w-6xl mx-auto px-5 sm:px-8 pt-10 pb-6">
             <div
-              className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-[rgba(37,99,235,0.25)] bg-white/60 text-[11px] mb-5 tracking-[0.18em] uppercase font-medium"
+              className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-[rgba(37,99,235,0.25)] bg-white/90 text-[11px] mb-5 tracking-[0.18em] uppercase font-medium"
               style={{ color: SAPPHIRE }}
             >
               <Sparkles className="h-3 w-3" />
@@ -207,7 +207,7 @@ export default function StudiosHome() {
                   <button
                     key={c.id}
                     onClick={() => nav(`/c/${c.id}`)}
-                    className="shrink-0 w-56 text-left rounded-2xl border border-[rgba(20,26,42,0.10)] bg-white/60 backdrop-blur-[14px] p-3.5 hover:border-[rgba(37,99,235,0.35)] hover:-translate-y-[1px] transition-[transform,border-color] duration-200"
+                    className="shrink-0 w-56 text-left rounded-2xl border border-[rgba(20,26,42,0.10)] bg-white/90 backdrop-blur-[14px] p-3.5 hover:border-[rgba(37,99,235,0.35)] hover:-translate-y-[1px] transition-[transform,border-color] duration-200"
                     style={{ color: ENV_TEXT }}
                     data-testid={`continue-conv-${c.id}`}
                   >
@@ -221,7 +221,7 @@ export default function StudiosHome() {
                 {lastBookProject && (
                   <button
                     onClick={() => nav(`/studio/writing/book-builder/${lastBookProject.id}`)}
-                    className="shrink-0 w-56 text-left rounded-2xl border border-[rgba(20,26,42,0.10)] bg-white/60 backdrop-blur-[14px] p-3.5 hover:border-[rgba(37,99,235,0.35)] hover:-translate-y-[1px] transition-[transform,border-color] duration-200"
+                    className="shrink-0 w-56 text-left rounded-2xl border border-[rgba(20,26,42,0.10)] bg-white/90 backdrop-blur-[14px] p-3.5 hover:border-[rgba(37,99,235,0.35)] hover:-translate-y-[1px] transition-[transform,border-color] duration-200"
                     style={{ color: ENV_TEXT }}
                     data-testid="continue-book-project"
                   >
@@ -235,7 +235,7 @@ export default function StudiosHome() {
                 {latestCheckin && (
                   <button
                     onClick={() => nav('/checkins')}
-                    className="shrink-0 w-56 text-left rounded-2xl border border-[rgba(20,26,42,0.10)] bg-white/60 backdrop-blur-[14px] p-3.5 hover:border-[rgba(37,99,235,0.35)] hover:-translate-y-[1px] transition-[transform,border-color] duration-200"
+                    className="shrink-0 w-56 text-left rounded-2xl border border-[rgba(20,26,42,0.10)] bg-white/90 backdrop-blur-[14px] p-3.5 hover:border-[rgba(37,99,235,0.35)] hover:-translate-y-[1px] transition-[transform,border-color] duration-200"
                     style={{ color: ENV_TEXT }}
                     data-testid="continue-checkin"
                   >
