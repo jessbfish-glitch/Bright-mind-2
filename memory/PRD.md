@@ -52,3 +52,12 @@
 - Saved builds: GET /api/workshop/builds; list on Workshop page (workshop-saved-builds).
 - Swap parts: PATCH /api/workshop/builds/{id}/parts/{pid} {material} (instant) or {size} (AI refits the connected pieces, keeps ids); edit panel in WorkshopBench; placement progress kept across edits.
 - Tested: iteration_33 (backend 8/8, frontend 100%).
+
+## 2026-06 update 10 — print preview, quick actions, build sharing, mobile pass, saved subject chats
+- Book print preview (components/book-builder/PrintPreview.jsx + BookPrintPage.jsx): pick Square 8x8 / Portrait 8.5x11 / Landscape 11x8.5 (saved per book in localStorage), spreads on desktop, safe-margin guides, warns when text runs off a page (link to edit). Printing renders real-inch pages into #bm-print-root (portal on body) with @page size; prints at home only. Used by: Book Builder "Print preview" button, the shell's top PDF button on Book Builder (ThemedStudioShell onPrint prop → 'bm-book-print' event), and the finished book viewer's "Print / PDF" (PictureBookViewer). Title page is added when no cover is chosen. Self-verified: print output has all words + images.
+- Studio card quick actions: press-and-hold (480ms), right-click, or Menu key on a hub card → StudioQuickMenu (Start new project / Open studio / 3 recent). stats[key].recent added in StudiosHome.
+- Workshop build sharing: POST/DELETE /api/workshop/builds/{id}/share, public GET /api/workshop/shared/{token}; /build/:token page (SharedBuildPage) opens WorkshopBench readOnly in assembled view. /build/:token added to craco SPA route allowlist (dev server 404s unknown paths).
+- Mobile pass: companion smaller (clamp(220px,60vw,440px)) and lighter on phones; companion sinks behind any open dialog/menu; tip bubble clamped on-screen; hub glass blur lighter + light leaks still on phones/low power; studio hero now on a light frosted strip (title readable); studio header 36px tap targets, back label truncates; chat composer uses short placeholder on phones; print preview toolbar wraps on phones.
+- "Ask about…" SubjectChat threads now save to history: /api/subject-chat creates/reuses a conversation (conversation_id), stores both messages; UI shows "Saved to your history" link.
+- Production report (live site): companion + subject chats not replying → sent to deployer debug (RCA pending). Preview works.
+- NOT yet tested by testing agent (user paused for credits).
