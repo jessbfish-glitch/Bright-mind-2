@@ -9,6 +9,7 @@
  * from the original message history, so editing the document never touches
  * the real chat thread.
  */
+import { printNow } from '@/lib/printNow';
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { toast } from 'sonner';
@@ -71,12 +72,9 @@ export const ConversationDocDialog = ({ conversationId, initialTitle, initialDoc
     if (await save()) toast.success('Saved');
   };
 
-  const downloadPdf = async () => {
-    const ok = await save();
-    if (!ok) return;
-    document.body.classList.add('bm-print-doc');
-    window.print();
-    setTimeout(() => document.body.classList.remove('bm-print-doc'), 600);
+  const downloadPdf = () => {
+    save();
+    printNow('bm-print-doc');
   };
 
   return (

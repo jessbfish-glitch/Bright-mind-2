@@ -27,7 +27,7 @@ from datetime import datetime
 # Public endpoint
 BASE_URL = os.getenv(
     "BACKEND_TEST_BASE_URL",
-    "https://presence-glow-1--1y2fk7ff.preview.emergentagent.com/api",
+    "https://bookmaker-hub-6--00kl4arj.preview.emergentagent.com/api",
 )
 
 # Admin credentials — read from env, never hardcode real credentials here.

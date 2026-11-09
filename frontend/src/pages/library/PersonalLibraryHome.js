@@ -30,6 +30,7 @@
  *     (desktop-class density, per brief), with a kebab-menu fallback so
  *     touch users don't need precision taps on tiny targets.
  */
+import { printNow } from '@/lib/printNow';
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
@@ -356,11 +357,7 @@ export default function PersonalLibraryHome() {
   };
 
   const printAsPdf = () => {
-    document.body.classList.add('bm-print-themed-only');
-    setTimeout(() => {
-      window.print();
-      setTimeout(() => document.body.classList.remove('bm-print-themed-only'), 500);
-    }, 50);
+    printNow('bm-print-themed-only');
   };
 
   return (

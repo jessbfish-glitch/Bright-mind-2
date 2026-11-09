@@ -1132,6 +1132,7 @@ body {
 @media print {
   html.bm-printing body > *:not(#bm-print-root) { display: none !important; }
   html.bm-printing, html.bm-printing body { background: #fff !important; margin: 0 !important; padding: 0 !important; }
+  html.bm-printing, html.bm-printing body, html.bm-printing body[data-scroll-locked] { overflow: visible !important; height: auto !important; position: static !important; }
   #bm-print-root { display: block !important; }
   #bm-print-root .bm-print-page { break-after: page; page-break-after: always; box-shadow: none !important; border: 0 !important; margin: 0 !important; }
   #bm-print-root .bm-print-page:last-child { break-after: auto; page-break-after: auto; }
@@ -1139,4 +1140,10 @@ body {
 }
 #bm-print-root { display: none; }
 .bm-page { container-type: inline-size; }
+
+/* Any print: never let a scroll lock clip the output to one page */
+@media print {
+  html, body, html body[data-scroll-locked] { overflow: visible !important; height: auto !important; }
+  body.bm-print-doc > *:not(.bm-doc-print-root) { display: none !important; }
+}
 

@@ -18,6 +18,7 @@
  *     <YourTabContent />
  *   </ThemedStudioShell>
  */
+import { printNow } from '@/lib/printNow';
 import { useState } from 'react';
 import { motion } from 'framer-motion';
 import { Link, useNavigate } from 'react-router-dom';
@@ -111,11 +112,7 @@ export function ThemedStudioShell({
 
   const printAsPdf = () => {
     if (onPrint) { onPrint(); return; }
-    document.body.classList.add('bm-print-themed-only');
-    setTimeout(() => {
-      window.print();
-      setTimeout(() => document.body.classList.remove('bm-print-themed-only'), 500);
-    }, 50);
+    printNow('bm-print-themed-only');
   };
 
   // CSS custom properties that scope this page's "world".

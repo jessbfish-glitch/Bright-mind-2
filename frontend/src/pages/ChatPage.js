@@ -1,3 +1,4 @@
+import { printNow } from '@/lib/printNow';
 import { useEffect, useRef, useState, useCallback, useMemo } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { toast } from 'sonner';
@@ -255,11 +256,7 @@ export default function ChatPage() {
 
   const handleExportAnalysisPdf = () => {
     if (!activeId) return;
-    document.body.classList.add('bm-print-analysis-only');
-    setTimeout(() => {
-      window.print();
-      setTimeout(() => document.body.classList.remove('bm-print-analysis-only'), 500);
-    }, 50);
+    printNow('bm-print-analysis-only');
   };
 
   const handleIllustrateBook = async () => {

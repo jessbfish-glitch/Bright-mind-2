@@ -1,6 +1,7 @@
 import { BrowserRouter, Route, Routes, Navigate, useLocation, useParams } from 'react-router-dom';
 import { Suspense, lazy, useEffect } from 'react';
 import { Toaster } from '@/components/ui/sonner';
+import { TooltipProvider } from '@/components/ui/tooltip';
 import { AuthProvider, useAuth } from '@/contexts/AuthContext';
 import { PrefsProvider } from '@/contexts/PrefsContext';
 import { MoodProvider } from '@/contexts/MoodContext';
@@ -203,6 +204,7 @@ function App() {
         <AuthProvider>
           <SubscriptionProvider>
           <BrowserRouter>
+          <TooltipProvider delayDuration={250}>
             <SparkleCaret />
             <RouteMeta />
             <Suspense fallback={<div className="h-screen w-full bg-background" data-testid="route-loading" />}>
@@ -331,6 +333,7 @@ function App() {
             <InstallPromptBanner />
             <CompanionLayer />
             <Toaster richColors closeButton position="top-right" />
+          </TooltipProvider>
           </BrowserRouter>
           </SubscriptionProvider>
         </AuthProvider>

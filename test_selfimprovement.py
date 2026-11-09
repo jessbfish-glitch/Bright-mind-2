@@ -8,7 +8,7 @@ import sys
 import time
 from datetime import datetime
 
-BASE_URL = "https://presence-glow-1--1y2fk7ff.preview.emergentagent.com/api"
+BASE_URL = "https://bookmaker-hub-6--00kl4arj.preview.emergentagent.com/api"
 
 class Colors:
     GREEN = '\033[92m'

@@ -4,10 +4,10 @@
     "critical_bugs": [
       {
         "endpoint": "/api/admin/login",
-        "issue": "Endpoint times out after 60+ seconds with no response. Request hangs indefinitely. Tested with both external URL (https://presence-glow-1--1y2fk7ff.preview.emergentagent.com/api/admin/login) and localhost (http://localhost:8001/api/admin/login). Backend logs show previous successful 200 OK responses, suggesting recent regression.",
+        "issue": "Endpoint times out after 60+ seconds with no response. Request hangs indefinitely. Tested with both external URL (https://bookmaker-hub-6--00kl4arj.preview.emergentagent.com/api/admin/login) and localhost (http://localhost:8001/api/admin/login). Backend logs show previous successful 200 OK responses, suggesting recent regression.",
         "impact": "CRITICAL - Blocks all admin functionality testing including earnings dashboard and promo code management. Prevents admin cockpit access. Makes it impossible to test the 3 new monetization features.",
         "fix_priority": "CRITICAL",
-        "reproduction": "curl -X POST https://presence-glow-1--1y2fk7ff.preview.emergentagent.com/api/admin/login -H 'Content-Type: application/json' -d '{\"username\":\"brightmindisme\",\"password\":\"YouDontKnowMe123!\"}' --max-time 60 (times out)",
+        "reproduction": "curl -X POST https://bookmaker-hub-6--00kl4arj.preview.emergentagent.com/api/admin/login -H 'Content-Type: application/json' -d '{\"username\":\"brightmindisme\",\"password\":\"YouDontKnowMe123!\"}' --max-time 60 (times out)",
         "suspected_cause": "Possible bcrypt deadlock, resource exhaustion, or recent code change. ADMIN_PASSWORD_HASH in .env contains $ characters which could cause shell expansion issues if not properly quoted."
       }
     ],
@@ -114,7 +114,7 @@
         "priority": "P0 - BLOCKER",
         "issue": "Fix /api/admin/login timeout",
         "details": "The admin/login endpoint hangs for 60+ seconds with no response. This is blocking all testing of the 3 new monetization features (Admin Earnings Dashboard, Promo Code management, User Billing page). Investigate: (1) bcrypt performance issue, (2) ADMIN_PASSWORD_HASH shell expansion ($ characters in .env), (3) database connection deadlock, (4) recent code changes to admin.py",
-        "test_command": "curl -X POST https://presence-glow-1--1y2fk7ff.preview.emergentagent.com/api/admin/login -H 'Content-Type: application/json' -d '{\"username\":\"brightmindisme\",\"password\":\"YouDontKnowMe123!\"}' --max-time 10"
+        "test_command": "curl -X POST https://bookmaker-hub-6--00kl4arj.preview.emergentagent.com/api/admin/login -H 'Content-Type: application/json' -d '{\"username\":\"brightmindisme\",\"password\":\"YouDontKnowMe123!\"}' --max-time 10"
       }
     ],
     "high": [

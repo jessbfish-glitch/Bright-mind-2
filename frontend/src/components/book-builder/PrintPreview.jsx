@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Printer, X, Frame, AlertTriangle, Loader2, PencilLine } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -6,40 +6,37 @@ import { BookPrintPage, PRINT_SIZES } from '@/components/book-builder/BookPrintP
 import { WrapCoverArt, CoverTileSheet, coverTiles, coverDims, spineWidth, COVER_COLOURS, SHEET_SIZE } from '@/components/book-builder/WrapCover';
 import { CoverPanel } from '@/components/book-builder/CoverPanel';
 import { ChecklistSheet, checklistSteps } from '@/components/book-builder/PrintChecklist';
-import { ChecklistSheet, checklistSteps } from '@/components/book-builder/PrintChecklist';
 import { resolveImageSrc } from '@/lib/bookBuilderUtils';
 
-function waitForImages(root, ms = 8000) {
-  const imgs = [...root.querySelectorAll('img')];
-  const all = Promise.all(imgs.map((im) => (im.complete ? Promise.resolve() : new Promise((r) => { im.onload = r; im.onerror = r; }))));
-  return Promise.race([all, new Promise((r) => setTimeout(r, ms))]);
+// Print pages stay mounted (hidden) while the preview is open; Print is enabled once their images load.
+function useImagesReady(rootRef, deps) {
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    const root = rootRef.current;
+    if (!root) return undefined;
+    const pending = [...root.querySelectorAll('img')].filter((im) => !im.complete);
+    if (!pending.length) { setReady(true); return undefined; }
+    setReady(false);
+    let left = pending.length;
+    const one = () => { left -= 1; if (left <= 0) setReady(true); };
+    pending.forEach((im) => { im.addEventListener('load', one); im.addEventListener('error', one); });
+    const t = setTimeout(() => setReady(true), 15000);
+    return () => { clearTimeout(t); pending.forEach((im) => { im.removeEventListener('load', one); im.removeEventListener('error', one); }); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, deps);
+  return ready;
 }
 
-function usePrint() {
-  const [printing, setPrinting] = useState(null);
+// Page size + print-only visibility stay applied for as long as the preview is open.
+function usePrintSetup(open, w, h) {
   useEffect(() => {
-    if (!printing) return undefined;
+    if (!open) return undefined;
     const style = document.createElement('style');
-    style.textContent = `@page { size: ${printing.w}in ${printing.h}in; margin: 0; }`;
+    style.textContent = `@page { size: ${w}in ${h}in; margin: 0; }`;
     document.head.appendChild(style);
     document.documentElement.classList.add('bm-printing');
-    const cleanup = () => {
-      document.documentElement.classList.remove('bm-printing');
-      style.remove();
-      setPrinting(null);
-    };
-    let cancelled = false;
-    const root = document.getElementById('bm-print-root');
-    waitForImages(root).then(() => {
-      if (cancelled) return;
-      window.addEventListener('afterprint', cleanup, { once: true });
-      window.print();
-      setTimeout(() => { if (document.documentElement.classList.contains('bm-printing')) cleanup(); }, 1500);
-    });
-    return () => { cancelled = true; window.removeEventListener('afterprint', cleanup); };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [printing]);
-  return [printing, setPrinting];
+    return () => { style.remove(); document.documentElement.classList.remove('bm-printing'); };
+  }, [open, w, h]);
 }
 
 export function PrintPreview({ project, open, onClose, onEditPage, onSaveBlurb }) {
@@ -48,8 +45,8 @@ export function PrintPreview({ project, open, onClose, onEditPage, onSaveBlurb }
   const [guides, setGuides] = useState(false);
   const [overflow, setOverflow] = useState({});
   const size = PRINT_SIZES[sizeKey] || PRINT_SIZES.square;
-  const [printing, startPrint] = usePrint();
   const [view, setView] = useState('pages');
+  const printRootRef = useRef(null);
   const coverKey = `bm-book-cover-${project.id}`;
   const [cover, setCover] = useState(() => {
     const base = { paper: 'single', adjust: 0, author: localStorage.getItem('bm-book-author') || '', colour: COVER_COLOURS[0], guideSheet: true };
@@ -74,7 +71,10 @@ export function PrintPreview({ project, open, onClose, onEditPage, onSaveBlurb }
   const artProps = { size, dims, title: project.title, author: cover.author, blurb: cover.blurb, colour: cover.colour, coverSection };
   const tiles = coverTiles(dims);
   const steps = checklistSteps({ size, sheets: tiles.length, paper: cover.paper });
-  const doPrint = () => startPrint(view === 'cover' ? { ...SHEET_SIZE, kind: 'cover' } : { w: size.w, h: size.h, kind: 'pages' });
+  const sheet = view === 'cover' ? SHEET_SIZE : size;
+  usePrintSetup(open, sheet.w, sheet.h);
+  const ready = useImagesReady(printRootRef, [open, view, sizeKey, pages, cover.colour, cover.paper, cover.adjust, cover.guideSheet]);
+  const doPrint = () => window.print();
 
   useEffect(() => { localStorage.setItem(storeKey, sizeKey); setOverflow({}); }, [sizeKey, storeKey]);
   useEffect(() => {
@@ -120,8 +120,8 @@ export function PrintPreview({ project, open, onClose, onEditPage, onSaveBlurb }
             {view === 'pages' && <Button size="sm" variant="ghost" onClick={() => setGuides((v) => !v)} aria-pressed={guides} className={`shrink-0 gap-1.5 rounded-full text-white hover:bg-white/10 ${guides ? 'bg-white/15' : ''}`} data-testid="book-print-guides-toggle">
               <Frame className="h-3.5 w-3.5" /> Safe margins
             </Button>}
-            <Button size="sm" onClick={doPrint} disabled={!!printing || !pages.length} className="ml-auto sm:ml-0 shrink-0 gap-1.5 rounded-full bg-amber-500 hover:bg-amber-400 text-black" data-testid="book-print-btn">
-              {printing ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Printer className="h-3.5 w-3.5" />} {view === 'cover' ? 'Print cover' : 'Print'}
+            <Button size="sm" onClick={doPrint} disabled={!ready || !pages.length} aria-busy={!ready} className="ml-auto sm:ml-0 shrink-0 gap-1.5 rounded-full bg-amber-500 hover:bg-amber-400 text-black" data-testid="book-print-btn">
+              {ready ? <Printer className="h-3.5 w-3.5" /> : <Loader2 className="h-3.5 w-3.5 animate-spin" />} {!ready ? 'Preparing…' : view === 'cover' ? 'Print cover' : 'Print'}
             </Button>
           </div>
         </div>
@@ -157,14 +157,14 @@ export function PrintPreview({ project, open, onClose, onEditPage, onSaveBlurb }
         </div>
         </>)}
       </div>
-      {printing && (
-        <div id="bm-print-root">
-          {printing.kind === 'cover'
+      {(
+        <div id="bm-print-root" ref={printRootRef} data-kind={view} data-testid="book-print-root">
+          {view === 'cover'
             ? tiles.map((t, i) => (
               <CoverTileSheet key={`${t.r}-${t.c}`} tile={t} index={i} total={tiles.length}>
                 <WrapCoverArt {...artProps} forPrint marks />
               </CoverTileSheet>
-            )).concat(cover.guideSheet ? [<ChecklistSheet key="guide" steps={steps} title={project.title} sheet={SHEET_SIZE} />] : []).concat(cover.guideSheet ? [<ChecklistSheet key="guide" steps={steps} title={project.title} sheet={SHEET_SIZE} />] : [])
+            )).concat(cover.guideSheet ? [<ChecklistSheet key="guide" steps={steps} title={project.title} sheet={SHEET_SIZE} />] : [])
             : pages.map((s, i) => <BookPrintPage key={s.id} {...pageProps(s, i)} forPrint />)}
         </div>
       )}

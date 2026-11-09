@@ -16,7 +16,7 @@ import requests
 from datetime import datetime
 
 # Get backend URL from environment
-BACKEND_URL = os.environ.get('REACT_APP_BACKEND_URL', 'https://presence-glow-1--1y2fk7ff.preview.emergentagent.com')
+BACKEND_URL = os.environ.get('REACT_APP_BACKEND_URL', 'https://bookmaker-hub-6--00kl4arj.preview.emergentagent.com')
 API_BASE = f'{BACKEND_URL}/api'
 
 # Test credentials — read from env, never hardcode real credentials here.

@@ -5,7 +5,7 @@ import requests
 import io
 from PIL import Image
 
-BACKEND_URL = os.environ.get('REACT_APP_BACKEND_URL', 'https://presence-glow-1--1y2fk7ff.preview.emergentagent.com')
+BACKEND_URL = os.environ.get('REACT_APP_BACKEND_URL', 'https://bookmaker-hub-6--00kl4arj.preview.emergentagent.com')
 API_BASE = f'{BACKEND_URL}/api'
 
 # Admin credentials (bypasses paywall)

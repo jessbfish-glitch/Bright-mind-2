@@ -134,7 +134,7 @@
       "symptom": "After successful POST /api/auth/login (200 OK with token), subsequent GET /api/auth/me returns 401 Unauthorized",
       "impact": "User appears logged in briefly, then gets logged out immediately",
       "console_errors": [
-        "Failed to load resource: the server responded with a status of 401 () at https://presence-glow-1--1y2fk7ff.preview.emergentagent.com/api/auth/me"
+        "Failed to load resource: the server responded with a status of 401 () at https://bookmaker-hub-6--00kl4arj.preview.emergentagent.com/api/auth/me"
       ],
       "possible_causes": [
         "JWT token not being stored in localStorage/cookies",
