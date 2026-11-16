@@ -24,9 +24,11 @@ import {
   Select, SelectTrigger, SelectValue, SelectContent, SelectItem,
 } from '@/components/ui/select';
 import ThemedStudioShell from '@/components/ThemedStudioShell';
-import { ConvAPI, WorkshopAPI } from '@/lib/api';
+import { ConvAPI, WorkshopAPI, runWorkshopJob } from '@/lib/api';
 import { friendlyError } from '@/lib/friendlyError';
 import { WorkshopShare } from '@/components/workshop/WorkshopShare';
+import { MyLumber } from '@/components/workshop/MyLumber';
+import { Checkbox } from '@/components/ui/checkbox';
 
 // 3D workbench (three.js) loads only once a build exists.
 const WorkshopBench = lazy(() => import('@/components/workshop/WorkshopBench'));
@@ -76,8 +78,15 @@ export default function WorkshopHome() {
   const [build, setBuild] = useState(null);
   const [planBusy, setPlanBusy] = useState(false);
   const [saved, setSaved] = useState([]);
+  const [lumber, setLumber] = useState([]);
+  const [sizes, setSizes] = useState([]);
+  const [useMine, setUseMine] = useState(false);
   const loadSaved = () => WorkshopAPI.list().then(({ data }) => setSaved(data || [])).catch(() => {});
-  useEffect(() => { loadSaved(); }, []);
+  useEffect(() => {
+    loadSaved();
+    WorkshopAPI.lumber().then(({ data }) => { setLumber(data.items); setSizes(data.sizes); }).catch(() => {});
+  }, []);
+  const lumberSizes = [...new Set(lumber.map((l) => l.nominal))];
   const openSaved = async (id) => {
     try {
       const { data } = await WorkshopAPI.get(id);
@@ -94,15 +103,17 @@ export default function WorkshopHome() {
     setBusy(true);
     setBusyLabel('Designing your 3D pieces\u2026');
     try {
-      const { data } = await WorkshopAPI.parts({
+      const data = await runWorkshopJob(WorkshopAPI.parts({
         description: text, dimensions: dimensions || null, material: material || null,
-        skill: skill || null, tools: tools || null,
-      });
+        skill: skill || null, tools: tools || null, use_my_lumber: useMine && lumber.length > 0,
+      }), setBusyLabel);
       setBuild(data);
       loadSaved();
+      const left = data.checks?.problems?.length || 0;
+      if (left) toast.warning(`Built and checked — ${left} geometry problem${left === 1 ? '' : 's'} the AI couldn't fix. See Checks.`);
       setTimeout(() => document.querySelector('[data-testid="workshop-bench-card"]')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 150);
     } catch (e) {
-      toast.error(friendlyError(e, "I couldn't design the 3D pieces this time. Please try again."));
+      toast.error(friendlyError(e, e.message || "I couldn't design the 3D pieces this time. Please try again."));
     } finally {
       setBusy(false);
       setBusyLabel('');
@@ -207,6 +218,11 @@ export default function WorkshopHome() {
             </div>
           </div>
 
+          <label className="flex items-center gap-2 text-sm" data-testid="workshop-use-my-lumber">
+            <Checkbox checked={useMine} onCheckedChange={(v) => setUseMine(!!v)} disabled={!lumber.length} data-testid="workshop-use-my-lumber-checkbox" />
+            Use my lumber {lumber.length ? <span className="text-muted-foreground">({lumber.reduce((n, l) => n + l.qty, 0)} boards)</span> : <span className="text-muted-foreground">(add boards below first)</span>}
+          </label>
+
           <Button
             disabled={busy || !description.trim()}
             onClick={() => start()}
@@ -216,6 +232,16 @@ export default function WorkshopHome() {
             {busy ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Sparkles className="h-4 w-4 mr-2" />}
             {busy ? (busyLabel || 'Working\u2026') : 'Design my 3D build'}
           </Button>
+        </CardContent>
+      </Card>
+
+      <Card className="mt-4 magical-card" data-testid="workshop-lumber-card">
+        <CardHeader className="pb-2">
+          <CardTitle className="text-lg">My lumber</CardTitle>
+          <CardDescription>Boards you already own. Builds show which board each piece comes from and what you still need to buy.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <MyLumber lumber={lumber} sizes={sizes} onSaved={(items) => { setLumber(items); if (build?.id) WorkshopAPI.get(build.id).then(({ data }) => setBuild(data)).catch(() => {}); }} />
         </CardContent>
       </Card>
 
@@ -232,7 +258,7 @@ export default function WorkshopHome() {
                 data-testid={`workshop-saved-build-${b.id}`}
               >
                 <div className="text-sm font-medium truncate">{b.project}</div>
-                <div className="text-[11px] text-muted-foreground">{b.part_count} pieces · {new Date(b.updated_at || b.created_at).toLocaleDateString()}</div>
+                <div className="text-[11px] text-muted-foreground">{b.part_count} pieces · {new Date(b.updated_at || b.created_at).toLocaleDateString()}{b.problem_count ? <span className="text-red-500"> · {b.problem_count} to check</span> : null}</div>
               </button>
             ))}
           </div>
@@ -252,7 +278,7 @@ export default function WorkshopHome() {
           </CardHeader>
           <CardContent className="space-y-3">
             <Suspense fallback={<div className="h-[58vh] min-h-[360px] rounded-2xl bg-muted animate-pulse" />}>
-              <WorkshopBench build={build} onBuildChange={(b) => { setBuild(b); loadSaved(); }} />
+              <WorkshopBench build={build} lumberSizes={lumberSizes} onBuildChange={(b) => { setBuild(b); loadSaved(); }} />
             </Suspense>
             <Button variant="outline" onClick={openPlan} disabled={planBusy} className="w-full gap-2" data-testid="workshop-open-plan-btn">
               {planBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileText className="h-4 w-4" />}

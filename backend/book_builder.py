@@ -50,7 +50,7 @@ from typing import Callable, List, Optional
 import io
 
 from fastapi import APIRouter, Depends, HTTPException, Response, UploadFile, File
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from PIL import Image
 
 from emergentintegrations.llm.chat import LlmChat, UserMessage
@@ -497,6 +497,10 @@ def _build_sections_router(get_current_user, projects_col, picture_books_col, co
         layout: Optional[str] = None
         image_url: Optional[str] = None
         image_source: Optional[str] = None  # 'upload' when set alongside image_url from the Photos tray
+        frame: Optional[dict] = None  # {'img': {x,y,w,h}|None, 'text': {x,y,w,h}} in percent of the page
+        font_scale: Optional[float] = Field(None, ge=0.5, le=1.6)
+        auto_font: bool = False  # True clears font_scale (auto fit)
+        clear_frame: bool = False
 
     @router.patch('/api/book-projects/{project_id}/sections/{section_id}')
     async def update_section(project_id: str, section_id: str, body: UpdateSectionReq, user=Depends(get_current_user)):
@@ -517,6 +521,12 @@ def _build_sections_router(get_current_user, projects_col, picture_books_col, co
             patch['sections.$.image_url'] = body.image_url or None
             patch['sections.$.illustration_status'] = 'ready' if body.image_url else 'none'
             patch['sections.$.image_source'] = body.image_source or ('upload' if body.image_url else 'none')
+        if body.frame is not None:
+            patch['sections.$.frame'] = _clean_frame(body.frame)
+        if body.clear_frame:
+            patch['sections.$.frame'] = None
+        if body.font_scale is not None or body.auto_font:
+            patch['sections.$.font_scale'] = None if body.auto_font else round(body.font_scale, 2)
         if not patch:
             raise HTTPException(400, 'Nothing to update')
         patch['sections.$.updated_at'] = _now_iso()
@@ -795,3 +805,19 @@ def build_router(get_current_user, db) -> APIRouter:
         get_current_user, projects_col, picture_books_col, finish_book_illustrations,
     ))
     return router
+
+
+def _clean_frame(frame: dict) -> dict:
+    """Keep only valid percent boxes for the page layout editor."""
+    def box(r):
+        if not isinstance(r, dict):
+            return None
+        try:
+            x, y, w, h = (max(0.0, min(100.0, float(r[k]))) for k in ('x', 'y', 'w', 'h'))
+        except (KeyError, TypeError, ValueError):
+            raise HTTPException(400, 'Invalid page layout')
+        return {'x': x, 'y': y, 'w': max(5.0, min(w, 100 - x)), 'h': max(5.0, min(h, 100 - y))}
+    text = box(frame.get('text'))
+    if not text:
+        raise HTTPException(400, 'Invalid page layout')
+    return {'img': box(frame.get('img')), 'text': text}

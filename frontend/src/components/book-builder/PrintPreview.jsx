@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Printer, X, Frame, AlertTriangle, Loader2, PencilLine } from 'lucide-react';
+import { Printer, X, Frame, AlertTriangle, Loader2, PencilLine, Move } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { BookPrintPage, PRINT_SIZES } from '@/components/book-builder/BookPrintPage';
+import { PageLayoutEditor } from '@/components/book-builder/PageLayoutEditor';
 import { WrapCoverArt, CoverTileSheet, coverTiles, coverDims, spineWidth, COVER_COLOURS, SHEET_SIZE } from '@/components/book-builder/WrapCover';
 import { CoverPanel } from '@/components/book-builder/CoverPanel';
 import { ChecklistSheet, checklistSteps } from '@/components/book-builder/PrintChecklist';
@@ -39,11 +40,13 @@ function usePrintSetup(open, w, h) {
   }, [open, w, h]);
 }
 
-export function PrintPreview({ project, open, onClose, onEditPage, onSaveBlurb }) {
+export function PrintPreview({ project, open, onClose, onEditPage, onSaveBlurb, onSaveLayout }) {
   const storeKey = `bm-book-size-${project.id}`;
   const [sizeKey, setSizeKey] = useState(() => localStorage.getItem(storeKey) || 'square');
   const [guides, setGuides] = useState(false);
   const [overflow, setOverflow] = useState({});
+  const [fits, setFits] = useState({});
+  const [editing, setEditing] = useState(null);
   const size = PRINT_SIZES[sizeKey] || PRINT_SIZES.square;
   const [view, setView] = useState('pages');
   const printRootRef = useRef(null);
@@ -88,6 +91,9 @@ export function PrintPreview({ project, open, onClose, onEditPage, onSaveBlurb }
 
   if (!open) return null;
   const markOverflow = (id, v) => setOverflow((o) => (o[id] === v ? o : { ...o, [id]: v }));
+  const markFit = (id, v) => setFits((o) => (o[id] === v ? o : { ...o, [id]: v }));
+  const fixPage = (s) => (onSaveLayout ? setEditing(s.id) : onEditPage(s.id));
+  const editingIdx = pages.findIndex((s) => s.id === editing);
   const overflowCount = Object.values(overflow).filter(Boolean).length;
   const pageProps = (s, i) => ({ section: s, size, pageNo: i + 1, coverTitle: hasCover && i === 0 ? project.title : null });
 
@@ -141,13 +147,17 @@ export function PrintPreview({ project, open, onClose, onEditPage, onSaveBlurb }
             {pages.map((s, i) => (
               <figure key={s.id} className={`relative ${i === 0 ? 'sm:col-start-2' : ''}`}>
                 <div className="shadow-[0_18px_40px_-12px_rgba(0,0,0,0.7)]">
-                  <BookPrintPage {...pageProps(s, i)} showGuides={guides} onOverflow={markOverflow} />
+                  <BookPrintPage {...pageProps(s, i)} showGuides={guides} onOverflow={markOverflow} onFit={markFit} />
                 </div>
                 <figcaption className="mt-2 flex items-center justify-between gap-2 text-[11px] text-white/60 px-1">
                   <span>{i === 0 && hasCover ? 'Cover' : `Page ${i + 1}`}</span>
-                  {overflow[s.id] && (
-                    <button type="button" onClick={() => onEditPage(s.id)} className="flex items-center gap-1 text-amber-300 hover:text-amber-200 underline-offset-2 hover:underline" data-testid={`book-print-overflow-${i + 1}`}>
-                      <PencilLine className="h-3 w-3" /> Text runs off — edit page
+                  {overflow[s.id] ? (
+                    <button type="button" onClick={() => fixPage(s)} className="flex items-center gap-1 text-amber-300 hover:text-amber-200 underline-offset-2 hover:underline" data-testid={`book-print-overflow-${i + 1}`}>
+                      <PencilLine className="h-3 w-3" /> Text runs off — {onSaveLayout ? 'adjust' : 'edit'} page
+                    </button>
+                  ) : onSaveLayout && !(i === 0 && s.id === project.cover_section_id) && s.id !== '__title' && (
+                    <button type="button" onClick={() => setEditing(s.id)} className="flex items-center gap-1 text-white/75 hover:text-white underline-offset-2 hover:underline" data-testid={`book-print-adjust-${i + 1}`}>
+                      <Move className="h-3 w-3" /> Adjust layout
                     </button>
                   )}
                 </figcaption>
@@ -165,8 +175,12 @@ export function PrintPreview({ project, open, onClose, onEditPage, onSaveBlurb }
                 <WrapCoverArt {...artProps} forPrint marks />
               </CoverTileSheet>
             )).concat(cover.guideSheet ? [<ChecklistSheet key="guide" steps={steps} title={project.title} sheet={SHEET_SIZE} />] : [])
-            : pages.map((s, i) => <BookPrintPage key={s.id} {...pageProps(s, i)} forPrint />)}
+            : pages.map((s, i) => <BookPrintPage key={s.id} {...pageProps(s, i)} forPrint fitScale={fits[s.id]} />)}
         </div>
+      )}
+      {editingIdx >= 0 && (
+        <PageLayoutEditor section={pages[editingIdx]} size={size} pageNo={editingIdx + 1} onClose={() => setEditing(null)}
+          onSave={(patch) => { onSaveLayout(editing, patch); setEditing(null); }} />
       )}
     </>,
     document.body,

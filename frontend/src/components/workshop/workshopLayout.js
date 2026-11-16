@@ -73,5 +73,18 @@ export function computeScene(build) {
     };
   });
   const benchDepth = cz + rowDepth - (assemblyFront + 1.6);
-  return { parts: scene, center: [0, 1.2, assemblyFront / 2 + benchDepth / 2 + 0.8], span: Math.max(rowWidth, 6) };
+  const toScene = (pt) => pt.map((v, i) => (v - off[i]) * S);
+  return { parts: scene, center: [0, 1.2, assemblyFront / 2 + benchDepth / 2 + 0.8], span: Math.max(rowWidth, 6), toScene, S };
+}
+
+export const FASTENER_STYLE = {
+  wood_screw: ['#c9ced6', 'Screw'], structural_screw: ['#e0a63a', 'Structural screw'], lag_screw: ['#6f7782', 'Lag screw'],
+  bolt: ['#8fa3b8', 'Bolt'], carriage_bolt: ['#8fa3b8', 'Carriage bolt'], nail: ['#b9b9b9', 'Nail'],
+  joist_hanger: ['#a7b4bf', 'Joist hanger'], bracket: ['#9aa3ad', 'Bracket'],
+};
+
+export function partNames(build) {
+  const m = { wall: 'wall' };
+  (build.parts || []).forEach((p) => { m[p.id] = p.name; });
+  return m;
 }

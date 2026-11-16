@@ -10,15 +10,23 @@ import { Canvas } from '@react-three/fiber';
 import { OrbitControls } from '@react-three/drei';
 import * as THREE from 'three';
 import { toast } from 'sonner';
-import { Boxes, Hammer, ListOrdered, Ruler, RotateCw, RefreshCcw, ChevronLeft, ChevronRight, CheckCircle2 } from 'lucide-react';
+import { Boxes, Hammer, ListOrdered, Ruler, RotateCw, RefreshCcw, ChevronLeft, ChevronRight, CheckCircle2, Wrench, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { WorkshopAPI } from '@/lib/api';
+import { WorkshopAPI, runWorkshopJob } from '@/lib/api';
 import { friendlyError } from '@/lib/friendlyError';
+import { useMood } from '@/contexts/MoodContext';
+import { computeScene, formatSize, partNames } from '@/components/workshop/workshopLayout';
+import { WorkshopPart, Ghost } from '@/components/workshop/WorkshopPart';
+import { HardwareLayer } from '@/components/workshop/HardwareLayer';
+import { ChecksPanel } from '@/components/workshop/ChecksPanel';
+import { SafetyPanel } from '@/components/workshop/SafetyPanel';
+import { CutListPanel } from '@/components/workshop/CutListPanel';
+import { PieceActions } from '@/components/workshop/PieceActions';
+import { StepHardware } from '@/components/workshop/StepHardware';
+import { PreviewBar } from '@/components/workshop/PreviewBar';
+import { orientationMatches, supportsBelow } from '@/components/workshop/snapRules';
 
 const WOODS = ['pine', 'oak', 'walnut', 'maple', 'cherry', 'cedar', 'birch', 'plywood', 'metal'];
-import { useMood } from '@/contexts/MoodContext';
-import { computeScene, formatSize } from '@/components/workshop/workshopLayout';
-import { WorkshopPart, Ghost } from '@/components/workshop/WorkshopPart';
 
 const ID_QUAT = new THREE.Quaternion();
 const AXES = { x: new THREE.Vector3(1, 0, 0), y: new THREE.Vector3(0, 1, 0), z: new THREE.Vector3(0, 0, 1) };
@@ -27,10 +35,18 @@ function halfHeight(dims, quat) {
   return 0.5 * dims.reduce((h, d, i) => h + Math.abs(Object.values(AXES)[i].clone().applyQuaternion(quat).y) * d, 0);
 }
 
-export default function WorkshopBench({ build, onBuildChange, readOnly = false }) {
+export default function WorkshopBench({ build: saved, onBuildChange, readOnly = false, lumberSizes = [] }) {
   const { reducedMotion } = useMood();
+  const [preview, setPreview] = useState(null);
+  const build = preview?.build || saved;
   const scene = useMemo(() => computeScene(build), [build]);
+  const savedScene = useMemo(() => computeScene(saved), [saved]);
+  const below = useMemo(() => supportsBelow(scene, build.units), [scene, build.units]);
+  const names = useMemo(() => partNames(saved), [saved]);
+  const problemIds = useMemo(() => new Set((build.checks?.problems || []).flatMap((p) => p.parts)), [build]);
   const steps = build.steps || [];
+  const [showHw, setShowHw] = useState(true);
+  const [previewBusy, setPreviewBusy] = useState(false);
   const [mode, setMode] = useState(readOnly ? 'assembled' : 'build');
   const [stepIdx, setStepIdx] = useState(0);
   const [placed, setPlaced] = useState({});
@@ -70,17 +86,46 @@ export default function WorkshopBench({ build, onBuildChange, readOnly = false }
       ? { material: edit.material }
       : { size: edit.size.map((v) => parseFloat(v)) };
     if (payload.size && payload.size.some((v) => !(v > 0))) { toast.error('Please enter three sizes greater than zero.'); return; }
-    setSaving(kind);
+    setSaving(kind === 'material' ? 'material' : 'Refitting\u2026');
     try {
-      const { data } = await WorkshopAPI.updatePart(build.id, selectedPart.id, payload);
+      const data = await runWorkshopJob(WorkshopAPI.updatePart(build.id, selectedPart.id, payload), setSaving);
       onBuildChange?.(data);
-      toast.success(kind === 'material' ? 'Wood updated.' : 'Resized, and the connected pieces were refitted.');
+      const left = data.checks?.problems?.length || 0;
+      toast.success(kind === 'material' ? 'Wood updated.' : `Resized and refitted.${left ? ` ${left} problem${left === 1 ? '' : 's'} left — see Checks.` : ' Geometry checks pass.'}`);
     } catch (e) {
-      toast.error(friendlyError(e, "I couldn't update that piece. Please try again."));
+      toast.error(friendlyError(e, e.message || "I couldn't update that piece. Please try again."));
     } finally {
       setSaving('');
     }
   };
+
+  const startPreview = async (payload, label) => {
+    setPreviewBusy(true);
+    try {
+      const { data } = await WorkshopAPI.preview(saved.id, { ...payload, part_id: selectedId });
+      const gone = savedScene.parts.filter((p) => data.removed.includes(p.id));
+      setPreview({ ...data, payload: { ...payload, part_id: selectedId }, label, gone, prevMode: mode });
+      setMode('assembled');
+      if (data.removed.length) setSelectedId(null);
+    } catch (e) {
+      toast.error(friendlyError(e, "I couldn't work out that change."));
+    } finally { setPreviewBusy(false); }
+  };
+
+  const applyPreview = async () => {
+    setPreviewBusy(true);
+    try {
+      const { data } = await WorkshopAPI.apply(saved.id, preview.payload);
+      setMode(preview.prevMode);
+      setPreview(null);
+      onBuildChange?.(data);
+      toast.success('Change applied and checked.');
+    } catch (e) {
+      toast.error(friendlyError(e, "I couldn't apply that change."));
+    } finally { setPreviewBusy(false); }
+  };
+
+  const undoPreview = () => { setMode(preview.prevMode); setPreview(null); };
 
   const assembled = (p) => ({ pos: new THREE.Vector3(...p.assembledPos), quat: ID_QUAT.clone() });
   const onBench = (p) => ({ pos: userPose.current[p.id].pos.clone(), quat: userPose.current[p.id].quat.clone() });
@@ -124,7 +169,13 @@ export default function WorkshopBench({ build, onBuildChange, readOnly = false }
     const p = scene.parts.find((x) => x.id === id);
     const up = userPose.current[id];
     const dist = Math.hypot(up.pos.x - p.assembledPos[0], up.pos.z - p.assembledPos[2]);
-    if (dist < Math.max(0.5, p.footprint * 0.35)) {
+    const near = dist < Math.max(0.5, p.footprint * 0.35);
+    const turned = near && orientationMatches(p, up.quat);
+    const holders = below[id] || [];
+    const held = !holders.length || holders.some((q) => placed[q]);
+    if (near && !turned) toast.message(`Turn ${p.name} first — in this spot it stands ${formatSize([p.size[1]], build.units)} tall. Use Rotate.`);
+    else if (near && !held) toast.message(`Place what holds ${p.name} up first: ${holders.map((q) => names[q]).join(', ')}.`);
+    if (turned && held) {
       navigator.vibrate?.(20);
       setPlaced((s) => {
         const n = { ...s, [id]: true };
@@ -167,6 +218,14 @@ export default function WorkshopBench({ build, onBuildChange, readOnly = false }
   const selected = scene.parts.find((p) => p.id === selectedId);
   const curStep = steps[stepIdx];
   const [cx, cy, cz] = scene.center;
+  const fasteners = build.fasteners || [];
+  const visibleHw = !showHw ? [] : fasteners.filter((f) => {
+    if (mode === 'assembled') return true;
+    if (mode === 'guide') return f.step <= curStep?.n;
+    return f.joins.every((j) => j === 'wall' || placed[j]);
+  });
+  const changed = new Set(preview?.changed || []);
+  const toneOf = (id) => (changed.has(id) ? 'changed' : problemIds.has(id) ? 'problem' : null);
 
   return (
     <div className="space-y-3" data-testid="workshop-bench">
@@ -179,6 +238,11 @@ export default function WorkshopBench({ build, onBuildChange, readOnly = false }
         <Button size="sm" variant={showDims ? 'default' : 'outline'} onClick={() => setShowDims((v) => !v)} className="gap-1.5 rounded-full" aria-pressed={showDims} data-testid="workshop-toggle-measurements">
           <Ruler className="h-3.5 w-3.5" /> Measurements
         </Button>
+        {fasteners.length > 0 && (
+          <Button size="sm" variant={showHw ? 'default' : 'outline'} onClick={() => setShowHw((v) => !v)} className="gap-1.5 rounded-full" aria-pressed={showHw} data-testid="workshop-toggle-hardware">
+            <Wrench className="h-3.5 w-3.5" /> Show hardware
+          </Button>
+        )}
         <Button size="sm" variant="ghost" onClick={resetAll} className="gap-1.5 rounded-full" data-testid="workshop-reset">
           <RefreshCcw className="h-3.5 w-3.5" /> Reset
         </Button>
@@ -197,6 +261,8 @@ export default function WorkshopBench({ build, onBuildChange, readOnly = false }
           </mesh>
           <gridHelper args={[40, 80, '#4a3f36', '#362e28']} position={[0, 0.001, cz]} />
           {mode === 'build' && scene.parts.filter((p) => !placed[p.id]).map((p) => <Ghost key={`g-${p.id}`} part={p} />)}
+          {preview?.gone.map((p) => <Ghost key={`gone-${p.id}`} part={p} removed />)}
+          <HardwareLayer fasteners={visibleHw} toScene={scene.toScene} S={scene.S} units={build.units} glowStep={mode === 'guide' ? curStep?.n : null} />
           {scene.parts.map((p) => (
             <WorkshopPart
               key={p.id}
@@ -205,6 +271,7 @@ export default function WorkshopBench({ build, onBuildChange, readOnly = false }
               units={build.units}
               reducedMotion={reducedMotion}
               selected={p.id === selectedId}
+              tone={toneOf(p.id)}
               highlight={mode === 'guide' && p.step === curStep?.n}
               showLabel={showDims || p.id === selectedId}
               onSelect={setSelectedId}
@@ -225,6 +292,8 @@ export default function WorkshopBench({ build, onBuildChange, readOnly = false }
         </p>
       </div>
 
+      {preview && <PreviewBar preview={preview} before={saved} busy={previewBusy} onApply={applyPreview} onUndo={undoPreview} />}
+
       {selected && (
         <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border px-3 py-2" data-testid="workshop-selected-panel">
           <span className="text-sm font-medium">{selected.name}</span>
@@ -236,10 +305,13 @@ export default function WorkshopBench({ build, onBuildChange, readOnly = false }
               </Button>
             ))}
           </div>
+          {!readOnly && build.id && !preview && (
+            <div className="w-full"><PieceActions key={selected.id} part={selected} units={build.units} lumberSizes={lumberSizes} busy={previewBusy || !!saving} onPreview={startPreview} /></div>
+          )}
         </div>
       )}
 
-      {!readOnly && selected && edit && build.id && (
+      {!readOnly && !preview && selected && edit && build.id && (
         <div className="flex flex-wrap items-end gap-2 rounded-xl border border-border px-3 py-2" data-testid="workshop-edit-panel">
           <div className="flex items-end gap-1.5">
             {['W', 'H', 'D'].map((lbl, k) => (
@@ -256,7 +328,7 @@ export default function WorkshopBench({ build, onBuildChange, readOnly = false }
               </label>
             ))}
             <Button size="sm" onClick={() => applyEdit('size')} disabled={!!saving} className="h-8 rounded-full" data-testid="workshop-apply-size">
-              {saving === 'size' ? 'Refitting\u2026' : 'Resize & refit'}
+              {saving && saving !== 'material' ? <><Loader2 className="h-3.5 w-3.5 mr-1 animate-spin" />{saving}</> : 'Resize & refit'}
             </Button>
           </div>
           <div className="flex items-end gap-1.5 ml-auto">
@@ -294,6 +366,7 @@ export default function WorkshopBench({ build, onBuildChange, readOnly = false }
           <p className="text-xs mt-2 text-muted-foreground">
             Pieces: {scene.parts.filter((p) => p.step === curStep?.n).map((p) => p.name).join(', ') || 'none'}
           </p>
+          <StepHardware fasteners={fasteners.filter((f) => f.step === curStep?.n)} names={names} />
         </div>
         <div className="rounded-xl border border-border p-3" data-testid="workshop-parts-panel">
           <p className="text-xs uppercase tracking-wide text-muted-foreground mb-1.5">Parts ({total})</p>
@@ -316,6 +389,16 @@ export default function WorkshopBench({ build, onBuildChange, readOnly = false }
           )}
         </div>
       </div>
+
+      {build.checks && (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+          <div className="space-y-3">
+            <ChecksPanel build={build} onBuildChange={onBuildChange} onSelectPart={setSelectedId} readOnly={readOnly} locked={!!preview} />
+            {!readOnly && <CutListPanel plan={build.cut_plan} onSelectPart={setSelectedId} />}
+          </div>
+          <SafetyPanel safety={build.safety} onSelectPart={setSelectedId} />
+        </div>
+      )}
     </div>
   );
 }

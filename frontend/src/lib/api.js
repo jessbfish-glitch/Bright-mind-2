@@ -568,11 +568,31 @@ export const ScheduleAPI = {
 };
 
 export const WorkshopAPI = {
-  parts: (payload) => api.post('/workshop/parts', payload, { timeout: 150000 }),
+  parts: (payload) => api.post('/workshop/parts', payload, { timeout: 60000 }),
+  job: (jobId) => api.get(`/workshop/jobs/${jobId}`),
   get: (id) => api.get(`/workshop/builds/${id}`),
   list: () => api.get('/workshop/builds'),
-  updatePart: (id, partId, payload) => api.patch(`/workshop/builds/${id}/parts/${partId}`, payload, { timeout: 150000 }),
+  updatePart: (id, partId, payload) => api.patch(`/workshop/builds/${id}/parts/${partId}`, payload, { timeout: 60000 }),
+  fix: (id) => api.post(`/workshop/builds/${id}/fix`),
+  preview: (id, payload) => api.post(`/workshop/builds/${id}/preview`, payload),
+  apply: (id, payload) => api.post(`/workshop/builds/${id}/apply`, payload),
+  setWalls: (id, walls) => api.put(`/workshop/builds/${id}/walls`, { walls }),
+  lumber: () => api.get('/workshop/lumber'),
+  saveLumber: (items) => api.put('/workshop/lumber', { items }),
   share: (id) => api.post(`/workshop/builds/${id}/share`),
   unshare: (id) => api.delete(`/workshop/builds/${id}/share`),
   shared: (token) => api.get(`/workshop/shared/${token}`),
 };
+
+// Starts a Workshop request; if it became a background job, polls until the build is ready.
+export async function runWorkshopJob(request, onStage) {
+  const { data } = await request;
+  if (!data?.job_id) return data;
+  for (;;) {
+    await new Promise((r) => setTimeout(r, 2500));
+    const { data: job } = await WorkshopAPI.job(data.job_id);
+    if (job.status === 'done') return job.build;
+    if (job.status === 'error') throw new Error(job.error || 'Something went wrong. Please try again.');
+    onStage?.(job.stage);
+  }
+}

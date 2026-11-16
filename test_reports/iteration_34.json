@@ -1,0 +1,35 @@
+{
+  "summary": "Quick frontend check of the iOS Safari print fix at a 390x844 mobile viewport in Chromium. iPhone WebKit could not be emulated because the tool only gives an existing page. window.print was stubbed. Used the existing '8-Section Stress Test' project (8 image pages) as admin@brightmind.dev. No AI content was generated and no data was changed: the conversation save (PATCH) was intercepted. Every requested check passed.",
+  "verified": [
+    "As soon as Print preview opens, #bm-print-root (book-print-root) is in the DOM with display:none on screen, holds 8 .bm-print-page for 8 pages, has 8 eager-loading <img> elements, and html has the bm-printing class",
+    "When image requests were slowed by 3s, book-print-btn showed 'Preparing…' and was disabled while 8 images were still loading, then became enabled with the label 'Print'",
+    "Clicking Print called window.print synchronously in the click (0ms). At that moment the root existed with 8/8 pages and html.bm-printing was set. The root was still there 3s later (the 1.5s timer is gone)",
+    "Wrap cover tab: the root switches to data-kind=cover with 5 children (4 tile sheets plus the guide sheet). The button reads 'Print cover' and calls print synchronously",
+    "In print media: html and body computed overflow is 'visible', which overrides the inline body overflow:hidden. #bm-print-root is display:block and all 4 other body children are display:none",
+    "Closing with book-print-close removes the print root, the bm-printing class and the inline body overflow",
+    "Themed studio (Tarot) themed-pdf-button: print is called synchronously and body has bm-print-themed-only",
+    "Library library-explorer-export-button: print is called synchronously and body has bm-print-themed-only",
+    "Library conversation Document/PDF conversation-doc-download-button: print is called synchronously and body has bm-print-doc. In print media only .bm-doc-print-root is visible and overflow is visible even with Radix data-scroll-locked. The afterprint event removes the class",
+    "Chat topbar-pdf-button and the mobile menu item export-pdf-button-mobile: print is called synchronously",
+    "No console errors or page errors on Book Builder print preview at 390px"
+  ],
+  "not_verified": [
+    "Chat export-analysis-pdf-button: the item was not shown for the conversation tested (it needs analysis messages). Code review shows it uses printNow('bm-print-analysis-only') synchronously",
+    "A real iOS Safari print dialog and WebKit engine: not possible headless"
+  ],
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {"ui_bugs": [], "integration_issues": [], "design_issues": []},
+  "test_report_links": [],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "ConversationDocDialog.downloadPdf calls save() without await before printNow. This is intended so print stays synchronous, but a failed save shows an error toast while the print dialog is open. Acceptable.",
+    "useImagesReady has a 15s fallback that enables Print even if images never load, so pages with missing images could print. Acceptable trade-off.",
+    "ChatPage.handleExportPdf calls window.print directly rather than printNow (no body class needed). Fine."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "100%"},
+  "seed_data_creation": "None",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Login: page.request.post /api/auth/login (cookie), set localStorage bm_welcome_seen=true, goto '/', then navigate client-side with history.pushState and popstate. A full page.goto to a deep link redirects to / because the user in localStorage is missing after an API-only login. Book project with images: 4dc8a25f-3509-442a-ad17-31d7f1bcce48. Conversation: 5a948337-c704-4de1-b13c-e51342d60ed0."
+}

@@ -7,11 +7,12 @@ import { formatSize } from '@/components/workshop/workshopLayout';
 
 const ID_QUAT = new THREE.Quaternion();
 
-function Shape({ part, ghost }) {
+function Shape({ part, ghost, tone, removed }) {
   const [dx, dy, dz] = part.dims;
+  const color = tone === 'problem' ? '#e5484d' : tone === 'changed' ? '#ff9f1a' : part.color;
   const mat = ghost
-    ? <meshBasicMaterial color="#ffd27a" wireframe transparent opacity={0.28} depthWrite={false} />
-    : <meshStandardMaterial color={part.color} roughness={0.78} metalness={/metal|steel|bracket/i.test(part.material) ? 0.6 : 0.02} />;
+    ? <meshBasicMaterial color={removed ? '#ff4d4f' : '#ffd27a'} wireframe transparent opacity={removed ? 0.75 : 0.28} depthWrite={false} />
+    : <meshStandardMaterial color={color} roughness={0.78} metalness={/metal|steel|bracket/i.test(part.material) ? 0.6 : 0.02} />;
   if (part.shape === 'cylinder') {
     const axis = part.dims.indexOf(Math.max(dx, dy, dz));
     const others = part.dims.filter((_, i) => i !== axis);
@@ -42,16 +43,16 @@ function Shape({ part, ghost }) {
   );
 }
 
-export function Ghost({ part }) {
+export function Ghost({ part, removed }) {
   return (
     <group position={part.assembledPos}>
-      <Shape part={part} ghost />
+      <Shape part={part} ghost removed={removed} />
     </group>
   );
 }
 
 // A movable piece: eases toward its target pose each frame.
-export function WorkshopPart({ part, targets, selected, highlight, showLabel, units, reducedMotion, onGrab, onSelect }) {
+export function WorkshopPart({ part, targets, selected, highlight, tone, showLabel, units, reducedMotion, onGrab, onSelect }) {
   const ref = useRef(null);
   const glowRef = useRef(0);
   useFrame((st, delta) => {
@@ -75,7 +76,7 @@ export function WorkshopPart({ part, targets, selected, highlight, showLabel, un
       quaternion={part.benchQuat}
       onPointerDown={(e) => { e.stopPropagation(); onSelect(part.id); onGrab(part.id, e); }}
     >
-      <Shape part={part} />
+      <Shape part={part} tone={tone} />
       {showLabel && (
         <Html center position={[0, Math.max(...part.dims) / 2 + 0.25, 0]} style={{ pointerEvents: 'none' }} zIndexRange={[20, 0]}>
           <div className="whitespace-nowrap rounded-full bg-black/75 text-white text-[10px] px-2 py-0.5 border border-white/15" data-testid={`workshop-part-label-${part.id}`}>
