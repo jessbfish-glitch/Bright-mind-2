@@ -209,14 +209,14 @@ function App() {
             <RouteMeta />
             <Suspense fallback={<div className="h-screen w-full bg-background" data-testid="route-loading" />}>
             <Routes>
-              <Route path="/share/:token" element={<SharedView />} />
-              <Route path="/build/:token" element={<SharedBuildPage />} />
-              <Route path="/note/:token" element={<SharedSnapshotView />} />
-              <Route path="/help" element={<HelpPage />} />
-              <Route path="/privacy" element={<PrivacyPage />} />
-              <Route path="/terms" element={<TermsPage />} />
+              <Route path="/share/:token" element={<RequireAuth><SharedView /></RequireAuth>} />
+              <Route path="/build/:token" element={<RequireAuth><SharedBuildPage /></RequireAuth>} />
+              <Route path="/note/:token" element={<RequireAuth><SharedSnapshotView /></RequireAuth>} />
+              <Route path="/help" element={<RequireAuth><HelpPage /></RequireAuth>} />
+              <Route path="/privacy" element={<RequireAuth><PrivacyPage /></RequireAuth>} />
+              <Route path="/terms" element={<RequireAuth><TermsPage /></RequireAuth>} />
               <Route path="/delete-account" element={<RequireAuth><DeleteAccountPage /></RequireAuth>} />
-              <Route path="/admin" element={<AdminPage />} />
+              <Route path="/admin" element={<RequireAuth><AdminPage /></RequireAuth>} />
               <Route path="/auth" element={<RedirectIfAuthed><AuthPage /></RedirectIfAuthed>} />
               <Route path="/forgot-password" element={<ForgotPasswordPage />} />
               <Route path="/reset-password" element={<ResetPasswordPage />} />
@@ -302,6 +302,7 @@ function App() {
 
               {/* Workshop Studio: single themed page */}
               <Route path="/studio/workshop" element={<RequirePro><WorkshopHome /></RequirePro>} />
+              <Route path="/workshop" element={<Navigate to="/studio/workshop" replace />} />
 
               {/* Financial Studio: landing + themed sub-pages */}
               <Route path="/studio/financial"           element={<RequirePro><FinancialHome /></RequirePro>} />
@@ -326,7 +327,7 @@ function App() {
 
               <Route path="/studio/:key" element={<RequirePro><StudioPage /></RequirePro>} />
               <Route path="/c/:convId" element={<RequirePro><ChatPage /></RequirePro>} />
-              <Route path="*" element={<NotFoundPage />} />
+              <Route path="*" element={<RequireAuth><NotFoundPage /></RequireAuth>} />
             </Routes>
             </Suspense>
             <ScheduleAlarmWatcher />

@@ -468,7 +468,10 @@ def build_router(get_current_user, db):
 
     @router.put('/api/workshop/lumber')
     async def put_lumber(body: LumberReq, user=Depends(get_current_user)):
-        items = [i.model_dump() for i in body.items if i.nominal in NOMINAL]
+        bad = sorted({i.nominal for i in body.items if i.nominal not in NOMINAL})
+        if bad:
+            raise HTTPException(400, f"Unknown board size: {', '.join(bad)}")
+        items = [i.model_dump() for i in body.items]
         await db.workshop_lumber.update_one({'user_id': user['id']}, {'$set': {'items': items, 'updated_at': _now()}}, upsert=True)
         return {'items': items, 'sizes': list(NOMINAL)}
 
@@ -501,9 +504,7 @@ def build_router(get_current_user, db):
     @router.get('/api/workshop/builds/{build_id}')
     async def get_build(build_id: str, user=Depends(get_current_user)):
         doc = await owned(build_id, user['id'])
-        if 'checks' not in doc:
-            doc = await save(evaluate(doc, await inventory_for(user['id'])))
-        return doc
+        return await save(evaluate(doc, await inventory_for(user['id'])))
 
     return router
 

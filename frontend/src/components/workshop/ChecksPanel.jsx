@@ -8,7 +8,7 @@ import { friendlyError } from '@/lib/friendlyError';
 const WALLS = [['back', 'Back'], ['left', 'Left'], ['right', 'Right']];
 
 // Geometry checker results: problems (pieces shown red), which sides touch a wall, and an AI fix button.
-export function ChecksPanel({ build, onBuildChange, onSelectPart, readOnly, locked }) {
+export function ChecksPanel({ build, onBuildChange, onSelectPart, focused, onFocusProblem, readOnly, locked }) {
   const [busy, setBusy] = useState('');
   const problems = build.checks?.problems || [];
   const walls = build.walls || [];
@@ -48,10 +48,13 @@ export function ChecksPanel({ build, onBuildChange, onSelectPart, readOnly, lock
         {build.checks?.fix_rounds > 0 && <span className="text-[11px] text-muted-foreground">AI fix rounds: {build.checks.fix_rounds}</span>}
       </div>
       {problems.length > 0 && (
+        <p className="text-[11px] text-muted-foreground">Tap a problem to show only its pieces in red; tap again to show all.</p>
+      )}
+      {problems.length > 0 && (
         <ul className="space-y-1 max-h-44 overflow-y-auto" data-testid="workshop-problem-list">
           {problems.map((p, i) => (
             <li key={i}>
-              <button type="button" onClick={() => p.parts[0] && onSelectPart(p.parts[0])} className="w-full text-left text-sm rounded-md px-2 py-1 bg-red-500/10 hover:bg-red-500/15 text-foreground" data-testid={`workshop-problem-${i}`}>
+              <button type="button" aria-pressed={focused === i} onClick={() => { onFocusProblem(focused === i ? null : i); if (p.parts[0]) onSelectPart(p.parts[0]); }} className={`w-full text-left text-sm rounded-md px-2 py-1 text-foreground ${focused === i ? 'bg-red-500/25 ring-1 ring-red-500' : 'bg-red-500/10 hover:bg-red-500/15'}`} data-testid={`workshop-problem-${i}`}>
                 <span className="text-[10px] uppercase tracking-wide text-red-500 mr-1.5">{p.code.replace(/_/g, ' ')}</span>{p.message}
               </button>
             </li>

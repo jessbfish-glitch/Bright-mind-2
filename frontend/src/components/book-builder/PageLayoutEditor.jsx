@@ -56,13 +56,15 @@ export function PageLayoutEditor({ section, size, pageNo, onSave, onClose }) {
   const [fontScale, setFontScale] = useState(section.font_scale ?? null);
   const [active, setActive] = useState('text');
   const [over, setOver] = useState(false);
+  const [isDefault, setIsDefault] = useState(!section.frame);
   const draft = { ...section, frame, font_scale: fontScale };
-  const change = (id, rect) => setFrame((f) => ({ ...f, [id]: rect }));
+  const change = (id, rect) => { setIsDefault(false); setFrame((f) => ({ ...f, [id]: rect })); };
   const sel = frame[active];
   const ratio = size.w / size.h;
+  const nearEdge = Object.values(frame).some((r) => r && r.w < 99 && (r.x < 3 || r.y < 3 || r.x + r.w > 97 || r.y + r.h > 97));
 
   return (
-    <div className="fixed inset-0 z-[170] bg-black/85 flex flex-col text-white" role="dialog" aria-modal="true" aria-label={`Adjust page ${pageNo} layout`} data-testid="book-layout-editor">
+    <div className="fixed inset-0 z-[170] bg-[#0b0b0d] flex flex-col text-white" role="dialog" aria-modal="true" aria-label={`Adjust page ${pageNo} layout`} data-testid="book-layout-editor">
       <div className="shrink-0 flex items-center gap-2 px-3 py-2 border-b border-white/10 pt-[max(0.5rem,env(safe-area-inset-top))]">
         <p className="font-medium flex-1">Adjust page {pageNo}</p>
         <Button size="icon" variant="ghost" className="h-10 w-10 text-white hover:bg-white/10" onClick={onClose} aria-label="Close without saving" data-testid="book-layout-close"><X className="h-5 w-5" /></Button>
@@ -95,10 +97,11 @@ export function PageLayoutEditor({ section, size, pageNo, onSave, onClose }) {
             </div>
             <Slider value={[fontScale ?? 1]} min={0.5} max={1.6} step={0.05} onValueChange={([v]) => setFontScale(v)} aria-label="Text size" data-testid="book-layout-font-slider" />
             {over && <p className="text-xs text-amber-300" data-testid="book-layout-overflow">Text still runs off — make the text box bigger or the text smaller.</p>}
+            {nearEdge && <p className="text-xs text-sky-300" data-testid="book-layout-margin-warning">A box is close to the page edge — home printers may trim it.</p>}
           </div>
           <div className="flex flex-wrap gap-2 pt-2">
-            <Button size="sm" variant="ghost" className="gap-1.5 text-white hover:bg-white/10" onClick={() => { setFrame(defaultFrame(section.layout || 'image-top', size, !!img)); setFontScale(null); }} data-testid="book-layout-reset"><RotateCcw className="h-3.5 w-3.5" /> Reset</Button>
-            <Button size="sm" className="gap-1.5 bg-amber-500 hover:bg-amber-400 text-black ml-auto" onClick={() => onSave({ frame, font_scale: fontScale })} data-testid="book-layout-save"><Check className="h-3.5 w-3.5" /> Save layout</Button>
+            <Button size="sm" variant="ghost" className="gap-1.5 text-white hover:bg-white/10" onClick={() => { setFrame(defaultFrame(section.layout || 'image-top', size, !!img)); setFontScale(null); setIsDefault(true); }} data-testid="book-layout-reset"><RotateCcw className="h-3.5 w-3.5" /> Reset</Button>
+            <Button size="sm" className="gap-1.5 bg-amber-500 hover:bg-amber-400 text-black ml-auto" onClick={() => onSave(isDefault ? { frame: null, font_scale: fontScale } : { frame, font_scale: fontScale })} data-testid="book-layout-save"><Check className="h-3.5 w-3.5" /> Save layout</Button>
           </div>
         </div>
       </div>

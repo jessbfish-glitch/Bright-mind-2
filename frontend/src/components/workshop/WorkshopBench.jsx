@@ -43,7 +43,12 @@ export default function WorkshopBench({ build: saved, onBuildChange, readOnly = 
   const savedScene = useMemo(() => computeScene(saved), [saved]);
   const below = useMemo(() => supportsBelow(scene, build.units), [scene, build.units]);
   const names = useMemo(() => partNames(saved), [saved]);
-  const problemIds = useMemo(() => new Set((build.checks?.problems || []).flatMap((p) => p.parts)), [build]);
+  const [focusProblem, setFocusProblem] = useState(null);
+  const problemIds = useMemo(() => {
+    const list = build.checks?.problems || [];
+    const pick = focusProblem != null && list[focusProblem] ? [list[focusProblem]] : list;
+    return new Set(pick.flatMap((p) => p.parts));
+  }, [build, focusProblem]);
   const steps = build.steps || [];
   const [showHw, setShowHw] = useState(true);
   const [previewBusy, setPreviewBusy] = useState(false);
@@ -383,9 +388,12 @@ export default function WorkshopBench({ build: saved, onBuildChange, readOnly = 
             ))}
           </ul>
           {build.hardware?.length > 0 && (
-            <p className="text-xs text-muted-foreground mt-2" data-testid="workshop-hardware">
-              Hardware: {build.hardware.map((h) => `${h.qty} \u00d7 ${h.name}`).join(' · ')}
-            </p>
+            <details className="text-xs text-muted-foreground mt-2" data-testid="workshop-hardware">
+              <summary className="cursor-pointer select-none">Hardware ({build.hardware.reduce((n, h) => n + h.qty, 0)} items)</summary>
+              <ul className="mt-1 space-y-0.5 pl-4 list-disc">
+                {build.hardware.map((h) => <li key={h.name}>{h.qty} × {h.name}</li>)}
+              </ul>
+            </details>
           )}
         </div>
       </div>
@@ -393,7 +401,7 @@ export default function WorkshopBench({ build: saved, onBuildChange, readOnly = 
       {build.checks && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
           <div className="space-y-3">
-            <ChecksPanel build={build} onBuildChange={onBuildChange} onSelectPart={setSelectedId} readOnly={readOnly} locked={!!preview} />
+            <ChecksPanel build={build} onBuildChange={onBuildChange} onSelectPart={setSelectedId} focused={focusProblem} onFocusProblem={setFocusProblem} readOnly={readOnly} locked={!!preview} />
             {!readOnly && <CutListPanel plan={build.cut_plan} onSelectPart={setSelectedId} />}
           </div>
           <SafetyPanel safety={build.safety} onSelectPart={setSelectedId} />

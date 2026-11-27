@@ -75,3 +75,16 @@
 - Spine title now shrinks to fit (thickness and height); shown on spines ≥0.08in.
 - Print & bind checklist (PrintChecklist.jsx) in the Wrap cover panel, plus optional printable instruction sheet appended to cover prints (default on).
 - Needs redeploy for live. Testing agent not run (credits); curl-verified blurb + context continuation.
+
+## 2026-06 update 13 — iOS print fix, Workshop checker/lumber/hardware/safety, page layout editor, GA tag
+- iOS Safari printing: print pages stay mounted while preview is open; Print disabled until images load; window.print() called synchronously (lib/printNow.js used by chat export, studio, library, doc dialog); print CSS un-locks scroll. Tested (iteration_34).
+- Workshop (backend/workshop.py + workshop_geometry.py, workshop_safety.py, workshop_lumber.py): AI work runs as background jobs (POST returns job_id; GET /api/workshop/jobs/{id}); LLM call runs in a worker thread so the server isn't blocked. Plain-code geometry checker (overlap/duplicate >1/8in, unsupported, outside envelope, size mismatch, framing flat/vertical/wrong direction, ledger not on wall, boards not owned) runs before every save; AI patch-fix loop up to 2 rounds. Max 120 parts, hardware separate (`fasteners` with joins/at/size/pilot/spacing/how). Walls chosen by AI, togglable. Safety checks (joint fasteners, ledger spacing, joist hangers, joist spans, guard rails, ladder rungs) pass/warn/fail + disclaimer. My lumber (GET/PUT /api/workshop/lumber), Use my lumber, cut list + to-buy; piece actions shorten/swap/remove with preview/apply/undo. Snapping now requires correct orientation (height) and a placed supporting piece below.
+- Real AI runs: stool, wall shelf, loft bed 81x72x43 all still had 2+ problems after 2 fix rounds (AI fixes don't fully converge); small shelf with own lumber left 1 problem (used a 1x3 not owned).
+- Book Builder: per-page layout editor in Print preview (drag/resize text & picture boxes, sliders, text size + auto fit); section.frame / font_scale stored; text auto-shrinks to fit.
+- Google Analytics tag G-3Y4VR520SH in public/index.html (SPA page changes rely on GA4 enhanced measurement).
+- /workshop redirects to /studio/workshop. Tested iteration_35.
+
+## Backlog
+- P1: Make AI geometry fixes converge better (e.g. plain-code auto-nudge for small overlaps/gaps before asking AI)
+- P1: Apply uses current saved doc, not the previewed one (low risk)
+- P2: Companion tooltip covers Workshop edit controls on 390px; accessibility sweep; specialized workspaces refactor

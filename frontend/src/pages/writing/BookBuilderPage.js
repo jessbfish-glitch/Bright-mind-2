@@ -1100,7 +1100,13 @@ function EditorView({ projectId, theme }) {
         onSaveBlurb={(blurb) => { if (blurb !== project.cover_blurb) { setProject((p) => ({ ...p, cover_blurb: blurb })); BookBuilderAPI.update(projectId, { cover_blurb: blurb }).catch(() => toast.error('Could not save the blurb')); } }}
         open={printOpen}
         onClose={() => setPrintOpen(false)}
-        onSaveLayout={(id, patch) => editSection(id, patch.font_scale == null ? { frame: patch.frame, font_scale: null, auto_font: true } : patch)}
+        onSaveLayout={(id, patch) => {
+          editSection(id, {
+            ...(patch.frame ? { frame: patch.frame } : { frame: null, clear_frame: true }),
+            ...(patch.font_scale == null ? { font_scale: null, auto_font: true } : { font_scale: patch.font_scale }),
+          });
+          toast.success('Page layout saved');
+        }}
         onEditPage={(id) => { setPrintOpen(false); setActiveId(id); setTimeout(() => document.querySelector(`[data-testid="book-page-canvas-${id}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 120); }}
       />
 

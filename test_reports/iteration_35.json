@@ -1,0 +1,45 @@
+{
+  "summary": "Tested the Workshop checker, walls, safety, hardware, My lumber, cut list and per-piece preview/apply/undo, plus the Book Builder page layout editor, without starting any new AI build or fix (no credits used). Backend: 17/17 pytest passed (new test_workshop_edits_api.py + existing test_workshop_checks.py). Frontend: every requested flow works on desktop at 1920 and on mobile at 390. One real bug: a saved build's cut list goes stale after My lumber changes.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "GET /api/workshop/builds/{id}", "issue": "The cut list (cut_plan) only gets recomputed when 'checks' is missing, so it is stale once the user's lumber changes. Reproduced: jessbefish has 2x 1x8 and 1x 2x2 boards, yet the loft bed and the 2ce273af stool both returned has_inventory=false with 0 owned boards. MyLumber onSaved re-fetches the open build to refresh the cut list, but because GET doesn't re-evaluate, the 'Cut list' panel still says 'Add boards to My lumber' until some other edit (a wall toggle or apply) re-runs evaluate()."},
+      {"endpoint": "PUT /api/workshop/lumber", "issue": "Rows with an unknown size are dropped silently instead of returning 400. The front end has no max for length (480) or qty (200), so out-of-range values only get a 422 toast."},
+      {"endpoint": "POST /api/workshop/builds/{id}/apply", "issue": "Apply re-runs the edit on the current saved document instead of the one that was previewed. If the build changed in between (another tab), the applied result can differ from the preview. Low risk."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Routing", "issue": "/workshop returns 404. The real route is /studio/workshop. Add a redirect if users or links use /workshop.", "selector": "n/a", "priority": "LOW"}
+    ],
+    "integration_issues": [
+      {"flow": "My lumber save while a build is open", "issue": "The cut list doesn't refresh with the new boards (backend GET stale cut_plan, see above).", "affected_selectors": ["workshop-lumber-save", "workshop-cutlist-panel"]}
+    ],
+    "design_issues": [
+      {"screen": "Workshop loft bed (27 problems)", "issues": ["Almost every piece is in a problem, so the whole bed renders red and the red highlight tells the user nothing. Consider highlighting only the clicked problem's pieces, or using a lighter tint.", "In Assembled view the camera crops the top of the tall loft bed at the top of the canvas."]},
+      {"screen": "Workshop parts panel", "issues": ["The 'Hardware: ...' summary is one very long run-on paragraph (dozens of items) for big builds. Use a collapsible list."]},
+      {"screen": "Workshop mobile 390", "issues": ["The global companion tooltip ('Hi, I'm your companion') covers the 'Resize & refit' button and the W/H/D inputs in the edit panel."]},
+      {"screen": "Page layout editor", "issues": ["The backdrop is bg-black/85, so the print preview behind shows through the slider panel, which looks noisy, especially on mobile. Use a solid backdrop.", "Saving a layout shows no confirmation toast.", "Boxes can be moved past the safe margins (e.g. From left 1%) with no warning."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_workshop_edits_api.py", "/app/backend/tests/test_workshop_checks.py", "/app/test_reports/pytest/pytest_results.xml"],
+  "action_items": [
+    "In get_build (and list if needed), always recompute cut_plan (and checks) against the current inventory. It is cheap plain code. Or re-evaluate the user's builds when the lumber is saved.",
+    "Optional: redirect /workshop to /studio/workshop.",
+    "Optional: tone down the all-red highlighting when there are many problems; turn the hardware summary into a collapsible list; use a solid layout-editor backdrop; keep the companion tooltip from covering the workshop controls on mobile.",
+    "Optional: Reset in the layout editor saves a concrete default frame instead of clearing it (clear_frame + auto_font). The page then stays pinned if the print size changes later."
+  ],
+  "critical_code_review_comments": [
+    "workshop.py get_build: `if 'checks' not in doc` skips evaluate, so the cut plan and the 'not in inventory' result go stale after lumber edits.",
+    "PageLayoutEditor Reset calls defaultFrame() and saves it as an explicit frame. It should send clear_frame so the layout follows the print size.",
+    "put_lumber drops invalid sizes silently. Prefer a 400 with a message.",
+    "The PieceActions shorten button is disabled when the length is >= the longest dimension. Good. Swap only offers sizes from My lumber. Good."
+  ],
+  "updated_files": ["/app/backend/tests/test_workshop_edits_api.py"],
+  "success_rate": {"backend": "100% (17/17)", "frontend": "~95% (all requested flows pass; stale cut list after lumber save)"},
+  "seed_data_creation": "None. Backed up the small bookshelf (28031bd4) and the loft bed (5c5011d3), My lumber, and book 4dc8a25f's sections before testing. After the apply, wall-toggle, lumber and layout-save tests, all of them were restored to their exact original state.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Workshop route is /studio/workshop. jessbefish@gmail.com/admin1234 has no book projects. The book layout tests used admin@brightmind.dev/BrightMind2026! on project 4dc8a25f '8-Section Stress Test' (the cover is section baff..., so page 2 = section 77e5...). Never call /api/workshop/parts, /fix or PATCH parts with a size: they use AI credits. Preview, apply, walls and lumber are plain code and safe.",
+  "rca of the issue": "Stale cut list: evaluate() (cut_plan/checks/safety) only runs on save paths and on GET when 'checks' is missing. Builds checked before the user added lumber keep the old plan. Repro: GET /api/workshop/lumber shows items; GET /api/workshop/builds/5c5011d3... gives cut_plan.has_inventory false. Fix: run evaluate on GET (and on lumber PUT for open builds)."
+}

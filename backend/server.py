@@ -33,6 +33,7 @@ from typing import List, Optional, Tuple
 
 from dotenv import load_dotenv
 from fastapi import APIRouter, Depends, FastAPI, File, Form, HTTPException, Response, UploadFile
+from fastapi.responses import JSONResponse
 from motor.motor_asyncio import AsyncIOMotorClient
 from pymongo.errors import PyMongoError
 from pymongo import ReturnDocument
@@ -43,7 +44,9 @@ ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
 
 from auth import (
+    AUTH_COOKIE_NAME,
     create_token,
+    decode_token,
     get_current_user,
     hash_password,
     verify_password,
@@ -691,6 +694,8 @@ def _user_public_payload(u: dict) -> dict:
 # -------- Auth --------
 @api.post('/auth/signup', response_model=AuthResp)
 async def signup(body: SignupReq, response: Response):
+    if not _site_allows(body.email):
+        raise HTTPException(403, PRIVATE_MSG)
     existing = await users_col.find_one({'email': body.email.lower()})
     if existing:
         raise HTTPException(400, 'Email already registered')
@@ -716,6 +721,8 @@ async def login(body: LoginReq, response: Response):
     # Map the "Honored Guest" alias to the real underlying account.
     if raw in GUEST_ALIASES:
         raw = GUEST_EMAIL
+    if not _site_allows(raw):
+        raise HTTPException(403, PRIVATE_MSG)
     user = await users_col.find_one({'email': raw})
     if not user or not verify_password(body.password, user['password_hash']):
         raise HTTPException(401, 'Invalid credentials')
@@ -3532,6 +3539,33 @@ else:
     # Wildcard mode: echo origin so credentialed requests still work.
     _cors_kwargs['allow_origin_regex'] = '.*'
     _cors_kwargs['allow_origins'] = []
+
+
+# -------- Private-site lockdown --------
+# When ALLOWED_EMAILS is set, only those accounts can use the API; everyone else gets 401.
+ALLOWED_EMAILS = {e.strip().lower() for e in os.environ.get('ALLOWED_EMAILS', '').split(',') if e.strip()}
+_OPEN_PATHS = {'/api/', '/api/health', '/api/health/db', '/api/auth/login', '/api/auth/logout', '/api/auth/signup',
+               '/api/auth/forgot-password', '/api/auth/reset-password', '/api/stripe/webhook'}
+PRIVATE_MSG = 'This site is private right now.'
+
+
+def _site_allows(email: str) -> bool:
+    return not ALLOWED_EMAILS or (email or '').strip().lower() in ALLOWED_EMAILS
+
+
+@app.middleware('http')
+async def private_site_lockdown(request, call_next):
+    path = request.url.path
+    if ALLOWED_EMAILS and request.method != 'OPTIONS' and path.startswith('/api') and path not in _OPEN_PATHS:
+        token = request.cookies.get(AUTH_COOKIE_NAME)
+        header = request.headers.get('authorization') or ''
+        if not token and header.lower().startswith('bearer '):
+            token = header[7:].strip()
+        data = decode_token(token) if token else None
+        if not data or not _site_allows(data.get('email')):
+            return JSONResponse({'detail': PRIVATE_MSG}, status_code=401)
+    return await call_next(request)
+
 
 app.add_middleware(CORSMiddleware, **_cors_kwargs)
 

@@ -172,7 +172,7 @@ export default function AuthPage() {
                   type={mode === 'login' ? 'text' : 'email'}
                   required
                   autoComplete={mode === 'login' ? 'username' : 'email'}
-                  placeholder={mode === 'login' ? 'you@example.com or honored guest' : 'you@example.com'}
+                  placeholder="you@example.com"
                   value={email} onChange={(e) => setEmail(e.target.value)}
                   className="pl-9 h-11 rounded-xl"
                   data-testid="auth-email-input"
